@@ -26,6 +26,7 @@ const ICONS = {
 	auto: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
 	light: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
 	dark: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+	oled: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
 	update: '<path d="M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5"/>',
 	plug: '<path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/>',
 	enter: '<path d="M20 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4"/>'
@@ -34,7 +35,7 @@ const ICONS = {
 const STRINGS = {
 	ru: {
 		search: 'Поиск', placeholder: 'Найти страницу или настройку...', empty: 'Ничего не найдено',
-		auto: 'Авто', light: 'Светлая', dark: 'Тёмная', theme: 'Оформление', logout: 'Выйти',
+		auto: 'Авто', light: 'Светлая', dark: 'Тёмная', oled: 'OLED', theme: 'Оформление', logout: 'Выйти',
 		go: 'открыть', move: 'выбор', close: 'закрыть',
 		newVersion: 'Вышла версия %s',
 		netifd: 'Перезапустить сеть',
@@ -47,7 +48,7 @@ const STRINGS = {
 	},
 	en: {
 		search: 'Search', placeholder: 'Jump to a page or setting...', empty: 'Nothing found',
-		auto: 'Auto', light: 'Light', dark: 'Dark', theme: 'Appearance', logout: 'Log out',
+		auto: 'Auto', light: 'Light', dark: 'Dark', oled: 'OLED', theme: 'Appearance', logout: 'Log out',
 		go: 'open', move: 'navigate', close: 'close',
 		newVersion: 'Version %s is out',
 		netifd: 'Restart network',
@@ -60,7 +61,7 @@ const STRINGS = {
 	},
 	zh: {
 		search: '搜索', placeholder: '查找页面或设置...', empty: '未找到',
-		auto: '自动', light: '浅色', dark: '深色', theme: '外观', logout: '退出',
+		auto: '自动', light: '浅色', dark: '深色', oled: 'OLED', theme: '外观', logout: '退出',
 		go: '打开', move: '选择', close: '关闭',
 		newVersion: '新版本 %s 已发布',
 		netifd: '重启网络',
@@ -240,7 +241,7 @@ return baseclass.extend({
 		const current = storeGet('nimbus-theme', 'auto');
 		const group = E('div', { 'class': 'nb-theme', 'role': 'radiogroup', 'aria-label': this.t.theme });
 
-		['auto', 'light', 'dark'].forEach((mode) => {
+		['auto', 'light', 'dark', 'oled'].forEach((mode) => {
 			const b = E('button', {
 				'type': 'button',
 				'class': 'nb-theme-opt' + (mode === current ? ' active' : ''),

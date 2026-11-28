@@ -126,6 +126,22 @@
 	color-scheme: dark;
 }
 
+:root[data-theme-pref="oled"] {
+	--nb-bg: #000;
+	--nb-sidebar: #000;
+	--nb-surface: #080808;
+	--nb-surface-2: #101010;
+	--nb-surface-3: #181818;
+	--nb-border: #242424;
+	--nb-border-strong: #383838;
+	--nb-text: #eee;
+	--nb-text-2: #b5b5b5;
+	--nb-muted: #858585;
+	--nb-track: #222;
+	--nb-input: #080808;
+	--nb-kbd: #181818;
+}
+
 /* ------------------------------------------------------------------ */
 /* Base                                                               */
 /* ------------------------------------------------------------------ */
@@ -527,7 +543,7 @@ kbd {
 
 .nb-theme {
 	display: grid;
-	grid-template-columns: repeat(3, 1fr);
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 2px;
 	padding: 3px;
 	border-radius: 10px;
@@ -2757,6 +2773,10 @@ body[data-page="admin-status-overview"] .cbi-section .table .td:first-child { co
 	filter: blur(20px);
 	animation: nb-float 18s ease-in-out infinite alternate;
 	pointer-events: none;
+}
+
+:root[data-theme-pref="oled"] .nb-login-glow {
+	display: none;
 }
 
 .nb-login-card {

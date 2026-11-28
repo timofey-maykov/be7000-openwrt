@@ -34,7 +34,7 @@
 				var root = document.documentElement, pref = 'auto', mq = window.matchMedia('(prefers-color-scheme: dark)');
 				try { pref = localStorage.getItem('nimbus-theme') || 'auto'; } catch (e) {}
 				function apply() {
-					var dark = (pref === 'dark') || (pref === 'auto' && mq.matches);
+					var dark = pref === 'dark' || pref === 'oled' || (pref === 'auto' && mq.matches);
 					root.setAttribute('data-darkmode', dark ? 'true' : 'false');
 					root.setAttribute('data-theme-pref', pref);
 				}
