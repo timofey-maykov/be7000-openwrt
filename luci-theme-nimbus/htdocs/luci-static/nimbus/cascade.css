@@ -1265,6 +1265,12 @@ label > input[type="radio"] { margin-right: 6px; }
 
 .control-group > .cbi-button { flex: none; padding: 0 12px; min-height: 38px; }
 
+/* Keep independent actions readable while preserving joined fields. */
+.control-group:has(> .cbi-button + .cbi-button):not(:has(> :not(.cbi-button))) {
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
 /* ------------------------------------------------------------------ */
 /* Buttons                                                            */
 /* ------------------------------------------------------------------ */
