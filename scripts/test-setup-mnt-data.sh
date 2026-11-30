@@ -28,11 +28,15 @@ if [ "$#" = 0 ]; then
 	TMP=$(mktemp -d)
 	trap 'rm -rf "$TMP"' EXIT
 	for scenario in start-no-partition start-quiet-blank start-attaches-mounts \
-		start-already-mounted start-no-volume check-ready check-cfg check-blank \
+		start-already-mounted start-no-volume start-foreign-mount \
+		check-ready check-cfg check-blank \
 		setup-fresh-blank setup-attaches-mkvol setup-empty-ubi setup-idempotent \
 		setup-refuses-cfg setup-unexpected-volumes setup-in-use setup-nonblank \
-		setup-wrong-size setup-not-root \
+		setup-wrong-size setup-not-root setup-short-read setup-unreadable \
+		setup-refuses-dual-slot setup-refuses-concat setup-refuses-bigoverlay \
+		setup-refuses-fstab-bigoverlay setup-refuses-foreign-mount \
 		install-apply install-check-after install-rollback install-lock \
+		install-apply-fail-preserves install-rollback-busy install-rollback-foreign \
 		install-refuses-cfg install-usage; do
 		/bin/sh "$0" "$scenario" "$TMP/$scenario" >/dev/null || fail "$scenario failed"
 		echo "  ok $scenario"
@@ -44,8 +48,6 @@ fi
 scenario=$1
 F=$2
 mkdir -p "$F/dev" "$F/stub" "$F/root" "$F/out"
-dd if=/dev/zero bs=4096 count=32 2>/dev/null | tr '\000' '\377' > "$F/ff.bin"
-FF=$F/ff.bin
 DEV=$F/dev/mtd27-ro
 LOG=$F/calls
 : > "$LOG"
@@ -64,6 +66,7 @@ EOF
 cat > "$F/stub/umount" <<'EOF'
 #!/bin/sh
 echo "umount $*" >> "$RO_STUB_LOG"
+[ -e "$RO_TESTDIR/fail-umount" ] && exit 1
 grep -v " $1 ubifs " "$RO_TESTDIR/mounts" > "$RO_TESTDIR/mounts.tmp" 2>/dev/null || true
 mv -f "$RO_TESTDIR/mounts.tmp" "$RO_TESTDIR/mounts" 2>/dev/null || true
 EOF
@@ -115,7 +118,17 @@ EOF
 tmpfs /tmp tmpfs rw 0 0
 EOF
 	printf 'ubi0 mtd26\n' > "$F/ubi-devices"
-	cat "$FF" > "$DEV"
+}
+
+blank_dev() { # a full-size erased partition image, 28 MiB of 0xFF
+	# LC_ALL=C: on macOS a UTF-8 locale makes tr double its output
+	dd if=/dev/zero bs=131072 count=224 2>/dev/null | LC_ALL=C tr '\000' '\377' > "$DEV"
+	[ "$(wc -c < "$DEV" | tr -d ' ')" = 29360128 ] || fail "$scenario: the blank fixture has the wrong size"
+}
+
+junk_dev() { # a full-size image carrying something that is not a UBI image
+	blank_dev
+	printf 'UBI#' | dd of="$DEV" bs=1 conv=notrunc 2>/dev/null
 }
 
 # run a function of the init script: rc.common is not there, so source the
@@ -184,13 +197,28 @@ start-no-volume)
 	untouched "$LOG" "$scenario"
 	[ ! -e "$F/root/mnt/data" ] || fail "$scenario: start created /mnt/data without a data volume"
 	;;
-check-ready)
+start-foreign-mount)
 	default_system
 	printf 'ubi0 mtd26\nubi2 mtd27\n' > "$F/ubi-devices"
 	printf 'data ubi2_0\n' > "$F/ubi-ubi2-volumes"
+	printf '/dev/sda1 %s/root/mnt/data ext4 rw 0 0\n' "$F" >> "$F/mounts"
+	run_init start > "$F/log" 2>&1 || fail "$scenario: start exited nonzero on a foreign mount"
+	expect_out "$F/log" '/dev/sda1' "$scenario"
+	untouched "$LOG" "$scenario"
+	[ ! -e "$F/root/mnt/data" ] || fail "$scenario: start mounted over a foreign filesystem"
+	;;
+check-ready)
+	default_system
+	printf 'ubi0 mtd26\nubi2 mtd27\n' > "$F/ubi-devices"
+	printf 'rootfs_data ubi0_0\n' > "$F/ubi-ubi0-volumes"
+	printf 'data ubi2_0\n' > "$F/ubi-ubi2-volumes"
 	mounted_data >> "$F/mounts"
+	printf '%s\n' 25355136 > "$F/sys-ubi-ubi2_0-data_bytes"
+	printf '%s\n' 8388608 > "$F/sys-ubi-ubi0_0-data_bytes"
 	run_init check > "$F/log" 2>&1 || fail "$scenario: check exited nonzero on a ready system"
 	expect_out "$F/log" 'mounted from /dev/ubi2_0' "$scenario"
+	expect_out "$F/log" 'rootfs_data' "$scenario"
+	expect_out "$F/log" 'data volume' "$scenario"
 	untouched "$LOG" "$scenario"
 	;;
 check-cfg)
@@ -203,12 +231,14 @@ check-cfg)
 	;;
 check-blank)
 	default_system
+	blank_dev
 	if run_init check > "$F/log" 2>&1; then fail "$scenario: check exited 0 on a blank partition"; fi
 	expect_out "$F/log" 'setup will format' "$scenario"
 	untouched "$LOG" "$scenario"
 	;;
 setup-fresh-blank)
 	default_system
+	blank_dev
 	run_init setup > "$F/log" 2>&1 || fail "$scenario: setup exited nonzero"
 	expect_calls "$scenario" <<EOF
 ubiattach -m 27 -d 2
@@ -278,7 +308,7 @@ EOF
 	;;
 setup-nonblank)
 	default_system
-	{ printf 'UBI#'; cat "$FF"; } > "$DEV"
+	junk_dev
 	if run_init setup > "$F/log" 2>&1; then fail "$scenario: setup formatted a partition with unknown data"; fi
 	expect_out "$F/log" 'reclaim-overlay-space.sh first' "$scenario"
 	expect_calls "$scenario" <<EOF
@@ -301,9 +331,74 @@ setup-not-root)
 	untouched "$LOG" "$scenario"
 	unset RO_STUB_UID
 	;;
+setup-short-read)
+	default_system
+	dd if=/dev/zero bs=131072 count=1 2>/dev/null | tr '\000' '\377' > "$DEV"
+	if run_init setup > "$F/log" 2>&1; then fail "$scenario: setup formatted a partition it could not fully read"; fi
+	expect_out "$F/log" 'unknown, not blank' "$scenario"
+	expect_calls "$scenario" <<EOF
+ubiattach -m 27 -d 2
+EOF
+	;;
+setup-unreadable)
+	default_system
+	printf 'x' > "$DEV"
+	chmod 000 "$DEV"
+	if run_init setup > "$F/log" 2>&1; then fail "$scenario: setup formatted an unreadable partition"; fi
+	grep -Eq 'cannot read|unknown, not blank' "$F/log" || fail "$scenario: no read-failure error"
+	expect_calls "$scenario" <<EOF
+ubiattach -m 27 -d 2
+EOF
+	;;
+setup-refuses-dual-slot)
+	default_system
+	cat > "$F/proc-mtd" <<'EOF'
+mtd25: 00080000 00020000 "bdata"
+mtd26: 05000000 00020000 "rootfs"
+mtd27: 05000000 00020000 "rootfs_1"
+mtd28: 01c00000 00020000 "overlay"
+EOF
+	if run_init setup > "$F/log" 2>&1; then fail "$scenario: setup ran on a dual-slot table"; fi
+	expect_out "$F/log" 'dual-slot' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+setup-refuses-concat)
+	default_system
+	printf 'mtd28: 06900000 00020000 "be7000_concat"\n' >> "$F/proc-mtd"
+	if run_init setup > "$F/log" 2>&1; then fail "$scenario: setup ran with concatenated storage up"; fi
+	expect_out "$F/log" 'be7000_concat' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+setup-refuses-bigoverlay)
+	default_system
+	mkdir -p "$F/uci"
+	printf '1\n' > "$F/uci/bigoverlay.main.enabled"
+	if run_init setup > "$F/log" 2>&1; then fail "$scenario: setup ran with bigoverlay enabled"; fi
+	expect_out "$F/log" 'bigoverlay is enabled' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+setup-refuses-fstab-bigoverlay)
+	default_system
+	mkdir -p "$F/uci"
+	printf '1\n' > "$F/uci/fstab.bigoverlay.enabled"
+	printf '/dev/ubi1_0\n' > "$F/uci/fstab.bigoverlay.device"
+	if run_init setup > "$F/log" 2>&1; then fail "$scenario: setup ran with an active fstab.bigoverlay"; fi
+	expect_out "$F/log" 'fstab.bigoverlay' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+setup-refuses-foreign-mount)
+	default_system
+	printf 'ubi0 mtd26\nubi2 mtd27\n' > "$F/ubi-devices"
+	printf 'data ubi2_0\n' > "$F/ubi-ubi2-volumes"
+	printf '/dev/sda1 %s/root/mnt/data ext4 rw 0 0\n' "$F" >> "$F/mounts"
+	if run_init setup > "$F/log" 2>&1; then fail "$scenario: setup mounted over a foreign filesystem"; fi
+	expect_out "$F/log" 'refusing to mount over it' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
 install-apply)
 	default_system
-	run_inst check > "$F/log" 2>&1 || fail "$scenario: check exited nonzero"
+	blank_dev
+	if run_inst check > "$F/log" 2>&1; then fail "$scenario: check exited 0 on a fresh system"; fi
 	expect_out "$F/log" 'not installed yet' "$scenario"
 	run_inst apply > "$F/log" 2>&1 || fail "$scenario: apply exited nonzero"
 	expect_calls "$scenario" <<EOF
@@ -319,27 +414,35 @@ EOF
 	[ "$(readlink "$F/root/etc/rc.d/S14be7000-spacedata")" = '../init.d/be7000-spacedata' ] ||
 		fail "$scenario: the rc.d link is wrong"
 	[ "$(readlink "$F/root/root/data")" = '/mnt/data' ] || fail "$scenario: /root/data does not point at /mnt/data"
-	for line in /etc/init.d/be7000-spacedata /mnt/data /root/data; do
+	for line in /etc/init.d/be7000-spacedata /root/data; do
 		n=$(grep -c "^$line\$" "$F/root/etc/sysupgrade.conf" || true)
 		[ "$n" = 1 ] || fail "$scenario: sysupgrade.conf has $n copies of $line"
 	done
+	if grep -qxF '/mnt/data' "$F/root/etc/sysupgrade.conf"; then
+		fail "$scenario: sysupgrade.conf keeps /mnt/data, the volume persists by itself"
+	fi
 	[ ! -e "$F/root/tmp/be7000-spacedata-install.lock" ] || fail "$scenario: the lock dir survived"
 	expect_out "$F/log" 'mounted and persistent now' "$scenario"
 	;;
 install-check-after)
 	default_system
+	blank_dev
 	run_inst apply > "$F/log" 2>&1 || fail "$scenario: apply exited nonzero"
 	run_inst check > "$F/log" 2>&1 || fail "$scenario: check exited nonzero after apply"
 	expect_out "$F/log" 'already installed' "$scenario"
 	run_inst apply > "$F/log" 2>&1 || fail "$scenario: a second apply exited nonzero"
-	for line in /etc/init.d/be7000-spacedata /mnt/data /root/data; do
+	for line in /etc/init.d/be7000-spacedata /root/data; do
 		n=$(grep -c "^$line\$" "$F/root/etc/sysupgrade.conf" || true)
 		[ "$n" = 1 ] || fail "$scenario: sysupgrade.conf has $n copies of $line after a second apply"
 	done
+	if grep -qxF '/mnt/data' "$F/root/etc/sysupgrade.conf"; then
+		fail "$scenario: a second apply kept /mnt/data in sysupgrade.conf"
+	fi
 	expect_out "$F/log" 'already mounted from' "$scenario"
 	;;
 install-rollback)
 	default_system
+	blank_dev
 	run_inst apply > "$F/log" 2>&1 || fail "$scenario: apply exited nonzero"
 	run_inst rollback > "$F/log" 2>&1 || fail "$scenario: rollback exited nonzero"
 	[ ! -f "$F/root/etc/init.d/be7000-spacedata" ] || fail "$scenario: rollback left the init script"
@@ -353,6 +456,49 @@ install-rollback)
 	done
 	[ ! -e "$F/root/tmp/be7000-spacedata-install.lock" ] || fail "$scenario: the lock dir survived"
 	expect_out "$F/log" 'stay in flash' "$scenario"
+	;;
+install-apply-fail-preserves)
+	default_system
+	blank_dev
+	run_inst apply > "$F/log" 2>&1 || fail "$scenario: the first apply exited nonzero"
+	# /mnt/data gets a foreign owner: the next apply must fail without
+	# tearing down the working installation
+	grep -v " $F/root/mnt/data " "$F/mounts" > "$F/mounts.tmp"
+	mv -f "$F/mounts.tmp" "$F/mounts"
+	printf '/dev/sda1 %s/root/mnt/data ext4 rw 0 0\n' "$F" >> "$F/mounts"
+	if run_inst apply > "$F/log" 2>&1; then fail "$scenario: a failed retry exited 0"; fi
+	expect_out "$F/log" 'refusing to mount over it' "$scenario"
+	expect_out "$F/log" 'rolling back' "$scenario"
+	[ -f "$F/root/etc/init.d/be7000-spacedata" ] || fail "$scenario: the failed retry removed the init script"
+	[ -L "$F/root/root/data" ] || fail "$scenario: the failed retry removed /root/data"
+	[ -e "$F/root/etc/rc.d/S14be7000-spacedata" ] || fail "$scenario: the failed retry removed the boot link"
+	grep -qxF '/etc/init.d/be7000-spacedata' "$F/root/etc/sysupgrade.conf" ||
+		fail "$scenario: the failed retry stripped the sysupgrade keeps"
+	;;
+install-rollback-busy)
+	default_system
+	blank_dev
+	run_inst apply > "$F/log" 2>&1 || fail "$scenario: apply exited nonzero"
+	touch "$F/fail-umount"
+	if run_inst rollback > "$F/log" 2>&1; then fail "$scenario: rollback succeeded with a busy mount"; fi
+	expect_out "$F/log" 'the install stays' "$scenario"
+	[ -f "$F/root/etc/init.d/be7000-spacedata" ] || fail "$scenario: rollback removed the service despite the busy mount"
+	[ -L "$F/root/root/data" ] || fail "$scenario: rollback removed /root/data despite the busy mount"
+	grep -qxF '/etc/init.d/be7000-spacedata' "$F/root/etc/sysupgrade.conf" ||
+		fail "$scenario: rollback stripped the keeps despite the busy mount"
+	;;
+install-rollback-foreign)
+	default_system
+	blank_dev
+	run_inst apply > "$F/log" 2>&1 || fail "$scenario: apply exited nonzero"
+	grep -v " $F/root/mnt/data " "$F/mounts" > "$F/mounts.tmp"
+	mv -f "$F/mounts.tmp" "$F/mounts"
+	printf '/dev/sda1 %s/root/mnt/data ext4 rw 0 0\n' "$F" >> "$F/mounts"
+	if run_inst rollback > "$F/log" 2>&1; then fail "$scenario: rollback removed a foreign mount"; fi
+	expect_out "$F/log" 'unmount it by hand first' "$scenario"
+	[ -f "$F/root/etc/init.d/be7000-spacedata" ] || fail "$scenario: rollback removed the service over a foreign mount"
+	grep -qxF '/etc/init.d/be7000-spacedata' "$F/root/etc/sysupgrade.conf" ||
+		fail "$scenario: rollback stripped the keeps over a foreign mount"
 	;;
 install-lock)
 	default_system

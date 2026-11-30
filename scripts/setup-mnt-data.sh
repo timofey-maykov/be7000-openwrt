@@ -28,12 +28,33 @@ BASE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 INIT="$ROOT/etc/init.d/be7000-spacedata"
 RCLINK="$ROOT/etc/rc.d/S14be7000-spacedata"
 LOCK="$ROOT/tmp/be7000-spacedata-install.lock"
+# the mount table the installer reads: the fixture file in tests, /proc/mounts live
+if [ -n "${RO_TESTDIR:-}" ]; then MTAB="$RO_TESTDIR/mounts"; else MTAB=/proc/mounts; fi
 ACTIVE=0
 LOCKED=0
+HAD_INIT=0
+HAD_RCLINK=0
+HAD_DATASYM=0
+HAD_MOUNT=0
+HAD_KEEPS=0
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
-drop_keeps() { # remove our lines from sysupgrade.conf, keep everything else
+drop_keeps() { # remove our sysupgrade keeps except a live /mnt/data mount point
+	local tmp rc
+	[ -f "$1" ] || return 0
+	tmp=$(mktemp "${1}.be7000.XXXXXX") || return 1
+	if grep -Fxv -e '/etc/init.d/be7000-spacedata' -e '/root/data' \
+		"$1" > "$tmp"; then
+		:
+	else
+		rc=$?
+		[ "$rc" = 1 ] || { rm -f "$tmp"; return 1; }
+	fi
+	mv -f "$tmp" "$1"
+}
+
+drop_all_keeps() { # remove all three of our lines, even /mnt/data
 	local tmp rc
 	[ -f "$1" ] || return 0
 	tmp=$(mktemp "${1}.be7000.XXXXXX") || return 1
@@ -47,19 +68,32 @@ drop_keeps() { # remove our lines from sysupgrade.conf, keep everything else
 	mv -f "$tmp" "$1"
 }
 
+drop_mnt_keep() { # remove just the /mnt/data keep line
+	local tmp rc
+	[ -f "$1" ] || return 0
+	tmp=$(mktemp "${1}.be7000.XXXXXX") || return 1
+	if grep -Fxv -e '/mnt/data' "$1" > "$tmp"; then
+		:
+	else
+		rc=$?
+		[ "$rc" = 1 ] || { rm -f "$tmp"; return 1; }
+	fi
+	mv -f "$tmp" "$1"
+}
+
 cleanup() {
 	local rc=$?
 	trap - EXIT HUP INT TERM
 	if [ "$ACTIVE" = 1 ]; then
 		echo "$PROG: installation interrupted, rolling back" >&2
-		rm -f "$INIT"
-		[ ! -L "$ROOT/root/data" ] || rm -f "$ROOT/root/data"
-		if [ -e "$ROOT/mnt/data" ]; then
+		[ "$HAD_INIT" = 1 ] || rm -f "$INIT"
+		[ "$HAD_RCLINK" = 1 ] || rm -f "$RCLINK"
+		[ "$HAD_DATASYM" = 1 ] || { [ ! -L "$ROOT/root/data" ] || rm -f "$ROOT/root/data"; }
+		if [ "$HAD_MOUNT" = 0 ] && [ -e "$ROOT/mnt/data" ]; then
 			umount "$ROOT/mnt/data" 2>/dev/null || true
 			rmdir "$ROOT/mnt/data" 2>/dev/null || true
 		fi
-		rm -f "$RCLINK"
-		drop_keeps "$ROOT/etc/sysupgrade.conf" || true
+	[ "$HAD_KEEPS" = 1 ] || drop_keeps "$ROOT/etc/sysupgrade.conf" || true
 	fi
 	[ "$LOCKED" = 0 ] || rmdir "$LOCK" 2>/dev/null || true
 	exit "$rc"
@@ -96,6 +130,21 @@ install_init() {
 apply() {
 	compatible
 	mkdir -p "$ROOT/etc/init.d" "$ROOT/mnt" "$ROOT/root"
+	# Own only what this invocation creates or needs to own: an apply that
+	# fails early must not tear down a working installation.
+	HAD_INIT=0
+	HAD_RCLINK=0
+	HAD_DATASYM=0
+	HAD_MOUNT=0
+	HAD_KEEPS=0
+	[ -f "$INIT" ] && HAD_INIT=1
+	[ -L "$RCLINK" ] && HAD_RCLINK=1
+	[ -L "$ROOT/root/data" ] && HAD_DATASYM=1
+	grep -q " $ROOT/mnt/data " "$MTAB" 2>/dev/null && HAD_MOUNT=1
+	if [ -f "$ROOT/etc/sysupgrade.conf" ] &&
+		grep -qxF '/etc/init.d/be7000-spacedata' "$ROOT/etc/sysupgrade.conf"; then
+		HAD_KEEPS=1
+	fi
 	ACTIVE=1
 	# Source the init script's setup in a subshell: its globals (PROG, START)
 	# must not leak into this installer, and rc.common is not loaded here.
@@ -107,10 +156,13 @@ apply() {
 		setup
 	) || fail 'be7000-spacedata setup failed, nothing was installed'
 	[ -d "$ROOT/mnt/data" ] || fail 'be7000-spacedata did not leave /mnt/data behind'
+	# the volume content persists by itself; keeping /mnt/data would make
+	# sysupgrade archive it and restore a copy under the mount, so do not
+	# keep it: only the service and the symlink need preserving
+	drop_mnt_keep "$ROOT/etc/sysupgrade.conf" || true
 	[ -L "$ROOT/root/data" ] || ln -s /mnt/data "$ROOT/root/data" || fail 'cannot create /root/data'
 	install_init
 	append_keep '/etc/init.d/be7000-spacedata' "$ROOT/etc/sysupgrade.conf"
-	append_keep '/mnt/data' "$ROOT/etc/sysupgrade.conf"
 	append_keep '/root/data' "$ROOT/etc/sysupgrade.conf"
 	sync
 	ACTIVE=0
@@ -120,12 +172,25 @@ apply() {
 
 rollback() {
 	compatible
+	local owner rc
+	# Only roll back what belongs to this feature. A foreign mount at
+	# /mnt/data is left alone, and a busy mount is reported, not ignored.
+	# /dev/ubi2_0 is the data volume both on the router and in the fixtures.
+	owner=$(grep " $ROOT/mnt/data " "$MTAB" 2>/dev/null | head -1 | cut -d' ' -f1)
+	if [ -n "$owner" ] && [ "$owner" != /dev/ubi2_0 ]; then
+		fail "/mnt/data is mounted from $owner, not the data volume; unmount it by hand first"
+	fi
+	if [ -n "$owner" ]; then
+		rc=0
+		umount "$ROOT/mnt/data" 2>/dev/null || rc=$?
+		[ "$rc" = 0 ] ||
+			fail "cannot unmount /mnt/data (busy?), the install stays: fix the busy mount and rerun"
+	fi
 	rm -f "$INIT"
 	rm -f "$RCLINK"
 	[ ! -L "$ROOT/root/data" ] || rm -f "$ROOT/root/data"
-	umount "$ROOT/mnt/data" 2>/dev/null || true
 	rmdir "$ROOT/mnt/data" 2>/dev/null || true
-	drop_keeps "$ROOT/etc/sysupgrade.conf" || fail 'cannot clean /etc/sysupgrade.conf'
+	drop_all_keeps "$ROOT/etc/sysupgrade.conf" || fail 'cannot clean /etc/sysupgrade.conf'
 	sync
 	echo "$PROG: install removed; the data volume and its content stay in flash"
 }
@@ -135,8 +200,10 @@ check)
 	compatible
 	if [ -f "$INIT" ] && [ -L "$RCLINK" ]; then
 		echo "$PROG: already installed"
+		exit 0
 	else
 		echo "$PROG: not installed yet, run: sh setup-mnt-data.sh apply"
+		exit 1
 	fi
 	;;
 apply|rollback)

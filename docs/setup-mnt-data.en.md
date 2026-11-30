@@ -16,6 +16,8 @@ ubimkvol /dev/ubi2 -m -N data
 
 The partition then appears as ubi2 with a single dynamic volume, `/dev/ubi2_0`, formatted as UBI and mounted ubifs at /mnt/data. The erase happens only when the partition is blank; a partition that already carries the data volume is adopted as found.
 
+A blank check reads the whole partition and counts 0xFF bytes: a short or failed read means the state is unknown, and unknown is never treated as blank.
+
 ## Before running it
 
 Probe the running system instead of assuming the layout:
@@ -24,9 +26,17 @@ Probe the running system instead of assuming the layout:
 grep overlay /proc/mtd
 cat /etc/config/fstab
 ls /sys/class/ubi
+uci get bigoverlay.main.enabled
 ```
 
-Setup refuses to touch two situations. A partition that still carries the stock settings volume cfg is rejected, because erasing stock data is the reclaim script's job: run [reclaim-overlay-space](reclaim-overlay-space.en.md) first. A partition holding anything else that is not a mountable UBI image is rejected the same way. Check the fstab too: if an entry already mounts the overlay partition somewhere, reconcile it before giving the space a second owner.
+Setup refuses to run in several situations, each with its reason printed:
+
+- a dual-slot partition table, or any trace of the concatenated slot storage (`be7000_concat` in /proc/mtd): that layout also assigns overlay flash to slot storage
+- bigoverlay enabled (`bigoverlay.main.enabled=1`), or an fstab.bigoverlay entry with enabled=1 pointing at this partition: its boot path would take the partition back on the next reboot and clobber the data volume. Turn it off first (`uci set bigoverlay.main.enabled='0'; uci commit bigoverlay`) and reboot before running apply
+- a partition that still carries the stock settings volume cfg: erasing stock data is the reclaim script's job, run [reclaim-overlay-space](reclaim-overlay-space.en.md) first
+- a partition holding anything else that is not a mountable UBI image: the same way, reclaim it first
+- a partition already mounted raw (/dev/mtdN, /dev/mtdblockN): it is in use
+- /mnt/data already mounted from another filesystem: setup never mounts over an existing mount it does not own
 
 ## Running the installer
 
@@ -39,17 +49,16 @@ sh /tmp/setup-mnt-data.sh check
 sh /tmp/setup-mnt-data.sh apply
 ```
 
-`check` reports the partition and what apply would do, and exits nonzero when nothing is installed yet. `apply` requires root, takes a lock in /tmp so two runs cannot interleave, formats and mounts the volume, installs the init script, enables it as `S14be7000-spacedata`, creates the /root/data symlink, and appends the keep list to `/etc/sysupgrade.conf`:
+`check` reports the partition and what apply would do, and exits nonzero when nothing is installed yet. `apply` requires root, takes a lock in /tmp so two runs cannot interleave, formats and mounts the volume, installs the init script, enables it as `S14be7000-spacedata`, creates the /root/data symlink, and appends two keep lines to `/etc/sysupgrade.conf`:
 
 ```text
 /etc/init.d/be7000-spacedata
-/mnt/data
 /root/data
 ```
 
-That file is the only persistence mechanism: sysupgrade preserves the listed paths, and the volume's contents live in the overlay partition's flash, which no firmware reinstall formats.
+Those two lines are the only persistence mechanism. The volume's contents live in the overlay partition's flash, which no firmware reinstall formats, so the data directory itself needs no backup in sysupgrade.conf. In fact keeping `/mnt/data` there would be wrong: sysupgrade would archive the volume's files and restore them underneath the mount, wasting space on rootfs_data. An apply on a system where an older install left a `/mnt/data` keep line removes it.
 
-An interrupted apply rolls back on exit: the init script, the rc.d link, the symlink, and the sysupgrade entries go away. What already sits in flash stays.
+An interrupted apply rolls back on exit, and only what this run created: an apply that fails on a system with a working install leaves that install alone.
 
 ## After a reboot
 
@@ -60,7 +69,7 @@ service be7000-spacedata check
 service be7000-spacedata start
 ```
 
-`check` prints the partition, the volumes found on it, and the mount state, exiting nonzero with a reason whenever something is missing. `start` mounts the volume if it is not mounted yet, and stays a no-op otherwise.
+`check` prints the partition, the volumes found on it, the usable sizes of the data volume and of rootfs_data, and the mount state, exiting nonzero with a reason whenever something is missing. `start` mounts the volume if it is not mounted yet, stays a no-op when it is mounted, and leaves a foreign mount at /mnt/data alone.
 
 ## Undoing it
 
@@ -68,4 +77,16 @@ service be7000-spacedata start
 sh /tmp/setup-mnt-data.sh rollback
 ```
 
-Rollback removes the init script, the boot link, /root/data, and the sysupgrade entries, and unmounts /mnt/data. The volume itself and its contents stay in flash, so the space can be reclaimed later by hand or reused by running apply again.
+Rollback removes the init script, the boot link, /root/data, and the sysupgrade entries, and unmounts /mnt/data. It refuses when /mnt/data is busy (the install stays in place, fix the busy mount and rerun) and refuses to touch a foreign mount it did not create. The volume itself and its contents stay in flash, so the space can be reclaimed later by hand or reused by running apply again.
+
+## Going back to stock
+
+The data volume is foreign to stock: on a stock boot, foreign volumes on the overlay partition are deleted. If the router ever goes back to stock firmware, expect the data volume and its contents to be gone; copy anything valuable off `/root/data` first.
+
+## If you need more overlay space instead
+
+`/overlay` in this layout already lives on rootfs_data, so moving it to this partition gains nothing. If /overlay runs out of space, the honest options are the data disk above (28 MiB on its own partition), the external-disk extroot (`be7000-extroot`), or a follow-up that grows rootfs_data itself.
+
+```sh
+service be7000-spacedata check   # reports both usable sizes before you decide
+```
