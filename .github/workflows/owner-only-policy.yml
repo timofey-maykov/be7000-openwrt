@@ -17,20 +17,22 @@ jobs:
   owner-only:
     runs-on: ubuntu-latest
     steps:
-      - name: Reject non-owner source changes
+      # This runs in the base repository. Never check out or execute fork code here.
+      - name: Validate pull request origin
         env:
-          ACTOR: ${{ github.actor }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPOSITORY: ${{ github.event.pull_request.base.repo.full_name }}
           OWNER: timofey-maykov
           OWNER_REPOSITORY: timofey-maykov/be7000-openwrt
         run: |
           set -eu
-          if [ "$ACTOR" != "$OWNER" ]; then
-            echo "Only $OWNER may submit source changes; actor is $ACTOR" >&2
+          if [ "$BASE_REPOSITORY" != "$OWNER_REPOSITORY" ] || [ -z "$HEAD_REPOSITORY" ]; then
+            echo "Could not verify the pull request repositories" >&2
             exit 1
           fi
-          if [ "$HEAD_REPOSITORY" != "$OWNER_REPOSITORY" ]; then
-            echo "Owner changes must originate in $OWNER_REPOSITORY" >&2
+          if [ "$HEAD_REPOSITORY" = "$OWNER_REPOSITORY" ] && [ "$PR_AUTHOR" != "$OWNER" ]; then
+            echo "Only $OWNER may submit changes from a branch in $OWNER_REPOSITORY" >&2
             exit 1
           fi
-          echo "owner-only source policy: PASS"
+          echo "Pull request origin verified. GitHub branch rules require owner review before merging."
