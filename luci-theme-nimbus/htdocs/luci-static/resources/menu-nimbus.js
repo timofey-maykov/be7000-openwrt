@@ -115,9 +115,15 @@ return baseclass.extend({
 			const tag = (ev.target && ev.target.tagName) || '';
 			const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (ev.target && ev.target.isContentEditable);
 
-			if ((ev.key === 'k' || ev.key === 'K') && (ev.metaKey || ev.ctrlKey)) {
+			const searchKey = ev.code && ev.code !== 'Unidentified'
+				? ev.code === 'KeyK'
+				: ev.key.toLowerCase() === 'k';
+
+			if (searchKey && (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey &&
+			    !ev.isComposing && !ev.getModifierState('AltGraph')) {
 				ev.preventDefault();
-				this.openPalette();
+				if (!ev.repeat)
+					this.openPalette();
 			}
 			else if (ev.key === '/' && !typing && !document.body.classList.contains('modal-overlay-active')) {
 				ev.preventDefault();
