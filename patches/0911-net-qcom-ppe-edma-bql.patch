@@ -1,0 +1,192 @@
+--- a/drivers/net/ethernet/qualcomm/ppe/edma.c
++++ b/drivers/net/ethernet/qualcomm/ppe/edma.c
+@@ -67,6 +67,10 @@
+ module_param(edma_tx_mitigation_pkt_cnt, int, 0444);
+ MODULE_PARM_DESC(edma_tx_mitigation_pkt_cnt,
+ 		 "Tx mitigation packet count value (default:16, min:0, max: 256)");
++
++bool edma_tx_bql;
++module_param_named(tx_bql, edma_tx_bql, bool, 0444);
++MODULE_PARM_DESC(tx_bql, "Account CPU TX submissions with Byte Queue Limits");
+ 
+ static int tx_requeue_stop;
+ module_param(tx_requeue_stop, int, 0640);
+--- a/drivers/net/ethernet/qualcomm/ppe/edma_cfg_tx.c
++++ b/drivers/net/ethernet/qualcomm/ppe/edma_cfg_tx.c
+@@ -25,7 +25,7 @@
+ 	struct device *dev =  ppe_dev->dev;
+ 
+ 	/* Free any buffers assigned to any descriptors. */
+-	edma_tx_complete(EDMA_TX_RING_SIZE - 1, txcmpl_ring);
++	edma_tx_complete(EDMA_TX_RING_SIZE - 1, txcmpl_ring, true);
+ 
+ 	/* Free Tx cmpl ring descriptors. */
+ 	dma_free_coherent(dev, sizeof(struct edma_txcmpl_desc)
+--- a/drivers/net/ethernet/qualcomm/ppe/edma_port.c
++++ b/drivers/net/ethernet/qualcomm/ppe/edma_port.c
+@@ -121,7 +121,10 @@
+ 	edma_cfg_tx_napi_enable(port_id);
+ 	edma_cfg_tx_enable_interrupts(port_id);
+ 
+-	netif_start_queue(netdev);
++	if (edma_tx_bql)
++		netif_tx_start_all_queues(netdev);
++	else
++		netif_start_queue(netdev);
+ 
+ 	return 0;
+ }
+@@ -135,8 +138,15 @@
+ 	if (!port_priv)
+ 		return -EINVAL;
+ 
+-	netif_stop_queue(netdev);
++	if (edma_tx_bql)
++		netif_tx_stop_all_queues(netdev);
++	else
++		netif_stop_queue(netdev);
+ 
++	/* Keep outstanding BQL bytes across a down/up cycle. DMA rings
++	 * survive ndo_stop, so completions may still arrive after NAPI
++	 * is re-enabled.
++	 */
+ 	/* 20ms delay would provide a plenty of margin to take care of in-flight packets. */
+ 	msleep(20);
+ 
+--- a/drivers/net/ethernet/qualcomm/ppe/edma_tx.c
++++ b/drivers/net/ethernet/qualcomm/ppe/edma_tx.c
+@@ -114,18 +114,21 @@
+  * edma_tx_complete - Reap Tx completion descriptors.
+  * @work_to_do: Work to do.
+  * @txcmpl_ring: Tx Completion ring.
++ * @cleanup: Only reclaim buffers. The owning netdevice is being removed.
+  *
+  * Reap Tx completion descriptors of the transmitted
+  * packets and free the corresponding SKBs.
+  *
+  * Return the number descriptors for which Tx complete is done.
+  */
+-u32 edma_tx_complete(u32 work_to_do, struct edma_txcmpl_ring *txcmpl_ring)
++u32 edma_tx_complete(u32 work_to_do, struct edma_txcmpl_ring *txcmpl_ring,
++		     bool cleanup)
+ {
+ 	struct edma_txcmpl_stats *txcmpl_stats = &txcmpl_ring->txcmpl_stats;
+ 	struct ppe_device *ppe_dev = edma_ctx->ppe_dev;
+ 	struct regmap *regmap = ppe_dev->regmap;
+-	u32 cons_idx, end_idx, data, cpu_id;
++	u32 cons_idx, end_idx, data, cpu_id, queue_id;
++	unsigned int completed_pkts = 0, completed_bytes = 0;
+ 	struct device *dev = ppe_dev->dev;
+ 	u32 avail, count, txcmpl_errors;
+ 	struct edma_txcmpl_desc *txcmpl;
+@@ -219,6 +222,11 @@
+ 				u64_stats_update_end(&txcmpl_stats->syncp);
+ 			}
+ 
++			if (edma_tx_bql && !cleanup) {
++				completed_pkts++;
++				completed_bytes += skb->len;
++			}
++
+ 			dev_kfree_skb(skb);
+ 		}
+ 
+@@ -234,17 +242,30 @@
+ 	reg = EDMA_BASE_OFFSET + EDMA_REG_TXCMPL_CONS_IDX(txcmpl_ring->id);
+ 	regmap_write(regmap, reg, cons_idx);
+ 
++	/* The final drain may run after the owning netdevice was freed. */
++	if (cleanup || (!edma_tx_bql && edma_ctx->tx_requeue_stop))
++		return count;
++
++	cpu_id = smp_processor_id();
++	queue_id = cpu_id;
++	if (edma_tx_bql)
++		queue_id = (txcmpl_ring - edma_ctx->txcmpl_rings) %
++			   num_possible_cpus();
++	nq = netdev_get_tx_queue(txcmpl_ring->napi.dev, queue_id);
++
++	if (edma_tx_bql)
++		netdev_tx_completed_queue(nq, completed_pkts, completed_bytes);
++
+ 	/* If tx_requeue_stop disabled (tx_requeue_stop = 0)
+ 	 * Fetch the tx queue of interface and check if it is stopped.
+ 	 * if queue is stopped and interface is up, wake up this queue.
+ 	 */
+ 	if (unlikely(!edma_ctx->tx_requeue_stop)) {
+-		cpu_id = smp_processor_id();
+-		nq = netdev_get_tx_queue(txcmpl_ring->napi.dev, cpu_id);
+ 		if (unlikely(netif_tx_queue_stopped(nq)) &&
++		    netif_running(txcmpl_ring->napi.dev) &&
+ 		    netif_carrier_ok(txcmpl_ring->napi.dev)) {
+-			dev_dbg(dev, "Waking queue number %d, for interface %s\n",
+-				cpu_id, txcmpl_ring->napi.dev->name);
++			dev_dbg(dev, "Waking queue number %u, for interface %s\n",
++				queue_id, txcmpl_ring->napi.dev->name);
+ 			__netif_tx_lock(nq, cpu_id);
+ 			netif_tx_wake_queue(nq);
+ 			__netif_tx_unlock(nq);
+@@ -271,7 +292,7 @@
+ 	u32 data, reg;
+ 
+ 	do {
+-		work_done += edma_tx_complete(budget - work_done, txcmpl_ring);
++		work_done += edma_tx_complete(budget - work_done, txcmpl_ring, false);
+ 		if (work_done >= budget)
+ 			return work_done;
+ 
+@@ -743,6 +764,7 @@
+ 	struct ppe_device *ppe_dev = edma_ctx->ppe_dev;
+ 	struct ppe_port *port = port_priv->ppe_port;
+ 	struct regmap *regmap = ppe_dev->regmap;
++	unsigned int bytes = skb->len;
+ 	struct edma_txdesc_pri *txdesc = NULL;
+ 	struct device *dev = ppe_dev->dev;
+ 	int port_id = port->port_id;
+@@ -854,7 +876,18 @@
+ 	netdev_dbg(netdev, "%s: skb:%pK tx_ring:%u proto:0x%x skb->len:%d\n port:%u prod_idx:%u ip_summed:0x%x\n",
+ 		   netdev->name, skb, txdesc_ring->id, ntohs(skb->protocol),
+ 		 skb->len, port_id, hw_next_to_use, skb->ip_summed);
++
++	if (edma_tx_bql) {
++		unsigned int queue_id = (txdesc_ring - edma_ctx->tx_rings) %
++					num_possible_cpus();
+ 
++		/* The ring, rather than a VP skb's queue_mapping, identifies
++		 * the owning netdev queue. Charge the skb before publication.
++		 */
++		netdev_tx_sent_queue(netdev_get_tx_queue(netdev, queue_id),
++				     bytes);
++	}
++
+ 	dsb(st);
+ 
+ 	reg = EDMA_BASE_OFFSET + EDMA_REG_TXDESC_PROD_IDX(txdesc_ring->id);
+@@ -862,7 +895,7 @@
+ 
+ 	u64_stats_update_begin(&stats->syncp);
+ 	stats->tx_pkts++;
+-	stats->tx_bytes += skb->len;
++	stats->tx_bytes += bytes;
+ 	u64_stats_update_end(&stats->syncp);
+ 
+ 	return EDMA_TX_OK;
+--- a/drivers/net/ethernet/qualcomm/ppe/edma_tx.h
++++ b/drivers/net/ethernet/qualcomm/ppe/edma_tx.h
+@@ -325,6 +325,7 @@
+ 	bool napi_added;
+ };
+ 
++extern bool edma_tx_bql;
+ extern int edma_tx_napi_budget;
+ extern int edma_tx_mitigation_timer;
+ extern int edma_tx_mitigation_pkt_cnt;
+@@ -338,7 +339,7 @@
+ 		       struct edma_port_tx_stats *stats, int src_vp);
+ int edma_tx_vp_inject(u32 vp_id, struct sk_buff *skb);
+ u32 edma_tx_complete(u32 work_to_do,
+-		     struct edma_txcmpl_ring *txcmpl_ring);
++		     struct edma_txcmpl_ring *txcmpl_ring, bool cleanup);
+ irqreturn_t edma_tx_handle_irq(int irq, void *ctx);
+ int edma_tx_napi_poll(struct napi_struct *napi, int budget);
+ enum edma_tx_gso_status edma_tx_gso_segment(struct sk_buff *skb,
