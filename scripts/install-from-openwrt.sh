@@ -130,6 +130,41 @@ reboot_if() {
 	fi
 }
 
+check_stock_overlay() {
+	local device mtd ubi="" volume name expected seen=0 cfg=""
+	[ "$(cat /sys/class/mtd/mtd28/name 2>/dev/null)" = overlay ] ||
+		die "could not identify the shared settings partition as mtd28 (overlay)"
+	for device in /sys/class/ubi/ubi[0-9]*; do
+		[ -d "$device" ] || continue
+		case "${device##*/}" in *_*) continue ;; esac
+		mtd="$(cat "$device/mtd_num" 2>/dev/null)" || die "could not verify the UBI devices for mtd28"
+		case "$mtd" in ''|*[!0-9]*) die "could not verify the UBI devices for mtd28" ;; esac
+		[ "$mtd" = 28 ] || continue
+		[ -z "$ubi" ] || die "multiple UBI devices report mtd28"
+		ubi="$device"
+	done
+	[ -n "$ubi" ] || die "mtd28 is not attached to UBI; cannot verify the stock settings"
+	expected="$(cat "$ubi/volumes_count" 2>/dev/null)" || die "could not read the UBI volume count for mtd28"
+	for volume in "$ubi/${ubi##*/}"_[0-9]*; do
+		[ -d "$volume" ] || continue
+		name="$(cat "$volume/name" 2>/dev/null)" && [ -n "$name" ] ||
+			die "could not read a UBI volume name on mtd28"
+		case "$name" in
+		be7000-nand-v1) die "mtd28 contains the Quarx NAND overlay; restore your stock mtd28 backup before switching slots" ;;
+		cfg) cfg="$volume" ;;
+		esac
+		seen=$((seen + 1))
+	done
+	[ "$seen" = "$expected" ] &&
+		[ "$(cat "$ubi/volumes_count" 2>/dev/null)" = "$expected" ] &&
+		[ "$(cat "$ubi/mtd_num" 2>/dev/null)" = 28 ] ||
+		die "could not verify the complete UBI volume list for mtd28"
+	[ -n "$cfg" ] &&
+		[ "$(cat "$cfg/corrupted" 2>/dev/null)" = 0 ] &&
+		[ "$(cat "$cfg/upd_marker" 2>/dev/null)" = 0 ] ||
+		die "could not verify the stock cfg volume on mtd28"
+}
+
 case "${1:-}" in
 "")
 	case "$KIND" in
@@ -139,6 +174,7 @@ case "${1:-}" in
 	;;
 to-stock)
 	[ "$KIND" = stock ] || die "slot $OTHER does not hold the stock firmware ($KIND)"
+	check_stock_overlay
 	# what Beam WRT's Slots page does: the stock slot becomes the one that boots
 	env_set flag_try_sys1_failed 0
 	env_set flag_try_sys2_failed 0

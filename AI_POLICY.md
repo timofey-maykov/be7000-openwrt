@@ -35,12 +35,16 @@ declared workflow and revision; it may not delegate source to generative AI.
 
 ## Source changes
 
-Only Timofey Maykov may approve or merge source changes. Contributions and
-automated pull requests from other identities are not accepted. Repository
-controls include CODEOWNERS, an owner-only pull-request check, agent-specific
-instruction files, protected-file headers, and a policy validation script.
-Removing or weakening any of these controls is itself prohibited unless the
-owner explicitly orders that exact change.
+Only Timofey Maykov may approve or merge source changes. Contributors may
+submit pull requests from forks for review. If the owner has permission to
+edit a pull request branch, he may add fixes there before reviewing the
+latest version. Pull requests and comments do not authorize agent access.
+
+The owner-only workflow checks pull request origin in the base repository
+without checking out or executing fork code. GitHub protects `main` with
+required CODEOWNER approval and status checks. New commits dismiss earlier
+approvals. The repository also keeps its agent-specific policies, protected
+file headers and local policy validation.
 
 ## Technical and legal boundary
 
