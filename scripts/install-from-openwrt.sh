@@ -131,7 +131,7 @@ reboot_if() {
 }
 
 check_stock_overlay() {
-	local device mtd ubi="" volume name expected seen=0 cfg=""
+	local device mtd ubi="" volume name expected seen=0 cfg="" cfg_device
 	[ "$(cat /sys/class/mtd/mtd28/name 2>/dev/null)" = overlay ] ||
 		die "could not identify the shared settings partition as mtd28 (overlay)"
 	for device in /sys/class/ubi/ubi[0-9]*; do
@@ -163,6 +163,21 @@ check_stock_overlay() {
 		[ "$(cat "$cfg/corrupted" 2>/dev/null)" = 0 ] &&
 		[ "$(cat "$cfg/upd_marker" 2>/dev/null)" = 0 ] ||
 		die "could not verify the stock cfg volume on mtd28"
+
+	cfg_device="/dev/${cfg##*/}"
+	[ -c "$cfg_device" ] || die "stock cfg device $cfg_device is missing or is not a character device"
+	(
+		exec 3<"$cfg_device" || die "could not open stock cfg on mtd28"
+		sample="$(mktemp /tmp/be7000-stock-cfg.XXXXXX)" || die "could not create a temporary file for the cfg check"
+		trap 'rm -f "$sample"' EXIT
+		dd bs=4096 count=1 <&3 >"$sample" 2>/dev/null &&
+			[ "$(wc -c < "$sample")" -eq 4096 ] ||
+			die "could not read the first 4096 bytes of stock cfg on mtd28"
+		# A freshly erased UBI volume can return bytes without containing a filesystem.
+		[ "$(hexdump -v -n 4 -e '1/1 "%02x"' "$sample")" = 31181006 ] ||
+			die "stock cfg on mtd28 is empty or has no UBIFS header"
+		dd bs=65536 <&3 >/dev/null 2>&1 || die "could not read the rest of stock cfg on mtd28"
+	) || exit 1
 }
 
 case "${1:-}" in
