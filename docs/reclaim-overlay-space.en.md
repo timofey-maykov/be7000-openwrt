@@ -16,27 +16,35 @@ Our router (v1.5.8, installed with the bundled flasher) boots with `ubi.mtd=root
 
 ## What the helper does
 
-`scripts/reclaim-overlay-space.sh` clears the leftover. Copy it to the router and run it as root:
+`scripts/reclaim-overlay-space.sh` clears the leftover in two steps, so the backup is never a file the erase step could lose for you. Copy it to the router and run it as root:
 
 ```sh
 scp -O scripts/reclaim-overlay-space.sh root@192.168.1.1:/tmp/
 sh /tmp/reclaim-overlay-space.sh check
-sh /tmp/reclaim-overlay-space.sh reclaim
+sh /tmp/reclaim-overlay-space.sh backup /tmp/o.bin
+# copy the backup off the router, then:
+sh /tmp/reclaim-overlay-space.sh erase --backup /path/on/a/real/filesystem/o.bin
 ```
 
-`check` reports what is on the partition and whether it is in use. `reclaim` exports the whole partition to /tmp first, verifies the copy against the partition, detaches the UBI device if one is attached, erases the partition, and verifies the erase. `backup` only exports.
+`check` is read-only: it reports whether a UBI device is attached to the partition, the volumes on it, whether anything is mounted from the raw device or from those volumes, and whether the partition reads back blank. A short or failed read is never reported as blank. `backup` exports the whole partition with dd, refuses the result unless it is exactly 29360128 bytes, and verifies it with sha256sum against a fresh full read. `erase` only runs with the verified backup in hand.
 
-The tool refuses to run on the dual-slot layout, on any partition whose size is not 28 MiB with 128 KiB erase blocks, and on a partition that is mounted or serves the running system. It never writes anything outside the overlay partition: ART, MIBIB, APPSBL, APPSBLENV, bdata and the firmware slots are not opened. If the partition is already blank, reclaim exits without doing anything.
+The tool refuses to run on the dual-slot layout, on any partition whose size is not 28 MiB with 128 KiB erase blocks, and on a partition that is mounted through /dev/mtdN, /dev/mtdblockN or any UBI volume on it, whether or not a UBI device is attached. It never writes anything outside the overlay partition: ART, MIBIB, APPSBL, APPSBLENV, bdata and the firmware slots are not opened.
 
-The export lives in /tmp, which is RAM. Copy it off the router if you want to keep it:
+The erase step requires the backup because there is no undo. The file must exist, be exactly 29360128 bytes, hash identically to a fresh full read of the partition, and live outside /tmp: /tmp is RAM, and a reboot or power loss would take the only copy with it.
+
+## The bigoverlay precondition
+
+`erase` also refuses while bigoverlay is enabled. If `bigoverlay.main.enabled` is 1, or an fstab.bigoverlay entry targets the partition, the boot path recreates a cfg volume on the blank partition and moves /overlay there. Erasing the partition alone does not decide where /overlay mounts after the reboot, so the tool tells you to disable bigoverlay and reboot first:
 
 ```sh
-scp -O root@192.168.1.1:/tmp/reclaim-overlay-mtd27.bin .
+uci set bigoverlay.main.enabled=0; uci commit bigoverlay
 ```
+
+With bigoverlay off and the partition blank, no boot path adopts anything from it, and /overlay stays on rootfs_data.
 
 ## Rollback after reclaiming
 
-Stock rebuilds its settings on the next boot: rollback-to-stock.sh sets flag_format_overlay when the settings volume is missing, and stock repopulates the partition from its ROM copy. Stock comes up factory-fresh, which is inherent to the single-slot conversion, not a side effect of reclaiming. The settings you exported are still in the backup file if you need to inspect them.
+Honest word, no promise: `rollback-to-stock.sh` sets flag_format_overlay only when /overlay is mounted from /dev/ubi1_*. With the partition blank and /overlay on rootfs_data, that branch is skipped, so stock boots with a blank settings partition and comes up factory-fresh. That is inherent to the single-slot conversion, not a side effect of reclaiming, and this tool cannot fix it. The settings you exported are still in the backup file if you need to inspect them.
 
 ## The size of rootfs_data
 
