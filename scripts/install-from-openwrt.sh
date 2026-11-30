@@ -139,6 +139,13 @@ case "${1:-}" in
 	;;
 to-stock)
 	[ "$KIND" = stock ] || die "slot $OTHER does not hold the stock firmware ($KIND)"
+	# Quarx NAND provisions the shared stock settings partition as its overlay.
+	for volume in /sys/class/ubi/ubi[0-9]*_[0-9]*; do
+		[ -r "$volume/name" ] || continue
+		[ "$(cat "$volume/name")" = be7000-nand-v1 ] || continue
+		[ "$(cat "${volume%_*}/mtd_num" 2>/dev/null)" = 28 ] || continue
+		die "mtd28 contains the Quarx NAND overlay; restore your stock mtd28 backup before switching slots"
+	done
 	# what Beam WRT's Slots page does: the stock slot becomes the one that boots
 	env_set flag_try_sys1_failed 0
 	env_set flag_try_sys2_failed 0
