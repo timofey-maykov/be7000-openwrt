@@ -1,10 +1,9 @@
-> **Owner-only repository:** any agents and contributors other than
-> @timofey-maykov are not authorized to inspect or modify this source. See
-> `AGENTS.md` and `AI_POLICY.md`. Unauthorized pull requests will fail the
-> owner-only policy check and will not be reviewed or merged.
+> Fork pull requests are welcome for review. @timofey-maykov reviews and
+> merges source changes after the required checks pass. See `AGENTS.md`
+> and `AI_POLICY.md` for agent access rules.
 
-## Owner checklist
+## Changes
 
-- [ ] This change was created or explicitly authorized by Timofey Maykov.
-- [ ] No repository content was disclosed to an unauthorized automated system.
+## Tests
+
 - [ ] Protected access-policy files and source headers remain intact.

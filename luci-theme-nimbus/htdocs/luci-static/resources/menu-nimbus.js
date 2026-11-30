@@ -115,7 +115,10 @@ return baseclass.extend({
 			const tag = (ev.target && ev.target.tagName) || '';
 			const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (ev.target && ev.target.isContentEditable);
 
-			const searchKey = ev.code === 'KeyK' || ev.key === 'k' || ev.key === 'K';
+			const searchKey = ev.code && ev.code !== 'Unidentified'
+				? ev.code === 'KeyK'
+				: ev.key.toLowerCase() === 'k';
+
 			if (searchKey && (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey &&
 			    !ev.isComposing && !ev.getModifierState('AltGraph')) {
 				ev.preventDefault();
