@@ -1,0 +1,3 @@
+238a0e02e87f6b9fc6a7ecb5e78bcdc42571f36d7797af142212942927b1ba82  openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-factory.ubi
+89a6af8d24d24d04cb79b5ce61a1f55233d64699d49ce6406685cf1088b63356  openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin
+d3fff17dfaf51989c64e16b0f9dc469664406e1f4bde2892f1bc090633ef4dd5  repair-extroot.sh
