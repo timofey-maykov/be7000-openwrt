@@ -32,6 +32,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Stage package sources
+        run: |
+          # Freeze the 1.5.9 fix even when LuCI in main changes.
+          git fetch --depth=1 origin tag v1.5.9 tag hotfix-mlo-1.5.9-r1
+          [ "$(git rev-parse 'hotfix-mlo-1.5.9-r1^{commit}')" = "9105497d61924c32918632ca9bc16a968058f155" ]
+          git worktree add --detach "$RUNNER_TEMP/mlo-hotfix-source" hotfix-mlo-1.5.9-r1
+          cp -a extra-packages "$RUNNER_TEMP/extra-packages"
+          "$RUNNER_TEMP/mlo-hotfix-source/scripts/build-luci-mlo-hotfix.sh" --prepare "$RUNNER_TEMP/extra-packages"
+
       - name: Build the packages
         env:
           APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
@@ -53,7 +62,7 @@ jobs:
               --info "arch:noarch" --info "license:$(get license)" --info "origin:$name" \
               --info "maintainer:Timofey Maykov <itnitro@gmail.com>"
             [ -n "$(get depends)" ] && set -- "$@" --info "depends:$(get depends)"
-            for s in post-install post-upgrade pre-deinstall; do
+            for s in pre-install pre-upgrade post-install post-upgrade pre-deinstall; do
               [ -f "$d/$s" ] && set -- "$@" --script "$s:$d/$s"
             done
             apk mkpkg --sign-key /key.pem "$@" --files /tmp/root --output "/out/$name-$ver.apk"
@@ -65,7 +74,7 @@ jobs:
           cd /out && apk mkndx --allow-untrusted --sign-key /key.pem --output packages.adb *.apk
           EOF
           docker run --rm \
-            -v "$PWD/extra-packages:/src:ro" \
+            -v "$RUNNER_TEMP/extra-packages:/src:ro" \
             -v "$PWD/out:/out" \
             -v "$RUNNER_TEMP/key.pem:/key.pem:ro" \
             -v "$RUNNER_TEMP/pack.sh:/pack.sh:ro" \
