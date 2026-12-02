@@ -14,5 +14,7 @@
 START=19
 
 boot() {
+	. /lib/functions/be7000-layout.sh || return 0
+	[ "$(be7000_layout)" = stock ] || return 0
 	/usr/sbin/be7000-stock-import auto
 }

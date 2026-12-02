@@ -9,6 +9,8 @@
 # Tell fstools to mount the spare partition as /overlay. Harmless until the
 # volume exists: when the mount fails, fstools falls back to the in-slot
 # overlay and the router comes up as before.
+. /lib/functions/be7000-layout.sh || exit 1
+[ "$(be7000_layout)" = stock ] || exit 0
 [ -n "$(uci -q get fstab.bigoverlay)" ] && exit 0
 # stock's own volume is "cfg" and usually has volume id 1, not 0
 dev=""

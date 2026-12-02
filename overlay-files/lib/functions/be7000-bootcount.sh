@@ -17,6 +17,8 @@
 
 be7000_bootcount_clear() {
 	local arg
+	. /lib/functions/be7000-layout.sh || return 0
+	[ "$(be7000_layout)" = stock ] || return 0
 	for arg in $(cat /proc/cmdline); do
 		case "$arg" in
 		ubi.mtd=rootfs)   fw_setenv flag_try_sys1_failed 0 ;;

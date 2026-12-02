@@ -45,6 +45,12 @@ SWITCH_TRIES=.bigoverlay_switch_tries
 # The volume to live in: stock's, else the legacy one, else whatever is there.
 volume_dev() {
 	local n name first=""
+	if [ "$layout" = single-overlay ]; then
+		local mtd
+		mtd=$(awk '$4 ~ /^"overlay"$/ { print $1 }' /proc/mtd)
+		mtd=${mtd#mtd}
+		[ -n "$mtd" ] && [ "$(cat /sys/class/ubi/ubi1/mtd_num 2>/dev/null)" = "${mtd%:}" ] || return 1
+	fi
 	for n in /sys/class/ubi/ubi1_*/name; do
 		[ -e "$n" ] || continue
 		name="$(cat "$n")"
@@ -55,7 +61,7 @@ volume_dev() {
 		[ -e "$n" ] || continue
 		[ "$(cat "$n")" = "$LEGACY_VOLNAME" ] && { echo "/dev/$(basename "$(dirname "$n")")"; return 0; }
 	done
-	[ -n "$first" ] && { echo "$first"; return 0; }
+	[ "$layout" = stock ] && [ -n "$first" ] && { echo "$first"; return 0; }
 	return 1
 }
 
@@ -75,15 +81,26 @@ migrated() {
 
 # Copy the slot's overlay into the volume, next to whatever stock keeps there.
 migrate() {
-	local dev="$1"
-	mkdir -p /tmp/bigoverlay
-	mount -t ubifs "$dev" /tmp/bigoverlay || { logger -t bigoverlay "mount failed"; return 1; }
-	mkdir -p /tmp/bigoverlay/upper /tmp/bigoverlay/work
-	cp -a /overlay/upper/. /tmp/bigoverlay/upper/ 2>/dev/null
-	: > "/tmp/bigoverlay/$STAMP"
+	local dev="$1" mnt=/tmp/bigoverlay
+	mkdir -p "$mnt"
+	mount -t ubifs "$dev" "$mnt" || { logger -t bigoverlay "mount failed"; return 1; }
+	if [ "$layout" = single-overlay ] && [ -n "$(ls -A "$mnt/upper" 2>/dev/null)" ]; then
+		logger -t bigoverlay "separate overlay contains unrecognized settings, leaving it alone"
+		umount "$mnt"
+		rmdir "$mnt" 2>/dev/null
+		return 1
+	fi
+	if ! mkdir -p "$mnt/upper" "$mnt/work" ||
+	   ! cp -a /overlay/upper/. "$mnt/upper/" 2>/dev/null ||
+	   ! : > "$mnt/$STAMP"; then
+		logger -t bigoverlay "failed to copy the settings"
+		umount "$mnt"
+		rmdir "$mnt" 2>/dev/null
+		return 1
+	fi
 	sync
-	umount /tmp/bigoverlay
-	return 0
+	umount "$mnt"
+	rmdir "$mnt" 2>/dev/null
 }
 
 # A volume left by bigoverlay 1.2 to 1.2.5 gets stock's name, so that stock
@@ -161,7 +178,7 @@ switch_reboot() {
 		: > "$STATE"
 		return 0
 	fi
-	if [ "$(fw_printenv -n flag_ota_reboot 2>/dev/null)" = "1" ]; then
+	if [ "$layout" = stock ] && [ "$(fw_printenv -n flag_ota_reboot 2>/dev/null)" = "1" ]; then
 		fw_setenv flag_boot_success 1 || logger -t bigoverlay "could not re-arm flag_boot_success"
 	fi
 	# planned, the tries counter above keeps it from looping
@@ -190,6 +207,10 @@ make_volume() {
 }
 
 boot() {
+	local layout dev
+	. /lib/functions/be7000-layout.sh || return 0
+	layout="$(be7000_layout)" || return 0
+	case "$layout" in stock|single-overlay) ;; *) return 0 ;; esac
 	if be7000_factory_reset_pending; then
 		logger -t bigoverlay "factory reset pending, leaving extroot quarantined"
 		return 0
@@ -204,6 +225,11 @@ boot() {
 		logger -t bigoverlay "test image, staying on the private copy"
 		return 0
 	fi
+	# Only reuse an existing settings volume on the third-party layout.
+	# In particular, never format its separate partition on first boot.
+	if [ "$layout" = single-overlay ]; then
+		dev="$(volume_dev)" || return 0
+	fi
 	# Already serving as /overlay: nothing left to do, forget any switch tries.
 	case "$(mount | grep ' on /overlay ')" in
 	/dev/ubi1_*)
@@ -216,8 +242,7 @@ boot() {
 		return 0
 	}
 
-	local dev
-	dev="$(volume_dev)"
+	[ -n "$dev" ] || dev="$(volume_dev)"
 	if [ -z "$dev" ]; then
 		: > "$STATE"
 		make_volume || return 0
@@ -225,7 +250,7 @@ boot() {
 		dev="$(volume_dev)" || { logger -t bigoverlay "volume missing after creation"; return 0; }
 	fi
 
-	rename_legacy "$dev"
+	[ "$layout" != stock ] || rename_legacy "$dev"
 
 	if migrated "$dev"; then
 		# Prepared earlier, but this boot runs on the slot's own overlay:
@@ -233,7 +258,7 @@ boot() {
 		switch_reboot "$dev" "settings partition is ready"
 		return 0
 	fi
-	logger -t bigoverlay "copying the settings into the shared volume on mtd28 ($(volume_name "$dev"))"
+	logger -t bigoverlay "copying the settings into the settings volume ($(volume_name "$dev"))"
 	: > "$STATE"
 	migrate "$dev" || return 0
 	rm -f "$STATE"

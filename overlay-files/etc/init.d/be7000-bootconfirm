@@ -42,12 +42,20 @@ set_if_changed() {
 
 start() {
 	local slot
+	. /lib/functions/be7000-layout.sh || return 0
+	[ "$(be7000_layout)" = stock ] || return 0
 	# A local test build (its ROM carries /etc/be7000-test) is booted as a
 	# one-shot try into the spare slot. It must never confirm itself, so any
 	# reboot or hang brings the working slot back.
 	if [ -e /rom/etc/be7000-test ]; then
 		logger -t bootconfirm "test image, leaving the one-shot boot unconfirmed"
 		return 0
+	fi
+	if [ ! -e /etc/fw_env.config ]; then
+		local env
+		env="$(awk 'tolower($4) ~ /^"0:appsblenv"$/ { sub(/:$/, "", $1); print $1 }' /proc/mtd)"
+		[ -n "$env" ] || return 0
+		echo "/dev/$env 0x0 0x10000 0x20000" > /etc/fw_env.config || return 0
 	fi
 	# Without a usable environment we cannot confirm anything. Say so loudly:
 	# the installer leaves the boot marked as unconfirmed on purpose, and a

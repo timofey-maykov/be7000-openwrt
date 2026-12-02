@@ -149,7 +149,10 @@ return view.extend({
 		if (st.error || st.current == null || st.current < 0)
 			return E('div', { 'class': 'cbi-map' }, [
 				E('h2', {}, _('Слоты')),
-				E('p', { 'class': 'alert-message warning' }, st.error || _('Не удалось определить текущий слот.'))
+				E('p', { 'class': 'alert-message warning' }, st.error ||
+					(st.layout == 'single' || st.layout == 'single-overlay'
+						? _('В этой разметке один слот прошивки.')
+						: _('Не удалось определить текущий слот.')))
 			]);
 
 		var flags = [

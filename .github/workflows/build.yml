@@ -118,6 +118,7 @@ jobs:
             patch -p1 --dry-run -f < "$p" > /dev/null || { echo "::error::$p does not apply"; patch -p1 --dry-run -f < "$p"; exit 1; }
             patch -p1 --no-backup-if-mismatch < "$p"
           done
+          sh ../repo/scripts/test-be7000-layout.sh "$PWD"
           if find . -name '*.rej' -o -name '*.orig' | grep -q .; then
             echo "::error::rejected hunks left behind"; find . -name '*.rej' -o -name '*.orig'; exit 1
           fi

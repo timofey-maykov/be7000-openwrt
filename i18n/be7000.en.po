@@ -409,6 +409,9 @@ msgstr "Switch and reboot"
 msgid "Не удалось определить текущий слот."
 msgstr "Could not tell the running slot."
 
+msgid "В этой разметке один слот прошивки."
+msgstr "This flash layout has one firmware slot."
+
 msgid "На флеше два слота для прошивки. Загрузчик запускает один из них, а второй ждёт. Обычно во втором лежит заводская прошивка, и на неё можно вернуться в любой момент. Прошивка, которая загрузилась, сама делает свой слот основным."
 msgstr "The flash has two firmware slots. The bootloader starts one of them and the other one waits. Usually the other one holds the factory firmware, and you can go back to it at any time. The firmware that boots makes its own slot the main one."
 

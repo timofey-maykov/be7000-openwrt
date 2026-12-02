@@ -26,6 +26,8 @@ EG_FWCFG=/tmp/be7000-eg-fwenv.config
 
 be7000_extroot_guard() {
 	local arg var n env dev i
+	. /lib/functions/be7000-layout.sh || return 0
+	[ "$(be7000_layout)" = stock ] || return 0
 	for arg in $(cat /proc/cmdline); do
 		case "$arg" in
 		ubi.mtd=rootfs)   var=flag_try_sys1_failed ;;

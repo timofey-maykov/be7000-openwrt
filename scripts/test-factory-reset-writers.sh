@@ -73,8 +73,10 @@ fi
 
 # Simulate a service start between two failed preinit attempts. bigoverlay
 # must remove a recreated fstab and must not migrate, edit UCI, or reboot.
-sed '/be7000-factory-reset-guard\.sh/d' "$ROOT/overlay-files/etc/init.d/bigoverlay" > "$TMP/bigoverlay-functions"
+sed -e '/be7000-factory-reset-guard\.sh/d' -e '/be7000-layout\.sh/d' \
+	"$ROOT/overlay-files/etc/init.d/bigoverlay" > "$TMP/bigoverlay-functions"
 . "$TMP/bigoverlay-functions"
+be7000_layout() { echo stock; }
 setup_pending
 boot
 [ ! -e "$TMP/raw/upper/etc/config/fstab" ] || fail "bigoverlay left recreated upper fstab"
@@ -98,7 +100,7 @@ grep -q '^uci:' "$CALLS" && fail "USB boot-sync read or rewrote live fstab while
 # Manual firmware-slot switching must stop before inspecting the other slot or
 # changing any bootloader flags. The reset target belongs to the current boot
 # context until hook 78 has completed it.
-sed -e '/be7000-factory-reset-guard\.sh/d' -e '/^case "\$1" in$/,$d' \
+sed -e '/be7000-factory-reset-guard\.sh/d' -e '/^\. \/lib\/functions\/be7000-layout\.sh/,$d' \
 	"$ROOT/overlay-files/usr/libexec/be7000-slots" > "$TMP/slot-functions"
 . "$TMP/slot-functions"
 current() { echo current >> "$CALLS"; printf '%s\n' 0; }

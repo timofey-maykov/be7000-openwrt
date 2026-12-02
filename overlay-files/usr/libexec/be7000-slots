@@ -610,6 +610,17 @@ cmd_job_status() {
 	printf '%s,"result":%s,"log":"%s"}\n' "${st%\}}" "$res" "$(jstr "$log")"
 }
 
+. /lib/functions/be7000-layout.sh || exit 1
+layout="$(be7000_layout)"
+if [ "$layout" != stock ]; then
+	case "$1" in
+	status) printf '{"current":-1,"layout":"%s"}\n' "${layout:-unknown}"; exit 0 ;;
+	storage-name) exit 0 ;;
+	storage-status) echo '{"active":false}'; exit 0 ;;
+	*) die "This flash layout has no supported second firmware slot"; exit 1 ;;
+	esac
+fi
+
 case "$1" in
 status) cmd_status ;;
 info) cmd_info "$2" ;;
