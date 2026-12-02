@@ -56,6 +56,9 @@ var T = {
 		radios: 'Радио 5 ГГц сейчас',
 		ch: 'канал',
 		low: 'Нижнее',
+		lowerRadio: 'Нижнее радио 5 ГГц (36–64)',
+		upperRadio: 'Верхнее радио 5 ГГц (149 и выше)',
+		shared: 'Настройка общая для обоих линков MLO.',
 		high: 'Верхнее',
 		one: 'Радио 5 ГГц',
 		mhz: 'МГц',
@@ -120,6 +123,9 @@ var T = {
 		radios: '5 GHz radios now',
 		ch: 'channel',
 		low: 'Lower',
+		lowerRadio: 'Lower 5 GHz radio (36–64)',
+		upperRadio: 'Upper 5 GHz radio (149 and above)',
+		shared: 'This setting applies to both MLO links.',
 		high: 'Upper',
 		one: '5 GHz radio',
 		mhz: 'MHz',
@@ -179,6 +185,9 @@ var T = {
 		radios: '当前 5 GHz 射频',
 		ch: '信道',
 		low: '低频',
+		lowerRadio: '5 GHz 低频射频（36–64）',
+		upperRadio: '5 GHz 高频射频（149 及以上）',
+		shared: '此设置同时应用于两条 MLO 链路。',
 		high: '高频',
 		one: '5 GHz 射频',
 		mhz: 'MHz',
@@ -310,6 +319,10 @@ function pendingWifiChanges() {
 }
 
 return baseclass.extend({
+	mloRadioLabel: function(key) {
+		return T[lang()][key];
+	},
+
 	render: function() {
 		var tx = T[lang()];
 		var root = E('div', { 'class': 'cbi-section b5-wrap' }, E('div', { 'class': 'spinning' }, tx.title));
