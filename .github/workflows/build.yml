@@ -131,6 +131,10 @@ jobs:
           fi
           mkdir -p files
           cp -a ../repo/overlay-files/. files/
+          g=../repo/extra-packages/be7000-backup-space/root
+          install -Dm755 "$g/usr/libexec/be7000-backup-space" files/usr/libexec/be7000-backup-space
+          install -Dm755 "$g/usr/share/be7000-backup-space/sysupgrade" files/sbin/sysupgrade
+          install -Dm644 "$g/usr/share/be7000-backup-space/flash.js" files/www/luci-static/resources/view/system/flash.js
           # One source for the built-in recovery command and release download.
           install -m 0755 ../repo/scripts/repair-extroot.sh files/usr/sbin/be7000-extroot-repair
           cmp ../repo/scripts/repair-extroot.sh files/usr/sbin/be7000-extroot-repair
