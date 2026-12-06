@@ -399,6 +399,7 @@ CONFIG_PACKAGE_luci-lua-runtime=y
 CONFIG_PACKAGE_luci-proto-modemmanager=m
 CONFIG_PACKAGE_luci-proto-openvpn=m
 CONFIG_PACKAGE_luci-ssl=y
+CONFIG_PACKAGE_be7000-txdiag=y
 CONFIG_PACKAGE_luci-theme-maofan=y
 CONFIG_PACKAGE_luci-theme-nimbus=y
 CONFIG_PACKAGE_mbim-utils=m

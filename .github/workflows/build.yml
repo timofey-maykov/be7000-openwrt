@@ -364,6 +364,8 @@ jobs:
           esac
           test -s build_dir/target-*/root-qualcommbe/usr/share/ucode/luci/template/themes/maofan/sysauth.ut
           test -s build_dir/target-*/root-qualcommbe/www/luci-static/maofan/theme.js
+          test -x build_dir/target-*/root-qualcommbe/usr/sbin/be7000-txdiag
+          test -L build_dir/target-*/root-qualcommbe/etc/rc.d/S12be7000-txdiag
           test -L build_dir/target-*/root-qualcommbe/etc/rc.d/S99be7000-bootconfirm
           test -x build_dir/target-*/root-qualcommbe/usr/sbin/be7000-extroot-repair
           cmp ../repo/scripts/repair-extroot.sh build_dir/target-*/root-qualcommbe/usr/sbin/be7000-extroot-repair
