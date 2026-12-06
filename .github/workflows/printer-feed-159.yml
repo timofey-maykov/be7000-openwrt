@@ -64,7 +64,7 @@ jobs:
                 test ! -e "$file"
                 cp "$p" "$file"
                 apk verify --keys-dir /tmp/build-keys "$file"
-                apk adbsign --keys-dir /tmp/build-keys --reset-signatures --sign-key /key.pem "$file"
+                apk adbsign --allow-untrusted --reset-signatures --sign-key /key.pem "$file"
                 apk verify --keys-dir /tmp/keys "$file"
                 (cd "$dest"; apk --keys-dir /tmp/keys mkndx --sign-key /key.pem --index packages.adb --output /tmp/new.adb ./*.apk; mv /tmp/new.adb packages.adb)
               done
