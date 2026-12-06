@@ -1,0 +1,5 @@
+name=be7000-backup-space
+version=1.0-r1
+description=Check internal UBI capacity before BE7000 configuration restore
+depends=busybox
+license=GPL-2.0-only
