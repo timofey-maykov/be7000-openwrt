@@ -1,0 +1,78 @@
+name: USB printer feed for Beam WRT 1.5.9
+on:
+  push:
+    branches: [feed/usb-printer-1.5.9]
+    paths: ['feed-backports/usb-printer-1.5.9/**', '.github/workflows/printer-feed-159.yml']
+permissions:
+  contents: write
+concurrency:
+  group: build-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'timofey-maykov/be7000-openwrt' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+          sparse-checkout: |
+            feed/main-d958caf/aarch64_cortex-a73/base
+            feed/main-d958caf/aarch64_cortex-a73/packages
+            feed/main-d958caf/aarch64_cortex-a73/luci
+            feed/targets/qualcommbe/ipq95xx/50cf431c7d89e5743c65f203ecc18508/packages
+      - name: Prepare signing tools
+        run: |
+          docker build --quiet -t beam-apk - <<'DOCKER'
+          FROM alpine:edge
+          RUN apk add --no-cache apk-tools openssl
+          DOCKER
+      - name: Verify inputs and sign packages and indexes
+        env:
+          APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
+        run: |
+          set -eu
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$APK_SIGNING_KEY" > "$key"
+          unset APK_SIGNING_KEY
+          docker run --rm --network none -v "$key":/key.pem:ro \
+            -v "$PWD/source/feed-backports/usb-printer-1.5.9":/src:ro \
+            -v "$PWD/pages/feed":/feed beam-apk sh -eu -c '
+              cd /src
+              sha256sum -c SHA256SUMS
+              mkdir /tmp/keys
+              cp beam-public.pem /tmp/keys/
+              openssl ec -in /key.pem -pubout -out /tmp/derived.pem 2>/dev/null
+              cmp beam-public.pem /tmp/derived.pem
+              for p in ./*.apk; do
+                case "$p" in
+                  ./kmod-usb-printer-*.apk) dest=/feed/targets/qualcommbe/ipq95xx/50cf431c7d89e5743c65f203ecc18508/packages ;;
+                  ./printer-support-*.apk) dest=/feed/main-d958caf/aarch64_cortex-a73/base ;;
+                  ./p910nd-*.apk) dest=/feed/main-d958caf/aarch64_cortex-a73/packages ;;
+                  ./luci-app-p910nd-*.apk) dest=/feed/main-d958caf/aarch64_cortex-a73/luci ;;
+                  *) exit 1 ;;
+                esac
+                file="$dest/${p#./}"
+                test ! -e "$file"
+                cp "$p" "$file"
+                apk adbsign --reset-signatures --sign-key /key.pem "$file"
+                apk verify --keys-dir /tmp/keys "$file"
+                (cd "$dest"; apk --keys-dir /tmp/keys mkndx --sign-key /key.pem --index packages.adb --output /tmp/new.adb ./*.apk; mv /tmp/new.adb packages.adb)
+              done
+            '
+      - name: Publish the four packages
+        working-directory: pages
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add -- feed
+          test "$(git diff --cached --numstat | wc -l)" -eq 8
+          git commit -m 'feed: add USB printer packages for Beam WRT 1.5.9'
+          git push origin HEAD:gh-pages
