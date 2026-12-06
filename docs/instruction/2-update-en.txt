@@ -1,5 +1,9 @@
 Updating an installed firmware
 
+On 1.5.9, update the updater package over SSH first.
+apk update && apk add --upgrade luci-app-be7000-update
+
+
 
 UPDATING TO 1.4 FROM 1.x VERSIONS
 
@@ -73,10 +77,10 @@ If you do not have this page yet, install it from the feed with apk add luci-app
 
 By hand
 
-Download openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin from the release and update the router with the commands below. If your router has a different address, use yours.
+Download openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-stock-sysupgrade.bin from the release and update the router with the commands below. If your router has a different address, use yours.
 
-scp -O openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin root@192.168.1.1:/tmp/
-ssh root@192.168.1.1 "sysupgrade -v /tmp/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin"
+scp -O openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-stock-sysupgrade.bin root@192.168.1.1:/tmp/
+ssh root@192.168.1.1 "sysupgrade -v /tmp/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-stock-sysupgrade.bin"
 
 The update is written into the slot the router booted from. The factory firmware in the other slot is not touched. Settings, packages and enabled services move over by themselves.
 

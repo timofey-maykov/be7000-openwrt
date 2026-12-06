@@ -22,8 +22,8 @@
 REPO="timofey-maykov/be7000-openwrt"
 API="https://api.github.com/repos/$REPO/releases?per_page=30"
 RELEASE_FILE=/etc/be7000-release
-STATE=/tmp/be7000-update.json
-DIR=/tmp/be7000-update
+STATE=/tmp/be7000-update-stock.json
+DIR=/tmp/be7000-update-stock
 IMG="$DIR/sysupgrade.bin"
 SUMS="$DIR/sha256sums.txt"
 LOG=/tmp/be7000-update.log
@@ -99,7 +99,19 @@ fetch() {
 	return 1
 }
 
+stock_layout() {
+	[ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = xiaomi,be7000 ] &&
+	awk '$4 == "\"rootfs\"" { a++; if ($2 != "02800000") bad=1 }
+	     $4 == "\"rootfs_1\"" { b++; if ($2 != "02800000") bad=1 }
+	     END { exit !(a == 1 && b == 1 && !bad) }' /proc/mtd
+}
+
+require_stock_layout() {
+	stock_layout || fail "$(t "Для обновления нужна заводская двухслотовая разметка BE7000" "This update requires the BE7000 factory dual-slot layout")"
+}
+
 do_check() {
+	require_stock_layout
 	local tmp=/tmp/be7000-releases.json release=/tmp/be7000-release-latest.json
 	: >"$LOG"
 	fetch "$API" "$tmp" || fail "$(t "GitHub не отвечает или нет https (нужны ca-bundle и libustream, они есть с 1.2.5)" "GitHub does not answer or there is no https (needs ca-bundle and libustream, present since 1.2.5)")"
@@ -110,7 +122,7 @@ do_check() {
 		[ -n "$tag" ] || break
 		draft=$(jsonfilter -i "$release" -e '@.draft' 2>/dev/null)
 		prerelease=$(jsonfilter -i "$release" -e '@.prerelease' 2>/dev/null)
-		img_url=$(jsonfilter -i "$release" -e '@.assets[*].browser_download_url' 2>/dev/null | grep -- '-squashfs-sysupgrade\.bin$' | head -1)
+		img_url=$(jsonfilter -i "$release" -e '@.assets[*].browser_download_url' 2>/dev/null | grep -- '/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-stock-sysupgrade\.bin$' | head -1)
 		sums_url=$(jsonfilter -i "$release" -e '@.assets[*].browser_download_url' 2>/dev/null | grep -- '/sha256sums\.txt$' | head -1)
 		if printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+(\.[0-9]+)?([.-][0-9A-Za-z][0-9A-Za-z.-]*)?$' &&
 			[ "$draft" != true ] && [ "$prerelease" != true ] &&
@@ -138,6 +150,7 @@ EOJ
 }
 
 do_download() {
+	require_stock_layout
 	[ -s "$STATE" ] || do_check
 	local url sums
 	url=$(jsonfilter -i "$STATE" -e '@.image_url')
@@ -162,10 +175,10 @@ do_download() {
 		fetch "$url" "$IMG" || { rm -f "$IMG"; fail "$(t "не удалось скачать образ" "could not download the image")"; }
 	fi
 	local want got
-	want=$(grep -- '-squashfs-sysupgrade\.bin' "$SUMS" | awk '{print $1}')
+	want=$(awk -v name="${url##*/}" '{sub(/^\*|^\.\//, "", $2)} $2 == name { print $1 }' "$SUMS")
 	got=$(sha256sum "$IMG" | awk '{print $1}')
 	[ -n "$want" ] && [ "$want" = "$got" ] || { rm -f "$IMG"; fail "$(t "контрольная сумма не совпала" "checksum mismatch")"; }
-	echo "$got" >"$DIR/verified"
+	printf '%s %s\n' "$got" "$url" >"$DIR/verified"
 }
 
 # The download takes longer than an rpc call may last on a slow link to
@@ -203,7 +216,8 @@ download_start() {
 }
 
 downloaded_ok() {
-	[ -s "$IMG" ] && [ -s "$DIR/verified" ] && [ "$(sha256sum "$IMG" | awk '{print $1}')" = "$(cat "$DIR/verified")" ]
+	[ -s "$IMG" ] && [ -s "$DIR/verified" ] && [ -s "$STATE" ] &&
+		[ "$(sha256sum "$IMG" | cut -d' ' -f1) $(jsonfilter -i "$STATE" -e '@.image_url')" = "$(cat "$DIR/verified")" ]
 }
 
 # The cached answer from GitHub remembers whether it was newer than what was
@@ -309,6 +323,7 @@ autocheck)
 watch)
 	watch_loop ;;
 apply)
+	require_stock_layout
 	[ -s "$STATE" ] || do_check
 	avail=$(jsonfilter -i "$STATE" -e '@.available')
 	if [ "$avail" != 1 ] && [ "$avail" != true ] && [ "$YES" != 1 ]; then

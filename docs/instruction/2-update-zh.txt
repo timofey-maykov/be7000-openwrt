@@ -1,5 +1,9 @@
 升级已安装的固件
 
+从 1.5.9 升级前，请先通过 SSH 更新升级程序。
+apk update && apk add --upgrade luci-app-be7000-update
+
+
 
 从 1.x 版本升级到 1.4
 
@@ -73,10 +77,10 @@ be7000-update apply
 
 手动升级
 
-从发布页下载 openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin，然后用下面的命令升级路由器。如果你的路由器地址不同，换成你自己的地址。
+从发布页下载 openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-stock-sysupgrade.bin，然后用下面的命令升级路由器。如果你的路由器地址不同，换成你自己的地址。
 
-scp -O openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin root@192.168.1.1:/tmp/
-ssh root@192.168.1.1 "sysupgrade -v /tmp/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin"
+scp -O openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-stock-sysupgrade.bin root@192.168.1.1:/tmp/
+ssh root@192.168.1.1 "sysupgrade -v /tmp/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-stock-sysupgrade.bin"
 
 升级会写入路由器当前启动的槽位。另一个槽位里的原厂固件不受影响。设置、软件包和已启用的服务都会自动保留下来。
 

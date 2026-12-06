@@ -107,6 +107,14 @@ jobs:
           # base-files wants a version string and the checkout is detached
           echo "$VERSION_STRING" > version
 
+      - name: Check out Maofan
+        uses: actions/checkout@v4
+        with:
+          repository: huladabang/luci-theme-maofan
+          ref: fdb4a231da7fc8f1bf989ec2ff5b2da5ed925ec1
+          path: maofan
+          persist-credentials: false
+
       - name: Apply patches and overlay
         run: |
           cd owrt
@@ -133,6 +141,9 @@ jobs:
           cp -a ../repo/awg-feed .
           cp -a ../repo/awg-proto-feed .
           cp -a ../repo/beam-apps-feed .
+          cp -a ../maofan/packages/luci-theme-maofan beam-apps-feed/
+          mkdir -p beam-apps-feed/luci-theme-maofan/root/usr/share/licenses/luci-theme-maofan
+          cp ../maofan/{LICENSE,NOTICE} beam-apps-feed/luci-theme-maofan/root/usr/share/licenses/luci-theme-maofan/
           # the LuCI theme lives in this repo, not in any feed
           cp -a ../repo/luci-theme-nimbus package/
 
@@ -351,6 +362,8 @@ jobs:
             debug-*) test -e build_dir/target-*/root-qualcommbe/etc/be7000-debug ;;
             *) ! test -e build_dir/target-*/root-qualcommbe/etc/be7000-debug ;;
           esac
+          test -s build_dir/target-*/root-qualcommbe/usr/share/ucode/luci/template/themes/maofan/sysauth.ut
+          test -s build_dir/target-*/root-qualcommbe/www/luci-static/maofan/theme.js
           test -L build_dir/target-*/root-qualcommbe/etc/rc.d/S99be7000-bootconfirm
           test -x build_dir/target-*/root-qualcommbe/usr/sbin/be7000-extroot-repair
           cmp ../repo/scripts/repair-extroot.sh build_dir/target-*/root-qualcommbe/usr/sbin/be7000-extroot-repair
@@ -366,6 +379,19 @@ jobs:
           git clone --branch gh-pages --single-branch \
             "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pages
           cd pages
+          for spec in "$FEED_BASE/$ARCH/base:printer-support" "$FEED_BASE/$ARCH/packages:p910nd" \
+            "$FEED_BASE/$ARCH/luci:luci-app-p910nd" "targets/$TARGET/$VERMAGIC/packages:kmod-usb-printer"; do
+            path=${spec%:*}; pkg=${spec#*:}
+            case "$path" in targets/*) dest="../owrt/bin/targets/$TARGET/packages" ;; *) dest="../owrt/bin/packages/$ARCH/${path##*/}" ;; esac
+            for file in "feed/$path/$pkg-"[0-9]*.apk; do
+              [ -f "$file" ] || continue
+              compgen -G "$dest/$pkg-[0-9]*.apk" >/dev/null && continue
+              cp "$file" "$dest/"
+              apk="$PWD/../owrt/staging_dir/host/bin/apk"
+              key="$PWD/../owrt/private-key.pem"
+              (cd "$dest"; "$apk" mkndx --allow-untrusted --sign-key "$key" --index packages.adb --output packages.new.adb ./*.apk && mv packages.new.adb packages.adb)
+            done
+          done
           # feed/$ARCH/ (no base) is the frozen feed of the 1.3.x images
           for d in awg awgproto beamextras base byedpi luci netshift packages roamd zapret zapret2; do
             [ -d "../owrt/bin/packages/$ARCH/$d" ] || continue
@@ -402,13 +428,16 @@ jobs:
             debug-*) VER="$TAG"; ZIP="be7000-openwrt-$TAG.zip" ;;
             *) VER="${TAG#v}"; VER="${VER%%-*}"; ZIP="be7000-openwrt-v$VER.zip" ;;
           esac
+          upgrade="$DEVICE-squashfs-sysupgrade.bin"
+          case "$TAG" in v*) upgrade="$DEVICE-squashfs-stock-sysupgrade.bin" ;; esac
+          echo "UPGRADE_ASSET=$upgrade" >> "$GITHUB_ENV"
           mkdir -p out/zip
           cd out
           cp "../owrt/bin/targets/$TARGET/$DEVICE-squashfs-factory.ubi" .
-          cp "../owrt/bin/targets/$TARGET/$DEVICE-squashfs-sysupgrade.bin" .
+          cp "../owrt/bin/targets/$TARGET/$DEVICE-squashfs-sysupgrade.bin" "$upgrade"
           cp "../owrt/bin/targets/$TARGET/$DEVICE.manifest" .
           cp ../repo/scripts/repair-extroot.sh .
-          sha256sum "$DEVICE-squashfs-factory.ubi" "$DEVICE-squashfs-sysupgrade.bin" repair-extroot.sh > sha256sums.txt
+          sha256sum "$DEVICE-squashfs-factory.ubi" "$upgrade" repair-extroot.sh > sha256sums.txt
           cp "$DEVICE-squashfs-factory.ubi" ../repo/scripts/install-from-stock.sh ../repo/scripts/install-from-openwrt.sh \
              ../repo/scripts/rollback-to-stock.sh repair-extroot.sh ../repo/docs/instruction/*.txt sha256sums.txt zip/
           # the three indexes start with "Beam WRT <version>" in every language
@@ -435,7 +464,7 @@ jobs:
             args=(--generate-notes)
           fi
           assets=("$ZIP" "$DEVICE-squashfs-factory.ubi" \
-                  "$DEVICE-squashfs-sysupgrade.bin" "$DEVICE.manifest" repair-extroot.sh sha256sums.txt)
+                  "$UPGRADE_ASSET" "$DEVICE.manifest" repair-extroot.sh sha256sums.txt)
           # A release for this tag may already exist (created by hand, or a
           # rerun): then just replace its files rather than fail at the end.
           if gh release view "${{ github.ref_name }}" -R "${{ github.repository }}" >/dev/null 2>&1; then
@@ -467,7 +496,7 @@ jobs:
             git fetch -q --filter=blob:none --depth 1 origin gh-pages
             git checkout -q -B gh-pages FETCH_HEAD
             mkdir -p "firmware/$tag"
-            cp "../out/$DEVICE-squashfs-sysupgrade.bin" ../out/sha256sums.txt "firmware/$tag/"
+            cp "../out/$UPGRADE_ASSET" ../out/sha256sums.txt "firmware/$tag/"
             ls -d firmware/v* | sort -V | head -n -3 | xargs -r git rm -rq
             git add -A firmware
             git diff --cached --quiet && exit 0

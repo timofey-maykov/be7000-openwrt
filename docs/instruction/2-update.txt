@@ -1,5 +1,9 @@
 Обновление уже стоящей прошивки
 
+Для перехода с 1.5.9 сначала обнови пакет обновлятора по SSH.
+apk update && apk add --upgrade luci-app-be7000-update
+
+
 
 ОБНОВЛЕНИЕ НА 1.4 С ВЕРСИЙ 1.x
 
@@ -73,10 +77,10 @@ be7000-update apply
 
 Вручную
 
-Скачайте из релиза файл openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin и обновите роутер командами ниже. Если адрес роутера у вас другой, подставьте свой.
+Скачайте из релиза файл openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-stock-sysupgrade.bin и обновите роутер командами ниже. Если адрес роутера у вас другой, подставьте свой.
 
-scp -O openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin root@192.168.1.1:/tmp/
-ssh root@192.168.1.1 "sysupgrade -v /tmp/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin"
+scp -O openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-stock-sysupgrade.bin root@192.168.1.1:/tmp/
+ssh root@192.168.1.1 "sysupgrade -v /tmp/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-stock-sysupgrade.bin"
 
 Обновление пишется в тот слот, из которого роутер загрузился. Заводская прошивка во втором слоте не трогается. Настройки, пакеты и включённые службы переезжают сами.
 

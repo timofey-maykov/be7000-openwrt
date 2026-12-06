@@ -9,7 +9,7 @@ include $(INCLUDE_DIR)/kernel.mk
 
 PKG_NAME:=kmod-amneziawg
 PKG_VERSION:=2026.09.06
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 AWG_SHA:=4569c4c67f3a57414969260cafbbd04694fbaae0
 PKG_SOURCE:=amneziawg-linux-kernel-module-$(AWG_SHA).tar.gz
 PKG_SOURCE_URL:=https://codeload.github.com/amnezia-vpn/amneziawg-linux-kernel-module/tar.gz/$(AWG_SHA)?
