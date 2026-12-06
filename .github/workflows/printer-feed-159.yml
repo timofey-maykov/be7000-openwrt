@@ -47,7 +47,8 @@ jobs:
             -v "$PWD/pages/feed":/feed beam-apk sh -eu -c '
               cd /src
               sha256sum -c SHA256SUMS
-              mkdir /tmp/keys
+              mkdir /tmp/keys /tmp/build-keys
+              cp local-build-public.pem /tmp/build-keys/
               cp beam-public.pem /tmp/keys/
               openssl ec -in /key.pem -pubout -out /tmp/derived.pem 2>/dev/null
               cmp beam-public.pem /tmp/derived.pem
@@ -62,7 +63,8 @@ jobs:
                 file="$dest/${p#./}"
                 test ! -e "$file"
                 cp "$p" "$file"
-                apk adbsign --reset-signatures --sign-key /key.pem "$file"
+                apk verify --keys-dir /tmp/build-keys "$file"
+                apk adbsign --keys-dir /tmp/build-keys --reset-signatures --sign-key /key.pem "$file"
                 apk verify --keys-dir /tmp/keys "$file"
                 (cd "$dest"; apk --keys-dir /tmp/keys mkndx --sign-key /key.pem --index packages.adb --output /tmp/new.adb ./*.apk; mv /tmp/new.adb packages.adb)
               done
