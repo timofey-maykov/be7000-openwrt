@@ -23,7 +23,7 @@ static int save_record(const char *boot, unsigned long long seq,
 		       unsigned long long stamp, const char *message)
 {
 	struct stat st;
-	char line[512];
+	char line[1024];
 	int dir, fd, len, rc = -1;
 
 	len = snprintf(line, sizeof(line), "%s seq=%llu uptime_us=%llu %s\n",
@@ -85,7 +85,8 @@ int main(void)
 			continue;
 		msg++;
 		msg[strcspn(msg, "\n")] = 0;
-		if (strstr(msg, "ath12k") && strstr(msg, " TXFLUSH pdev=") &&
+		if (strstr(msg, "ath12k") &&
+		    (strstr(msg, " TXFLUSH pdev=") || strstr(msg, " TXLATE pdev=")) &&
 		    save_record(boot, seq, stamp, msg) < 0)
 			perror("be7000-txdiag: saving timeout");
 	}

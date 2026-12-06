@@ -7,7 +7,7 @@
 include $(TOPDIR)/rules.mk
 PKG_NAME:=be7000-txdiag
 PKG_VERSION:=1
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 include $(INCLUDE_DIR)/package.mk
 
 define Package/be7000-txdiag
