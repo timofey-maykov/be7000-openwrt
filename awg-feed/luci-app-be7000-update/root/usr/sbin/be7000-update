@@ -68,6 +68,7 @@ tag_to_version() {
 newer() {
 	[ "$1" = "$2" ] && return 1
 	[ "$2" = dev ] && return 1
+	case "$2" in "$1"-rc[0-9]*) return 0 ;; esac
 	[ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]
 }
 
