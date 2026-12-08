@@ -3116,7 +3116,9 @@ body[data-page="admin-status-overview"] .cbi-section .table .td:first-child { co
 	.cbi-page-actions > .cbi-button-negative { margin-right: 0; }
 
 	.modal { padding: 20px 16px 14px; border-radius: 16px; }
-	#modal_overlay { padding: 12px; align-items: flex-end; }
+	#modal_overlay { padding: 12px; }
+	/* Short dialogs sit at the bottom. Tall dialogs scroll from their first field. */
+	#modal_overlay > .modal { margin-top: auto; }
 	.modal .cbi-value-title { max-width: none; }
 
 	.nb-palette { padding: 8px; }
