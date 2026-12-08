@@ -1,0 +1,135 @@
+Subject: [PATCH] wifi: ath12k: expose acknowledged QoS bytes per MLO link
+
+--- a/drivers/net/wireless/ath/ath12k/dp_peer.h
++++ b/drivers/net/wireless/ath/ath12k/dp_peer.h
+@@ -109,6 +109,7 @@
+ 	struct rate_info last_txrate;
+ 	u64 rx_duration;
+ 	u64 tx_duration;
++	u64 tx_success_bytes;
+ 	u8 rssi_comb;
+ 	struct ewma_avg_rssi avg_rssi;
+ 	struct ath12k_dp_peer_stats peer_stats;
+--- a/drivers/net/wireless/ath/ath12k/dp_htt.c
++++ b/drivers/net/wireless/ath/ath12k/dp_htt.c
+@@ -58,6 +58,29 @@
+ 	return -EINVAL;
+ }
+ 
++struct ath12k_ppdu_parse_ctx {
++	struct htt_ppdu_stats_info *info;
++	struct ath12k_pdev_dp *pdev;
++};
++
++static void
++ath12k_htt_count_link_bytes(struct ath12k_pdev_dp *pdev, u16 peer_id,
++			    const struct htt_ppdu_stats_usr_cmpltn_ack_ba_status *ack)
++{
++	struct ath12k_dp_link_peer *peer;
++	u32 bytes = le32_to_cpu(ack->success_bytes);
++
++	if (!bytes || le32_get_bits(ack->info, HTT_PPDU_STATS_ACK_BA_INFO_TID_NUM) >=
++		      IEEE80211_NUM_TIDS)
++		return;
++
++	/* The reporting radio selects the on-air link for an MLD peer ID. */
++	guard(spinlock_bh)(&pdev->dp->dp_lock);
++	peer = ath12k_dp_link_peer_find_by_peerid(pdev, peer_id);
++	if (peer && peer->mlo && peer->sta && peer->hw_link_id == pdev->hw_link_id)
++		peer->tx_success_bytes += bytes;
++}
++
+ static int ath12k_htt_tlv_ppdu_stats_parse(struct ath12k_base *ab,
+ 					   u16 tag, u16 len, const void *ptr,
+ 					   void *data)
+@@ -65,12 +88,12 @@
+ 	const struct htt_ppdu_stats_usr_cmpltn_ack_ba_status *ba_status;
+ 	const struct htt_ppdu_stats_usr_cmpltn_cmn *cmplt_cmn;
+ 	const struct htt_ppdu_stats_user_rate *user_rate;
+-	struct htt_ppdu_stats_info *ppdu_info;
++	struct ath12k_ppdu_parse_ctx *ctx = data;
++	struct htt_ppdu_stats_info *ppdu_info = ctx->info;
+ 	struct htt_ppdu_user_stats *user_stats;
+ 	int cur_user;
+ 	u16 peer_id;
+ 
+-	ppdu_info = data;
+ 
+ 	switch (tag) {
+ 	case HTT_PPDU_STATS_TAG_COMMON:
+@@ -138,6 +161,8 @@
+ 		user_stats = &ppdu_info->ppdu_stats.user_stats[cur_user];
+ 		user_stats->peer_id = peer_id;
+ 		user_stats->is_valid_peer_id = true;
++		if (!(user_stats->tlv_flags & BIT(tag)))
++			ath12k_htt_count_link_bytes(ctx->pdev, peer_id, ba_status);
+ 		memcpy(&user_stats->ack_ba, ptr,
+ 		       sizeof(struct htt_ppdu_stats_usr_cmpltn_ack_ba_status));
+ 		user_stats->tlv_flags |= BIT(tag);
+@@ -433,6 +458,7 @@
+ 				      struct sk_buff *skb)
+ {
+ 	struct ath12k_dp *dp = ath12k_ab_to_dp(ab);
++	struct ath12k_ppdu_parse_ctx ctx;
+ 	struct ath12k_htt_ppdu_stats_msg *msg;
+ 	struct htt_ppdu_stats_info *ppdu_info;
+ 	struct ath12k_dp_link_peer *peer = NULL;
+@@ -478,9 +504,11 @@
+ 	}
+ 
+ 	ppdu_info->ppdu_id = ppdu_id;
++	ctx.info = ppdu_info;
++	ctx.pdev = dp_pdev;
+ 	ret = ath12k_dp_htt_tlv_iter(ab, msg->data, len,
+ 				     ath12k_htt_tlv_ppdu_stats_parse,
+-				     (void *)ppdu_info);
++				     &ctx);
+ 	if (ret) {
+ 		spin_unlock_bh(&dp_pdev->ppdu_list_lock);
+ 		ath12k_warn(ab, "Failed to parse tlv %d\n", ret);
+--- a/drivers/net/wireless/ath/ath12k/debugfs_sta.c
++++ b/drivers/net/wireless/ath/ath12k/debugfs_sta.c
+@@ -300,6 +300,32 @@
+ 	.llseek = default_llseek,
+ };
+ 
++static int ath12k_dbg_link_success_bytes(void *data, u64 *val)
++{
++	struct ieee80211_link_sta *link_sta = data;
++	struct ath12k_sta *ahsta = ath12k_sta_to_ahsta(link_sta->sta);
++	struct wiphy *wiphy = ahsta->ahvif->ah->hw->wiphy;
++	struct ath12k_dp_link_peer *peer;
++	struct ath12k_link_sta *arsta;
++	struct ath12k_dp *dp;
++
++	guard(wiphy)(wiphy);
++	arsta = wiphy_dereference(wiphy, ahsta->link[link_sta->link_id]);
++	if (!arsta || !arsta->arvif || !arsta->arvif->ar)
++		return -ENOENT;
++
++	dp = ath12k_ab_to_dp(arsta->arvif->ar->ab);
++	guard(spinlock_bh)(&dp->dp_lock);
++	peer = ath12k_dp_link_peer_find_by_addr(dp, arsta->addr);
++	if (!peer || peer->sta != link_sta->sta || peer->link_id != link_sta->link_id)
++		return -ENOENT;
++
++	*val = peer->tx_success_bytes;
++	return 0;
++}
++DEFINE_DEBUGFS_ATTRIBUTE(fops_link_success_bytes, ath12k_dbg_link_success_bytes,
++			 NULL, "%llu\n");
++
+ void ath12k_debugfs_link_sta_op_add(struct ieee80211_hw *hw,
+ 				    struct ieee80211_vif *vif,
+ 				    struct ieee80211_link_sta *link_sta,
+@@ -312,6 +338,10 @@
+ 	ar = ath12k_get_ar_by_vif(hw, vif, link_sta->link_id);
+ 	if (!ar)
+ 		return;
++
++	if (link_sta->sta->mlo)
++		debugfs_create_file("tx_success_bytes", 0400, dir, link_sta,
++				    &fops_link_success_bytes);
+ 
+ 	if (ath12k_debugfs_is_extd_rx_stats_enabled(ar)) {
+ 		debugfs_create_file("rx_stats", 0400, dir, link_sta,

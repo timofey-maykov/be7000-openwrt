@@ -1,0 +1,49 @@
+name: Sign ath12k test package for issue 15
+on:
+  push:
+    branches: [test/issue15-ath12k-158]
+permissions:
+  contents: read
+jobs:
+  sign:
+    if: github.repository == 'timofey-maykov/be7000-openwrt' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          docker build -q -t beam-sign - <<'DOCKER'
+          FROM alpine:edge
+          RUN apk add --no-cache apk-tools openssl
+          DOCKER
+      - name: Verify build and sign test package
+        env:
+          APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
+        run: |
+          set -eu
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$APK_SIGNING_KEY" > "$key"
+          unset APK_SIGNING_KEY
+          mkdir signed
+          docker run --rm --network none -v "$key":/key:ro -v "$PWD/test-packages/issue15":/src:ro -v "$PWD/signed":/out beam-sign sh -ec '
+            cd /src
+            sha256sum -c SHA256SUMS
+            mkdir /tmp/build /tmp/release
+            cp local-build-public.pem /tmp/build/
+            cp beam-public.pem /tmp/release/
+            openssl ec -in /key -pubout -out /tmp/public 2>/dev/null
+            cmp /tmp/public beam-public.pem
+            p=kmod-ath12k-6.18.52.7.2-r5.apk
+            apk --keys-dir /tmp/build verify "$p"
+            cp "$p" /out/
+            apk adbsign --allow-untrusted --reset-signatures --sign-key /key "/out/$p"
+            apk --keys-dir /tmp/release verify "/out/$p"
+            chmod 644 "/out/$p"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-ath12k
+          path: signed/*.apk
+          if-no-files-found: error
