@@ -8,7 +8,7 @@ if [ ! -f /etc/be7000-release ] || ! grep -qE "^DISTRIB_(ID|DESCRIPTION)='Beam W
 fi
 
 arch=$(apk --print-arch 2>/dev/null || true)
-if [ "$arch" != aarch64 ]; then
+if [ "$arch" != aarch64 ] && [ "$arch" != aarch64_cortex-a73 ]; then
 	echo "Unsupported apk architecture $arch" >&2
 	exit 1
 fi
