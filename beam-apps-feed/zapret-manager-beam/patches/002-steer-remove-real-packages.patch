@@ -1,0 +1,37 @@
+--- a/ZapretManager_LuCI.sh
++++ b/ZapretManager_LuCI.sh
+@@ -10145,10 +10145,24 @@
+ 	return 0
+ }
+ 
++_stl_pkg_is_installed() {
++	# APK's existence check also matches virtual capabilities provided by steer-core.
++	if [ "$PKG" = apk ]; then
++		apk list --installed --manifest 2>/dev/null | awk -v name="$1" '$1 == name { found = 1; exit } END { exit !found }'
++	else
++		_pkg_is_installed "$1"
++	fi
++}
++
+ stl_engine_remove() {
+ 	local p mods="" core=""
+ 	stl_stop
+-	for p in "$@"; do case "$p" in steer-core|steer|steer-extended|libsteer|libsteer-wolfssl) core="$core $p" ;; *) mods="$mods $p" ;; esac; done
++	for p in "$@"; do
++		_stl_pkg_is_installed "$p" || continue
++		case "$p" in steer-core|steer|steer-extended|libsteer|libsteer-wolfssl) core="$core $p" ;;
++			*) mods="$mods $p" ;;
++		esac
++	done
+ 	[ -n "$mods$core" ] || return 0
+ 	_stl_say "Удаляем ядро steer"
+ 	local rc=0
+@@ -10160,7 +10174,7 @@
+ stl_pkgs_installed() {
+ 	local p m
+ 	for p in $(for m in $STL_MODS; do echo "steer-$m"; done) steer-extended steer-core steer libsteer libsteer-wolfssl; do
+-		_pkg_is_installed "$p" && printf '%s ' "$p"
++		_stl_pkg_is_installed "$p" && printf '%s ' "$p"
+ 	done
+ }
+ 
