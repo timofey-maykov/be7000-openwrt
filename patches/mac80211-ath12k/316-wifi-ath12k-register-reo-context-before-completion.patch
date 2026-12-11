@@ -1,0 +1,74 @@
+wifi: ath12k: serialize REO submission and callback registration
+
+Allocate callback state before submitting a command. Otherwise allocation
+failure leaves an untracked command in flight and lets callers retry it.
+Hold the completion-list lock through submission and registration so a
+fast completion cannot be consumed before its callback is visible.
+
+Related proposal: https://lists.openwall.net/linux-kernel/2026/11/04/88
+
+--- a/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c
++++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c
+@@ -144,40 +144,34 @@
+ 					    enum hal_reo_cmd_status status))
+ {
+ 	struct ath12k_dp *dp = ath12k_ab_to_dp(ab);
+-	struct ath12k_dp_rx_reo_cmd *dp_cmd;
++	struct ath12k_dp_rx_reo_cmd *dp_cmd = NULL;
+ 	struct hal_srng *cmd_ring;
+ 	int cmd_num;
+ 
++	if (cb) {
++		dp_cmd = kzalloc_obj(*dp_cmd, GFP_ATOMIC);
++		if (!dp_cmd)
++			return -ENOMEM;
++
++		dp_cmd->data = *rx_tid;
++		dp_cmd->handler = cb;
++	}
++
+ 	cmd_ring = &ab->hal.srng_list[dp->reo_cmd_ring.ring_id];
++
++	/* A status can arrive as soon as the command ring is published. */
++	spin_lock_bh(&dp->reo_cmd_lock);
+ 	cmd_num = ath12k_wifi7_hal_reo_cmd_send(ab, cmd_ring, type, cmd);
+-
+-	/* cmd_num should start from 1, during failure return the error code */
+-	if (cmd_num < 0)
+-		return cmd_num;
+-
+-	/* reo cmd ring descriptors has cmd_num starting from 1 */
+-	if (cmd_num == 0)
+-		return -EINVAL;
+-
+-	if (!cb)
+-		return 0;
+-
+-	/* Can this be optimized so that we keep the pending command list only
+-	 * for tid delete command to free up the resource on the command status
+-	 * indication?
+-	 */
+-	dp_cmd = kzalloc_obj(*dp_cmd, GFP_ATOMIC);
+-
+-	if (!dp_cmd)
+-		return -ENOMEM;
+-
+-	memcpy(&dp_cmd->data, rx_tid, sizeof(*rx_tid));
+-	dp_cmd->cmd_num = cmd_num;
+-	dp_cmd->handler = cb;
+-
+-	spin_lock_bh(&dp->reo_cmd_lock);
+-	list_add_tail(&dp_cmd->list, &dp->reo_cmd_list);
++	if (cmd_num > 0 && dp_cmd) {
++		dp_cmd->cmd_num = cmd_num;
++		list_add_tail(&dp_cmd->list, &dp->reo_cmd_list);
++	}
+ 	spin_unlock_bh(&dp->reo_cmd_lock);
++
++	if (cmd_num <= 0) {
++		kfree(dp_cmd);
++		return cmd_num ? cmd_num : -EINVAL;
++	}
+ 
+ 	return 0;
+ }
