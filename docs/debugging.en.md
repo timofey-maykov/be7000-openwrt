@@ -2,7 +2,9 @@
 
 [Русская версия](debugging.md) · [中文](debugging.zh.md)
 
-On 1.6.0, start with `be7000-last-crash` after reboot. It prints the saved local crash log when one is available. [Retrieving and uploading crash logs](crash-reports.md)
+On 1.6.1, start with `be7000-last-crash` after reboot. It prints the saved local crash log when one is available. [Retrieving and uploading crash logs](crash-reports.md)
+
+To check QCA8084 startup, run `dmesg | grep -E "Disabling unused clocks|scheduling while atomic"`. The line `clk: Disabling unused clocks` is normal. If `scheduling while atomic` follows it, save the complete `dmesg` output with the stack trace. Empty output is inconclusive if early boot messages have expired.
 
 The troubleshooting methods below were used on earlier factory dual-slot builds. Verify partition names and numbers in `/proc/mtd` before reading flash.
 

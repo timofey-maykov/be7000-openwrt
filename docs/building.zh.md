@@ -2,9 +2,11 @@
 
 [Русский](building.md) · [English](building.en.md)
 
-## 1.6.0 的构建
+## 1.6.1 的构建
 
-Beam WRT 1.6.0 在本地构建，使用 Linux 7.3.8 和 Wi-Fi backports 7.2。发布包 `beam-wrt-v1.6.0-linux7.3.8-source.tar.zst` 包含已准备好的内核与无线源码树、构建配置、DTS 和外部模块源码。`replay/` 中的脚本引用了当时构建机器上的路径。[1.6.0 源码](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)
+Beam WRT 1.6.1 在本地构建，使用 Linux 7.3.8 和 Wi-Fi backports 7.2。发布包 `beam-wrt-v1.6.1-linux7.3.8-source.tar.zst` 包含已准备好的内核与无线源码树、构建配置、DTS 和外部模块源码。`replay/` 中的脚本引用了当时构建机器上的路径。[1.6.1 源码](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1)
+
+`linux-7.3.8` 源码树已包含[补丁 0921](patches.zh.md)。`replay/` 目录提供补丁副本和 `assemble-1.6.1.sh`。该脚本使用 1.6.0 的根文件系统、更新后的 FIT 内核镜像和 Nimbus 软件包，以及 `v1.6.1` 标签中的覆盖文件。内核模块 ABI 与 1.6.0 相同。
 
 内核模块（包括 AmneziaWG）按内核 ABI 构建和发布。[7.3.8 软件包索引](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/packages.adb)
 

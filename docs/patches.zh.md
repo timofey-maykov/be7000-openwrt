@@ -2,7 +2,7 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
-Beam WRT 1.6.0 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。发布的源码压缩包包含已准备好的内核与无线源码树、DTS、模块源码，以及 `replay/` 里的脚本和补丁。下文的 `target/linux/qualcommbe/patches-6.18` 用于早期版本。[1.6.0 源码](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)
+Beam WRT 1.6.1 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。发布的源码压缩包包含已准备好的内核与无线源码树、DTS、模块源码，以及 `replay/` 里的脚本和补丁。下文的 `target/linux/qualcommbe/patches-6.18` 用于早期版本。[1.6.1 源码](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1)
 
 本版包含 PPE 流 MTU 和 Wi-Fi 上行修复（0912–0915）、网桥 FDB 修复（0916）、EDMA 发送分片 DMA 解除映射与描述符修复（0919、0920），以及 ath12k REO 与 DMA 修复（316–319）。升级后会在 `mount_root` 前读取 USB extroot 设置。重启后可用 `be7000-last-crash` 读取崩溃日志。[崩溃报告](crash-reports.md)
 
@@ -10,7 +10,7 @@ Beam WRT 1.6.0 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。发布的源码压�
 
 ## 启动时检查 QCA8084 时钟
 
-[0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) 修复了启动时的 `scheduling while atomic` 错误。内核检查未使用的时钟时，QCA8084 驱动原先会在持有自旋锁时通过 MDIO 读取寄存器。现在驱动通过 `.is_prepared` 检查五个端口的收发时钟，此时可以等待 MDIO 事务完成。
+在 1.6.1 中，补丁 [0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) 修复了启动时的 `scheduling while atomic` 错误。内核检查未使用的时钟时，QCA8084 驱动原先会在持有自旋锁时通过 MDIO 读取寄存器。现在驱动通过 `.is_prepared` 检查五个端口的收发时钟，此时可以等待 MDIO 事务完成。
 
 ## 为什么需要最早的几个补丁
 
