@@ -1,5 +1,5 @@
 name=luci-theme-arrakis
-version=0.261212.11-r1
+version=0.261212.11-r2
 description=Arrakis, a desert-themed LuCI interface with a live overview and optional sound
 depends=luci-base luci-theme-bootstrap
 license=LicenseRef-Arrakis-Mixed

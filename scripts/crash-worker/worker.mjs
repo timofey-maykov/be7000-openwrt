@@ -11,6 +11,26 @@ const SUMMARY_BYTES = 40 * 1024;
 const FULL_BYTES = 512 * 1024;
 const EXPORT_BYTES = 4 * 1024 * 1024;
 const DAY = 86400;
+const MiB = 1024 * 1024;
+// Count stored bytes, including base64. Leave room for summaries during a backlog.
+const SOURCE_DAY = 8 * MiB;
+const GLOBAL_DAY = 128 * MiB;
+const PENDING = 32 * MiB;
+
+async function sourceHash(ip, secret) {
+	const encoder = new TextEncoder();
+	const key = await crypto.subtle.importKey('raw', encoder.encode(secret),
+		{ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+	const signature = await crypto.subtle.sign('HMAC', key, encoder.encode('report-source:' + ip));
+	return base64(new Uint8Array(signature));
+}
+
+// crashstash uses kmsg_dump_get_buffer with syslog prefixes. A truncated
+// buffer can start mid-line. Keep the original bytes for the actual export.
+function looksLikeCrash(text) {
+	return !text.includes('\0') &&
+		/^(?:<[0-9]{1,3}>)?(?:\[ *[0-9.]+\][ \t]*)?(?:\[ *[CT]\d+\][ \t]*)?(?:Kernel panic|Oops:|Internal error:|Unable to handle kernel|Call trace:|watchdog:.*lockup|BUG:|WARNING:|RIP:|pc\s*:)/im.test(text);
+}
 
 function reply(status) {
 	return new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -106,18 +126,33 @@ async function submit(env, request, device, report, keyHash, full) {
 	if (!bytes)
 		return reply(400);
 	const kind = full ? 'full' : 'summary';
-	const body = full ? base64(bytes) : new TextDecoder().decode(bytes);
-	if (!full && !validReport(body))
+	const text = new TextDecoder().decode(bytes);
+	if (full ? !looksLikeCrash(text) : !validReport(text))
 		return reply(400);
+	if (!env.CRASH_PUBLISH_KEY)
+		return reply(503);
+	const body = full ? base64(bytes) : text;
+	const stored = full ? body.length : bytes.length;
 	const bodyHash = await sha256(bytes);
+	const source = await sourceHash(ip, env.CRASH_PUBLISH_KEY);
 	const time = now();
+	const since = time - DAY;
 
+	// Check and reserve capacity in a single statement across all devices.
 	const insert = await env.DB.prepare(`
-		INSERT OR IGNORE INTO reports (device_id, id, received_at, body_hash, body, kind)
-		SELECT ?, ?, ?, ?, ?, ?
+		INSERT OR IGNORE INTO reports
+			(device_id, id, received_at, body_hash, body, kind, stored_bytes, source_hash)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?
 		WHERE (SELECT count(*) FROM reports WHERE device_id = ? AND received_at >= ?) < 12
-		AND (SELECT count(*) FROM reports WHERE received_at >= ?) < 10000
-	`).bind(device, report, time, bodyHash, body, kind, device, time - DAY, time - DAY).run();
+		AND (SELECT count(*) < 120 AND coalesce(sum(stored_bytes), 0) <= ?
+			FROM reports WHERE source_hash = ? AND received_at >= ?)
+		AND (SELECT count(*) < 10000 AND coalesce(sum(stored_bytes), 0) <= ?
+			FROM reports WHERE received_at >= ?)
+		AND (SELECT count(*) < 2000 AND coalesce(sum(stored_bytes), 0) <= ?
+			FROM reports WHERE published_at IS NULL)
+	`).bind(device, report, time, bodyHash, body, kind, stored, source, device, since,
+		SOURCE_DAY - stored, source, since, GLOBAL_DAY - stored, since,
+		PENDING - stored - (full ? 2 * MiB : 0)).run();
 	if (insert.meta.changes)
 		return reply(202);
 
@@ -165,11 +200,11 @@ async function exportReports(request, env) {
 	if (request.method === 'GET') {
 		const { results } = await env.DB.prepare(`
 			WITH pending AS (
-				SELECT device_id, id, kind, body, received_at
+				SELECT device_id, id, kind, body, received_at, stored_bytes
 				FROM reports WHERE published_at IS NULL
 				ORDER BY received_at, device_id, id LIMIT 50
 			), batch AS (
-				SELECT *, sum(length(body)) OVER (ORDER BY received_at, device_id, id) AS bytes
+				SELECT *, sum(stored_bytes) OVER (ORDER BY received_at, device_id, id) AS bytes
 				FROM pending
 			)
 			SELECT device_id, id, kind, body FROM batch WHERE bytes <= ?
