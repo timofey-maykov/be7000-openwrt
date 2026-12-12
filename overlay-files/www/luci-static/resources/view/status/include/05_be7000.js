@@ -24,7 +24,6 @@ var LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="6
 var TEXT = {
 	ru: {
 		sub: 'Прошивка для Xiaomi BE7000 на базе OpenWrt',
-		kernel: ', ядро ',
 		version: 'Версия',
 		github: 'Исходники на GitHub',
 		releases: 'Релизы',
@@ -35,7 +34,6 @@ var TEXT = {
 	},
 	en: {
 		sub: 'Firmware for the Xiaomi BE7000 based on OpenWrt',
-		kernel: ', kernel ',
 		version: 'Version',
 		github: 'Sources on GitHub',
 		releases: 'Releases',
@@ -46,7 +44,6 @@ var TEXT = {
 	},
 	zh: {
 		sub: '基于 OpenWrt 的小米 BE7000 固件',
-		kernel: '，内核 ',
 		version: '版本',
 		github: 'GitHub 上的源代码',
 		releases: '发布版本',
@@ -126,7 +123,6 @@ return baseclass.extend({
 
 	render: function(board) {
 		var tx = TEXT[lang()];
-		var kernel = typeof board.kernel === 'string' ? board.kernel.trim() : '';
 		// release.version is the OpenWrt release third-party scripts check,
 		// ours is in the description: "Beam WRT 1.5.0 r20260929-d958caf"
 		var ver = (L.isObject(board.release) ? board.release.description : '') || '';
@@ -140,7 +136,7 @@ return baseclass.extend({
 			E('div', { 'class': 'be7k-logo', 'aria-hidden': 'true' }),
 			E('div', { 'class': 'be7k-head' }, [
 				E('a', { 'class': 'be7k-name', 'href': REPO, 'target': '_blank', 'rel': 'noopener' }, 'Beam WRT'),
-				E('div', { 'class': 'be7k-sub' }, tx.sub + (kernel ? tx.kernel + kernel : '')),
+				E('div', { 'class': 'be7k-sub' }, tx.sub),
 				ver ? E('span', { 'class': 'be7k-ver' }, tx.version + ' ' + ver) : ''
 			]),
 			E('div', { 'class': 'be7k-links' }, [
