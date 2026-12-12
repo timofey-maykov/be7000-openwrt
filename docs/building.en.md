@@ -2,9 +2,11 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
-## Release 1.6.0
+## Release 1.6.1
 
-Beam WRT 1.6.0 was built locally with Linux 7.3.8 and Wi-Fi backports 7.2. The release archive `beam-wrt-v1.6.0-linux7.3.8-source.tar.zst` contains the prepared kernel and Wi-Fi trees, configurations, DTS and external module sources. The recipes in `replay/` refer to paths on the original build machine. [1.6.0 sources](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)
+Beam WRT 1.6.1 was built locally with Linux 7.3.8 and Wi-Fi backports 7.2. The release archive `beam-wrt-v1.6.1-linux7.3.8-source.tar.zst` contains the prepared kernel and Wi-Fi trees, configurations, DTS and external module sources. The recipes in `replay/` refer to paths on the original build machine. [1.6.1 sources](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1)
+
+The `linux-7.3.8` tree already includes [patch 0921](patches.en.md). The `replay/` directory contains a copy of the patch and `assemble-1.6.1.sh`. This recipe uses the 1.6.0 root filesystem, the updated kernel FIT, the updated Nimbus package and overlays from `v1.6.1`. The kernel module ABI is unchanged from 1.6.0.
 
 Kernel modules, including AmneziaWG, are built and published for the exact kernel ABI. [7.3.8 package index](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/packages.adb)
 

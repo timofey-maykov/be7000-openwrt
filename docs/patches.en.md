@@ -2,7 +2,7 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.0 uses Linux 7.3.8 and Wi-Fi backports 7.2. The release archive has the prepared kernel and wireless trees, DTS, module sources and the recipes and patches in `replay/`. The path `target/linux/qualcommbe/patches-6.18` below belongs to earlier builds. [1.6.0 sources](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)
+Beam WRT 1.6.1 uses Linux 7.3.8 and Wi-Fi backports 7.2. The release archive has the prepared kernel and wireless trees, DTS, module sources and the recipes and patches in `replay/`. The path `target/linux/qualcommbe/patches-6.18` below belongs to earlier builds. [1.6.1 sources](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1)
 
 The release includes the PPE flow MTU and Wi-Fi uplink fixes (0912–0915), bridge FDB handling (0916), TX fragment DMA unmapping and EDMA descriptor fixes (0919 and 0920), and the ath12k REO and DMA fixes (316–319). It also seeds USB extroot settings before `mount_root` after an upgrade and keeps the crash log available through `be7000-last-crash`. [Crash reports](crash-reports.md)
 
@@ -10,7 +10,7 @@ Everything added to OpenWrt main (commit d958caf) and the kravasuper port, which
 
 ## QCA8084 clock checks during boot
 
-[0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) fixes `scheduling while atomic` during boot. When the kernel checked unused clocks, the QCA8084 driver read registers over MDIO under a spinlock. The driver now checks RX and TX clocks for all five ports in `.is_prepared`, where it can wait for MDIO transactions to complete.
+In 1.6.1, patch [0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) fixes `scheduling while atomic` during boot. When the kernel checked unused clocks, the QCA8084 driver read registers over MDIO under a spinlock. The driver now checks RX and TX clocks for all five ports in `.is_prepared`, where it can wait for MDIO transactions to complete.
 
 ## Why the first patches were needed
 

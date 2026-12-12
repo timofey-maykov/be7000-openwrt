@@ -6,9 +6,9 @@ Beam WRT 是适用于小米 BE7000 RC06 的 OpenWrt 固件。
 
 ## Beam WRT 和其他固件的区别
 
-**内核与无线驱动。** Beam WRT 1.6.0 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。原厂固件使用 Linux 5.4.164。
+**内核与无线驱动。** Beam WRT 1.6.1 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。原厂固件使用 Linux 5.4.164。
 
-**源码。** 本仓库包含 OpenWrt 的补丁和覆盖文件。发布包包含已准备好的 Linux 7.3.8 与无线源码树。[1.6.0 发布页](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)
+**源码。** 本仓库包含 OpenWrt 的补丁和覆盖文件。发布包包含已准备好的 Linux 7.3.8 与无线源码树。[1.6.1 发布页](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1)
 
 **自己的软件源。** 有 600 多个软件包，可以直接在路由器上用 apk 安装。其中有调制解调器驱动、Docker、tcpdump、htop 等等。AmneziaWG 已经内置在固件里。hybrid-failover 放在单独的软件源里，新版本一出就会自动更新。在 "服务, 扩展程序" 页面一键就能安装，页面上也说明了它是什么、有什么用。
 
@@ -19,6 +19,10 @@ Beam WRT 是适用于小米 BE7000 RC06 的 OpenWrt 固件。
 **崩溃日志。** 重启后可用 `be7000-last-crash` 读取已保存的日志。崩溃报告需手动开启，完整日志有独立开关。[崩溃报告](crash-reports.md)
 
 **有俄文、英文和中文文档。** 包括安装、更新、回退、常见任务的做法，以及可以自己重复的测速方法。
+
+## 1.6.1 的改动
+
+修复 QCA8084 启动时的两次 `scheduling while atomic` 报错。LuCI 显示正在运行的内核版本，恢复 extroot 时支持更长的 USB 等待时间。[发布说明](release-notes/v1.6.1.md) · [更新软件包](cookbook.zh.md#更新软件包) · [Arrakis 主题](arrakis.md)
 
 ## 1.6.0 的改动
 

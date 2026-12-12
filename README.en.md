@@ -112,7 +112,7 @@ Version 1.6.0 refreshes the Overview. Home Network cards sit alongside the stand
 
 ![Nimbus](luci-theme-nimbus/screenshots/overview-dark.png)
 
-[Arrakis](docs/arrakis.md) is an optional Dune fan theme with four backgrounds, a traffic graph, Wi-Fi clients and page search. You can pause the effects. Sound is off by default. Run `apk update && apk add luci-theme-arrakis` and select Arrakis under **System → System → Language and Style**. Nimbus can stay installed.
+[Arrakis](docs/arrakis.md) is an optional Dune fan theme with four backgrounds, a traffic graph, Wi-Fi clients and page search. You can pause the effects. Sound is off by default. Run `apk update && apk add --upgrade luci-theme-arrakis` and select Arrakis under **System → System → Language and Style**. Nimbus can stay installed.
 
 ![Arrakis](docs/img/arrakis/overview.jpg)
 

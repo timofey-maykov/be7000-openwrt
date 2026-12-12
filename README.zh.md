@@ -112,7 +112,7 @@ OpenWrt main r20260929-d958caf，Linux 7.3.8，Wi-Fi backports 7.2，aarch64_cor
 
 ![Nimbus](luci-theme-nimbus/screenshots/overview-dark.png)
 
-[Arrakis](docs/arrakis.md) 是一款以《沙丘》为灵感的非官方 LuCI 主题，包含四张背景、流量图、Wi-Fi 设备列表和页面搜索。可暂停动画，声音默认关闭。运行 `apk update && apk add luci-theme-arrakis`，然后在 **系统 → 系统 → 语言和界面** 中选择 Arrakis。无需卸载 Nimbus。
+[Arrakis](docs/arrakis.md) 是一款以《沙丘》为灵感的非官方 LuCI 主题，包含四张背景、流量图、Wi-Fi 设备列表和页面搜索。可暂停动画，声音默认关闭。运行 `apk update && apk add --upgrade luci-theme-arrakis`，然后在 **系统 → 系统 → 语言和界面** 中选择 Arrakis。无需卸载 Nimbus。
 
 ![Arrakis](docs/img/arrakis/overview.jpg)
 
