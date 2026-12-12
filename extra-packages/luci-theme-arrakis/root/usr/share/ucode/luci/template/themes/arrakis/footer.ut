@@ -1,0 +1,5 @@
+{% if(!blank_page): %}
+<footer class="ar-foot"><span>ARRAKIS　 /　 {{ version.distname }} {{ version.distversion }}</span><ul hidden id="modemenu"></ul><a href="#maincontent">{{ _('Back to top') }} ↑</a></footer></div>
+<script>L.require('menu-arrakis');</script>
+{% endif %}
+</body></html>

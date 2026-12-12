@@ -1,0 +1,2 @@
+#!/bin/sh
+uci set luci.themes.Arrakis=/luci-static/arrakis

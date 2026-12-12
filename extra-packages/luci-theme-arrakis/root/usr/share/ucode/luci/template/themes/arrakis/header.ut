@@ -1,0 +1,110 @@
+{%
+ import { getuid, getspnam } from 'luci.core';
+ const sys = ubus.call('system','board') ?? {};
+ const route = join('-', length(ctx.request_path) ? ctx.request_path : ctx.path);
+ const device = entityencode(striptags(sys.model || sys.hostname || 'OpenWrt'),true);
+ const title = entityencode(striptags(sys.hostname || 'LuCI'), true);
+ http.prepare_content('text/html; charset=UTF-8');
+-%}
+<!doctype html>
+<html data-darkmode="true" lang="{{ dispatcher.lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="darkreader-lock">
+<title>{{ title }} · {{ dispatched?.title ? _(dispatched.title) : 'Arrakis' }}</title>
+<script>
+try{document.documentElement.dataset.still=String(localStorage.getItem('arrakis-still')==='true')}catch(e){}
+// The login page has no LuCI menu module.
+(function(){
+ const root=document.documentElement;
+ function paint(button){
+  const paused=root.dataset.still==='true',lang=root.lang;
+  const labels=lang.startsWith('ru')?['Остановить эффекты','Включить эффекты']:
+   lang.startsWith('zh')?['暂停特效','启用特效']:['Pause effects','Enable effects'];
+  button.title=labels[Number(paused)];
+  button.setAttribute('aria-label',button.title);
+ }
+ function sync(){document.querySelector('.ar-beat')?.remove();document.querySelectorAll('button.ar-motion').forEach(paint)}
+ window.arrakisMotion=function(){
+  const button=document.createElement('button');
+  button.type='button';button.className='ar-motion';
+  paint(button);
+  button.onclick=function(){
+   root.dataset.still=String(root.dataset.still!=='true');
+   try{localStorage.setItem('arrakis-still',root.dataset.still)}catch(e){}
+   sync();
+  };
+  return button;
+ };
+ window.addEventListener('storage',function(e){
+  if(e.key==='arrakis-still'){root.dataset.still=String(e.newValue==='true');sync()}
+ });
+ // Cross-document travel. Keep just a short-lived cue, never a URL or form value.
+ const cue='arrakis-crossing',allowed=()=>root.dataset.still!=='true'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function mark(kind){
+  if(!allowed())return;
+  try{sessionStorage.setItem(cue,Date.now()+' '+kind)}catch(e){}
+ }
+ try{
+  const [time,kind]=(sessionStorage.getItem(cue)||'').split(' ');
+  sessionStorage.removeItem(cue);
+  if(allowed()&&Math.abs(Date.now()-Number(time))<9000&&['sun','wind','path'].includes(kind))root.dataset.crossing=kind;
+ }catch(e){}
+ document.addEventListener('click',function(e){
+  if(!e.isTrusted||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+  const a=e.target.closest?.('#ar-rail a,.ar-list a,.ar-nearby a,#tabmenu a,#ar-home a,.ar-foot a');
+  if(!a||a.hasAttribute('download')||a.target&&a.target!=='_self'||a.origin!==location.origin)return;
+  if(a.pathname===location.pathname&&!a.hash.startsWith('#admin/'))return;
+  mark(a.closest('.ar-nearby,#tabmenu')?'path':'wind');
+ },true);
+ document.addEventListener('submit',e=>{
+  if(e.target.matches('.ar-auth'))mark('sun');
+ },true);
+ // A short double beat travels out from a control. Never intercept LuCI actions.
+ document.addEventListener('click',function(e){
+  if(!e.isTrusted||root.dataset.still==='true'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const target=e.target.closest?.('.cbi-tabmenu a,.tabs a,.cbi-page-actions button,.cbi-page-actions input,.modal .cbi-button,#view .cbi-button,.ar-auth .ar-primary,.ar-ranges button,.ar-bands button,.ar-row,.ar-fullbtn,.ar-scenes button,.ar-refresh,.ar-clear');
+  if(!target||target.matches(':disabled,[aria-disabled=true]'))return;
+  const rect=target.getBoundingClientRect();
+  const pulse=document.createElement('div');
+  pulse.className='ar-beat';
+  pulse.setAttribute('aria-hidden','true');
+  pulse.style.left=(e.detail?e.clientX:rect.left+rect.width/2)+'px';
+  pulse.style.top=(e.detail?e.clientY:rect.top+rect.height/2)+'px';
+  document.querySelector('.ar-beat')?.remove();
+  const dialog=target.closest('dialog[open]');
+  (dialog||document.body).append(pulse);
+  setTimeout(()=>pulse.remove(),1100);
+ },true);
+ document.addEventListener('DOMContentLoaded',function(){
+  const auth=document.querySelector('.ar-login');
+  if(auth){
+   const controls=document.createElement('div');controls.className='ar-options';
+   controls.append(window.arrakisMotion());auth.append(controls);
+  }
+ });
+})();
+</script>
+<link rel="icon" href="{{ media }}/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{ media }}/cascade.css?v=11">
+<script defer src="{{ media }}/desert.js?v=10"></script>
+{% if (dispatched?.css): %}<link rel="stylesheet" href="{{ resource }}/{{ dispatched.css }}">{% endif %}
+{% if (css): %}<style>{{ css }}</style>{% endif %}
+<script src="{{ dispatcher.build_url('admin/translations',dispatcher.lang) }}"></script>
+<script src="{{ resource }}/cbi.js"></script>
+</head>
+<body class="lang_{{ dispatcher.lang }}" data-page="{{ route }}">
+{% if (!blank_page): %}
+<a href="#maincontent" class="ar-skip">{{ _('Skip to content') }}</a>
+<aside id="ar-rail"><a class="ar-emblem" aria-label="Arrakis" href="{{ dispatcher.build_url('admin/status/overview') }}"></a><nav id="topmenu" aria-label="{{ _('Navigation') }}"></nav><div id="ar-tools"></div></aside>
+<div id="indicators"></div>
+<div id="maincontent">
+ {% if (getuid()==0 && getspnam('root')?.pwdp===''): %}
+ <div class="alert-message warning">{{ _('No password set!') }} <a href="{{ dispatcher.build_url('admin/system/admin') }}">{{ _('Go to password configuration...') }}</a></div>
+ {% endif %}
+ {% if(sys.rootfs_type=='initramfs'): %}<div class="alert-message warning">{{ _('System running in recovery (initramfs) mode.') }}</div>{% endif %}
+ <noscript>{{ _('JavaScript required!') }}</noscript>
+<section id="ar-home" data-device="{{ device }}" data-kernel="{{ entityencode(sys.kernel || '',true) }}" data-firmware="{{ entityencode(sys.release?.description || 'OpenWrt',true) }}" hidden></section>
+<div id="tabmenu"></div>
+{% endif %}

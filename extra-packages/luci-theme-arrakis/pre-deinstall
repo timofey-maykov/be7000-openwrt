@@ -1,0 +1,3 @@
+#!/bin/sh
+[ -z "${IPKG_INSTROOT:-}" ] || exit 0
+exec /usr/libexec/arrakis-theme remove

@@ -1,0 +1,31 @@
+{% include('header',{blank_page:true}) %}
+{% const ru=index(dispatcher.lang,'ru')==0; const b=ubus.call('system','board'); %}
+<main class="ar-login">
+ <div class="ar-auth-art" aria-hidden="true"><div class="ar-corona"><i></i></div><div class="ar-sirocco"><i></i><i></i><i></i></div></div>
+ <div class="ar-mast"><i aria-hidden="true"></i>Beam WRT</div>
+ <form class="ar-auth" method="post">
+ <h1 class="ar-name" aria-label="Arrakis"></h1>
+ <p>{{ entityencode(b?.model || 'OpenWrt',true) }}<span class="ar-divider" aria-hidden="true"></span>{{ entityencode(b?.hostname || 'LuCI',true) }}</p>
+  {% if(auth_message): %}<div class="alert-message warning">{{ auth_message }}</div>
+  {% elif(fuser): %}<div class="alert-message error">{{ _('Invalid username and/or password! Please try again.') }}</div>{% endif %}
+  <label>{{ _('Username') }}<span class="ar-field"><svg class="ar-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><input name="luci_username" id="luci_username" type="text" autocomplete="username" value="{{ entityencode(duser,true) }}" autocapitalize="off" spellcheck="false"></span></label>
+  <label>{{ _('Password') }}<span class="ar-field"><svg class="ar-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg><input name="luci_password" id="luci_password" type="password" autocomplete="current-password"></span></label>
+  {% for(let field in (auth_fields ?? [])): %}
+  <label>{{ _(field.label ?? field.name) }}
+   <input name="{{ field.name }}" id="{{ field.name }}" type="{{ field.type ?? 'text' }}"
+    {% if(field.placeholder): %}placeholder="{{ field.placeholder }}"{% endif %}
+    {% if(field.inputmode): %}inputmode="{{ field.inputmode }}"{% endif %}
+    {% if(field.pattern): %}pattern="{{ field.pattern }}"{% endif %}
+    {% if(field.maxlength): %}maxlength="{{ field.maxlength }}"{% endif %}
+    {% if(field.autocomplete): %}autocomplete="{{ field.autocomplete }}"{% endif %}
+    {% if(field.required): %}required{% endif %}>
+  </label>
+  {% endfor %}
+  {% if(auth_html): %}{{ auth_html }}{% endif %}
+  {% for(let asset in (auth_assets ?? [])): %}
+  {% if(asset.type=='script'): %}<script src="{{ asset.src }}"></script>{% endif %}
+  {% endfor %}
+  <button type="submit" class="ar-primary">{{ _('Log in') }} <svg class="ar-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19m-7-7 7 7-7 7"/></svg></button>
+ </form>
+</main>
+{% include('footer',{blank_page:true}) %}

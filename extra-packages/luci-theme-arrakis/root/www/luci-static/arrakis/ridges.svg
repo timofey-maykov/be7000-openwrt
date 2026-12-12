@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 240" fill="none">
+ <defs>
+  <linearGradient id="h">
+   <stop stop-color="#e08432" stop-opacity="0"/><stop offset=".56" stop-color="#e58436"/><stop offset=".83" stop-color="#ffca7b"/><stop offset="1" stop-color="#e28746"/>
+  </linearGradient>
+  <path id="crest" d="M0 205C215 198 330 35 491 115S700 38 810 45"/>
+  <path id="slope" d="M0 225C370 161 373 245 634 125Q713 85 810 88"/>
+  <g id="drift">
+   <use href="#crest"/>
+   <use href="#crest" transform="translate(0 8) scale(1 .98)" opacity=".72"/>
+   <use href="#crest" transform="translate(0 18) scale(1 .95)" opacity=".56"/>
+   <use href="#crest" transform="translate(0 31) scale(1 .91)" opacity=".38"/>
+   <use href="#crest" transform="translate(0 47) scale(1 .86)" opacity=".26"/>
+  </g>
+  <g id="lee">
+   <use href="#slope"/>
+   <use href="#slope" y="6" opacity=".7"/>
+   <use href="#slope" y="13" opacity=".48"/>
+   <use href="#slope" y="21" opacity=".3"/>
+  </g>
+ </defs>
+ <g stroke="url(#h)" stroke-width="1.2">
+  <use href="#drift" transform="translate(0 17)"/>
+  <use href="#drift" transform="translate(120 38) scale(.95 .72)" opacity=".45"/>
+  <use href="#lee"/><use href="#lee" transform="translate(0 50) scale(1 .8)" opacity=".4"/>
+ </g>
+</svg>
