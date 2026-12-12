@@ -36,7 +36,8 @@ on:
         type: boolean
         default: false
   push:
-    tags: ["v*", "debug-*"]
+    # v1.6.0 publishes the locally validated Linux 7.3.8 images.
+    tags: ["v*", "!v1.6.0", "debug-*"]
 
 env:
   # Upstream OpenWrt at the commit patches/port/BASE names; the BE7000 port
@@ -108,6 +109,8 @@ jobs:
           echo "$VERSION_STRING" > version
 
       - name: Apply patches and overlay
+        env:
+          BEAM_CRASH_ENDPOINT: ${{ vars.BEAM_CRASH_ENDPOINT }}
         run: |
           cd owrt
           cp ../repo/patches/*.patch target/linux/qualcommbe/patches-6.18/
@@ -123,6 +126,10 @@ jobs:
           fi
           mkdir -p files
           cp -a ../repo/overlay-files/. files/
+          if [ -n "$BEAM_CRASH_ENDPOINT" ]; then
+            [[ "$BEAM_CRASH_ENDPOINT" =~ ^https://[A-Za-z0-9.-]+$ ]] || exit 1
+            printf '%s\n' "$BEAM_CRASH_ENDPOINT" > files/etc/be7000-crash-endpoint
+          fi
           # One source for the built-in recovery command and release download.
           install -m 0755 ../repo/scripts/repair-extroot.sh files/usr/sbin/be7000-extroot-repair
           cmp ../repo/scripts/repair-extroot.sh files/usr/sbin/be7000-extroot-repair
