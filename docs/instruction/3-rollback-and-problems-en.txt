@@ -1,5 +1,12 @@
 Going back to the factory firmware, and what to do when something goes wrong
 
+The slot-switching steps below apply to the factory dual-slot bootloader. Check that the other slot still contains stock. On single-slot QWRT, use the bootloader recovery page and a known-good image for that layout. https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
+
+On 1.6.0 you can retrieve a saved crash log after reboot with this command. Use your router address.
+
+ssh root@192.168.1.1 be7000-last-crash > beam-crash.txt
+
+https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
 
 Going back from the running firmware
 

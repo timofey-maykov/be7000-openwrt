@@ -95,4 +95,4 @@ ssh root@192.168.1.1 "sh /tmp/install-from-openwrt.sh install /tmp/openwrt-qualc
 
 如果 Beam WRT 无法启动，下次通电后路由器会回到你安装时使用的那个 OpenWrt。
 
-如果路由器的引导程序不是原厂的（例如 QWRT 的），脚本会拒绝执行。请先按那个固件的说明恢复原厂引导程序。
+此方法需要原厂引导程序。使用 QWRT 时，请先按单独的指南核对分区和支持的安装方式。 https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md

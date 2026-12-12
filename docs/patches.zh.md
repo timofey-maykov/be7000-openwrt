@@ -2,7 +2,11 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
-这里列出在 OpenWrt main（提交 d958caf）和 kravasuper 移植版之上加的所有改动。移植版本身以补丁系列的形式放在 [patches/port](../patches/port)。内核补丁在 [patches](../patches)，构建时复制到 target/linux/qualcommbe/patches-6.18。对 OpenWrt 源码树本身的改动在 [patches/tree](../patches/tree)。
+Beam WRT 1.6.0 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。发布的源码压缩包包含已准备好的内核与无线源码树、DTS、模块源码，以及 `replay/` 里的脚本和补丁。下文的 `target/linux/qualcommbe/patches-6.18` 用于早期版本。[1.6.0 源码](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)
+
+本版包含 PPE 流 MTU 和 Wi-Fi 上行修复（0912–0915）、网桥 FDB 修复（0916）、EDMA 发送分片 DMA 解除映射与描述符修复（0919、0920），以及 ath12k REO 与 DMA 修复（316–319）。升级后会在 `mount_root` 前读取 USB extroot 设置。重启后可用 `be7000-last-crash` 读取崩溃日志。[崩溃报告](crash-reports.md)
+
+这里列出在 OpenWrt main（提交 d958caf）和 kravasuper 移植版之上加的所有改动。移植版本身以补丁系列的形式放在 [patches/port](../patches/port)。内核补丁在 [patches](../patches)，早期构建时复制到 target/linux/qualcommbe/patches-6.18。对 OpenWrt 源码树本身的改动在 [patches/tree](../patches/tree)。
 
 ## 为什么需要最早的几个补丁
 

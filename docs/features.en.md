@@ -2,25 +2,29 @@
 
 [Русский](features.md) · [中文](features.zh.md)
 
-Beam WRT is OpenWrt-based firmware for the Xiaomi BE7000 router. This page covers what it has, what is new in version 1.4 and how it differs from the factory firmware and other builds.
+Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 ## How Beam WRT differs from other firmware
 
-**A fresh OpenWrt instead of old vendor code.** The factory firmware runs Linux 5.4.164, built in September 2023. Builds based on it stay on the same Qualcomm code. Beam WRT has kernel 6.18.52 and the latest Wi-Fi drivers, and with them security fixes and new features.
+**Kernel and Wi-Fi.** Beam WRT 1.6.0 uses Linux 7.3.8 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
 
-**Everything is open.** Sources, patches and a description of every patch are in this repository. Anyone can build the same firmware and check what is in it. Builds run in GitHub Actions, images and checksums are published in the releases.
+**Sources.** The repository contains the OpenWrt overlays and patches. The release archive contains the prepared Linux 7.3.8 and Wi-Fi source trees. [Release 1.6.0](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)
 
 **Its own package feed.** More than 600 packages install with apk right on the router. Among them are modem drivers, Docker, tcpdump, htop and much more. AmneziaWG is already built into the firmware. hybrid-failover lives in a separate feed and updates itself there as soon as a new version is out. It installs with one button on the Services, Add-ons page, which also explains what it is and why.
 
 **One-click updates.** The System, Build update page finds a new version, checks its checksum and installs it keeping your settings. Packages you installed yourself come back automatically after the update. The router tells you about a new release by itself, with a button in the top bar and a block on Status, Overview.
 
-**The factory firmware is always close.** Beam WRT takes one slot in flash, the factory firmware stays in the other. You can go back to it with a button. If a new version does not boot after the install, the router goes back to the factory firmware by itself.
+**Slots and rollback.** The factory layout has a spare slot and bootloader rollback for a failed trial boot. You can switch back to stock if it is still in the other slot. Single-slot QWRT uses bootloader recovery. [Install and upgrade guide](qwrt-install.md)
 
-**A boot log in flash.** The firmware writes its boot log to a separate partition. It can be read even from the factory firmware, so a problem can be found without opening the router.
+**Logs after a crash.** Run `be7000-last-crash` after reboot to read the saved log. Crash reporting is opt-in, with a separate option for full logs. [Crash reports](crash-reports.md)
 
 **Docs in Russian, English and Chinese.** Installing, updating, going back, recipes for common tasks and measurements with a method you can repeat yourself.
 
-## New in 1.4
+## What changed in 1.6.0
+
+Nimbus has Home Network cards on the Overview page, and OLED mode also works on the login page. This release fixes EDMA and Wi-Fi DMA handling and restores USB extroot on the first boot after an upgrade. Both supported layouts use the same upgrade image. [1.6.0 release notes](release-notes/v1.6.0.md)
+
+## What changed in 1.4
 
 The main part came in 1.4.0, and 1.4.1, 1.4.2, 1.4.3 and 1.4.4 added and fixed many smaller things, the full list is in [CHANGELOG.en.md](../CHANGELOG.en.md). The notable ones after 1.4.0 are the Add-ons page with Zapret Manager, the new-version notice, the fixed firewall for Docker, the State trigger for the LEDs and a more reliable update with a USB disk.
 

@@ -2,7 +2,15 @@
 
 [Русский](building.md) · [English](building.en.md)
 
-现在已经不再手工构建了。所有事情都由 GitHub Actions 上的一个 workflow `.github/workflows/build.yml` 完成。
+## 1.6.0 的构建
+
+Beam WRT 1.6.0 在本地构建，使用 Linux 7.3.8 和 Wi-Fi backports 7.2。发布包 `beam-wrt-v1.6.0-linux7.3.8-source.tar.zst` 包含已准备好的内核与无线源码树、构建配置、DTS 和外部模块源码。`replay/` 中的脚本引用了当时构建机器上的路径。[1.6.0 源码](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)
+
+内核模块（包括 AmneziaWG）按内核 ABI 构建和发布。[7.3.8 软件包索引](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/packages.adb)
+
+## 早期 Linux 6.18 版本
+
+下面是 `.github/workflows/build.yml` 使用的 OpenWrt 构建流程。已发布的 Linux 7.3.8 固件所用源码见上面的压缩包。
 
 - 手动运行（Actions, Build, Run workflow）会按 `config.buildinfo` 构建所有软件包，用 `APK_SIGNING_KEY` secret 里的密钥给索引签名，然后把软件源推到 gh-pages 分支。
 - 推送 `v1.2.6` 这样的 tag 会做同样的事，另外还会构建固件，把安装脚本和说明打进压缩包，计算校验和，并创建 Release。Release 的说明文字取自 `docs/release-notes/<tag>.md`。

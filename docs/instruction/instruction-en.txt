@@ -1,38 +1,27 @@
-Beam WRT 1.5.8 for the Xiaomi BE7000
+Beam WRT 1.6.0 for the Xiaomi BE7000
 
-This is firmware based on OpenWrt with kernel 6.18. The instructions come in parts, read the one that fits your case.
+For releases with a universal image, check your flash layout first.
+https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
 
 1-install-en.txt
-First install, the router runs the Xiaomi factory firmware now. Backup, installation and first login.
+First install on the factory layout. For single-slot QWRT, see the separate guide above.
 
 2-update-en.txt
-Beam WRT is already installed and you want a newer version. If you update to 1.4 from any 1.x version, read the first section of this file before anything else. After it comes the regular update and what to do with a very old version, from 1.0 up to 1.2.2.
+How to update an existing Beam WRT installation and keep settings.
 
 3-rollback-and-problems-en.txt
-The router does not answer, does not boot, has no wired network, or you want to go back to the factory firmware. Going back now also works with a button on System, Slots. The file also tells how to collect a log and what to post.
+Factory slot rollback, recovery and crash logs.
 
 4-features-en.txt
-What the firmware can do. Packages, 5 GHz modes and MLO, stock settings import, slots, hardware offload, USB storage, Docker and what has been tested.
+Firmware features and packages.
 
+Images and scripts
 
-What is in the archive
+openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-factory.ubi is for a first install on the factory layout.
+install-from-stock.sh is for Xiaomi firmware. install-from-openwrt.sh is for another OpenWrt with the factory bootloader.
+rollback-to-stock.sh switches slots when a stock firmware is still available in the other slot.
+repair-extroot.sh restores a prepared USB extroot without formatting it.
+openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin updates an existing Beam WRT installation. Download it separately from the same release if the ZIP does not include it. The 1.6.0 ZIP includes it.
+sha256sums.txt contains the checksums.
 
-openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-factory.ubi is the image for installing from stock.
-install-from-stock.sh writes the image into the free slot and switches the boot to it.
-install-from-openwrt.sh is for a router running another OpenWrt with the factory bootloader, see the end of 1-install-en.txt.
-rollback-to-stock.sh takes the router back to the factory firmware. The System, Slots page does the same.
-repair-extroot.sh restores an already prepared USB extroot without formatting, run sh repair-extroot.sh --reboot. Firmware 1.5.8 includes the same command as be7000-extroot-repair --reboot.
-sha256sums.txt has the checksums.
-
-The file for updating an installed firmware (sysupgrade.bin) is not in the archive, it is a separate download in the same release.
-
-
-Never do this
-
-Do not write anything to the bootloader partitions APPSBL and APPSBL_1. That is the only way to ruin the board for good.
-The UART on the board runs at 1.8 V. Do not transmit into the console with a 3.3 V adapter.
-
-
-Sources, patches and a detailed description
-
-https://github.com/timofey-maykov/be7000-openwrt
+Leave APPSBL and APPSBL_1 alone during installation or updates. The board UART uses 1.8 V. Keep 3.3 V adapters away from the console.

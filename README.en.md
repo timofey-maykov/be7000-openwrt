@@ -9,7 +9,7 @@ Firmware for the Xiaomi BE7000 based on OpenWrt.
 
 Beam WRT is OpenWrt for the Xiaomi BE7000 RC06, with Linux 7.3.8. It boots directly from flash without kexec. The same upgrade image supports the factory dual-slot and single-slot QWRT layouts. Bootloader rollback is available on the factory layout.
 
-**What the firmware can do, what is new in 1.4 and how it differs from others is collected on [features.en.md](docs/features.en.md).**
+[Beam WRT features](docs/features.en.md)
 
 Since 1.4.0 it is based on OpenWrt main (commit d958caf, September 29, 2026) with the kravasuper port on top, as the patch series in patches/port. Up to 1.4.0 the build sat on the kravasuper branch xiaomi_be7000, commit 790d036a. On top of it I added fixes to the Ethernet driver, without which the system on my board never got as far as the network ([patches.en.md](docs/patches.en.md)), and a set of services that make life with two slots and the factory bootloader predictable.
 

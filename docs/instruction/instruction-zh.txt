@@ -1,38 +1,27 @@
-Beam WRT 1.5.8，适用于小米 BE7000
+Beam WRT 1.6.0，适用于小米 BE7000
 
-这是基于 OpenWrt 的固件，内核版本 6.18。说明分成几个部分，请阅读符合你情况的那一份。
+使用通用镜像前，请先确认闪存分区。
+https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
 
 1-install-zh.txt
-第一次安装，路由器现在运行的是小米原厂固件。内容包括备份、安装和第一次登录。
+原厂分区的首次安装。QWRT 单槽请参阅上面的单独指南。
 
 2-update-zh.txt
-已经装好 Beam WRT，想升级到新版本。如果你要从任何 1.x 版本升级到 1.4，请先读这份文件的第一部分。后面是常规升级方法，以及 1.0 到 1.2.2 这些很旧的版本该怎么办。
+升级已安装的 Beam WRT 并保留设置。
 
 3-rollback-and-problems-zh.txt
-路由器没有响应、无法启动、有线网络不通，或者你想回到原厂固件。现在也可以在 系统, 槽位 页面上用一个按钮切回去。这份文件还说明了怎样收集日志、需要发什么内容。
+原厂双槽回滚、故障恢复和崩溃日志。
 
 4-features-zh.txt
-固件能做什么。包括软件包、5 GHz 模式和 MLO、导入原厂设置、槽位、硬件加速、USB 存储、Docker，以及已经测试过的内容。
+固件功能和软件包。
 
+镜像和脚本
 
-压缩包里有什么
+openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-factory.ubi 用于原厂分区的首次安装。
+原厂固件使用 install-from-stock.sh。采用原厂引导程序的其他 OpenWrt 使用 install-from-openwrt.sh。
+另一个槽位保留原厂固件时，可使用 rollback-to-stock.sh 切换槽位。
+repair-extroot.sh 可恢复已准备好的 USB extroot，无需格式化。
+openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin 用于升级现有 Beam WRT。1.6.0 的 ZIP 包中包含该文件；其他版本如未包含，请从同一发布页单独下载。
+sha256sums.txt 提供校验和。
 
-openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-factory.ubi 是从原厂固件安装用的镜像。
-install-from-stock.sh 把镜像写入空闲的槽位，并把启动切换过去。
-install-from-openwrt.sh 用于路由器上装的是其他 OpenWrt 且使用原厂引导程序的情况，详见 1-install-zh.txt 末尾。
-rollback-to-stock.sh 让路由器回到原厂固件。系统, 槽位 页面也能做同样的事。
-repair-extroot.sh 可恢复已准备好的 USB extroot，不会格式化，使用 sh repair-extroot.sh --reboot 运行。1.5.8 固件内置相同的 be7000-extroot-repair --reboot 命令。
-sha256sums.txt 是校验值。
-
-用来升级已安装固件的文件 sysupgrade.bin 不在压缩包里，需要在同一个发布页面单独下载。
-
-
-千万不要这样做
-
-不要往引导程序分区 APPSBL 和 APPSBL_1 写入任何东西。只有这样才会把主板彻底弄坏。
-主板上的 UART 是 1.8 V 电平。不要用 3.3 V 的转接器向串口发送数据。
-
-
-源代码、补丁和详细说明
-
-https://github.com/timofey-maykov/be7000-openwrt
+安装和升级时请勿写入 APPSBL 或 APPSBL_1。主板 UART 使用 1.8 V。请勿接入 3.3 V 串口适配器。

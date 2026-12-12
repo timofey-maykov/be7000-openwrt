@@ -59,7 +59,7 @@ Beam WRT 是基于 OpenWrt 的 Xiaomi BE7000 RC06 固件，使用 Linux 7.3.8。
 - [回滚到原厂固件，以及出问题时怎么办](docs/instruction/3-rollback-and-problems-zh.txt)
 - [固件功能](docs/instruction/4-features-zh.txt)，软件包、5 GHz 模式和 MLO、导入原厂设置、槽位、硬件加速、USB 存储、Docker
 
-已安装 Beam WRT 时，两种分区都使用 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin` 升级。从小米原厂固件首次安装，请下载 `be7000-openwrt-v1.6.0.zip`，里面有 factory UBI 和安装脚本。在 QWRT 单槽分区首次安装，请按 [QWRT 指南](docs/qwrt-install.md) 操作。升级前请备份设置。1.6.0 修复了升级后首次启动时 extroot 未挂载的问题。
+已安装 Beam WRT 时，两种分区都使用 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin` 升级。从小米原厂固件首次安装，请下载 `be7000-openwrt-v1.6.0.zip`，里面有 factory UBI 和安装脚本。使用 QWRT 时，请先按 [QWRT 指南](docs/qwrt-install.md) 核对分区和支持的安装方式。升级前请备份设置。1.6.0 修复了升级后首次启动时 extroot 未挂载的问题。
 
 无论如何都不要动引导程序 (0:APPSBL 和 0:APPSBL_1)，这是唯一能把板子彻底搞坏的地方。
 

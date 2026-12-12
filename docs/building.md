@@ -2,7 +2,15 @@
 
 [English](building.en.md) · [中文](building.zh.md)
 
-Руками больше ничего не собирается. Всё делает один workflow в `.github/workflows/build.yml` на GitHub Actions.
+## Сборка 1.6.0
+
+Релиз 1.6.0 собран локально на Linux 7.3.8 с Wi-Fi backports 7.2. В архиве `beam-wrt-v1.6.0-linux7.3.8-source.tar.zst` есть подготовленные деревья ядра и Wi-Fi, конфигурации, DTS и исходники внешних модулей. Скрипты из `replay/` ссылаются на пути машины, на которой собирался релиз. [Исходники 1.6.0](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)
+
+Модули 1.6.0 публикуются в каталоге своего ABI. При смене ядра или его конфигурации пересобираются и внешние модули, включая AmneziaWG. [Индекс 7.3.8](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/packages.adb)
+
+## Сборка на прежнем ядре 6.18
+
+Этот порядок описывает сборку из дерева OpenWrt через `.github/workflows/build.yml`. Для опубликованной 1.6.0 использовался архив исходников выше.
 
 - Запуск по кнопке (Actions, Build, Run workflow) собирает все пакеты из `config.buildinfo`, подписывает индексы ключом из секрета `APK_SIGNING_KEY` и пушит фид в ветку gh-pages.
 - Пуш тега вида `v1.2.6` делает то же самое и вдобавок собирает прошивку, кладёт в архив установщик с инструкцией, считает суммы и создаёт Release. Текст релиза берётся из `docs/release-notes/<тег>.md`.
