@@ -1,0 +1,12 @@
+{
+	"luci-app-be7000-crash": {
+		"description": "Manage sending kernel crash summaries",
+		"read": {
+			"ubus": { "be7000-crash": [ "status" ] },
+			"uci": [ "be7000_crash" ]
+		},
+		"write": {
+			"uci": [ "be7000_crash" ]
+		}
+	}
+}

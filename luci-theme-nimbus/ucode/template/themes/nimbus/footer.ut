@@ -21,7 +21,12 @@
 				</footer>
 			</div>
 		</div>
-		<script>L.require('menu-nimbus')</script>
+		<script>
+			L.require('menu-nimbus');
+			var overviewHost = document.getElementById('nb-overview');
+			if (overviewHost)
+				L.require('overview-nimbus').then(function(overview) { overview.mount(overviewHost); });
+		</script>
 		{% endif %}
 	</body>
 </html>
