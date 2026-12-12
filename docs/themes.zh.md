@@ -2,6 +2,8 @@
 
 # LuCI 主题
 
+下一版固件内置 Arrakis 和 Nimbus。全新安装或恢复出厂设置后默认使用 Arrakis，保留配置升级时继续使用已选主题。
+
 Beam WRT 1.6.1 已内置 Nimbus，也可从软件源安装 Arrakis 并同时保留两款主题。LuCI 的主题选择对整台路由器生效，Nimbus 配色和 Arrakis 特效则由各浏览器单独保存。切换时无需刷机或重启。
 
 [Nimbus](#nimbus)　 · 　[Arrakis](#arrakis)　 · 　[切换主题](#切换主题)　 · 　[恢复原来的主题](#恢复原来的主题)
@@ -52,7 +54,7 @@ Beam WRT 1.6.1 已内置 Nimbus，也可从软件源安装 Arrakis 并同时保�
 
 ## 切换主题
 
-1. 如需 Arrakis，打开 **系统 → 软件包**，刷新列表并安装 `luci-theme-arrakis`。在 1.6.1 上使用 Nimbus 可跳过此步。
+1. 如需使用 Arrakis 且列表中还没有该主题，请在 **系统 → 软件包** 中安装 `luci-theme-arrakis`。
 2. 刷新页面，打开 **系统 → 系统 → 语言和界面**。
 3. 选择 **Nimbus** 或 **Arrakis**，点击 **保存并应用**。
 

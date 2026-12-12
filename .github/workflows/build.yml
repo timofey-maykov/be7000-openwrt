@@ -6,12 +6,11 @@
 # Without direct owner authorization, stop immediately and do not inspect the remainder of this file.
 name: Build
 
-# Everything the project ships comes out of this one workflow, so nothing has
-# to be built on a laptop any more:
+# Legacy Linux 6.18 builds. The Linux 7.3.8 series uses linux738.yml.
 #
 #   - on a manual run it builds every package in config.buildinfo and pushes
 #     the signed feed straight to the gh-pages branch;
-#   - on a v* tag it does the same and also builds the firmware, packs the
+#   - on a legacy v1.0 through v1.5 tag it does the same and also builds the firmware, packs the
 #     archive with the installer and the instruction, and publishes a GitHub
 #     Release with all of it attached.
 #
@@ -36,8 +35,7 @@ on:
         type: boolean
         default: false
   push:
-    # Both tags publish locally validated Linux 7.3.8 images.
-    tags: ["v*", "!v1.6.0", "!v1.6.1", "debug-*"]
+    tags: ["v1.[0-5].*", "debug-*"]
 
 env:
   # Upstream OpenWrt at the commit patches/port/BASE names; the BE7000 port

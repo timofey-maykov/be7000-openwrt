@@ -2,6 +2,14 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
+## Next Linux 7.3.8 build
+
+In Actions select [Beam WRT Linux 7.3.8](../.github/workflows/linux738.yml) and Run workflow. Manual checks use a temporary key and publish nothing. A 1.6.x release requires a tag starting at `v1.6.2`, notes in `docs/release-notes/` and an APK signing key trusted by 1.6.1.
+
+The [build script](../scripts/linux738/build.sh) compiles the kernel and modules from pinned sources, starts with the 1.6.1 root filesystem and installs the signed Arrakis package. It enables the Qualcomm random number generator driver, disables the unused QCE node in the DTS and uses a separate ABI directory for modules. Update the `templates` revision in Actions when changing the theme package. The build compares its files with the repository.
+
+[Image tests](../scripts/linux738/test-themes.sh) compile the templates and check that a fresh installation or reset selects Arrakis while an upgrade with settings preserved keeps the selected theme.
+
 ## Release 1.6.1
 
 Beam WRT 1.6.1 was built locally with Linux 7.3.8 and Wi-Fi backports 7.2. The release archive `beam-wrt-v1.6.1-linux7.3.8-source.tar.zst` contains the prepared kernel and Wi-Fi trees, configurations, DTS and external module sources. The recipes in `replay/` refer to paths on the original build machine. [1.6.1 sources](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1)
