@@ -2,6 +2,8 @@
 
 [English](features.en.md) · [中文](features.zh.md)
 
+[Темы LuCI, скриншоты и установка](themes.md)
+
 Beam WRT — OpenWrt для Xiaomi BE7000 RC06.
 
 ## Чем Beam WRT отличается от других прошивок

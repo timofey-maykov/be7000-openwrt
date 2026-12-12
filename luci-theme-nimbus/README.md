@@ -1,14 +1,16 @@
 # Nimbus, тема LuCI
 
-Современная тема для веб-интерфейса OpenWrt. Делал её для своей сборки под Xiaomi BE7000, но от железа она не зависит и встанет на любой OpenWrt с LuCI на ucode (23.05 и новее).
+В Beam WRT 1.6.1 Nimbus уже установлена. Откройте **Система → Система → Язык и стиль**, выберите **Nimbus** и примените изменения. На странице **Статус → Обзор** появятся карточки домашней сети. Кнопка **Все данные обзора** ведёт к штатным блокам LuCI.
 
-![Обзор, тёмная тема](screenshots/overview-dark.png)
+[Сравнение с Arrakis, скриншоты и переключение тем](../docs/themes.md)
+
+![Домашняя сеть](../docs/img/themes/nimbus-dark.webp)
 
 ## Что в ней
 
 - Меню слева по разделам, текущий раздел раскрыт и подсвечен. Какие разделы раскрыты, тема запоминает.
 - Быстрый переход к любой странице по `⌘K` или `Ctrl K`, а также по клавише `/`. Ищет и по названиям вкладок.
-- Светлая, тёмная и автоматическая схема, переключатель внизу меню. Выбор хранится в браузере.
+- Внизу меню можно выбрать светлый, тёмный, автоматический или OLED-режим. Браузер запоминает выбор и применяет его на странице входа.
 - Кнопки Сохранить и Применить всегда видны внизу экрана, не нужно листать длинную страницу до конца.
 - Флажки в виде переключателей, аккуратные поля, выпадающие списки, вкладки и всплывающие окна.
 - На телефоне меню выезжает сбоку, таблицы превращаются в карточки, поля растягиваются на всю ширину.
@@ -17,45 +19,34 @@
 
 | Светлая | Wi-Fi |
 |---|---|
-| ![Светлая тема](screenshots/overview-light.png) | ![Настройки Wi-Fi](screenshots/wifi-dark.png) |
+| ![Светлая тема](../docs/img/themes/nimbus-light.webp) | ![Настройки Wi-Fi](screenshots/wifi-dark.png) |
 
 | Поиск | Вход | Телефон |
 |---|---|---|
-| ![Поиск](screenshots/palette-light.png) | ![Вход](screenshots/login-dark.png) | ![Телефон](screenshots/mobile-dark.png) |
+| ![Поиск](../docs/img/themes/nimbus-search.webp) | ![Вход](screenshots/login-dark.png) | ![Телефон](screenshots/mobile-dark.png) |
 
 На скриншотах демонстрационные данные, имена и адреса вымышленные.
 
-## Установка готовым пакетом
+## Установка из фида Beam WRT
 
-Этот способ для OpenWrt с менеджером пакетов apk (снапшоты и 25.x). Пакет не содержит бинарников, так что архитектура роутера неважна.
-
-1. Скачайте `luci-theme-nimbus_*.apk` со страницы [релизов](https://github.com/timofey-maykov/be7000-openwrt/releases).
-
-2. Скопируйте его на роутер. Ключ `-O` нужен потому, что на OpenWrt нет sftp-сервера.
+Если пакет удалили, в Beam WRT 1.6.1 его можно установить заново из подписанного фида по SSH.
 
 ```sh
-scp -O luci-theme-nimbus_*.apk root@192.168.1.1:/tmp/
+apk update && apk add luci-theme-nimbus
 ```
 
-3. Установите по SSH.
+При первой установке пакет сам выбирает Nimbus. Обновление пакета сохраняет выбранную тему. Если браузер показывает прежние стили, обновите страницу без кеша через **Ctrl+F5** или **⌘⇧R** на Mac.
 
-```sh
-apk add --allow-untrusted --no-network /tmp/luci-theme-nimbus_*.apk
-rm /tmp/luci-theme-nimbus_*.apk
-```
-
-`--allow-untrusted` нужен потому, что пакет подписан моим ключом сборки, а не ключом OpenWrt. После установки тема сразу становится основной.
-
-4. Откройте LuCI и обновите страницу с очисткой кеша (`Cmd+Shift+R` на Mac, `Ctrl+F5` на Windows и Linux).
+На других сборках OpenWrt проверьте, что LuCI использует шаблоны ucode. Ниже описаны копирование файлов и сборка из исходников.
 
 ## Установка без менеджера пакетов
 
-Подходит для любой версии, в том числе с opkg. Скачайте репозиторий и из его корня выполните
+Этот способ подходит и для систем с opkg. Замените адрес на адрес своего роутера. Выполните команды из корня репозитория на компьютере.
 
 ```sh
 cd luci-theme-nimbus
 scp -O -r htdocs/luci-static/nimbus root@192.168.1.1:/www/luci-static/
-scp -O htdocs/luci-static/resources/menu-nimbus.js root@192.168.1.1:/www/luci-static/resources/
+scp -O htdocs/luci-static/resources/menu-nimbus.js htdocs/luci-static/resources/overview-nimbus.js root@192.168.1.1:/www/luci-static/resources/
 scp -O -r ucode/template/themes/nimbus root@192.168.1.1:/usr/share/ucode/luci/template/themes/
 ssh root@192.168.1.1 'uci set luci.themes.Nimbus=/luci-static/nimbus; uci set luci.main.mediaurlbase=/luci-static/nimbus; uci commit luci'
 ```
@@ -78,7 +69,7 @@ make package/luci-theme-nimbus/compile
 
 ## Как вернуть старую тему
 
-В LuCI откройте Система, затем Система, вкладку Язык и оформление, и выберите другую тему. Или по SSH
+В LuCI выберите другую тему во вкладке **Язык и стиль** и примените изменения. По SSH можно вернуть Bootstrap, если она установлена. Сначала проверьте `uci changes luci`, команда `uci commit luci` сохранит и остальные ожидающие изменения.
 
 ```sh
 uci set luci.main.mediaurlbase=/luci-static/bootstrap

@@ -2,6 +2,8 @@
 
 [Русский](features.md) · [English](features.en.md)
 
+[LuCI 主题、截图与安装](themes.zh.md)
+
 Beam WRT 是适用于小米 BE7000 RC06 的 OpenWrt 固件。
 
 ## Beam WRT 和其他固件的区别
