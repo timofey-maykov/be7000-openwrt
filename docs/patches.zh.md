@@ -8,6 +8,10 @@ Beam WRT 1.6.0 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。发布的源码压�
 
 这里列出在 OpenWrt main（提交 d958caf）和 kravasuper 移植版之上加的所有改动。移植版本身以补丁系列的形式放在 [patches/port](../patches/port)。内核补丁在 [patches](../patches)，早期构建时复制到 target/linux/qualcommbe/patches-6.18。对 OpenWrt 源码树本身的改动在 [patches/tree](../patches/tree)。
 
+## 启动时检查 QCA8084 时钟
+
+[0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) 修复了启动时的 `scheduling while atomic` 错误。内核检查未使用的时钟时，QCA8084 驱动原先会在持有自旋锁时通过 MDIO 读取寄存器。现在驱动通过 `.is_prepared` 检查五个端口的收发时钟，此时可以等待 MDIO 事务完成。
+
 ## 为什么需要最早的几个补丁
 
 移植版的镜像在我的板子上起不来。指示灯快速闪白光，没有网络，也没有 Wi-Fi，断电重启七次以后引导程序就切回原厂固件。在移植版的讨论帖里，遇到这个问题的不止我一个，大家一般把它归到主板版本不同上。板子上的 UART 是 1.8 V 的，我手上没有对应的转接器，所以只能从固件自己写进闪存的日志里找原因。具体怎么做的见 [debugging.zh.md](debugging.zh.md)。

@@ -13,7 +13,7 @@ Beam WRT 是基于 OpenWrt 的 Xiaomi BE7000 RC06 固件，使用 Linux 7.3.8。
 
 从 1.4.0 开始，固件基于 OpenWrt main (提交 d958caf，2026 年 9 月 29 日)，上面叠加 kravasuper 的移植，放在 patches/port 里作为补丁系列。1.4.0 之前用的是 kravasuper 的 xiaomi_be7000 分支，提交 790d036a。在这个基础上我修了以太网驱动，不修的话我这块板子上的系统连网络都起不来 ([patches.zh.md](docs/patches.zh.md))。另外还加了一组服务，让双槽位和原厂引导程序的行为变得可预期。
 
-当前版本是 **[1.6.0 Universal](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)**。发布页提供镜像、安装压缩包和 `sha256sums.txt` 校验和。
+当前版本是 **[1.6.1 Universal](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1)**。发布页提供镜像、安装压缩包和 `sha256sums.txt` 校验和。
 
 ## 目录
 
@@ -29,7 +29,7 @@ Beam WRT 是基于 OpenWrt 的 Xiaomi BE7000 RC06 固件，使用 Linux 7.3.8。
 
 ## 测试过的内容
 
-在 1.6.0 上测试了原厂分区的 extroot 升级、两个 Wi-Fi 频段、PPPoE、Hybrid Failover、软件源和完整测试崩溃日志上传。QWRT 单槽分区只做了本地检查。以下测速数据来自早期版本。
+在原厂分区的 BE7000 上用备用槽位测试了 1.6.1 内核。两个 Wi-Fi 频段、PPPoE 和 Hybrid Failover 均正常，extroot 的设置和软件包得以保留，路由器自动返回原来的槽位。单槽 QWRT 仅在本地测试。下方数据来自早期版本。
 
 我自己的板子是 RC06，IPQ9554 rev 1.1，原厂固件 1.1.38，1 GB 内存。
 
@@ -59,7 +59,7 @@ Beam WRT 是基于 OpenWrt 的 Xiaomi BE7000 RC06 固件，使用 Linux 7.3.8。
 - [回滚到原厂固件，以及出问题时怎么办](docs/instruction/3-rollback-and-problems-zh.txt)
 - [固件功能](docs/instruction/4-features-zh.txt)，软件包、5 GHz 模式和 MLO、导入原厂设置、槽位、硬件加速、USB 存储、Docker
 
-已安装 Beam WRT 时，两种分区都使用 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin` 升级。从小米原厂固件首次安装，请下载 `be7000-openwrt-v1.6.0.zip`，里面有 factory UBI 和安装脚本。使用 QWRT 时，请先按 [QWRT 指南](docs/qwrt-install.md) 核对分区和支持的安装方式。升级前请备份设置。1.6.0 修复了升级后首次启动时 extroot 未挂载的问题。
+已安装 Beam WRT 时，两种分区都使用 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin` 升级。从小米原厂固件首次安装，请下载 `be7000-openwrt-v1.6.1.zip`，里面有 factory UBI 和安装脚本。使用 QWRT 时，请先按 [QWRT 指南](docs/qwrt-install.md) 核对分区和支持的安装方式。升级前请备份设置。1.6.1 修复了升级后首次启动时 extroot 未挂载的问题。
 
 无论如何都不要动引导程序 (0:APPSBL 和 0:APPSBL_1)，这是唯一能把板子彻底搞坏的地方。
 
@@ -101,7 +101,7 @@ OpenWrt main r20260929-d958caf，Linux 7.3.8，Wi-Fi backports 7.2，aarch64_cor
 - [storage.zh.md](docs/storage.zh.md)，设置和软件包的空间、和原厂固件共用的卷、搬到 USB
 - [building.zh.md](docs/building.zh.md)，固件在 CI 里怎么编译，自己怎么编译
 - [debugging.zh.md](docs/debugging.zh.md)，没有 UART 时怎么找原因，闪存里的启动日志
-- [崩溃报告](https://github.com/timofey-maykov/be7000-openwrt/blob/v1.6.0/docs/crash-reports.md)，介绍如何开启摘要或完整日志上传，以及重启后如何取出日志。默认关闭上传。
+- [崩溃报告](https://github.com/timofey-maykov/be7000-openwrt/blob/v1.6.1/docs/crash-reports.md)，介绍如何开启摘要或完整日志上传，以及重启后如何取出日志。默认关闭上传。
 - [CHANGELOG.zh.md](CHANGELOG.zh.md)，各版本之间改了什么
 
 ## LuCI 主题

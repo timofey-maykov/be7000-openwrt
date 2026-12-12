@@ -2,6 +2,13 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
+**1.6.1 Universal**
+
+- 修复启动时的 `scheduling while atomic` 报错。QCA8084 驱动现在可以在检查端口时钟时等待 MDIO 操作完成。
+- 升级后恢复 extroot 时会采用大于 15 秒的 `delay_root` 值。保留配置升级时会保留本地崩溃日志和待发送的报告。
+- LuCI 显示实际运行的内核版本，Nimbus 修复了 WAN 和 Wi-Fi 状态刷新问题。Arrakis 主题可从软件源单独安装。
+- [固件、安装指南和测试结果](docs/release-notes/v1.6.1.md)
+
 **1.5.8 之后**，软件源更新。
 - 修复 MiniDLNA 构建配置，禁用导致 BE7000 上服务器及 LuCI 选项不可用的 FFmpeg 硬件默认选项，改用当前的 `libffmpeg` 软件包名称。
 - 适配 FFmpeg 音频通道布局 API，修复硬件滤镜依赖，发布前检查 Kconfig 结果及所需 APK 文件，安装软件包无需重新刷机。
