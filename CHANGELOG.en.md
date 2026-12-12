@@ -2,6 +2,13 @@
 
 [Русская версия](CHANGELOG.md) · [中文](CHANGELOG.zh.md)
 
+**1.6.1 Universal**
+
+- Fixed `scheduling while atomic` at boot. The QCA8084 driver now checks port clocks in a context that can wait for MDIO.
+- Restoring extroot after an upgrade respects `delay_root` values above 15 seconds. Upgrades with settings preserved retain the local crash log and pending reports.
+- LuCI shows the running kernel version. Nimbus refreshes WAN and Wi-Fi status. Arrakis is available separately in the feed.
+- [Images, installation and test results](docs/release-notes/v1.6.1.md)
+
 **After 1.5.8**, package feed.
 - Fixed MiniDLNA selection, FFmpeg hardware defaults no longer hide the server and LuCI on BE7000, and the current `libffmpeg` package name is used.
 - Added compatibility with the FFmpeg channel layout API, corrected hardware filter dependencies and added checks for resolved Kconfig settings and required APK files before publication. Installing these packages does not require reflashing.

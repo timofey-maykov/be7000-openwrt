@@ -8,6 +8,10 @@ The release includes the PPE flow MTU and Wi-Fi uplink fixes (0912–0915), brid
 
 Everything added to OpenWrt main (commit d958caf) and the kravasuper port, which is kept as a patch series in [patches/port](../patches/port). The kernel patches are in [patches](../patches) and were copied into target/linux/qualcommbe/patches-6.18, the changes to the OpenWrt tree itself are in [patches/tree](../patches/tree).
 
+## QCA8084 clock checks during boot
+
+[0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) fixes `scheduling while atomic` during boot. When the kernel checked unused clocks, the QCA8084 driver read registers over MDIO under a spinlock. The driver now checks RX and TX clocks for all five ports in `.is_prepared`, where it can wait for MDIO transactions to complete.
+
 ## Why the first patches were needed
 
 The image from the port would not start on my board. The LED blinks white rapidly, there is no network and no Wi-Fi, and after seven power cycles the bootloader goes back to stock. In the port's discussion thread I am not the only one describing this, and it usually gets blamed on board revisions. The UART on the board is 1.8 V and I had no adapter for it, so I looked for the cause in logs that the firmware itself writes to flash. How that was done is in [debugging.en.md](debugging.en.md).

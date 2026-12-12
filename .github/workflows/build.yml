@@ -36,8 +36,8 @@ on:
         type: boolean
         default: false
   push:
-    # v1.6.0 publishes the locally validated Linux 7.3.8 images.
-    tags: ["v*", "!v1.6.0", "debug-*"]
+    # Both tags publish locally validated Linux 7.3.8 images.
+    tags: ["v*", "!v1.6.0", "!v1.6.1", "debug-*"]
 
 env:
   # Upstream OpenWrt at the commit patches/port/BASE names; the BE7000 port

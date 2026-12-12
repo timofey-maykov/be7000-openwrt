@@ -13,7 +13,7 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06, with Linux 7.3.8. It boots direc
 
 Since 1.4.0 it is based on OpenWrt main (commit d958caf, September 29, 2026) with the kravasuper port on top, as the patch series in patches/port. Up to 1.4.0 the build sat on the kravasuper branch xiaomi_be7000, commit 790d036a. On top of it I added fixes to the Ethernet driver, without which the system on my board never got as far as the network ([patches.en.md](docs/patches.en.md)), and a set of services that make life with two slots and the factory bootloader predictable.
 
-The current version is **[1.6.0 Universal](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)**. The release has the images, an installation archive and `sha256sums.txt`.
+The current version is **[1.6.1 Universal](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1)**. The release has the images, an installation archive and `sha256sums.txt`.
 
 ## Contents
 
@@ -29,7 +29,7 @@ The current version is **[1.6.0 Universal](https://github.com/timofey-maykov/be7
 
 ## What has been tested
 
-On 1.6.0 I tested a normal upgrade with extroot on the factory layout, both Wi-Fi bands, PPPoE, Hybrid Failover, the feed and a full synthetic crash upload. Single-slot QWRT was checked locally. The measurements below are from earlier builds.
+I tested the 1.6.1 kernel in the spare slot on a factory-layout BE7000. Both Wi-Fi bands, PPPoE and Hybrid Failover worked. The extroot settings and packages were preserved and the router returned to the working slot automatically. Single-slot QWRT was checked locally. The measurements below are from earlier builds.
 
 My own board is an RC06, IPQ9554 rev 1.1, stock firmware 1.1.38, 1 GB of RAM.
 
@@ -59,7 +59,7 @@ Everything is described step by step in [docs/instruction](docs/instruction), th
 - [rollback to stock and what to do if something went wrong](docs/instruction/3-rollback-and-problems-en.txt)
 - [firmware features](docs/instruction/4-features-en.txt), packages, 5 GHz modes and MLO, stock settings import, slots, offload, USB storage, Docker
 
-To update an existing Beam WRT installation on either supported layout, use `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`. For a first install from Xiaomi stock firmware, get `be7000-openwrt-v1.6.0.zip`, which contains the factory UBI and installer. For a first install on single-slot QWRT, follow the [QWRT guide](docs/qwrt-install.md). Back up your settings before updating. Version 1.6.0 fixes extroot activation on the first boot after an update.
+To update an existing Beam WRT installation on either supported layout, use `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`. For a first install from Xiaomi stock firmware, get `be7000-openwrt-v1.6.1.zip`, which contains the factory UBI and installer. For a first install on single-slot QWRT, follow the [QWRT guide](docs/qwrt-install.md). Back up your settings before updating. Version 1.6.1 fixes extroot activation on the first boot after an update.
 
 Do not touch the bootloader (0:APPSBL and 0:APPSBL_1) under any circumstances, it is the only place where the board can be killed for good.
 
@@ -101,7 +101,7 @@ After `apk update`, you can install Zapret, Zapret 2, Zapret Manager, Steer, Hyb
 - [storage.en.md](docs/storage.en.md), space for settings and packages, the volume shared with stock, moving to USB
 - [building.en.md](docs/building.en.md), how the firmware is built in CI and how to build it yourself
 - [debugging.en.md](docs/debugging.en.md), how to find the cause without UART, the boot log in flash
-- [Crash reports](https://github.com/timofey-maykov/be7000-openwrt/blob/v1.6.0/docs/crash-reports.md), how to opt in to summaries or full logs and retrieve a log after reboot. Uploads are off by default.
+- [Crash reports](https://github.com/timofey-maykov/be7000-openwrt/blob/v1.6.1/docs/crash-reports.md), how to opt in to summaries or full logs and retrieve a log after reboot. Uploads are off by default.
 - [CHANGELOG.en.md](CHANGELOG.en.md), what changed from version to version
 
 ## LuCI themes
