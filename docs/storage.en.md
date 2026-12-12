@@ -2,6 +2,8 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
+On 1.6.0, USB extroot settings are restored before mounting `/overlay` after an upgrade. If the drive is unavailable on the first boot, the backup stays on internal storage. Check the source of `/overlay` with `mount` before recovery. The internal flash layout described below is for the factory layout. [RC06 layouts](qwrt-install.md)
+
 Inside the slot about 8 MB is left for rootfs_data, and that is not much. Starting with 1.2, on first boot the system moves /overlay to a separate 28 MB flash partition where the factory firmware keeps its settings. Free space becomes 19.4 MB instead of 7.4.
 
 Since 1.2.6 the partition is not formatted. Stock keeps its settings in a UBI volume cfg that spans the whole partition, and OpenWrt keeps its upper and work directories inside that same volume, next to the stock directories. On boot stock deletes foreign volumes, but it does not touch foreign directories in its own volume, so after a rollback it comes up with its settings and with the same root over SSH, and after going back to OpenWrt its settings are in place as well. Only a stock factory reset wipes the whole partition. The idea came from FOV5.

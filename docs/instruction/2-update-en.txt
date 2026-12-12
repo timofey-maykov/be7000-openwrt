@@ -1,5 +1,14 @@
 Updating an installed firmware
 
+UPDATING TO 1.6.0
+
+Save a configuration backup to your computer. Both the factory dual-slot layout and supported single-slot QWRT use the same sysupgrade.bin. It is available in the 1.6.0 ZIP and as a separate download. Check your layout at https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
+
+For a manual update, verify SHA-256 first. Over SSH, run sysupgrade -T with the selected file before flashing. If validation fails, do not use -F.
+
+After an extroot upgrade, check that /overlay is mounted from USB. If the drive is unavailable, 1.6.0 keeps the backup on internal storage. Keep the contents of the USB drive intact while recovering extroot.
+
+The sections below cover older upgrades, including 1.4.
 
 UPDATING TO 1.4 FROM 1.x VERSIONS
 

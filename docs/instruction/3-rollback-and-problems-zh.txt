@@ -1,5 +1,12 @@
 回到原厂固件，以及出问题时怎么办
 
+下面的槽位切换步骤仅用于原厂双槽引导程序。请先确认另一个槽位仍有原厂固件。QWRT 单槽应使用引导程序的恢复页面及对应分区的可用镜像。https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
+
+使用 1.6.0 时，重启后可以通过下面的命令保存崩溃日志。请使用路由器的实际地址。
+
+ssh root@192.168.1.1 be7000-last-crash > beam-crash.txt
+
+https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
 
 在运行中的固件里切回去
 

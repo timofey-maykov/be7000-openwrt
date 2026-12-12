@@ -1,5 +1,14 @@
 升级已安装的固件
 
+升级到 1.6.0
+
+先把配置备份到电脑。原厂双槽分区与受支持的 QWRT 单槽分区使用同一个 sysupgrade.bin，在 1.6.0 的 ZIP 包和发布页上均可下载。请按以下指南核对分区。https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
+
+手动升级前先核对 SHA-256。通过 SSH 升级时，先对所选文件运行 sysupgrade -T。若校验失败，请勿用 -F 强制升级。
+
+使用 extroot 时，升级后检查 /overlay 是否从 USB 挂载。如果磁盘不可用，1.6.0 会把备份留在内部存储。恢复 extroot 时请保留 USB 磁盘上的数据。
+
+以下章节供较早版本升级时参考，包括升级到 1.4。
 
 从 1.x 版本升级到 1.4
 

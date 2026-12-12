@@ -2,6 +2,8 @@
 
 [Русский](bootloader.md) · [English](bootloader.en.md)
 
+本页说明原厂 U-Boot。QWRT 单槽分区没有备用槽。[分区和升级](qwrt-install.md)
+
 ## 槽位
 
 小米的引导程序保存两份固件。

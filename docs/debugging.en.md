@@ -2,6 +2,10 @@
 
 [Русская версия](debugging.md) · [中文](debugging.zh.md)
 
+On 1.6.0, start with `be7000-last-crash` after reboot. It prints the saved local crash log when one is available. [Retrieving and uploading crash logs](crash-reports.md)
+
+The troubleshooting methods below were used on earlier factory dual-slot builds. Verify partition names and numbers in `/proc/mtd` before reading flash.
+
 The method is useful beyond this case.
 
 - The image is written to the inactive slot from stock, so the stock boot remains as a fallback.
