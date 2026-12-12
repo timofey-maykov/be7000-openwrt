@@ -2,6 +2,14 @@
 
 [Русский](building.md) · [English](building.en.md)
 
+## 下一版 Linux 7.3.8 固件
+
+在 Actions 中选择 [Beam WRT Linux 7.3.8](../.github/workflows/linux738.yml)，点击 Run workflow。手动验证使用临时密钥，不会发布固件或更新软件源。正式发布 1.6.x 版本需要从 `v1.6.2` 开始的标签、`docs/release-notes/` 中的版本说明和 1.6.1 已信任的 APK 签名密钥。
+
+[构建脚本](../scripts/linux738/build.sh) 从固定版本的源码编译内核和模块，以 1.6.1 根文件系统为基础安装已签名的 Arrakis 软件包。内核启用高通随机数生成器驱动，设备树禁用未使用的 QCE 节点，模块按 ABI 单独存放。更新主题包时，请同步更新 Actions 中的 `templates` 提交版本，构建时会对比软件包与仓库中的文件。
+
+[镜像测试](../scripts/linux738/test-themes.sh) 编译主题模板，验证全新安装或恢复出厂设置后默认选择 Arrakis，保留配置升级时沿用原有主题。
+
 ## 1.6.1 的构建
 
 Beam WRT 1.6.1 在本地构建，使用 Linux 7.3.8 和 Wi-Fi backports 7.2。发布包 `beam-wrt-v1.6.1-linux7.3.8-source.tar.zst` 包含已准备好的内核与无线源码树、构建配置、DTS 和外部模块源码。`replay/` 中的脚本引用了当时构建机器上的路径。[1.6.1 源码](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1)

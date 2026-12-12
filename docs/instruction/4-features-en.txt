@@ -82,11 +82,8 @@ If containers cannot reach the internet or their web interface does not open fro
 
 What else is there
 
-The Nimbus theme. The old one can be brought back on System, System, Language and Style.
+Arrakis is the default on a fresh install or reset. Upgrading with settings preserved keeps your theme. To switch to Nimbus, open System → System → Language and Style in LuCI.
 
-Arrakis is optional. To install it or switch from a local APK to the feed package, run the command below over SSH. Then select Arrakis in LuCI. You can keep Nimbus installed.
-
-apk update && apk add --upgrade luci-theme-arrakis
 UPnP on Services, UPnP IGD and PCP, off by default.
 Kernel modules for transparent proxying.
 

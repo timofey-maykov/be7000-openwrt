@@ -29,7 +29,11 @@ for off in range(0, len(data) - PEB + 1, PEB):
         for i in range(128):
             r = rec[i*172:(i+1)*172]
             if not r or r[:4] == b'\0'*4: continue
-            n = r[32:32+128].split(b'\0')[0].decode()
+            # ubi_vtbl_record stores a big-endian name_len followed by name[128].
+            name_len = struct.unpack_from('>H', r, 14)[0]
+            if not 0 < name_len < 128:
+                continue
+            n = r[16:16+name_len].decode()
             names[i] = n
         continue
     vols[vol_id][lnum] = d

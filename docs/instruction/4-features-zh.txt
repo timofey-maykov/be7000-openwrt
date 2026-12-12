@@ -82,11 +82,8 @@ be7000-docker setup --data-root /mnt/usb/docker --yes
 
 其他功能
 
-Nimbus 主题。旧主题可以在 系统, 系统, 语言和界面 里换回来。
+全新安装或恢复出厂设置后默认使用 Arrakis，保留配置升级时沿用原有主题。在 LuCI 的系统 → 系统 → 语言和界面中可切换至 Nimbus。
 
-Arrakis 主题可单独安装。通过 SSH 执行以下命令即可安装，或从本地 APK 切换到软件源版本。然后在 LuCI 中选择 Arrakis，可保留 Nimbus。
-
-apk update && apk add --upgrade luci-theme-arrakis
 UPnP 在 服务, UPnP IGD 和 PCP 里，默认关闭。
 透明代理需要的内核模块。
 
