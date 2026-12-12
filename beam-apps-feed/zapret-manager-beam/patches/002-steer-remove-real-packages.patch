@@ -1,24 +1,26 @@
 --- a/ZapretManager_LuCI.sh
 +++ b/ZapretManager_LuCI.sh
-@@ -10145,10 +10145,24 @@
+@@ -10145,10 +10145,25 @@
  	return 0
  }
  
 +_stl_pkg_is_installed() {
 +	# APK's existence check also matches virtual capabilities provided by steer-core.
 +	if [ "$PKG" = apk ]; then
-+		apk list --installed --manifest 2>/dev/null | awk -v name="$1" '$1 == name { found = 1; exit } END { exit !found }'
++		printf '%s\n' "$2" | awk -v name="$1" '$1 == name { found = 1; exit } END { exit !found }'
 +	else
 +		_pkg_is_installed "$1"
 +	fi
 +}
 +
  stl_engine_remove() {
- 	local p mods="" core=""
+-	local p mods="" core=""
++	local p mods="" core="" manifest="$1"
++	shift
  	stl_stop
 -	for p in "$@"; do case "$p" in steer-core|steer|steer-extended|libsteer|libsteer-wolfssl) core="$core $p" ;; *) mods="$mods $p" ;; esac; done
 +	for p in "$@"; do
-+		_stl_pkg_is_installed "$p" || continue
++		_stl_pkg_is_installed "$p" "$manifest" || continue
 +		case "$p" in steer-core|steer|steer-extended|libsteer|libsteer-wolfssl) core="$core $p" ;;
 +			*) mods="$mods $p" ;;
 +		esac
@@ -26,12 +28,37 @@
  	[ -n "$mods$core" ] || return 0
  	_stl_say "Удаляем ядро steer"
  	local rc=0
-@@ -10160,7 +10174,7 @@
+@@ -10160,7 +10175,7 @@
  stl_pkgs_installed() {
  	local p m
  	for p in $(for m in $STL_MODS; do echo "steer-$m"; done) steer-extended steer-core steer libsteer libsteer-wolfssl; do
 -		_pkg_is_installed "$p" && printf '%s ' "$p"
-+		_stl_pkg_is_installed "$p" && printf '%s ' "$p"
++		_stl_pkg_is_installed "$p" "$1" && printf '%s ' "$p"
  	done
  }
  
+@@ -13177,6 +13192,12 @@
+ }
+ 
+ do_steer_remove() {
++	local manifest=""
++	if [ "$PKG" = apk ] && ! manifest=$(apk list --installed --manifest); then
++		_rb_warn "Не удалось прочитать список установленных пакетов APK"
++		return 1
++	fi
++
+ 	_st_phase remove
+ 	rm -f "$ST_HEAL_STAMP"
+ 	_rb_say "Удаляем Steer и туннель WARP"
+@@ -13224,9 +13245,9 @@
+ 	if [ -n "$foreign" ] && grep -qsw -- "$STL_VPN_DEV" "$STL_SPEC" "$STL_YAML"; then :; else _st_vpn_zone off; fi
+ 	for p in $(sed -n 's/^pkg \(steer[a-z0-9-]*\)$/\1/p' "$ST_OWNED" 2>/dev/null); do pkgs="$pkgs $p"; done
+ 	if [ -z "$foreign" ] && [ -z "$alien" ]; then
+-		for p in $(stl_pkgs_installed); do case " $pkgs " in *" $p "*) ;; *) pkgs="$pkgs $p" ;; esac; done
++		for p in $(stl_pkgs_installed "$manifest"); do case " $pkgs " in *" $p "*) ;; *) pkgs="$pkgs $p" ;; esac; done
+ 	fi
+-	[ -n "$pkgs" ] && { stl_engine_remove $pkgs || rc=1; }
++	[ -n "$pkgs" ] && { stl_engine_remove "$manifest" $pkgs || rc=1; }
+ 	_st_owns "pkg conntrack" && { _zm_pkg_purge conntrack || rc=1; }
+ 	if ! uci show network 2>/dev/null | grep -q "\.proto='amneziawg'"; then
+ 		local p
