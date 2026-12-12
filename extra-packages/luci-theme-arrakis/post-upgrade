@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+[ -z "${IPKG_INSTROOT:-}" ] || exit 0
+/usr/libexec/arrakis-theme install
+rm -f /etc/uci-defaults/35-arrakis

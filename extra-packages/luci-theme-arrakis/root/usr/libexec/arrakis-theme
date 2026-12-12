@@ -1,0 +1,36 @@
+#!/bin/sh
+# Register the theme without committing unrelated pending LuCI changes.
+set -eu
+config=/etc/config/luci
+tmp=$(mktemp -d /etc/config/.arrakis.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/delta"
+cp -p "$config" "$tmp/original"
+cp -p "$config" "$tmp/arrakis_config"
+cfg() {
+    uci -q -c "$tmp" -t "$tmp/delta" "$@"
+}
+case "$1" in
+    install)
+        cfg set arrakis_config.themes.Arrakis=/luci-static/arrakis
+        ;;
+    remove)
+        if [ "$(cfg get arrakis_config.main.mediaurlbase || true)" = /luci-static/arrakis ]; then
+            fallback=/luci-static/bootstrap
+            for theme in Volna Nimbus; do
+                path=$(cfg get "arrakis_config.themes.$theme" || true)
+                if [ -n "$path" ] && [ -s "/www$path/cascade.css" ]; then
+                    fallback=$path
+                    break
+                fi
+            done
+            cfg set "arrakis_config.main.mediaurlbase=$fallback"
+        fi
+        cfg delete arrakis_config.themes.Arrakis || true
+        ;;
+    *) exit 1 ;;
+esac
+cfg commit arrakis_config
+cmp -s "$tmp/original" "$config" || exit 1
+mv "$tmp/arrakis_config" "$config"
+rm -f /tmp/luci-indexcache*
