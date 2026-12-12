@@ -104,13 +104,17 @@ After `apk update`, you can install Zapret, Zapret 2, Zapret Manager, Steer, Hyb
 - [Crash reports](https://github.com/timofey-maykov/be7000-openwrt/blob/v1.6.0/docs/crash-reports.md), how to opt in to summaries or full logs and retrieve a log after reboot. Uploads are off by default.
 - [CHANGELOG.en.md](CHANGELOG.en.md), what changed from version to version
 
-## Theme
+## LuCI themes
 
 I made my own theme for LuCI, Nimbus. It has the menu on the left, quick search across pages, light and dark schemes, and it looks fine on a phone. Sources, screenshots and installation instructions are in the [luci-theme-nimbus](luci-theme-nimbus) folder, a ready package is in the releases. The theme is not tied to the BE7000 and installs on any OpenWrt with LuCI 23.05 and newer. The theme interface is in Russian, English and Chinese.
 
 Version 1.6.0 refreshes the Overview. Home Network cards sit alongside the standard LuCI sections and actions. OLED mode is also applied to the login page.
 
 ![Nimbus](luci-theme-nimbus/screenshots/overview-dark.png)
+
+[Arrakis](docs/arrakis.md) is an optional Dune fan theme with four backgrounds, a traffic graph, Wi-Fi clients and page search. You can pause the effects. Sound is off by default. Run `apk update && apk add luci-theme-arrakis` and select Arrakis under **System → System → Language and Style**. Nimbus can stay installed.
+
+![Arrakis](docs/img/arrakis/overview.jpg)
 
 ## License
 

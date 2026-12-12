@@ -104,13 +104,17 @@ OpenWrt main r20260929-d958caf，Linux 7.3.8，Wi-Fi backports 7.2，aarch64_cor
 - [崩溃报告](https://github.com/timofey-maykov/be7000-openwrt/blob/v1.6.0/docs/crash-reports.md)，介绍如何开启摘要或完整日志上传，以及重启后如何取出日志。默认关闭上传。
 - [CHANGELOG.zh.md](CHANGELOG.zh.md)，各版本之间改了什么
 
-## 主题
+## LuCI 主题
 
 我给 LuCI 做了一个自己的主题，叫 Nimbus。菜单在左侧，能快速搜索页面，有浅色和深色两种配色，在手机上看也没问题。源码、截图和安装说明在 [luci-theme-nimbus](luci-theme-nimbus) 文件夹里，打好的软件包在发布页里。这个主题不绑定 BE7000，任何带 LuCI 23.05 及更新版本的 OpenWrt 都能装。主题界面有俄文、英文和中文。
 
 1.6.0 更新了概览页，增加了家庭网络卡片，LuCI 原有的区块和操作仍然可用。OLED 模式也适用于登录页。
 
 ![Nimbus](luci-theme-nimbus/screenshots/overview-dark.png)
+
+[Arrakis](docs/arrakis.md) 是一款以《沙丘》为灵感的非官方 LuCI 主题，包含四张背景、流量图、Wi-Fi 设备列表和页面搜索。可暂停动画，声音默认关闭。运行 `apk update && apk add luci-theme-arrakis`，然后在 **系统 → 系统 → 语言和界面** 中选择 Arrakis。无需卸载 Nimbus。
+
+![Arrakis](docs/img/arrakis/overview.jpg)
 
 ## 许可证
 
