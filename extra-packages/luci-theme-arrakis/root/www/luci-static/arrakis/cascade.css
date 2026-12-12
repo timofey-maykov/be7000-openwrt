@@ -260,9 +260,34 @@ dialog.ar-drawer{background:#15110e;color:var(--ink);position:fixed;inset:0 auto
 .ar-hero:is([data-scene="1"],[data-scene="2"]) :is(.ar-ground,.ar-dust),
 .ar-hero:not([data-scene="3"]) .ar-shock,
 .ar-hero:not([data-scene="0"]) .ar-sun{display:none}
-.ar-ground{position:absolute;z-index:-3;pointer-events:none;aspect-ratio:3;width:max(100cqw,300cqh);top:48%;left:68%;transform:translate(-68%,-48%)}
+.ar-ground,.ar-flight-sky{position:absolute;z-index:-3;pointer-events:none;aspect-ratio:3;width:max(100cqw,300cqh);top:48%;left:68%;transform:translate(-68%,-48%)}
 .ar-ground .ar-halo{top:41.4%;left:68.1%;width:22.8%;z-index:auto}
-.ar-sun{position:absolute;top:11.8%;left:58.05%;width:20.1%;aspect-ratio:1;overflow:hidden;border-radius:50%;mask:radial-gradient(ellipse 64% 53% at 55% 108%,transparent 27%,#000 99%)}
+.ar-sun{position:absolute;top:11.8%;left:58.05%;width:20.1%;aspect-ratio:1;overflow:hidden;border-radius:50%;mask:linear-gradient(#000 45%,transparent 62%)}
+.ar-ground.ar-foreground .ar-sun{
+ clip-path:polygon(0 0,100% 0,100% 100%,86% 99%,67% 92%,51% 86%,49% 86%,23% 93%,0 100%);
+ mask:radial-gradient(ellipse 56% 42% at 54% 88%,transparent 22%,#0009 69%,#000 100%)}
+.ar-ground .ar-halo{clip-path:polygon(-12% -12%,112% -12%,112% 100%,50% 81%,-12% 97%)}
+/* Local animation windows use the same crop as each background. */
+.ar-locks,.ar-cape,.ar-march{position:absolute;pointer-events:none;display:none}
+[data-scene="2"] .ar-locks{display:block;aspect-ratio:16/9;width:68%;right:0;top:31%;transform:translateY(-31%)}
+[data-scene="3"] .ar-cape,[data-scene="1"] .ar-march,:is([data-land=signal],[data-land=orbit])>.ar-land>.ar-march{
+ display:block;aspect-ratio:3;width:max(100cqw,300cqh);top:48%;left:68%;transform:translate(-68%,-48%)}
+[data-scene="1"] .ar-march{top:44%;left:71%;transform:translate(-71%,-44%)}
+:is([data-land=signal],[data-land=orbit])>.ar-land>.ar-march{top:47%;left:75%;transform:translate(-75%,-47%)}
+@media(max-width:900px){
+ [data-scene="2"] .ar-locks{width:auto;height:100%;right:-95px;top:0;transform:none}
+}
+@media(max-width:700px){
+ [data-scene="2"] .ar-locks{height:82%;right:50%;transform:translateX(50%)}
+ [data-scene="1"] .ar-march{width:228cqh;top:0;left:81%;transform:translateX(-81%)}
+ [data-scene="3"] .ar-cape{width:210cqh;top:0;left:69%;transform:translateX(-69%)}
+}
+.ar-sky>.ar-flight-sky{z-index:auto}
+.ar-hero>.ar-aircraft{position:absolute;left:0;top:0;z-index:-3;width:clamp(92px,10cqw,210px);height:auto;pointer-events:none}
+.ar-hero:not([data-scene="0"]) :is(.ar-flight-sky,.ar-aircraft){display:none}
+.ar-ground>.ar-cloth{position:absolute;pointer-events:none}
+.ar-hero:not([data-scene="0"]) .ar-cloth,[data-still=true] .ar-cloth{display:none}
+@media(prefers-reduced-motion:reduce){.ar-cloth{display:none}}
 .ar-sun:before{content:"";position:absolute;inset:1.5%;border-radius:50%;background:radial-gradient(circle at 55% 58%,#160e09,#2e1609 68%,#bf6b1d);box-shadow:0 0 14px 2px #fff5ad;animation:eclipse 48s linear infinite;transform:translate(-125%,-25%)}
 @keyframes eclipse{0%,30%{transform:translate(-125%,-25%)}60%{transform:translate(0,-3%)}90%,100%{transform:translate(125%,19%)}}
 .ar-wind{position:absolute;inset:57% 18% 17% 29%;transform:rotate(-9deg)}
@@ -283,7 +308,7 @@ dialog.ar-drawer{background:#15110e;color:var(--ink);position:fixed;inset:0 auto
 .ar-pulse:after{animation-delay:.27s}
 @keyframes sonar{0%{opacity:0;transform:scale(.05)}12%{opacity:.85}100%{opacity:0;transform:scale(1.55)}}
 @media(max-width:700px){
- .ar-ground{width:240cqh;top:0;left:73%;transform:translateX(-73%)}
+ .ar-ground,.ar-flight-sky{width:240cqh;top:0;left:73%;transform:translateX(-73%)}
  .ar-hero[data-scene="3"] .ar-sky{background-size:auto 70%;background-position:69% top}
  [data-scene="3"] .ar-ground{width:210cqh;left:69%;transform:translateX(-69%)}
  .ar-hero[data-scene="3"]:after{background:linear-gradient(#100905bb,transparent 20%,transparent 48%,#100e0cb0 60%,var(--bg) 70%)}
@@ -394,8 +419,9 @@ button.ar-motion:before{content:"";box-sizing:border-box;width:10px;height:14px;
 .ar-air,.ar-horizon{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 .ar-horizon{position:fixed;inset:auto 0 0 auto;width:min(84vw,1250px);height:min(33vh,335px);overflow:hidden;opacity:.48;
  mask:linear-gradient(90deg,transparent,#000 62%)}
-.ar-horizon:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0e0b0a15,#130e08b3 62%,var(--bg)),url(moons.avif) right bottom/100% auto no-repeat;
- mask:linear-gradient(transparent 32%,black 94%)}
+.ar-distant{position:absolute;inset:0;container-type:size;background:url(moons.avif) right bottom/100% auto no-repeat;mask:linear-gradient(transparent 32%,black 94%)}
+.ar-distant:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0e0b0a15,#130e08b3 62%,var(--bg))}
+.ar-distant>.ar-march{display:block;aspect-ratio:3;right:0;bottom:0;width:100%}
 .ar-horizon .ar-air{z-index:0;opacity:.65}
 .ar-homepage .ar-horizon{opacity:.23}
 .ar-login>.ar-options{position:absolute;right:var(--g);top:24px}
@@ -454,7 +480,8 @@ button.ar-motion:before{content:"";box-sizing:border-box;width:10px;height:14px;
  .ar-hero .ar-air{height:71%;mask:linear-gradient(black 65%,transparent)}
  .ar-hero .ar-hat{gap:6px}
  .ar-horizon{width:100vw;height:155px;bottom:calc(65px + env(safe-area-inset-bottom));opacity:.34}
- .ar-horizon:before{background-size:cover,cover}
+ .ar-distant{background-size:cover}
+ .ar-distant>.ar-march{width:max(100cqw,300cqh)}
  .ar-login>.ar-options{top:15px}
  .ar-chapter{min-height:145px;padding-top:13px;padding-bottom:24px;align-items:end;background-position:center,center,75% 54%}
  .ar-chapter .ar-options{position:absolute;left:var(--g);top:12px}
