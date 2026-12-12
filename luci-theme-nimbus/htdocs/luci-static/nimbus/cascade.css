@@ -3316,6 +3316,182 @@ body[data-page="admin-status-overview"] .cbi-section .table .td:first-child { co
 	#cbi-wireless-wifi-device .td[data-name="_stat"] big { font-size: 15px; }
 }
 
+/* Home network on the status overview */
+.nb-overview { margin: 0 0 18px; }
+.nb-overview:empty { display: none; }
+
+.nb-home-heading {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 6px 12px;
+	margin: 2px 0 14px;
+}
+
+.nb-home-heading h1 {
+	margin: 0;
+	font-size: clamp(25px, 3.4vw, 38px);
+	font-weight: 740;
+	letter-spacing: -.04em;
+}
+
+.nb-home-link {
+	color: var(--nb-accent-strong);
+	font-size: 13px;
+	font-weight: 640;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.nb-home-map {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+	gap: clamp(15px, 4vw, 50px);
+	padding: clamp(10px, 1.5vw, 18px);
+	border: 1px solid var(--nb-border);
+	border-radius: var(--nb-radius-lg);
+	background: radial-gradient(var(--nb-border-strong) .7px, transparent .7px) 0 0 / 13px 13px var(--nb-bg);
+}
+
+.nb-home-node {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 5px;
+	min-width: 0;
+	padding: clamp(10px, 1.6vw, 18px);
+	border: 1px solid var(--nb-border);
+	border-radius: var(--nb-radius);
+	background: var(--nb-surface);
+}
+
+.nb-home-node:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: calc(100% + 1px);
+	width: clamp(15px, 4vw, 50px);
+	height: 2px;
+	background: var(--nb-border-strong);
+	pointer-events: none;
+}
+
+.nb-home-icon {
+	display: grid;
+	place-items: center;
+	padding: 7px;
+	border-radius: var(--nb-radius-sm);
+	background: var(--nb-accent-soft);
+	color: var(--nb-accent-strong);
+}
+
+.nb-home-icon svg { width: 19px; height: 19px; }
+
+.nb-home-label,
+.nb-home-detail {
+	margin: 0;
+	color: var(--nb-text-2);
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+
+.nb-home-label { font-weight: 650; }
+
+.nb-home-value {
+	font-size: clamp(17px, 2.25vw, 23px);
+	font-weight: 720;
+	letter-spacing: -.025em;
+	line-height: 1.18;
+	overflow-wrap: anywhere;
+}
+
+.nb-home-detail:empty { display: none; }
+.nb-home-node .nb-home-link { margin-top: auto; }
+
+.nb-home-node[data-state]:not([data-state=""]) .nb-home-detail:not(:empty)::before {
+	content: "";
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin-right: 7px;
+	border-radius: 50%;
+	background: var(--nb-home-state, var(--nb-muted));
+	vertical-align: 1px;
+}
+
+.nb-home-node[data-state="active"] { --nb-home-state: var(--nb-accent); }
+
+.nb-home-node-router {
+	background: var(--nb-surface-2);
+	border-color: var(--nb-border-strong);
+}
+
+.nb-home-panels {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+	gap: 10px;
+	margin: 10px 0 0;
+}
+
+.nb-home-panel {
+	min-width: 0;
+	padding: 12px 15px;
+	border: 1px solid var(--nb-border);
+	border-radius: var(--nb-radius);
+	background: var(--nb-surface);
+	overflow-wrap: anywhere;
+}
+
+.nb-home-panel h2 {
+	margin: 0 0 5px;
+	font-size: 14px;
+	font-weight: 680;
+}
+
+.nb-home-panel p,
+.nb-home-events {
+	margin: 0 0 4px;
+	color: var(--nb-text-2);
+	font-size: 13px;
+}
+
+.nb-home-events { padding: 0; list-style: none; }
+
+@media (max-width: 650px) {
+	.nb-home-map { grid-template-columns: 1fr; gap: 12px; }
+	.nb-home-node {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		column-gap: 10px;
+		align-items: center;
+	}
+	.nb-home-icon { grid-row: span 2; align-self: start; }
+	.nb-home-detail, .nb-home-node .nb-home-link { grid-column: 2; }
+	.nb-home-node:not(:last-child)::after {
+		top: calc(100% + 1px);
+		left: 50%;
+		width: 2px;
+		height: 12px;
+	}
+}
+
+/* Compact settings forms */
+:is([data-page^="admin-network-"], [data-page^="admin-system-"], [data-page^="admin-services-"]) .cbi-value {
+	padding-block: 8px;
+}
+
+:is([data-page^="admin-network-"], [data-page^="admin-system-"], [data-page^="admin-services-"]) .cbi-section {
+	margin-bottom: 12px;
+}
+
+@media (min-width: 769px) {
+	:is([data-page^="admin-network-"], [data-page^="admin-system-"], [data-page^="admin-services-"]) .cbi-section-table .tr:not(.cbi-section-table-titles):not(.cbi-section-table-descr) > .td {
+		padding-block: 7px;
+	}
+}
+
 @media print {
 	.nb-sidebar, .nb-topbar, .nb-footer, .cbi-page-actions { display: none !important; }
 	body { background: #fff; }
