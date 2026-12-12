@@ -8,6 +8,8 @@ Beam WRT 1.6.1 在本地构建，使用 Linux 7.3.8 和 Wi-Fi backports 7.2。�
 
 `linux-7.3.8` 源码树已包含[补丁 0921](patches.zh.md)。`replay/` 目录提供补丁副本和 `assemble-1.6.1.sh`。该脚本使用 1.6.0 的根文件系统、更新后的 FIT 内核镜像和 Nimbus 软件包，以及 `v1.6.1` 标签中的覆盖文件。内核模块 ABI 与 1.6.0 相同。
 
+检查 Wi-Fi 改动时请使用已准备好的 `ath-backports/` 源码树。`replay/external-replay.sh` 需要 `/out/backports-prepared.tar.gz` 和 `/out/instrument.py`。源码包不包含这两个文件，仅靠源码包无法从头执行这一步。
+
 内核模块（包括 AmneziaWG）按内核 ABI 构建和发布。[7.3.8 软件包索引](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/packages.adb)
 
 ## 早期 Linux 6.18 版本

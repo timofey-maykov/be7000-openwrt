@@ -8,6 +8,8 @@ Beam WRT 1.6.1 was built locally with Linux 7.3.8 and Wi-Fi backports 7.2. The r
 
 The `linux-7.3.8` tree already includes [patch 0921](patches.en.md). The `replay/` directory contains a copy of the patch and `assemble-1.6.1.sh`. This recipe uses the 1.6.0 root filesystem, the updated kernel FIT, the updated Nimbus package and overlays from `v1.6.1`. The kernel module ABI is unchanged from 1.6.0.
 
+Use the prepared `ath-backports/` tree to inspect the Wi-Fi changes. The script `replay/external-replay.sh` expects `/out/backports-prepared.tar.gz` and `/out/instrument.py`. Neither file is included, so the archive alone cannot replay that preparation step from scratch.
+
 Kernel modules, including AmneziaWG, are built and published for the exact kernel ABI. [7.3.8 package index](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/packages.adb)
 
 ## Earlier Linux 6.18 builds
