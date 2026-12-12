@@ -7,13 +7,13 @@ Firmware for the Xiaomi BE7000 based on OpenWrt.
 
 [Русская версия](README.md) · [中文](README.zh.md) · <a href="#support-the-project"><img alt="Support the project" src="https://img.shields.io/badge/Support%20the%20project-Boosty%20%C2%B7%20crypto-F15F2C?style=flat-square"></a>
 
-Beam WRT is fresh OpenWrt from main for the Xiaomi BE7000 (RC06 board, IPQ9554 SoC), kernel 6.18, no kexec. Up to 1.3.1 the build was simply called be7000-openwrt, after the repository. The system boots straight from flash, the stock firmware stays in the other slot, and you can go back to it at any time.
+Beam WRT is OpenWrt for the Xiaomi BE7000 RC06, with Linux 7.3.8. It boots directly from flash without kexec. The same upgrade image supports the factory dual-slot and single-slot QWRT layouts. Bootloader rollback is available on the factory layout.
 
 **What the firmware can do, what is new in 1.4 and how it differs from others is collected on [features.en.md](docs/features.en.md).**
 
 Since 1.4.0 it is based on OpenWrt main (commit d958caf, September 29, 2026) with the kravasuper port on top, as the patch series in patches/port. Up to 1.4.0 the build sat on the kravasuper branch xiaomi_be7000, commit 790d036a. On top of it I added fixes to the Ethernet driver, without which the system on my board never got as far as the network ([patches.en.md](docs/patches.en.md)), and a set of services that make life with two slots and the factory bootloader predictable.
 
-The current version is **1.5.8**. Images are in [Releases](../../releases), checksums in sha256sums.txt. How to install it is in the section [Installation, updating, rollback](#installation-updating-rollback).
+The current version is **[1.6.0 Universal](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)**. The release has the images, an installation archive and `sha256sums.txt`.
 
 ## Contents
 
@@ -28,6 +28,8 @@ The current version is **1.5.8**. Images are in [Releases](../../releases), chec
 - [Support the project](#support-the-project)
 
 ## What has been tested
+
+On 1.6.0 I tested a normal upgrade with extroot on the factory layout, both Wi-Fi bands, PPPoE, Hybrid Failover, the feed and a full synthetic crash upload. Single-slot QWRT was checked locally. The measurements below are from earlier builds.
 
 My own board is an RC06, IPQ9554 rev 1.1, stock firmware 1.1.38, 1 GB of RAM.
 
@@ -45,7 +47,7 @@ My own board is an RC06, IPQ9554 rev 1.1, stock firmware 1.1.38, 1 GB of RAM.
 - **Ethernet on some boards before 1.3.0.** The ports brought up a link, but the router did not receive a single frame. The cause was the kernel's RPM request for the l2 regulator, fixed in 1.3.0, details in [patches.en.md](docs/patches.en.md#ethernet-reception-on-some-boards). If the cable still does not work on your board, write in [issue #1](https://github.com/timofey-maykov/be7000-openwrt/issues/1) or in the 4PDA thread, you can get in over Wi-Fi (network OpenWrt-BE7000, password be7000openwrt).
 - In the two-radio and MLO modes each radio gets half of the antennas, so one device is slower than in one-radio mode. The mode is chosen on Network, Wireless or with be7000-5g-split mode, details in [patches.en.md](docs/patches.en.md#two-radios-on-5-ghz).
 - There is about 20 MB of space for /overlay. For anything large it is better to move it to USB with the be7000-extroot command.
-- The kernel uses the mainline qcom-ppe rather than the vendor NSS. Hardware NAT offload on the PPE came in 1.4.0, it is tested and works, and it is off by default. For Wi-Fi clients packets still pass the CPU once.
+- The kernel uses the mainline qcom-ppe rather than the vendor NSS. Hardware NAT offload on the PPE came in 1.4.0, it is tested and works, and it is off by default.
 - The port lags behind OpenWrt main, updating the base may require reworking the patches.
 
 ## Installation, updating, rollback
@@ -57,13 +59,13 @@ Everything is described step by step in [docs/instruction](docs/instruction), th
 - [rollback to stock and what to do if something went wrong](docs/instruction/3-rollback-and-problems-en.txt)
 - [firmware features](docs/instruction/4-features-en.txt), packages, 5 GHz modes and MLO, stock settings import, slots, offload, USB storage, Docker
 
-If you update to 1.4 from any 1.x version, read the first section of the update file first.
+To update an existing Beam WRT installation on either supported layout, use `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`. For a first install from Xiaomi stock firmware, get `be7000-openwrt-v1.6.0.zip`, which contains the factory UBI and installer. For a first install on single-slot QWRT, follow the [QWRT guide](docs/qwrt-install.md). Back up your settings before updating. Version 1.6.0 fixes extroot activation on the first boot after an update.
 
 Do not touch the bootloader (0:APPSBL and 0:APPSBL_1) under any circumstances, it is the only place where the board can be killed for good.
 
 ## What is in the image
 
-OpenWrt main r20260929-d958caf, kernel 6.18.52, Wi-Fi drivers from backports 7.2, architecture aarch64_cortex-a73, apk packages. The feeds are pinned to the same date (feeds-pins.txt). The exact package list is in the manifest file, the build config in config.buildinfo.
+OpenWrt main r20260929-d958caf, Linux 7.3.8, Wi-Fi backports 7.2, aarch64_cortex-a73 and APK packages. The release includes the installed package manifest and the kernel and module source archive.
 
 Notable items in the image are the qcom-ppe module with PPE acceleration, firewall4 and nftables, PPPoE, dnsmasq-full, WireGuard and AmneziaWG, tc and ifb for shaping, the ath11k (2.4 GHz) and ath12k (5 GHz) drivers with firmware, full wpad, LuCI with https, Russian and Chinese, USB storage support, iperf3. The kmod-ath11k-ahb package was not in the port's profile, I added it. Without it the built-in 2.4 GHz radio is left without a driver.
 
@@ -87,7 +89,7 @@ Services that are not in regular OpenWrt live in overlay-files.
 | be7000-update | checks for and installs new versions, tells you once a day about a new release |
 | be7000-leds | state triggers for the LEDs, State (Beam WRT) on the LED Configuration page, and the amber Wi-Fi 2.4 GHz LED |
 
-Packages install out of the box. The official mirror builds qualcommbe for cortex-a53, while this build targets cortex-a73, so there is no aarch64_cortex-a73 directory on the mirror and all the common feeds return 404. The image has its own feed configured, built from the same tree and signed with a key the image already trusts. After `apk update` there are more than 600 packages available, including nano, htop, tcpdump, strace, tmux, rsync, jq, modemmanager with USB modem drivers, ksmbd and ttyd. Kernel modules are in a separate feed, because on the mirror they are built for a different kernel. One more separate feed holds hybrid-failover, it rebuilds itself with every new release.
+After `apk update`, you can install Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover and USB printer packages. The signed Linux 7.3.8 ABI feed contains 185 kernel module packages, including AmneziaWG, WireGuard, ath11k, ath12k and PPE. [Module index](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/packages.adb)
 
 ## Documentation
 
@@ -99,11 +101,14 @@ Packages install out of the box. The official mirror builds qualcommbe for corte
 - [storage.en.md](docs/storage.en.md), space for settings and packages, the volume shared with stock, moving to USB
 - [building.en.md](docs/building.en.md), how the firmware is built in CI and how to build it yourself
 - [debugging.en.md](docs/debugging.en.md), how to find the cause without UART, the boot log in flash
+- [Crash reports](https://github.com/timofey-maykov/be7000-openwrt/blob/v1.6.0/docs/crash-reports.md), how to opt in to summaries or full logs and retrieve a log after reboot. Uploads are off by default.
 - [CHANGELOG.en.md](CHANGELOG.en.md), what changed from version to version
 
 ## Theme
 
 I made my own theme for LuCI, Nimbus. It has the menu on the left, quick search across pages, light and dark schemes, and it looks fine on a phone. Sources, screenshots and installation instructions are in the [luci-theme-nimbus](luci-theme-nimbus) folder, a ready package is in the releases. The theme is not tied to the BE7000 and installs on any OpenWrt with LuCI 23.05 and newer. The theme interface is in Russian, English and Chinese.
+
+Version 1.6.0 refreshes the Overview. Home Network cards sit alongside the standard LuCI sections and actions. OLED mode is also applied to the login page.
 
 ![Nimbus](luci-theme-nimbus/screenshots/overview-dark.png)
 
