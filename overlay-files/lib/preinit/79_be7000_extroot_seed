@@ -20,7 +20,7 @@ be7000_extroot_prepare_seed() (
 	umask 077
 	local seed=/tmp/overlay/etc/config/fstab
 	local marker=/tmp/be7000-extroot-seed.uuid
-	local scratch uuid
+	local scratch uuid delay
 	[ ! -e /etc/be7000-test ] && [ ! -e /tmp/be7000-usb-disabled ] || exit 0
 	[ ! -e "$seed" ] && [ ! -L "$seed" ] || exit 0
 	[ ! -e /tmp/overlay/upper/etc/config/fstab ] && [ ! -L /tmp/overlay/upper/etc/config/fstab ] || exit 0
@@ -33,9 +33,14 @@ be7000_extroot_prepare_seed() (
 	[ ! -e "$BR_DIR/.be7000_factory_reset" ] && [ ! -L "$BR_DIR/.be7000_factory_reset" ] || exit 0
 	[ -f "$BR_DIR/sysupgrade.tgz" ] && [ ! -L "$BR_DIR/sysupgrade.tgz" ] || exit 0
 	uuid="$(be7000_extroot_read_seed "$BR_DIR/sysupgrade.tgz" "$scratch")" || exit 0
+	delay=$(uci -qc "$scratch" get 'fstab.@global[0].delay_root') || delay=15
+	case "$delay" in
+		''|*[!0-9]*) delay=15 ;;
+	esac
+	[ "$delay" -gt 15 ] 2>/dev/null && [ "$delay" -le 2147483647 ] 2>/dev/null || delay=15
 	cat >"$scratch/seed" <<-EOT
 		config global
-			option delay_root '15'
+			option delay_root '$delay'
 			option check_fs '0'
 		config mount 'extroot'
 			option target '/overlay'

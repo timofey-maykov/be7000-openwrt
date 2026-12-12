@@ -169,13 +169,13 @@ return baseclass.extend({
 			].filter(Boolean))
 		);
 
-		const refresh = () => Promise.all([
+		const refresh = () => L.resolveDefault(network.flushCache(), null).then(() => Promise.all([
 			L.resolveDefault(network.getWANNetworks(), null),
 			L.resolveDefault(network.getWAN6Networks(), null),
 			L.resolveDefault(network.getWifiNetworks(), null),
 			L.resolveDefault(systemInfo(), null),
 			host.dataset.failoverUrl ? L.resolveDefault(failoverStatus(), null) : null
-		]).then(([ipv4, ipv6, wireless, info, failoverInfo]) => {
+		])).then(([ipv4, ipv6, wireless, info, failoverInfo]) => {
 			const wanEvent = renderWan(wan, ipv4, ipv6, text);
 			renderFailover(failover, failoverInfo);
 			renderEvents(events, wanEvent, info, text);

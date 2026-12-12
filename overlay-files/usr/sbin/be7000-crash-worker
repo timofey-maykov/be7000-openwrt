@@ -31,8 +31,13 @@ ensure_key() {
 }
 
 write_status() {
-	printf '%s\n' "$1" > "$status_file.new" &&
-		mv "$status_file.new" "$status_file"
+	local tmp
+	tmp=$(mktemp "$status_file.XXXXXX") || return 1
+	if printf '%s\n' "$1" > "$tmp" && mv -fT "$tmp" "$status_file"; then
+		return 0
+	fi
+	rm -f "$tmp"
+	return 1
 }
 
 report_enabled() {
@@ -61,7 +66,12 @@ make_report() {
 	case "$version" in
 		''|*[!A-Za-z0-9._-]*) version=unknown ;;
 	esac
+	[ "${#version}" -le 96 ] || version=unknown
 	kernel=$(uname -r)
+	case "$kernel" in
+		''|*[!A-Za-z0-9._-]*) kernel=unknown ;;
+	esac
+	[ "${#kernel}" -le 96 ] || kernel=unknown
 	printf 'firmware %s\nkernel %s\n' "$version" "$kernel"
 	awk '
 	{
@@ -103,6 +113,12 @@ capture() {
 	[ "${#digest}" -eq 64 ] || return 1
 	previous=$(cat "$directory/last-digest" 2>/dev/null)
 	if [ "$digest" = "$previous" ]; then
+		# An older settings backup may contain only the digest. Restore
+		# the local copy without submitting a past crash under new consent.
+		if [ ! -s "$directory/last.log" ]; then
+			mv "$directory/raw.new" "$directory/last.log"
+			return
+		fi
 		rm -f "$directory/raw.new"
 		return 0
 	fi
@@ -181,6 +197,11 @@ send_queue() {
 			--data-binary "@$report" "${endpoint%/}/v1/crashes/$id/${digest%% *}$suffix")
 		case "$status" in
 			200|201|202|204) rm -f "$report" || return 1 ;;
+			400|409|413|415|422)
+				logger -t be7000-crash "Discarding rejected $content_type report (HTTP $status)"
+				rm -f "$report" || return 1
+				continue
+				;;
 			404) rm -f "$directory/registered"; write_status offline; return 1 ;;
 			*) write_status offline; return 1 ;;
 		esac

@@ -22,7 +22,7 @@ The current version is **[1.6.0 Universal](https://github.com/timofey-maykov/be7
 - [Installation, updating, rollback](#installation-updating-rollback)
 - [What is in the image](#what-is-in-the-image)
 - [Documentation](#documentation)
-- [Theme](#theme)
+- [LuCI themes](#luci-themes)
 - [License](#license)
 - [Thanks](#thanks)
 - [Support the project](#support-the-project)
