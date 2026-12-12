@@ -7,13 +7,13 @@
 
 [Русский](README.md) · [English](README.en.md) · <a href="#支持项目"><img alt="支持项目" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E9%A1%B9%E7%9B%AE-Boosty%20%C2%B7%20crypto-F15F2C?style=flat-square"></a>
 
-Beam WRT 是给 Xiaomi BE7000 (RC06 主板，IPQ9554 处理器) 用的新版 OpenWrt，取自 main 分支，内核 6.18，不用 kexec。1.3.1 之前这个固件就叫 be7000-openwrt，和仓库同名。系统直接从闪存启动，原厂固件留在另一个槽位里，随时都可以切回去。
+Beam WRT 是基于 OpenWrt 的 Xiaomi BE7000 RC06 固件，使用 Linux 7.3.8。系统无需 kexec，直接从闪存启动。同一个升级镜像支持原厂双槽和 QWRT 单槽分区。原厂分区支持引导程序自动回滚。
 
 **固件能做什么，1.4 有哪些新东西，和别的固件有什么区别，都写在 [features.zh.md](docs/features.zh.md) 里。**
 
 从 1.4.0 开始，固件基于 OpenWrt main (提交 d958caf，2026 年 9 月 29 日)，上面叠加 kravasuper 的移植，放在 patches/port 里作为补丁系列。1.4.0 之前用的是 kravasuper 的 xiaomi_be7000 分支，提交 790d036a。在这个基础上我修了以太网驱动，不修的话我这块板子上的系统连网络都起不来 ([patches.zh.md](docs/patches.zh.md))。另外还加了一组服务，让双槽位和原厂引导程序的行为变得可预期。
 
-当前版本是 **1.5.8**。镜像在 [Releases](../../releases) 里，校验和在 sha256sums.txt 里。安装方法见 [安装、更新和回滚](#安装更新和回滚) 一节。
+当前版本是 **[1.6.0 Universal](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.0)**。发布页提供镜像、安装压缩包和 `sha256sums.txt` 校验和。
 
 ## 目录
 
@@ -28,6 +28,8 @@ Beam WRT 是给 Xiaomi BE7000 (RC06 主板，IPQ9554 处理器) 用的新版 Ope
 - [支持项目](#支持项目)
 
 ## 测试过的内容
+
+在 1.6.0 上测试了原厂分区的 extroot 升级、两个 Wi-Fi 频段、PPPoE、Hybrid Failover、软件源和完整测试崩溃日志上传。QWRT 单槽分区只做了本地检查。以下测速数据来自早期版本。
 
 我自己的板子是 RC06，IPQ9554 rev 1.1，原厂固件 1.1.38，1 GB 内存。
 
@@ -45,7 +47,7 @@ Beam WRT 是给 Xiaomi BE7000 (RC06 主板，IPQ9554 处理器) 用的新版 Ope
 - **1.3.0 之前部分板子上的以太网问题。** 网口有连接，但路由器一帧都收不到。原因是内核通过 RPM 请求了 l2 稳压器，1.3.0 已经修好，详情见 [patches.zh.md](docs/patches.zh.md)。如果你的板子上网线还是不通，请到 [issue #1](https://github.com/timofey-maykov/be7000-openwrt/issues/1) 或 4PDA 帖子里反馈。可以先通过 Wi-Fi 连进去 (网络 OpenWrt-BE7000，密码 be7000openwrt)。
 - 在双射频和 MLO 模式下，每个射频只分到一半天线，所以单台设备的速度比单射频模式慢。模式在 网络, 无线 页面上选，或者用 be7000-5g-split mode 命令切换，详情见 [patches.zh.md](docs/patches.zh.md)。
 - /overlay 只有大约 20 MB 空间。要装大东西，最好用 be7000-extroot 命令把它搬到 USB 上。
-- 内核用的是主线的 qcom-ppe，不是厂商的 NSS。PPE 上的硬件 NAT 加速在 1.4.0 里加上了，已经测试过并能正常工作，默认关闭。Wi-Fi 客户端的数据包仍然要经过一次 CPU。
+- 内核用的是主线的 qcom-ppe，不是厂商的 NSS。PPE 上的硬件 NAT 加速在 1.4.0 里加上了，已经测试过并能正常工作，默认关闭。
 - 这个移植落后于 OpenWrt main，更新基础版本时可能需要重做补丁。
 
 ## 安装、更新和回滚
@@ -57,13 +59,13 @@ Beam WRT 是给 Xiaomi BE7000 (RC06 主板，IPQ9554 处理器) 用的新版 Ope
 - [回滚到原厂固件，以及出问题时怎么办](docs/instruction/3-rollback-and-problems-zh.txt)
 - [固件功能](docs/instruction/4-features-zh.txt)，软件包、5 GHz 模式和 MLO、导入原厂设置、槽位、硬件加速、USB 存储、Docker
 
-如果从任何 1.x 版本更新到 1.4，请先读更新文件的第一节。
+已安装 Beam WRT 时，两种分区都使用 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin` 升级。从小米原厂固件首次安装，请下载 `be7000-openwrt-v1.6.0.zip`，里面有 factory UBI 和安装脚本。在 QWRT 单槽分区首次安装，请按 [QWRT 指南](docs/qwrt-install.md) 操作。升级前请备份设置。1.6.0 修复了升级后首次启动时 extroot 未挂载的问题。
 
 无论如何都不要动引导程序 (0:APPSBL 和 0:APPSBL_1)，这是唯一能把板子彻底搞坏的地方。
 
 ## 镜像里有什么
 
-OpenWrt main r20260929-d958caf，内核 6.18.52，Wi-Fi 驱动来自 backports 7.2，架构 aarch64_cortex-a73，软件包格式 apk。软件源固定在同一天 (feeds-pins.txt)。确切的软件包列表在 manifest 文件里，编译配置在 config.buildinfo 里。
+OpenWrt main r20260929-d958caf，Linux 7.3.8，Wi-Fi backports 7.2，aarch64_cortex-a73 架构，使用 APK 软件包。发布页附带软件包清单及内核和模块源码压缩包。
 
 镜像里值得一提的有带 PPE 加速的 qcom-ppe 模块、firewall4 和 nftables、PPPoE、dnsmasq-full、WireGuard 和 AmneziaWG、用于限速的 tc 和 ifb、ath11k (2.4 GHz) 和 ath12k (5 GHz) 驱动及其固件、完整版 wpad、带 https 以及俄文和中文的 LuCI、USB 存储支持、iperf3。移植的配置里原本没有 kmod-ath11k-ahb 软件包，是我加上的。没有它，内置的 2.4 GHz 射频就没有驱动。
 
@@ -87,7 +89,7 @@ OpenWrt main r20260929-d958caf，内核 6.18.52，Wi-Fi 驱动来自 backports 7
 | be7000-update | 检查并安装新版本，每天提示一次是否有新版本发布 |
 | be7000-leds | 指示灯的状态触发器，LED 配置页面中的 状态（Beam WRT），以及琥珀色 2.4 GHz Wi-Fi 指示灯 |
 
-软件包开箱即可安装。官方镜像站给 qualcommbe 编译的是 cortex-a53，而这个固件的目标是 cortex-a73，所以镜像站上没有 aarch64_cortex-a73 目录，所有常用软件源都返回 404。镜像里配好了自己的软件源，用同一套源码树编译，签名用的密钥镜像本身已经信任。执行 `apk update` 之后有 600 多个软件包可装，包括 nano、htop、tcpdump、strace、tmux、rsync、jq、带 USB 调制解调器驱动的 modemmanager、ksmbd 和 ttyd。内核模块放在单独的软件源里，因为镜像站上的模块是给别的内核编译的。还有一个单独的软件源放 hybrid-failover，每次发布新版本它都会自己重新编译。
+运行 `apk update` 后可安装 Zapret、Zapret 2、Zapret Manager、Steer、Hybrid Failover 和 USB 打印机软件包。Linux 7.3.8 有单独签名的软件源，包含 185 个内核模块软件包，包括 AmneziaWG、WireGuard、ath11k、ath12k 和 PPE。[模块索引](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/packages.adb)
 
 ## 文档
 
@@ -99,11 +101,14 @@ OpenWrt main r20260929-d958caf，内核 6.18.52，Wi-Fi 驱动来自 backports 7
 - [storage.zh.md](docs/storage.zh.md)，设置和软件包的空间、和原厂固件共用的卷、搬到 USB
 - [building.zh.md](docs/building.zh.md)，固件在 CI 里怎么编译，自己怎么编译
 - [debugging.zh.md](docs/debugging.zh.md)，没有 UART 时怎么找原因，闪存里的启动日志
+- [崩溃报告](https://github.com/timofey-maykov/be7000-openwrt/blob/v1.6.0/docs/crash-reports.md)，介绍如何开启摘要或完整日志上传，以及重启后如何取出日志。默认关闭上传。
 - [CHANGELOG.zh.md](CHANGELOG.zh.md)，各版本之间改了什么
 
 ## 主题
 
 我给 LuCI 做了一个自己的主题，叫 Nimbus。菜单在左侧，能快速搜索页面，有浅色和深色两种配色，在手机上看也没问题。源码、截图和安装说明在 [luci-theme-nimbus](luci-theme-nimbus) 文件夹里，打好的软件包在发布页里。这个主题不绑定 BE7000，任何带 LuCI 23.05 及更新版本的 OpenWrt 都能装。主题界面有俄文、英文和中文。
+
+1.6.0 更新了概览页，增加了家庭网络卡片，LuCI 原有的区块和操作仍然可用。OLED 模式也适用于登录页。
 
 ![Nimbus](luci-theme-nimbus/screenshots/overview-dark.png)
 
