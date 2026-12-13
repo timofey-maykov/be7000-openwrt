@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="28" viewBox="0 0 72 28" font-family="Arial, sans-serif">
+  <title>SOL</title>
+  <rect x=".5" y=".5" width="71" height="27" rx="13.5" fill="#172238" stroke="#384966"/>
+  <g transform="translate(5 4) scale(.83333)">
+    <circle cx="12" cy="12" r="12" fill="#312449"/>
+    <path fill="#48eab2" d="M6 5h15l-3 3H3z"/><path fill="#7d9afa" d="M3 10.5h15l3 3H6z"/><path fill="#c084fc" d="M6 16h15l-3 3H3z"/>
+  </g>
+  <text x="48.0" y="18" fill="#f0f6ff" font-size="13" font-weight="bold" text-anchor="middle">SOL</text>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="28" viewBox="0 0 110 28" font-family="Arial, sans-serif">
+  <title>ETH / USDT</title>
+  <rect x=".5" y=".5" width="109" height="27" rx="13.5" fill="#172238" stroke="#384966"/>
+  <g transform="translate(5 4) scale(.83333)">
+    <circle cx="12" cy="12" r="12" fill="#627eea"/>
+    <path d="M12 2 6 12l6 3.5 6-3.5zM6 14l6 8 6-8-6 3.5z" fill="white"/><path d="M12 2v13.5l6-3.5z" fill="#bfcfff"/>
+  </g>
+  <text x="67" y="18" fill="#f0f6ff" font-size="13" font-weight="bold" text-anchor="middle">ETH / USDT</text>
+</svg>

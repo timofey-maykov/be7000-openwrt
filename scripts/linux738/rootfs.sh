@@ -59,8 +59,10 @@ rm -rf "$stage"
 while IFS= read -r file; do
     cmp "$pkg/root/$file" "root/$file"
 done < <(cd "$pkg/root"; find . -type f)
-card=www/luci-static/resources/view/status/include/05_be7000.js
-install -m644 "$repo/overlay-files/$card" "root/$card"
+for file in view/status/include/05_be7000.js be7000-credits/credits.json view/be7000-credits/credits.js; do
+    path=www/luci-static/resources/$file
+    install -m644 "$repo/overlay-files/$path" "root/$path"
+done
 install -m755 "$repo/scripts/linux738/30_luci-theme-nimbus" root/etc/uci-defaults/
 # The ROM config applies on clean boot/reset. sysupgrade restores a saved
 # /etc/config/luci on top of it and the registration scripts leave it alone.

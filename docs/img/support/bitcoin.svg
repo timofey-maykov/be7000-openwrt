@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="28" viewBox="0 0 72 28" font-family="Arial, sans-serif">
+  <title>BTC</title>
+  <rect x=".5" y=".5" width="71" height="27" rx="13.5" fill="#172238" stroke="#384966"/>
+  <g transform="translate(5 4) scale(.83333)">
+    <circle cx="12" cy="12" r="12" fill="#f7931a"/>
+    <text x="12" y="17.5" fill="white" font-size="16" font-weight="bold" text-anchor="middle" transform="rotate(12 12 12)">₿</text>
+  </g>
+  <text x="48.0" y="18" fill="#f0f6ff" font-size="13" font-weight="bold" text-anchor="middle">BTC</text>
+</svg>

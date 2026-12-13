@@ -11,6 +11,16 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><a href="README.md">Русский</a> · <a href="README.en.md">English</a> · <strong>中文</strong></p>
 
+<p align="center">
+  <a name="支持项目"></a><a href="docs/support.md"><strong>💙 支持项目</strong></a><br>
+  <a href="https://pay.cloudtips.ru/p/aac5d03c"><img src="docs/img/support/cloudtips.svg" height="28" alt="通过 CloudTips 捐赠卢布"></a>
+  <a href="docs/support.md#ton"><img src="docs/img/support/ton.svg" height="28" alt="USDT · TON"></a>
+  <a href="docs/support.md#ethereum"><img src="docs/img/support/ethereum.svg" height="28" alt="ETH / USDT"></a>
+  <a href="docs/support.md#solana"><img src="docs/img/support/solana.svg" height="28" alt="SOL"></a>
+  <a href="docs/support.md#bitcoin"><img src="docs/img/support/bitcoin.svg" height="28" alt="BTC"></a>
+  <a href="docs/support.md#wechat"><img src="docs/img/support/wechat.svg" height="28" alt="WeChat"></a>
+</p>
+
 <table>
 <tr>
 <td width="50%" valign="top">
@@ -72,7 +82,6 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 - **安装与恢复** · [回退和排障](docs/instruction/3-rollback-and-problems-zh.txt) · [QWRT](docs/qwrt-install.md) · [引导程序](docs/bootloader.zh.md) · [MTD 备份](docs/mtd-backup.md) · [槽位和 extroot](docs/storage.zh.md)
 - **测试与诊断** · [性能测试](docs/benchmarks.zh.md) · [启动日志](docs/debugging.zh.md) · [崩溃日志](docs/crash-reports.md) · [反馈问题](https://github.com/timofey-maykov/be7000-openwrt/issues)
 - **开发** · [补丁](docs/patches.zh.md) · [构建](docs/building.zh.md) · [更新记录](CHANGELOG.md) · [全部版本](https://github.com/timofey-maykov/be7000-openwrt/releases)
-- [支持项目](#支持项目)
 
 <details>
 <summary>测试过的内容</summary>
@@ -136,39 +145,5 @@ OpenWrt main r20260929-d958caf，Linux 7.3.8，Wi-Fi backports 7.2，aarch64_cor
 patches 里的补丁和 Linux 内核一样，按 GPL-2.0-only 发布。脚本和文字随便用。镜像由 OpenWrt 源码、kravasuper 的移植、这些补丁以及 awg-feed 里的软件包编译而成。版本和配置列在 config.buildinfo 和 feeds-pins.txt 里。
 
 带链接的完整名单在 LuCI 的 系统, 致谢 页面上，SSH 登录欢迎信息里也是同一份名单。特别感谢 zerc00l 提供路由器的远程访问，以太网不通的原因就是在那块板子上找到的，后来在他那块使用 ESMT 闪存的新板子上，通过 UART 找到了让这类路由器有时无法启动的错误。也感谢 kravasuper，所有东西都建立在他的移植上。感谢所有在 GitHub issues 中提供帮助的人：BurmecianKnight、KaMaToZzz、zh8416、xiaoqi2020 和 tera2null。
-
-</details>
-
-## 支持项目
-
-这个固件是我用业余时间做的。这意味着要在别人的板子上调试，要做几十个测试镜像，还有 CI。如果它对你有用，可以支持一下这项工作。谢谢！
-
-<a href="https://boosty.to/itnitro"><img alt="Boosty" src="https://img.shields.io/badge/Boosty-itnitro-F15F2C?style=for-the-badge&logo=boosty&logoColor=white"></a>
-
-<details>
-<summary>加密货币和微信</summary>
-
-<img alt="USDT TON" src="https://img.shields.io/badge/USDT-TON-26A17B?style=for-the-badge&logo=tether&logoColor=white">
-
-`UQBZhwBuZCgQOtrgRGMu4PKiiOcf9dTKxRpapZt1oDn0m3yH`
-
-<img alt="USDT ETH ERC-20" src="https://img.shields.io/badge/USDT%20%2F%20ETH-ERC--20-627EEA?style=for-the-badge&logo=ethereum&logoColor=white">
-
-`0xeb05803030afB64C903C7BfB79d18957efD6bcCd`
-
-<img alt="SOL" src="https://img.shields.io/badge/SOL-Solana-9945FF?style=for-the-badge&logo=solana&logoColor=white">
-
-`GcKxgUeSfKnsPL9iEaYKJArosfYKMtE4W5wVDdHrRVTu`
-
-<img alt="BTC" src="https://img.shields.io/badge/BTC-Bitcoin-F7931A?style=for-the-badge&logo=bitcoin&logoColor=white">
-
-`bc1qcyd3kaa3y2cv2yn90rsa628y3ptz56zs05z2jq`
-
-<img alt="WeChat" src="https://img.shields.io/badge/WeChat-itnitro-07C160?style=for-the-badge&logo=wechat&logoColor=white">
-
-`itnitro`
-
-
-<img src="docs/img/wechat-itnitro-qr.jpg" alt="WeChat itnitro" width="200">
 
 </details>
