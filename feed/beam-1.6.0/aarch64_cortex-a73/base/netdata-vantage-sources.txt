@@ -16,3 +16,13 @@ https://github.com/anothaDev/luci-theme-vantage/tree/007392c1c06b6b935a06b29d387
 Original release packages and checksums
 https://github.com/anothaDev/luci-theme-vantage/releases/tag/v1.3.7
 The original package payloads are unchanged and signed for the Beam WRT feed.
+
+SHA-256 of the original Vantage APKs before signing for Beam WRT
+3ffa1c032c57fc29063e751074c8dad33e7cc364886e4f6f211b4de2074ecb56  luci-theme-vantage-1.3.7-r1.apk
+f466d980c8800b1debc136cd5bb01aaf00329d2f810cebf1ea649027dab0b885  luci-app-vantage-1.3.7-r1.apk
+f7154970d6b57f18ec3a16fcfbd20a9c931031c276121b34b03eb2cd20fd3c99  luci-i18n-vantage-ru-1.3.7-r1.apk
+81163f245886212df40efc81ced6b1b8fc4774e4cd2bc6e25e56d540a544ef48  luci-i18n-vantage-zh-cn-1.3.7-r1.apk
+
+For the signed packages see sha256sums.txt alongside packages.adb.
+If a Pages download returns an empty file, the same signed feed is available at
+https://raw.githubusercontent.com/timofey-maykov/be7000-openwrt/gh-pages/feed/beam-1.6.0/aarch64_cortex-a73/base/packages.adb
