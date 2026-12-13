@@ -22,11 +22,13 @@ tar -xJf "$INPUT/linux-7.3.8.tar.xz" -C src \
 tar --zstd -xf "$INPUT/nat46-2025.11.04~adb2f72e.tar.zst" -C src/external-modules
 K=$PWD/src/linux-7.3.8
 E=$PWD/src/external-modules
+git -C "$K" apply --whitespace=error "$here/edma-bql.patch"
 sed -i 's/^#define NAT46_VERSION __DATE__ .*/#define NAT46_VERSION "2025.11.04"/' "$E"/nat46-*/nat46/modules/nat46-module.c
 sed -i '1i#include <net/dsfield.h>' "$E"/nat46-*/nat46/modules/nat46-core.c
 "$K/scripts/config" --file "$K/.config" -e HW_RANDOM_QCOM
 make -C "$K" olddefconfig
 grep -Fx CONFIG_HW_RANDOM_QCOM=y "$K/.config"
+grep -Fx CONFIG_BQL=y "$K/.config"
 # Save the prepared sources before creating objects. Never include the
 # signing directory, APK keys or a runner workspace in a source release.
 cp -a "$here" src/replay/linux738
@@ -34,6 +36,7 @@ cp "$K/.config" src/profiles/linux738.config
 printf '%s\n' "$GITHUB_SHA" > src/replay/revision
 tar --zstd -cf "out/beam-wrt-v$VERSION-linux7.3.8-source.tar.zst" src
 make -C "$K" -j"$jobs" Image modules
+grep -aq 'parmtype=tx_bql:bool' "$K/drivers/net/ethernet/qualcomm/ppe/qcom-ppe.ko"
 for d in "$E"/{crashstash-src,gpio,mtdconcat,mdio-netlink-*/kernel,amneziawg-*/src,nat46-*/nat46/modules}; do
     make -C "$K" -j"$jobs" M="$d" modules
 done
