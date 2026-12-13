@@ -27,6 +27,9 @@ tar --zstd -xf "$INPUT/nat46-2025.11.04~adb2f72e.tar.zst" -C src/external-module
 K=$PWD/src/linux-7.3.8
 E=$PWD/src/external-modules
 git -C "$K" apply --whitespace=error "$here/edma-bql.patch"
+patch -d "$K" -p1 --fuzz=0 < "$here/../../patches/linux738/0922-net-qcom-ppe-sample-tx-errors.patch"
+patch -d "$K" -p1 --fuzz=0 < "$here/../../patches/linux738/0923-net-qcom-ppe-stable-tx-queue.patch"
+python3 "$here/test-ppe-tx-stats.py" "$K"
 sed -i 's/^#define NAT46_VERSION __DATE__ .*/#define NAT46_VERSION "2025.11.04"/' "$E"/nat46-*/nat46/modules/nat46-module.c
 sed -i '1i#include <net/dsfield.h>' "$E"/nat46-*/nat46/modules/nat46-core.c
 "$K/scripts/config" --file "$K/.config" -e HW_RANDOM_QCOM
