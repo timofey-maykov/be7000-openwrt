@@ -4,12 +4,14 @@
 Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
   <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.4"><strong>下载 1.6.4 Universal</strong></a> ·
-  <a href="docs/release-notes/v1.6.4.md">更新内容</a> ·
+  <a href="docs/release-notes/v1.6.4.md#中文">更新内容</a> ·
   <a href="#该下载哪个文件">安装</a> ·
   <a href="#文档">文档</a>
 </p>
 
 <p align="center"><a href="README.md">Русский</a> · <a href="README.en.md">English</a> · <strong>中文</strong></p>
+
+> 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.4。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
 
 <p align="center">
   <a name="支持项目"></a><a href="docs/support.md"><strong>💙 支持项目</strong></a><br>
@@ -71,7 +73,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 | 存储 | USB extroot 保存配置和软件包，可将 Docker 安装到磁盘 |
 | 诊断 | 启动日志与[崩溃报告](docs/crash-reports.md)，默认不上传 |
 
-运行 `apk update` 后可安装 Zapret、Zapret 2、Zapret Manager、Steer、Hybrid Failover 和 USB 打印机软件包。Linux 7.3.8 有单独签名的软件源，包含 185 个内核模块软件包，包括 AmneziaWG、WireGuard、ath11k、ath12k 和 PPE。[模块索引](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/784a864fd87cd379af11608e45a6fc6b/packages/packages.adb)
+运行 `apk update` 后可安装 Zapret、Zapret 2、Zapret Manager、Steer、Hybrid Failover 和 USB 打印机软件包。Linux 7.3.8 有单独签名的软件源，包含 185 个内核模块软件包，包括 AmneziaWG、WireGuard、ath11k、ath12k 和 PPE。[模块索引](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/633d07812d0a02b6c9911f82074f5e29/packages/packages.adb)
 
 ## 文档
 
@@ -83,7 +85,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>测试过的内容</summary>
 
-在原厂分区的 BE7000 上用备用槽位测试了 Beam WRT 1.6.2 试用版。两个 Wi-Fi 频段、PPPoE 和 Hybrid Failover 均正常，extroot 的设置和软件包得以保留，路由器自动返回原来的槽位。单槽 QWRT 仅在本地测试。下方数据来自早期版本。
+已在原厂分区的 BE7000 上通过内置更新程序从 1.6.2 升级到 1.6.4，设置和 extroot 上的 277 个软件包全部保留。两个 Wi-Fi 频段、PPPoE、Hybrid Failover 和 AmneziaWG 均正常工作。[PPE 上传测试](docs/benchmarks.zh.md#ppe)未复现内存泄漏。QWRT 单槽布局仅做了本地验证，下方数据来自早期版本。
 
 我自己的板子是 RC06，IPQ9554 rev 1.1，原厂固件 1.1.38，1 GB 内存。
 

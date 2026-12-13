@@ -2,7 +2,7 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.4 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.4.md)
+Beam WRT 1.6.4 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.4.md#english)
 
 The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.4, use [beam-wrt-v1.6.4-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
 

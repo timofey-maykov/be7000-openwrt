@@ -6,6 +6,8 @@ On 1.6.4, USB extroot settings are restored before mounting `/overlay` after an 
 
 For a slow USB drive, check the wait time with `uci -q get 'fstab.@global[0].delay_root'`. On first boot after an upgrade, 1.6.4 reads the saved `fstab` and honors waits longer than 15 seconds. Missing, invalid or shorter values use 15 seconds.
 
+Upgrading to 1.6.4 changes the kernel module set. The router reinstalls additional packages when the internet connection comes up. If the list looks incomplete right after boot, check `df -h /overlay` and `logread -e be7000-romsync`. All 277 packages were restored on the test router.
+
 ## 1.6.3 · extroot
 
 The updater now replaces a stale copy on USB. Compatible local LuCI themes stay registered in APK when the kernel ABI changes. Linux 7.3.8 and the signed module feed are unchanged from 1.6.2.

@@ -11,6 +11,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a> · <a href="README.zh.md">中文</a></p>
 
+> Если у вас 1.6.2 или 1.6.3, обновитесь до 1.6.4. Обе версии сняты с публикации из-за утечки памяти в PPE. Отключение BQL её не устраняет.
+
 <p align="center">
   <a name="поддержать-проект"></a><a href="docs/support.md"><strong>💙 Поддержать проект</strong></a><br>
   <a href="https://pay.cloudtips.ru/p/aac5d03c"><img src="docs/img/support/cloudtips.svg" height="28" alt="Поддержать в рублях через CloudTips"></a>
@@ -71,7 +73,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 | Накопитель | USB extroot для настроек и пакетов, установка Docker на диск |
 | Диагностика | Журнал загрузки и [лог после сбоя](docs/crash-reports.md), отправка отчётов по умолчанию выключена |
 
-После `apk update` доступны Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover и пакеты для USB-принтеров. У модулей свой подписанный фид под ABI ядра 7.3.8, в нём 185 пакетов, включая AmneziaWG, WireGuard, ath11k, ath12k и PPE. [Индекс модулей](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/784a864fd87cd379af11608e45a6fc6b/packages/packages.adb)
+После `apk update` доступны Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover и пакеты для USB-принтеров. У модулей свой подписанный фид под ABI ядра 7.3.8, в нём 185 пакетов, включая AmneziaWG, WireGuard, ath11k, ath12k и PPE. [Индекс модулей](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/633d07812d0a02b6c9911f82074f5e29/packages/packages.adb)
 
 ## Документация
 
@@ -83,7 +85,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>Что проверено</summary>
 
-На BE7000 с заводской разметкой проверил тестовую сборку Beam WRT 1.6.2 в свободном слоте. Оба диапазона Wi-Fi, PPPoE и Hybrid Failover работали, настройки и пакеты с extroot сохранились, роутер сам вернулся в рабочий слот. Однослотовую QWRT проверил локально. Замеры ниже сделаны на предыдущих сборках.
+Проверил штатное обновление с 1.6.2 до 1.6.4 на BE7000 с заводской разметкой. Сохранились настройки и все 277 пакетов на extroot. Работают оба диапазона Wi-Fi, PPPoE, Hybrid Failover и AmneziaWG. В [тесте передачи через PPE](docs/benchmarks.md#ppe) утечка не повторилась. Однослотовую QWRT проверил только локально. Замеры ниже относятся к предыдущим сборкам.
 
 Своя плата RC06, IPQ9554 rev 1.1, стоковая прошивка 1.1.38, 1 ГБ памяти.
 
