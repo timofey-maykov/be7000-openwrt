@@ -54,3 +54,15 @@ Debug builds from a `debug-*` tag come out as a pre-release, do not publish the 
 A second workflow, `.github/workflows/hybrid-failover-feed.yml`, keeps a separate hybrid-failover feed. Every three hours it looks at the latest openwrt-hybrid-failover release, and if it is newer than what the feed holds, it builds the packages for aarch64_cortex-a73 with the project's own packaging script. The index is signed with the same key and goes to `feed/hybrid-failover/aarch64_cortex-a73/`. It can also be started by hand from Actions. It runs from the main branch, GitHub requires that for scheduled runs.
 
 LuCI translations live in `i18n`, English `be7000.en.po` and Chinese `be7000.zh-cn.po`, the built `.lmo` files sit with the other firmware files. `scripts/i18n-check.sh` checks that every string of our pages has a translation in both languages.
+
+## Checking the published feed
+
+After a GitHub Pages deployment, the [feed check](../.github/workflows/verify-pages-feed.yml) fetches every file under `feed/` using the URLs apk uses. It compares sizes and contents with the deployed `gh-pages` commit, including older packages and indexes. Release builds also run this check before publishing firmware on GitHub Releases.
+
+Run **Actions → Verify published package feed → Run workflow** or use Python 3 and an authenticated GitHub CLI on your computer.
+
+```sh
+python3 scripts/verify-pages-feed.py --wait
+```
+
+The script retries failed downloads after 15, 45 and 120 seconds. If a failure persists, look for `FAILED` in the log and compare the file in Git with the Pages artifact. If HTTP 200 returns an empty body, redeploy Pages and verify the feed again. If the branch changed during the check, verify the latest deployment. The script has no write operations on the repository.

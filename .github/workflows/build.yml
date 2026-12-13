@@ -53,6 +53,7 @@ env:
 
 permissions:
   contents: write
+  pages: read
 
 # Caches saved by a tag run are visible to that tag only, so every debug-*
 # tag used to start with an empty ccache and rebuild the kernel from scratch.
@@ -425,6 +426,12 @@ jobs:
           sha256sum "$ZIP"
           echo "VER=$VER" >> "$GITHUB_ENV"
           echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+
+      - name: Verify the full published feed
+        if: "!startsWith(github.ref, 'refs/tags/debug-') && !inputs.warm"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 repo/scripts/verify-pages-feed.py --commit "$(git -C pages rev-parse HEAD)" --wait
 
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/debug-')
