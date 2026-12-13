@@ -3,13 +3,15 @@
 <p align="center"><strong>OpenWrt for the Xiaomi BE7000 RC06</strong><br>
 Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.3"><strong>Download 1.6.3 Universal</strong></a> ·
-  <a href="docs/release-notes/v1.6.3.md">Release notes</a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.4"><strong>Download 1.6.4 Universal</strong></a> ·
+  <a href="docs/release-notes/v1.6.4.md#english">Release notes</a> ·
   <a href="#choose-the-right-file">Install</a> ·
   <a href="#documentation">Documentation</a>
 </p>
 
 <p align="center"><a href="README.md">Русский</a> · <strong>English</strong> · <a href="README.zh.md">中文</a></p>
+
+> Upgrade from 1.6.2 or 1.6.3 to 1.6.4. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
 
 <p align="center">
   <a name="support-the-project"></a><a href="docs/support.md"><strong>💙 Support the project</strong></a><br>
@@ -45,8 +47,8 @@ Back up your settings to your computer first. Choose the row that matches the fi
 
 | Current firmware | What to use |
 | --- | --- |
-| **Beam WRT** | LuCI updater or [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) on either supported layout<br>[Upgrade](docs/instruction/2-update-en.txt) |
-| **Xiaomi stock** | Extract [be7000-openwrt-v1.6.3.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/be7000-openwrt-v1.6.3.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
+| **Beam WRT** | LuCI updater or [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) on either supported layout<br>[Upgrade](docs/instruction/2-update-en.txt) |
+| **Xiaomi stock** | Extract [be7000-openwrt-v1.6.4.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/be7000-openwrt-v1.6.4.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
 | **QWRT or other** | Check the bootloader and partition sizes first. Do not use the stock installer.<br>[Check layout](docs/qwrt-install.md) |
 
 **Trial boot rollback requires the stock two-slot layout.** Supported QWRT has one 80 MiB slot and a separate 28 MiB `overlay`. Stop if the layout differs. Leave the bootloader partitions `0:APPSBL` and `0:APPSBL_1` untouched.
@@ -54,11 +56,11 @@ Back up your settings to your computer first. Choose the row that matches the fi
 <details>
 <summary>Why there are two sysupgrade files and how to verify them</summary>
 
-For a manual upgrade use the filename below. The 1.6.0 updater looks for the copy ending in `-universal-sysupgrade.bin`. Both files in 1.6.3 are identical. Install just one.
+For a manual upgrade use the filename below. The 1.6.0 updater looks for the copy ending in `-universal-sysupgrade.bin`. Both files in 1.6.4 are identical. Install just one.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/sha256sums.txt). Do not force a failed check with `-F`.
+Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/sha256sums.txt). Do not force a failed check with `-F`.
 
 </details>
 
@@ -71,7 +73,7 @@ Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7
 | Storage | USB extroot for settings and packages, Docker installation on disk |
 | Diagnostics | Boot log and [crash reports](docs/crash-reports.md). Uploads are off by default. |
 
-After `apk update`, you can install Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover and USB printer packages. The signed Linux 7.3.8 ABI feed contains 185 kernel module packages, including AmneziaWG, WireGuard, ath11k, ath12k and PPE. [Module index](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/784a864fd87cd379af11608e45a6fc6b/packages/packages.adb)
+After `apk update`, you can install Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover and USB printer packages. The signed Linux 7.3.8 ABI feed contains 185 kernel module packages, including AmneziaWG, WireGuard, ath11k, ath12k and PPE. [Module index](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/633d07812d0a02b6c9911f82074f5e29/packages/packages.adb)
 
 ## Documentation
 
@@ -83,7 +85,7 @@ After `apk update`, you can install Zapret, Zapret 2, Zapret Manager, Steer, Hyb
 <details>
 <summary>What has been tested</summary>
 
-I tested a trial build of Beam WRT 1.6.2 in the spare slot on a factory-layout BE7000. Both Wi-Fi bands, PPPoE and Hybrid Failover worked. The extroot settings and packages were preserved and the router returned to the working slot automatically. Single-slot QWRT was checked locally. The measurements below are from earlier builds.
+I upgraded a factory-layout BE7000 from 1.6.2 to 1.6.4 with the built-in updater. The settings and all 277 extroot packages were preserved. Both Wi-Fi bands, PPPoE, Hybrid Failover and AmneziaWG worked. The leak did not recur in the [PPE upload test](docs/benchmarks.en.md#ppe). Single-slot QWRT was checked locally only. The measurements below are from earlier builds.
 
 My own board is an RC06, IPQ9554 rev 1.1, stock firmware 1.1.38, 1 GB of RAM.
 

@@ -50,7 +50,13 @@ def main():
     source = json.loads(Path('src/replay/kernel-feed-manifest.json').read_text())
     config = (kernel / '.config').read_text().splitlines()
     options = sorted(x for x in config if re.fullmatch(r'CONFIG_\w+=[ym]', x))
-    abi = hashlib.md5(''.join(x + '\n' for x in options).encode()).hexdigest()
+    # A source-only PPE fix must not overwrite the signed 1.6.2/3 feed.
+    # Bind the module set to the patched TX source as well as the config.
+    tx = kernel / 'drivers/net/ethernet/qualcomm/ppe/edma_tx.c'
+    identity = ''.join(x + '\n' for x in options).encode() + hashlib.sha256(tx.read_bytes()).digest()
+    abi = hashlib.md5(identity).hexdigest()
+    if abi == '784a864fd87cd379af11608e45a6fc6b':
+        raise RuntimeError('Refusing to reuse the 1.6.2/3 module feed')
     version = f'7.3.8~{abi}-r1'
     if version == source['kernel'] or 'CONFIG_HW_RANDOM_QCOM=y' not in options:
         raise RuntimeError('Unexpected kernel config, refusing to replace the previous feed')
@@ -77,8 +83,8 @@ def main():
         deps = [dep.replace(source['kernel'], version) for dep in meta['depends']]
         if name != 'kernel' and 'kernel=' + version not in deps:
             raise RuntimeError(f'Missing ABI dependency in {name}')
-        # Force apk to replace every old module, including unchanged package names.
-        revision = re.sub(r'-r(\d+)$', lambda m: '-r' + str(int(m[1]) + 1), meta['version'])
+        # The pinned 1.6.1 template was already bumped once for 1.6.2/3.
+        revision = re.sub(r'-r(\d+)$', lambda m: '-r' + str(int(m[1]) + 2), meta['version'])
         info.update(version=version if name == 'kernel' else revision, depends=' '.join(deps))
         dest = feed / (name + '-' + info['version'] + '.apk')
         with TemporaryDirectory() as temp:

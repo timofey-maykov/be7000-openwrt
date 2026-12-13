@@ -8,9 +8,9 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 ## How Beam WRT differs from other firmware
 
-**Kernel and Wi-Fi.** Beam WRT 1.6.3 uses Linux 7.3.8 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
+**Kernel and Wi-Fi.** Beam WRT 1.6.4 uses Linux 7.3.8 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
 
-**Sources.** The repository contains the OpenWrt overlays and patches. The release archive contains the prepared Linux 7.3.8 and Wi-Fi source trees. [Release 1.6.3](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.3)
+**Sources.** The repository contains the OpenWrt overlays and patches. The release archive contains the prepared Linux 7.3.8 and Wi-Fi source trees. [Release 1.6.4](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.4)
 
 **Its own package feed.** More than 600 packages install with apk right on the router. Among them are modem drivers, Docker, tcpdump, htop and much more. AmneziaWG is already built into the firmware. hybrid-failover lives in a separate feed and updates itself there as soon as a new version is out. It installs with one button on the Services, Add-ons page, which also explains what it is and why.
 
@@ -21,6 +21,10 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 **Logs after a crash.** Run `be7000-last-crash` after reboot to read the saved log. Crash reporting is opt-in, with a separate option for full logs. [Crash reports](crash-reports.md)
 
 **Docs in Russian, English and Chinese.** Installing, updating, going back, recipes for common tasks and measurements with a method you can repeat yourself.
+
+## 1.6.4 · PPE
+
+Fixed a memory leak when forwarding Wi-Fi traffic through PPE. On 1.6.2 and 1.6.3 the router could lose connectivity or reboot under load, even with BQL disabled. Linux 7.3.8 modules including AmneziaWG were rebuilt. Use the feed configured by the new firmware.
 
 ## 1.6.3 · extroot
 

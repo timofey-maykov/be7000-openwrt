@@ -4,6 +4,17 @@
 
 Numbers you can check. Each one says what it was measured with and how, so anyone can repeat it on their own router and compare.
 
+## PPE
+
+Memory use during 5 GHz Wi-Fi uploads over PPPoE on a BE7000 RC06. PPE, BQL and `rx-gro-list` were enabled in both runs. The 1.6.2 sample used normal traffic. On 1.6.4 I ran three 18-second `iperf3` uploads capped at 32 Mbit/s. The 110-second window includes pauses. The workloads differ, so these figures only describe memory use.
+
+| Version | Time, s | EDMA, MiB | Initial SUnreclaim, MiB | Final, MiB |
+| --- | ---: | ---: | ---: | ---: |
+| 1.6.2 | 96 | 99.6 | 312.9 | 388.2 |
+| 1.6.4 | 110 | 217.4 | 75.18 | 74.93 |
+
+Traffic comes from `vp_edma` port 64 in `/sys/kernel/debug/ppe/flow_rows`. Memory comes from `SUnreclaim` in `/proc/meminfo`. The previous growth did not recur during this short 1.6.4 test.
+
 ## Method
 
 Wi-Fi. `iperf3 -s` on the router, the Wi-Fi client runs

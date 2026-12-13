@@ -2,9 +2,13 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
-小米 BE7000 RC06 的 Beam WRT 1.6.3 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.3.md)
+小米 BE7000 RC06 的 Beam WRT 1.6.4 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.4.md#中文)
 
-[仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.3 的实际代码，请下载 [beam-wrt-v1.6.3-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/beam-wrt-v1.6.3-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
+[仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.4 的实际代码，请下载 [beam-wrt-v1.6.4-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
+
+## 1.6.4 · PPE
+
+[PPE 驱动](../scripts/linux738/edma-bql.patch) 现在会在 `skb_segment_list()` 返回原始数据包时释放额外引用。[回归测试](../scripts/linux738/test-ppe-vp-gso.py) 覆盖 BQL 的两种状态和软件回退。
 
 ## 1.6.3 · extroot
 

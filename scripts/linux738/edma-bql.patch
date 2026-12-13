@@ -187,7 +187,7 @@ index 2af2658..abe2102 100644
  l3_setup_fail:
  	ppe_port_l3_if_set(ppe_dev, port_id, -1);
 diff --git a/drivers/net/ethernet/qualcomm/ppe/edma_tx.c b/drivers/net/ethernet/qualcomm/ppe/edma_tx.c
-index cae1510..3cf5453 100644
+index cae1510..1b44922 100644
 --- a/drivers/net/ethernet/qualcomm/ppe/edma_tx.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/edma_tx.c
 @@ -153,16 +153,19 @@ static void edma_tx_unmap(struct device *dev, struct edma_tx_slot *slots,
@@ -385,7 +385,7 @@ index cae1510..3cf5453 100644
  	/* A source-tagged inject runs the ingress route and NAT pipeline,
  	 * whose interaction with hardware TSO is unverified; segment every
  	 * GSO frame in software so each segment rides a plain descriptor.
-@@ -692,33 +737,51 @@ int edma_tx_vp_inject(u32 vp_id, struct sk_buff *skb)
+@@ -692,33 +737,55 @@ int edma_tx_vp_inject(u32 vp_id, struct sk_buff *skb)
  	 * a subset of this.
  	 */
  	if (skb_is_gso(skb)) {
@@ -405,7 +405,10 @@ index cae1510..3cf5453 100644
 +		}
 +		segs = skb_gso_segment(input, dev->features &
 +				       ~(NETIF_F_TSO | NETIF_F_TSO6));
-+		if (input != skb && segs != input)
++		/* skb_segment_list() can return its input with skb_get().
++		 * Drop the clone reference even when it heads the list.
++		 */
++		if (input != skb)
 +			consume_skb(input);
  		if (IS_ERR_OR_NULL(segs)) {
  			ppe_vp_count(edma_ctx->ppe_dev, vp_id,
@@ -446,7 +449,8 @@ index cae1510..3cf5453 100644
 +	}
  	__netif_tx_unlock(txq);
  
-+	if (segs && segs != skb)
++	/* Success transfers the segments, not the original reference. */
++	if (segs)
 +		dev_kfree_skb_any(skb);
  	rcu_read_unlock();
  	return ret == EDMA_TX_OK ? 0 : -EBUSY;

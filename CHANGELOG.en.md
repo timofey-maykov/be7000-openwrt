@@ -2,13 +2,19 @@
 
 [Русская версия](CHANGELOG.md) · [中文](CHANGELOG.zh.md)
 
-**1.6.3 Universal**
+**1.6.4 Universal**
+
+- Fixed a memory leak when forwarding Wi-Fi traffic through PPE. On 1.6.2 and 1.6.3 the router could lose connectivity or reboot under load, even with BQL disabled.
+- Linux 7.3.8 modules including AmneziaWG were rebuilt. Use the feed configured by the new firmware.
+- [Details and installation](docs/release-notes/v1.6.4.md#english)
+
+**1.6.3 Universal** · Withdrawn
 
 - The updater now replaces a stale copy on USB. Compatible local LuCI themes stay registered in APK when the kernel ABI changes.
 - Linux 7.3.8 and the signed module feed are unchanged from 1.6.2.
 - [Details and installation](docs/release-notes/v1.6.3.md)
 
-**1.6.2 Universal**
+**1.6.2 Universal** · Withdrawn
 
 - Fixed Ethernet TX queue selection and error counts. The 5 GHz ath12k driver uses AQL. Ethernet BQL is off by default.
 - Arrakis and Nimbus are bundled. Arrakis opens after reset. Upgrades that keep settings preserve the selected theme.

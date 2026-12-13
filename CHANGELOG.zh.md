@@ -2,13 +2,19 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
-**1.6.3 Universal**
+**1.6.4 Universal**
+
+- 修复 Wi-Fi 流量经 PPE 转发时的内存泄漏。1.6.2 和 1.6.3 在高负载下可能断网或重启，关闭 BQL 也会触发该问题。
+- 重新构建 Linux 7.3.8 模块，包括 AmneziaWG。请使用新固件配置的软件源。
+- [详情与安装](docs/release-notes/v1.6.4.md#中文)
+
+**1.6.3 Universal** · 已下架
 
 - 修复 USB 上旧版更新程序覆盖固件内置版本的问题。内核 ABI 变化时，APK 会保留兼容的本地 LuCI 主题。
 - 沿用 1.6.2 的 Linux 7.3.8 内核和已签名的模块软件源。
 - [详情与安装](docs/release-notes/v1.6.3.md)
 
-**1.6.2 Universal**
+**1.6.2 Universal** · 已下架
 
 - 修复有线发送队列选择和 TX 错误计数。5 GHz 的 ath12k 驱动启用 AQL，有线 BQL 默认关闭。
 - 内置 Arrakis 和 Nimbus。恢复出厂设置后默认使用 Arrakis，保留配置升级时沿用原主题。

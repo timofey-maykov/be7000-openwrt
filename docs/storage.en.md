@@ -2,9 +2,11 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
-On 1.6.3, USB extroot settings are restored before mounting `/overlay` after an upgrade. If the drive is unavailable on the first boot, the backup stays on internal storage. Check the source of `/overlay` with `mount` before recovery. The internal flash layout described below is for the factory layout. [RC06 layouts](qwrt-install.md)
+On 1.6.4, USB extroot settings are restored before mounting `/overlay` after an upgrade. If the drive is unavailable on the first boot, the backup stays on internal storage. Check the source of `/overlay` with `mount` before recovery. The internal flash layout described below is for the factory layout. [RC06 layouts](qwrt-install.md)
 
-For a slow USB drive, check the wait time with `uci -q get 'fstab.@global[0].delay_root'`. On first boot after an upgrade, 1.6.3 reads the saved `fstab` and honors waits longer than 15 seconds. Missing, invalid or shorter values use 15 seconds.
+For a slow USB drive, check the wait time with `uci -q get 'fstab.@global[0].delay_root'`. On first boot after an upgrade, 1.6.4 reads the saved `fstab` and honors waits longer than 15 seconds. Missing, invalid or shorter values use 15 seconds.
+
+Upgrading to 1.6.4 changes the kernel module set. The router reinstalls additional packages when the internet connection comes up. If the list looks incomplete right after boot, check `df -h /overlay` and `logread -e be7000-romsync`. All 277 packages were restored on the test router.
 
 ## 1.6.3 · extroot
 

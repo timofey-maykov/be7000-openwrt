@@ -2,9 +2,13 @@
 
 [English](patches.en.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.3 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.3.md)
+Beam WRT 1.6.4 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.4.md)
 
-В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.3, откройте [beam-wrt-v1.6.3-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/beam-wrt-v1.6.3-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
+В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.4, откройте [beam-wrt-v1.6.4-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
+
+## 1.6.4 · PPE
+
+В [драйвере PPE](../scripts/linux738/edma-bql.patch) исправил освобождение сетевого буфера, когда `skb_segment_list()` возвращает исходный пакет с дополнительной ссылкой. [Регрессионный тест](../scripts/linux738/test-ppe-vp-gso.py) проверяет оба режима BQL и возврат в программную обработку.
 
 ## 1.6.3 · extroot
 
