@@ -2,6 +2,10 @@
 
 [Русский](building.md) · [English](building.en.md)
 
+## Beam WRT 1.6.4 · GitHub Actions · Linux 7.3.8
+
+完整构建以 1.6.1 为基础，保留了 1.6.3 的 extroot 修复。模块集标识包含内核配置和修复后 `edma_tx.c` 的 SHA-256。构建时检查缓冲区释放，并比对镜像内的 PPE 模块与编译结果。
+
 ## Beam WRT 1.6.3 · GitHub Actions · Linux 7.3.8
 
 沿用 1.6.2 的 Linux 7.3.8 内核和已签名的模块软件源。 [1.6.3 构建脚本](../scripts/linux738/maintenance.sh) 校验 1.6.2 镜像和源码，保留 FIT 并验证软件包签名，更新 `be7000-romsync` 和版本信息，生成 SquashFS 并[测试主题迁移](../scripts/linux738/test-romsync.sh)。手动运行 GitHub Actions 不会发布固件。推送标签 `v1.6.3` 后，镜像站和软件源通过检查才会发布。

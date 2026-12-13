@@ -189,4 +189,4 @@ apk add --upgrade luci-theme-arrakis
 
 ## Zapret Manager и Steer
 
-Для Beam WRT 1.5.7–1.6.3 исправление удаления Steer доступно в пакете `zapret-manager-beam` версии `9.90.3.97-r6`. Обновите индекс и пакет командой `apk update && apk add --upgrade zapret-manager-beam`. Перепрошивка не нужна.
+Для Beam WRT 1.5.7–1.6.4 исправление удаления Steer доступно в пакете `zapret-manager-beam` версии `9.90.3.97-r6`. Обновите индекс и пакет командой `apk update && apk add --upgrade zapret-manager-beam`. Перепрошивка не нужна.

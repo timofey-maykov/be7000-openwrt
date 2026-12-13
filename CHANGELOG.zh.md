@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
+**1.6.4 Universal**
+
+- 修复 Wi-Fi 流量经 PPE 转发时的内存泄漏。1.6.2 和 1.6.3 在高负载下可能断网或重启，关闭 BQL 也会触发该问题。
+- 重新构建 Linux 7.3.8 模块，包括 AmneziaWG。请使用新固件配置的软件源。
+- [详情与安装](docs/release-notes/v1.6.4.md)
+
 **1.6.3 Universal**
 
 - 修复 USB 上旧版更新程序覆盖固件内置版本的问题。内核 ABI 变化时，APK 会保留兼容的本地 LuCI 主题。

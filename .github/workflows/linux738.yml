@@ -33,7 +33,7 @@ jobs:
         working-directory: repo
         run: |
           scripts/check-owner-only-policy.sh
-          version=1.6.3-test
+          version=1.6.4-test
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             [[ "$GITHUB_REF_NAME" =~ ^v1\.6\.([2-9]|[1-9][0-9]+)$ ]]
             test -s "docs/release-notes/$GITHUB_REF_NAME.md"
@@ -131,14 +131,15 @@ jobs:
             curl -fsSL --max-time 60 "$base/$1?build=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/check" &&
               cmp "$1" "$RUNNER_TEMP/check"
           }
+          ppe=("$target"/kmod-qcom-ppe-*.apk)
           awg=("$target"/kmod-amneziawg-*.apk)
           image=("$mirror"/*-squashfs-sysupgrade.bin)
           alias=("$mirror"/*-squashfs-universal-sysupgrade.bin)
-          [[ ${#awg[@]} = 1 && ${#image[@]} = 1 && ${#alias[@]} = 1 ]]
+          [[ ${#ppe[@]} = 1 && ${#awg[@]} = 1 && ${#image[@]} = 1 && ${#alias[@]} = 1 ]]
           cmp "${image[0]}" "${alias[0]}"
           for attempt in {1..40}; do
             if check_file "$target/packages.adb" && check_file "$mirror/sha256sums.txt"; then
-              check_file "${awg[0]}" && check_file "${image[0]}" &&
+              check_file "${ppe[0]}" && check_file "${awg[0]}" && check_file "${image[0]}" &&
                 check_file "${alias[0]}" && exit 0
             fi
             sleep 15

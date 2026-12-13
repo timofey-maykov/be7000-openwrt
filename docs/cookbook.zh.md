@@ -189,4 +189,4 @@ apk add --upgrade luci-theme-arrakis
 
 ## Zapret Manager 与 Steer
 
-Beam WRT 1.5.7–1.6.3 可通过 `zapret-manager-beam` 软件包的 `9.90.3.97-r6` 版本修复 Steer 卸载问题。运行 `apk update && apk add --upgrade zapret-manager-beam` 即可更新软件包，无需刷机。
+Beam WRT 1.5.7–1.6.4 可通过 `zapret-manager-beam` 软件包的 `9.90.3.97-r6` 版本修复 Steer 卸载问题。运行 `apk update && apk add --upgrade zapret-manager-beam` 即可更新软件包，无需刷机。

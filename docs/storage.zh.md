@@ -2,9 +2,9 @@
 
 [Русский](storage.md) · [English](storage.en.md)
 
-1.6.3 升级后会在挂载 `/overlay` 前恢复 USB extroot 设置。首次启动时若 USB 磁盘不可用，备份会留在内部存储。恢复之前请用 `mount` 核对 `/overlay` 的来源。以下内部闪存说明适用于原厂分区。[RC06 分区](qwrt-install.md)
+1.6.4 升级后会在挂载 `/overlay` 前恢复 USB extroot 设置。首次启动时若 USB 磁盘不可用，备份会留在内部存储。恢复之前请用 `mount` 核对 `/overlay` 的来源。以下内部闪存说明适用于原厂分区。[RC06 分区](qwrt-install.md)
 
-如果 USB 磁盘启动较慢，可用 `uci -q get 'fstab.@global[0].delay_root'` 查看等待时间。升级到 1.6.3 后首次启动时，系统会读取备份中的 `fstab`。若设置大于 15 秒，则采用该值。若设置缺失、无效或小于 15 秒，则等待 15 秒。
+如果 USB 磁盘启动较慢，可用 `uci -q get 'fstab.@global[0].delay_root'` 查看等待时间。升级到 1.6.4 后首次启动时，系统会读取备份中的 `fstab`。若设置大于 15 秒，则采用该值。若设置缺失、无效或小于 15 秒，则等待 15 秒。
 
 ## 1.6.3 · extroot
 

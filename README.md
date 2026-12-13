@@ -3,8 +3,8 @@
 <p align="center"><strong>OpenWrt для Xiaomi BE7000 RC06</strong><br>
 Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.3"><strong>Скачать 1.6.3 Universal</strong></a> ·
-  <a href="docs/release-notes/v1.6.3.md">Что нового</a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.4"><strong>Скачать 1.6.4 Universal</strong></a> ·
+  <a href="docs/release-notes/v1.6.4.md">Что нового</a> ·
   <a href="#какой-файл-скачать">Установка</a> ·
   <a href="#документация">Документация</a>
 </p>
@@ -45,8 +45,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 | Что стоит сейчас | Что делать |
 | --- | --- |
-| **Beam WRT** | Штатный обновлятор LuCI или [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) для обеих разметок<br>[Обновление](docs/instruction/2-update.txt) |
-| **Сток Xiaomi** | Распакуйте [be7000-openwrt-v1.6.3.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/be7000-openwrt-v1.6.3.zip) и откройте `instruction.txt`<br>[Первая установка](docs/instruction/1-install.txt) |
+| **Beam WRT** | Штатный обновлятор LuCI или [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) для обеих разметок<br>[Обновление](docs/instruction/2-update.txt) |
+| **Сток Xiaomi** | Распакуйте [be7000-openwrt-v1.6.4.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/be7000-openwrt-v1.6.4.zip) и откройте `instruction.txt`<br>[Первая установка](docs/instruction/1-install.txt) |
 | **QWRT и другие** | Проверьте загрузчик и разделы до установки. Скрипт для стока не подходит.<br>[Проверка разметки](docs/qwrt-install.md) |
 
 **Автооткат при пробной загрузке работает только на заводской разметке с двумя слотами.** У поддерживаемой QWRT один слот 80 МиБ и отдельный `overlay` 28 МиБ. Если размеры другие, остановитесь. Загрузчик `0:APPSBL` и `0:APPSBL_1` не трогайте.
@@ -54,11 +54,11 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>Почему в релизе два sysupgrade.bin и как проверить файл</summary>
 
-Для ручного обновления используйте файл ниже. Копия с окончанием `-universal-sysupgrade.bin` нужна обновлятору 1.6.0. Оба файла в 1.6.3 одинаковые, достаточно одного.
+Для ручного обновления используйте файл ниже. Копия с окончанием `-universal-sysupgrade.bin` нужна обновлятору 1.6.0. Оба файла в 1.6.4 одинаковые, достаточно одного.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-Сверьте SHA-256 с [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/sha256sums.txt). При ошибке проверки не используйте `-F`.
+Сверьте SHA-256 с [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/sha256sums.txt). При ошибке проверки не используйте `-F`.
 
 </details>
 

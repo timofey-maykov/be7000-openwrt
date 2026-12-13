@@ -2,6 +2,12 @@
 
 [Русская версия](CHANGELOG.md) · [中文](CHANGELOG.zh.md)
 
+**1.6.4 Universal**
+
+- Fixed a memory leak when forwarding Wi-Fi traffic through PPE. On 1.6.2 and 1.6.3 the router could lose connectivity or reboot under load, even with BQL disabled.
+- Linux 7.3.8 modules including AmneziaWG were rebuilt. Use the feed configured by the new firmware.
+- [Details and installation](docs/release-notes/v1.6.4.md)
+
 **1.6.3 Universal**
 
 - The updater now replaces a stale copy on USB. Compatible local LuCI themes stay registered in APK when the kernel ABI changes.
