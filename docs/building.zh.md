@@ -2,7 +2,9 @@
 
 [Русский](building.md) · [English](building.en.md)
 
-## 下一版 Linux 7.3.8 固件
+## Beam WRT 1.6.2 · GitHub Actions · Linux 7.3.8
+
+1.6.2 的内核 ABI 已更改，请使用单独的[模块索引](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/784a864fd87cd379af11608e45a6fc6b/packages/packages.adb)。请从与当前固件匹配的软件源安装模块。
 
 在 Actions 中选择 [Beam WRT Linux 7.3.8](../.github/workflows/linux738.yml)，点击 Run workflow。手动验证使用临时密钥，不会发布固件或更新软件源。正式发布 1.6.x 版本需要从 `v1.6.2` 开始的标签、`docs/release-notes/` 中的版本说明和 1.6.1 已信任的 APK 签名密钥。
 

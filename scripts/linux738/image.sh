@@ -14,6 +14,7 @@ factory=out/$device-squashfs-factory.ubi
 rm -rf root/tmp/{.uci,cache/apk,log/apk.log}
 mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root -no-progress -processors 4
 bash "$here/test-themes.sh"
+bash "$here/test-crash-autostart.sh"
 fwtool -i base.meta "$SYS_BASE"
 python3 - <<'PY'
 import json, os

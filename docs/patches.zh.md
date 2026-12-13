@@ -2,9 +2,16 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
-小米 BE7000 RC06 的 Beam WRT 1.6.1 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.1.md)
+小米 BE7000 RC06 的 Beam WRT 1.6.2 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.2.md)
 
-[仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.1 的实际代码，请下载 [beam-wrt-v1.6.1-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.1/beam-wrt-v1.6.1-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
+[仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.2 的实际代码，请下载 [beam-wrt-v1.6.2-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.2/beam-wrt-v1.6.2-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
+
+## 1.6.2 · Ethernet 和 Wi-Fi
+
+- [0922](../patches/linux738/0922-net-qcom-ppe-sample-tx-errors.patch) 避免端口计数器在两次读取之间变化导致 TX 错误数异常。
+- [0923](../patches/linux738/0923-net-qcom-ppe-stable-tx-queue.patch) EDMA 使用套接字队列缓存和流哈希。此前切换 CPU 核心时同一 TCP 流可能经不同的环发送而乱序。
+- [BQL](../scripts/linux738/edma-bql.patch) 按以太网 TX 环统计字节，默认关闭。测试时加载 `qcom-ppe` 模块并设置 `tx_bql=1`。
+- [AQL](../scripts/linux738/ath12k-aql.patch) 5 GHz 的 ath12k 按客户端统计预计占用的空口时间，在发送完成或丢包后扣除。
 
 ## 启动时检查 QCA8084 时钟
 

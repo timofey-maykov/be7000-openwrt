@@ -2,6 +2,13 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
+**1.6.2 Universal**
+
+- 修复有线发送队列选择和 TX 错误计数。5 GHz 的 ath12k 驱动启用 AQL，有线 BQL 默认关闭。
+- 内置 Arrakis 和 Nimbus。恢复出厂设置后默认使用 Arrakis，保留配置升级时沿用原主题。
+- 修复已开启崩溃报告功能时服务无法自启的问题。此版本使用独立的 Linux 7.3.8 模块软件源。
+- [详情与安装](docs/release-notes/v1.6.2.md)
+
 **1.6.1 Universal**
 
 - 修复启动时的 `scheduling while atomic` 报错。QCA8084 驱动现在可以在检查端口时钟时等待 MDIO 操作完成。

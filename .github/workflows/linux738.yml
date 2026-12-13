@@ -106,7 +106,7 @@ jobs:
             cp "$work"/feed/* "$target/"
           fi
           mkdir -p "$mirror"
-          for f in "$work"/out/*-squashfs-sysupgrade.bin "$work"/out/sha256sums.txt; do
+          for f in "$work"/out/*-sysupgrade.bin "$work"/out/sha256sums.txt; do
             dest="$mirror/$(basename "$f")"
             if [[ -e "$dest" ]]; then cmp "$f" "$dest"; else cp "$f" "$dest"; fi
           done
@@ -117,6 +117,33 @@ jobs:
             git commit -m "firmware: $GITHUB_REF_NAME mirror and Linux 7.3.8 modules"
             git push origin HEAD:gh-pages
           fi
+      - name: Check the public module index and firmware mirror
+        if: github.event_name == 'push'
+        working-directory: pages
+        run: |
+          set -euo pipefail
+          base=https://timofey-maykov.github.io/be7000-openwrt
+          abi=$(cat "$RUNNER_TEMP/beam/abi")
+          target=feed/targets/qualcommbe/ipq95xx/$abi/packages
+          mirror=firmware/$GITHUB_REF_NAME
+          check_file() {
+            curl -fsSL --max-time 60 "$base/$1?build=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/check" &&
+              cmp "$1" "$RUNNER_TEMP/check"
+          }
+          awg=("$target"/kmod-amneziawg-*.apk)
+          image=("$mirror"/*-squashfs-sysupgrade.bin)
+          alias=("$mirror"/*-squashfs-universal-sysupgrade.bin)
+          [[ ${#awg[@]} = 1 && ${#image[@]} = 1 && ${#alias[@]} = 1 ]]
+          cmp "${image[0]}" "${alias[0]}"
+          for attempt in {1..40}; do
+            if check_file "$target/packages.adb" && check_file "$mirror/sha256sums.txt"; then
+              check_file "${awg[0]}" && check_file "${image[0]}" &&
+                check_file "${alias[0]}" && exit 0
+            fi
+            sleep 15
+          done
+          echo 'Public feed or mirror does not match this build' >&2
+          exit 1
       - name: Publish verified RC06 assets
         if: github.event_name == 'push'
         env:
@@ -125,6 +152,10 @@ jobs:
           notes="$RUNNER_TEMP/notes.md"
           cp "repo/docs/release-notes/$GITHUB_REF_NAME.md" "$notes"
           cd "$RUNNER_TEMP/beam/out"
-          printf '\n\nSHA-256 of %s\n%s\n' *.zip "$(sha256sum *.zip | cut -d' ' -f1)" >> "$notes"
+          {
+            printf '\n### SHA-256\n\n```text\n'
+            sha256sum *.zip *.tar.zst
+            printf '```\n'
+          } >> "$notes"
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest -R "$GITHUB_REPOSITORY" \
-            --title "Beam WRT $VERSION" --notes-file "$notes" ./*
+            --title "Beam WRT $VERSION Universal" --notes-file "$notes" ./*
