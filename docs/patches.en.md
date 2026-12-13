@@ -2,9 +2,16 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.1 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.1.md)
+Beam WRT 1.6.2 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.2.md)
 
-The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.1, use [beam-wrt-v1.6.1-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.1/beam-wrt-v1.6.1-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
+The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.2, use [beam-wrt-v1.6.2-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.2/beam-wrt-v1.6.2-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
+
+## 1.6.2 · Ethernet and Wi-Fi
+
+- [0922](../patches/linux738/0922-net-qcom-ppe-sample-tx-errors.patch) Avoids false TX error spikes when two live port counters change between reads.
+- [0923](../patches/linux738/0923-net-qcom-ppe-stable-tx-queue.patch) Uses socket queue caching and flow hashing for EDMA. Previously, switching CPU cores could send one TCP stream through different rings and reorder packets.
+- [BQL](../scripts/linux738/edma-bql.patch) Accounts for bytes per Ethernet TX ring. Off by default. For testing, load `qcom-ppe` with `tx_bql=1`.
+- [AQL](../scripts/linux738/ath12k-aql.patch) On 5 GHz ath12k tracks estimated airtime per client and releases it on completion or drop.
 
 ## QCA8084 clock checks during boot
 

@@ -2,6 +2,13 @@
 
 [Русская версия](CHANGELOG.md) · [中文](CHANGELOG.zh.md)
 
+**1.6.2 Universal**
+
+- Fixed Ethernet TX queue selection and error counts. The 5 GHz ath12k driver uses AQL. Ethernet BQL is off by default.
+- Arrakis and Nimbus are bundled. Arrakis opens after reset. Upgrades that keep settings preserve the selected theme.
+- Fixed crash reporter startup for users who opted in. This build uses a separate Linux 7.3.8 module feed.
+- [Details and installation](docs/release-notes/v1.6.2.md)
+
 **1.6.1 Universal**
 
 - Fixed `scheduling while atomic` at boot. The QCA8084 driver now checks port clocks in a context that can wait for MDIO.

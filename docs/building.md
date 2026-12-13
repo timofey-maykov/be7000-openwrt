@@ -2,7 +2,9 @@
 
 [English](building.en.md) · [中文](building.zh.md)
 
-## Следующая сборка на Linux 7.3.8
+## Beam WRT 1.6.2 · GitHub Actions · Linux 7.3.8
+
+В 1.6.2 изменился ABI ядра. Для этой версии есть отдельный [индекс модулей](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/784a864fd87cd379af11608e45a6fc6b/packages/packages.adb). При обновлении используйте пакеты из фида запущенной версии.
 
 В Actions выберите [Beam WRT Linux 7.3.8](../.github/workflows/linux738.yml) и запустите Run workflow. Ручная проверка использует временный ключ, ничего не публикует и не меняет фид. Для выпуска следующей 1.6.x нужен тег начиная с `v1.6.2`, файл описания в `docs/release-notes/` и ключ подписи APK, которому уже доверяет 1.6.1.
 

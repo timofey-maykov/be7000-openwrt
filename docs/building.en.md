@@ -2,7 +2,9 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
-## Next Linux 7.3.8 build
+## Beam WRT 1.6.2 · GitHub Actions · Linux 7.3.8
+
+The kernel ABI changed in 1.6.2. This version uses its own [module index](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/784a864fd87cd379af11608e45a6fc6b/packages/packages.adb). Use the feed for the running firmware when installing modules.
 
 In Actions select [Beam WRT Linux 7.3.8](../.github/workflows/linux738.yml) and Run workflow. Manual checks use a temporary key and publish nothing. A 1.6.x release requires a tag starting at `v1.6.2`, notes in `docs/release-notes/` and an APK signing key trusted by 1.6.1.
 

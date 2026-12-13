@@ -2,9 +2,16 @@
 
 [English](patches.en.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.1 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.1.md)
+Beam WRT 1.6.2 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.2.md)
 
-В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.1, откройте [beam-wrt-v1.6.1-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.1/beam-wrt-v1.6.1-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
+В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.2, откройте [beam-wrt-v1.6.2-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.2/beam-wrt-v1.6.2-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
+
+## 1.6.2 · Ethernet и Wi-Fi
+
+- [0922](../patches/linux738/0922-net-qcom-ppe-sample-tx-errors.patch) Убирает ложные скачки счётчика ошибок TX при чтении двух меняющихся счётчиков порта.
+- [0923](../patches/linux738/0923-net-qcom-ppe-stable-tx-queue.patch) Выбор очереди EDMA для TCP-потока теперь учитывает сохранённую очередь сокета и хеш потока. Раньше пакеты могли уходить через разные кольца при смене ядра CPU и приходить в другом порядке.
+- [BQL](../scripts/linux738/edma-bql.patch) Учитывает байты по кольцам TX Ethernet. По умолчанию выключен, для теста задаётся `tx_bql=1` при загрузке модуля `qcom-ppe`.
+- [AQL](../scripts/linux738/ath12k-aql.patch) На 5 ГГц ath12k учитывает ожидаемое время в эфире для каждого клиента и списывает его по завершении передачи или при сбросе пакета.
 
 ## Проверка тактовых сигналов QCA8084 при загрузке
 

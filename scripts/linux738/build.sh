@@ -39,6 +39,7 @@ grep -Fx CONFIG_BQL=y "$K/.config"
 # Save the prepared sources before creating objects. Never include the
 # signing directory, APK keys or a runner workspace in a source release.
 cp -a "$here" src/replay/linux738
+cp "$here"/../../patches/linux738/092{2,3}-*.patch src/replay/linux738/
 cp "$K/.config" src/profiles/linux738.config
 printf '%s\n' "$GITHUB_SHA" > src/replay/revision
 tar --zstd -cf "out/beam-wrt-v$VERSION-linux7.3.8-source.tar.zst" src

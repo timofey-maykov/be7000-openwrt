@@ -3,8 +3,8 @@
 <p align="center"><strong>OpenWrt для Xiaomi BE7000 RC06</strong><br>
 Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1"><strong>Скачать 1.6.1 Universal</strong></a> ·
-  <a href="docs/release-notes/v1.6.1.md">Что нового</a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.2"><strong>Скачать 1.6.2 Universal</strong></a> ·
+  <a href="docs/release-notes/v1.6.2.md">Что нового</a> ·
   <a href="#какой-файл-скачать">Установка</a> ·
   <a href="#документация">Документация</a>
 </p>
@@ -30,9 +30,9 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <td width="50%" valign="top">
 <a href="docs/themes.md#arrakis"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/arrakis/overview.jpg">
-  <img src="docs/img/themes/arrakis.gif" width="576" alt="Тема из фида с четырьмя панорамами и песчаной бурей.">
+  <img src="docs/img/themes/arrakis.gif" width="576" alt="По умолчанию после установки или сброса. Четыре панорамы и песчаная буря.">
 </picture></a>
-<br><strong><a href="docs/themes.md#arrakis">Arrakis</a></strong> · Тема из фида с четырьмя панорамами и песчаной бурей.
+<br><strong><a href="docs/themes.md#arrakis">Arrakis</a></strong> · По умолчанию после установки или сброса. Четыре панорамы и песчаная буря.
 </td>
 </tr>
 </table>
@@ -45,8 +45,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 | Что стоит сейчас | Что делать |
 | --- | --- |
-| **Beam WRT** | Штатный обновлятор LuCI или [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.1/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) для обеих разметок<br>[Обновление](docs/instruction/2-update.txt) |
-| **Сток Xiaomi** | Распакуйте [be7000-openwrt-v1.6.1.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.1/be7000-openwrt-v1.6.1.zip) и откройте `instruction.txt`<br>[Первая установка](docs/instruction/1-install.txt) |
+| **Beam WRT** | Штатный обновлятор LuCI или [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.2/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) для обеих разметок<br>[Обновление](docs/instruction/2-update.txt) |
+| **Сток Xiaomi** | Распакуйте [be7000-openwrt-v1.6.2.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.2/be7000-openwrt-v1.6.2.zip) и откройте `instruction.txt`<br>[Первая установка](docs/instruction/1-install.txt) |
 | **QWRT и другие** | Проверьте загрузчик и разделы до установки. Скрипт для стока не подходит.<br>[Проверка разметки](docs/qwrt-install.md) |
 
 **Автооткат при пробной загрузке работает только на заводской разметке с двумя слотами.** У поддерживаемой QWRT один слот 80 МиБ и отдельный `overlay` 28 МиБ. Если размеры другие, остановитесь. Загрузчик `0:APPSBL` и `0:APPSBL_1` не трогайте.
@@ -54,11 +54,11 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>Почему в релизе два sysupgrade.bin и как проверить файл</summary>
 
-Для ручного обновления используйте файл ниже. Копия с окончанием `-universal-sysupgrade.bin` нужна обновлятору 1.6.0. Оба файла в 1.6.1 одинаковые, достаточно одного.
+Для ручного обновления используйте файл ниже. Копия с окончанием `-universal-sysupgrade.bin` нужна обновлятору 1.6.0. Оба файла в 1.6.2 одинаковые, достаточно одного.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-Сверьте SHA-256 с [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.1/sha256sums.txt). При ошибке проверки не используйте `-F`.
+Сверьте SHA-256 с [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.2/sha256sums.txt). При ошибке проверки не используйте `-F`.
 
 </details>
 
@@ -71,7 +71,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 | Накопитель | USB extroot для настроек и пакетов, установка Docker на диск |
 | Диагностика | Журнал загрузки и [лог после сбоя](docs/crash-reports.md), отправка отчётов по умолчанию выключена |
 
-После `apk update` доступны Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover и пакеты для USB-принтеров. У модулей свой подписанный фид под ABI ядра 7.3.8, в нём 185 пакетов, включая AmneziaWG, WireGuard, ath11k, ath12k и PPE. [Индекс модулей](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/packages.adb)
+После `apk update` доступны Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover и пакеты для USB-принтеров. У модулей свой подписанный фид под ABI ядра 7.3.8, в нём 185 пакетов, включая AmneziaWG, WireGuard, ath11k, ath12k и PPE. [Индекс модулей](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/784a864fd87cd379af11608e45a6fc6b/packages/packages.adb)
 
 ## Документация
 
@@ -83,7 +83,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>Что проверено</summary>
 
-На BE7000 с заводской разметкой проверил Beam WRT 1.6.1 в свободном слоте. Оба диапазона Wi-Fi, PPPoE и Hybrid Failover работали, настройки и пакеты с extroot сохранились, роутер сам вернулся в рабочий слот. Однослотовую QWRT проверил локально. Замеры ниже сделаны на предыдущих сборках.
+На BE7000 с заводской разметкой проверил тестовую сборку Beam WRT 1.6.2 в свободном слоте. Оба диапазона Wi-Fi, PPPoE и Hybrid Failover работали, настройки и пакеты с extroot сохранились, роутер сам вернулся в рабочий слот. Однослотовую QWRT проверил локально. Замеры ниже сделаны на предыдущих сборках.
 
 Своя плата RC06, IPQ9554 rev 1.1, стоковая прошивка 1.1.38, 1 ГБ памяти.
 
