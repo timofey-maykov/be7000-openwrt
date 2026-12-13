@@ -16,6 +16,10 @@ export SYS_BASE="$INPUT/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-univer
 (cd "$INPUT"; sha256sum -c "$here/inputs.sha256")
 mkdir src old out
 tar --zstd -xf "$INPUT"/beam-wrt-v1.6.1-linux7.3.8-source.tar.zst -C src --strip-components=1
+bp=$PWD/src/ath-backports
+# The pinned backports parser only recognises kernels through 6.x.
+sed -i '/kernelversion |/s/\[3-6\]/[3-7]/' "$bp/Makefile"
+git -C "$bp" apply --whitespace=error "$here/ath12k-aql.patch"
 # The 1.6.1 source archive excluded vmlinux* including these linker sources.
 tar -xJf "$INPUT/linux-7.3.8.tar.xz" -C src \
     linux-7.3.8/include/asm-generic/vmlinux.lds.h linux-7.3.8/arch/arm64/kernel/vmlinux.lds.S
@@ -36,15 +40,18 @@ cp "$K/.config" src/profiles/linux738.config
 printf '%s\n' "$GITHUB_SHA" > src/replay/revision
 tar --zstd -cf "out/beam-wrt-v$VERSION-linux7.3.8-source.tar.zst" src
 make -C "$K" -j"$jobs" Image modules
+"${CROSS_COMPILE:-}nm" "$K/drivers/net/ethernet/qualcomm/ppe/qcom-ppe.ko" | grep -E ' B edma_tx_bql$'
 grep -aq 'parmtype=tx_bql:bool' "$K/drivers/net/ethernet/qualcomm/ppe/qcom-ppe.ko"
 for d in "$E"/{crashstash-src,gpio,mtdconcat,mdio-netlink-*/kernel,amneziawg-*/src,nat46-*/nat46/modules}; do
     make -C "$K" -j"$jobs" M="$d" modules
 done
 make -C "$K" -j"$jobs" M="$K/drivers/net/ovpn" CONFIG_OVPN=m modules
 make -C "$K" -j"$jobs" M="$K/drivers/usb/class" CONFIG_USB_PRINTER=m modules
-bp=$PWD/src/ath-backports
 make -C "$bp" -j"$jobs" KLIB_BUILD="$K" KLIB="$PWD/kmodstage" KERNEL_SUBLEVEL=3 \
     MODPROBE=true EXTRA_CFLAGS="-I$bp/include" KBUILD_LDFLAGS_MODULE_PREREQ= modules </dev/null
+ath="$bp/drivers/net/wireless/ath/ath12k"
+grep -aq 'ath12k_dp_tx_complete_txbuf' "$ath/ath12k.ko"
+grep -aq 'ieee80211_next_txq' "$ath/wifi7/ath12k_wifi7.ko"
 bash "$here/fit.sh"
 
 cp -a "$PAGES/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/." old/
