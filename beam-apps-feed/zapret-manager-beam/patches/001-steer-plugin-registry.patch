@@ -1,0 +1,52 @@
+--- a/ZapretManager_LuCI.sh
++++ b/ZapretManager_LuCI.sh
+@@ -10001,14 +10001,16 @@
+ stl_present() { command -v steer >/dev/null 2>&1; }
+ stl_version() { steer --version 2>/dev/null | awk 'NR == 1 { print $2 }'; }
+ stl_v2() { _stl_ver_ok "$(stl_version)"; }
++# Plugin-based Steer exposes active protocols through the plugin registry.
+ stl_has() {
+ 	stl_v2 || return 1
+-	case "$1" in
+-		vpn|vless) [ -x "$STL_SBIN/steer-vless" ] ;;
+-		hy2|hysteria2) [ -x "$STL_SBIN/steer-hysteria2" ] ;;
+-		proxy) [ -x "$STL_SBIN/steer-proxy" ] ;;
+-		*) return 1 ;;
+-	esac
++	local id="$1" plugins
++	case "$id" in vpn) id=vless ;; hy2) id=hysteria2 ;; esac
++	if plugins="$(steerd plugin list --json 2>/dev/null)"; then
++		printf '%s\n' "$plugins" | jsonfilter -e '@.plugins[@.enabled=true].id' | grep -Fxq "$id"
++	else
++		[ -x "$STL_SBIN/steer-$id" ]
++	fi
+ }
+ stl_busy_by() {
+ 	local i=/etc/init.d/sing-box b by=""
+@@ -10016,7 +10018,7 @@
+ 	for b in podkop; do [ -e "${i%/*}/$b" ] && by="${by:+$by, }$b"; done
+ 	echo "${by:-steer-box-connector}"
+ }
+-_stl_mods_present() { local m; for m in $STL_MODS; do [ -x "$STL_SBIN/steer-$m" ] && printf '%s ' "$m"; done; }
++_stl_mods_present() { local m; for m in $STL_MODS; do stl_has "$m" && printf '%s ' "$m"; done; }
+ 
+ _stl_rel() {
+ 	local f="$STL_TMP/version.json" u
+@@ -10558,7 +10560,7 @@
+ stl_sub_nodes() {
+ 	local m
+ 	{ for m in vless hysteria2 proxy; do
+-		[ -x "$STL_SBIN/steer-$m" ] || continue
++		stl_has "$m" || continue
+ 		printf '@%s\t' "$m"; _stl_t 30 steer "$m-nodes" "$1" 2>/dev/null | tr '\n\t' '  '; echo
+ 	done; } | LC_ALL=C awk -v MAP="$1.map" -v META="$3" '
+ function junesc(s,    o, i, n, c, d) {
+@@ -14568,7 +14570,7 @@
+ 	[ -s "$hp" ] && [ ! "$ST_SUB" -nt "$hp" ] && return 0
+ 	mkdir -p "$ST_DIR"
+ 	{ for m in vless proxy; do
+-		[ -x "$STL_SBIN/steer-$m" ] || continue
++		stl_has "$m" || continue
+ 		_stl_t 30 steer "$m-nodes" "$ST_SUB" 2>/dev/null | tr '\n\t' '  ' | awk -v M="$m" '{
+ 			j = $0; p = index(j, "\"nodes\":["); if (!p) next
+ 			j = substr(j, p + 9); n = split(j, C, /\{"index":/)

@@ -23,7 +23,7 @@ var LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="6
 
 var TEXT = {
 	ru: {
-		sub: 'Прошивка для Xiaomi BE7000 на базе OpenWrt, ядро 6.18',
+		sub: 'Прошивка для Xiaomi BE7000 на базе OpenWrt',
 		version: 'Версия',
 		github: 'Исходники на GitHub',
 		releases: 'Релизы',
@@ -33,7 +33,7 @@ var TEXT = {
 		credits: 'Благодарности'
 	},
 	en: {
-		sub: 'Firmware for the Xiaomi BE7000 based on OpenWrt, kernel 6.18',
+		sub: 'Firmware for the Xiaomi BE7000 based on OpenWrt',
 		version: 'Version',
 		github: 'Sources on GitHub',
 		releases: 'Releases',
@@ -43,7 +43,7 @@ var TEXT = {
 		credits: 'Credits'
 	},
 	zh: {
-		sub: '基于 OpenWrt 的小米 BE7000 固件，内核 6.18',
+		sub: '基于 OpenWrt 的小米 BE7000 固件',
 		version: '版本',
 		github: 'GitHub 上的源代码',
 		releases: '发布版本',

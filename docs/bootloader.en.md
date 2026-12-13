@@ -2,6 +2,8 @@
 
 [Русская версия](bootloader.md) · [中文](bootloader.zh.md)
 
+This page describes the factory U-Boot. On single-slot QWRT there is no spare slot. [Layouts and upgrades](qwrt-install.md)
+
 ## Slots
 
 The Xiaomi bootloader keeps two copies of the firmware.

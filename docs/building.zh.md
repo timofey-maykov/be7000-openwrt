@@ -2,7 +2,27 @@
 
 [Русский](building.md) · [English](building.en.md)
 
-现在已经不再手工构建了。所有事情都由 GitHub Actions 上的一个 workflow `.github/workflows/build.yml` 完成。
+## 下一版 Linux 7.3.8 固件
+
+在 Actions 中选择 [Beam WRT Linux 7.3.8](../.github/workflows/linux738.yml)，点击 Run workflow。手动验证使用临时密钥，不会发布固件或更新软件源。正式发布 1.6.x 版本需要从 `v1.6.2` 开始的标签、`docs/release-notes/` 中的版本说明和 1.6.1 已信任的 APK 签名密钥。
+
+[构建脚本](../scripts/linux738/build.sh) 从固定版本的源码编译内核和模块，以 1.6.1 根文件系统为基础安装已签名的 Arrakis 软件包。内核启用高通随机数生成器驱动，设备树禁用未使用的 QCE 节点，模块按 ABI 单独存放。更新主题包时，请同步更新 Actions 中的 `templates` 提交版本，构建时会对比软件包与仓库中的文件。
+
+[镜像测试](../scripts/linux738/test-themes.sh) 编译主题模板，验证全新安装或恢复出厂设置后默认选择 Arrakis，保留配置升级时沿用原有主题。
+
+## 1.6.1 的构建
+
+Beam WRT 1.6.1 在本地构建，使用 Linux 7.3.8 和 Wi-Fi backports 7.2。发布包 `beam-wrt-v1.6.1-linux7.3.8-source.tar.zst` 包含已准备好的内核与无线源码树、构建配置、DTS 和外部模块源码。`replay/` 中的脚本引用了当时构建机器上的路径。[1.6.1 源码](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1)
+
+`linux-7.3.8` 源码树已包含[补丁 0921](patches.zh.md)。`replay/` 目录提供补丁副本和 `assemble-1.6.1.sh`。该脚本使用 1.6.0 的根文件系统、更新后的 FIT 内核镜像和 Nimbus 软件包，以及 `v1.6.1` 标签中的覆盖文件。内核模块 ABI 与 1.6.0 相同。
+
+检查 Wi-Fi 改动时请使用已准备好的 `ath-backports/` 源码树。`replay/external-replay.sh` 需要 `/out/backports-prepared.tar.gz` 和 `/out/instrument.py`。源码包不包含这两个文件，仅靠源码包无法从头执行这一步。
+
+内核模块（包括 AmneziaWG）按内核 ABI 构建和发布。[7.3.8 软件包索引](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/packages.adb)
+
+## 早期 Linux 6.18 版本
+
+下面是 `.github/workflows/build.yml` 使用的 OpenWrt 构建流程。已发布的 Linux 7.3.8 固件所用源码见上面的压缩包。
 
 - 手动运行（Actions, Build, Run workflow）会按 `config.buildinfo` 构建所有软件包，用 `APK_SIGNING_KEY` secret 里的密钥给索引签名，然后把软件源推到 gh-pages 分支。
 - 推送 `v1.2.6` 这样的 tag 会做同样的事，另外还会构建固件，把安装脚本和说明打进压缩包，计算校验和，并创建 Release。Release 的说明文字取自 `docs/release-notes/<tag>.md`。

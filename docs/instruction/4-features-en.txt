@@ -1,5 +1,6 @@
 What the firmware can do
 
+Beam WRT 1.6.1 uses Linux 7.3.8 and Wi-Fi backports 7.2. Nimbus has an updated Overview, and OLED mode also applies to the login page. After a crash and reboot, run be7000-last-crash to see if a log was saved. Details at https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
 
 Packages
 
@@ -42,7 +43,7 @@ The factory firmware keeps its settings encrypted. The firmware opens them read-
 
 Slots
 
-System, Slots shows what each of the two slots holds, which one runs and which one boots. You can switch to the other slot there, for example back to the factory firmware. The page explains in full how it works and how to come back later.
+On the factory layout, System, Slots shows what each slot holds, which one runs and which one boots. You can switch to the other slot there, for example back to the factory firmware. The page explains in full how it works and how to come back later.
 
 
 Hardware offload
@@ -81,7 +82,8 @@ If containers cannot reach the internet or their web interface does not open fro
 
 What else is there
 
-The Nimbus theme. The old one can be brought back on System, System, Language and Style.
+Arrakis is the default on a fresh install or reset. Upgrading with settings preserved keeps your theme. To switch to Nimbus, open System → System → Language and Style in LuCI.
+
 UPnP on Services, UPnP IGD and PCP, off by default.
 Kernel modules for transparent proxying.
 

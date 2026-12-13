@@ -42,6 +42,8 @@ awg-proto-feed
 awg-proto-feed/luci-proto-amneziawg
 beam-apps-feed
 beam-apps-feed/zapret-manager-beam
+beam-apps-feed/kmod-be7000-crashstash
+beam-apps-feed/kmod-be7000-crashstash/src
 beam-apps-feed/kmod-be7000-mtdconcat
 beam-apps-feed/kmod-be7000-mtdconcat/src
 i18n
@@ -61,7 +63,8 @@ patches/port
 patches/tree
 scripts
 extra-packages
-extra-packages/luci-app-beam-modem'
+extra-packages/luci-app-beam-modem
+extra-packages/luci-theme-arrakis'
 
 printf '%s\n' "$policy_directories" | while IFS= read -r directory; do
 	path=$directory/AGENTS.md

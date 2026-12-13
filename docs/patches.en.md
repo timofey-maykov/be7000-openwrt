@@ -2,7 +2,50 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
-Everything added to OpenWrt main (commit d958caf) and the kravasuper port, which is kept as a patch series in [patches/port](../patches/port). The kernel patches are in [patches](../patches) and are copied into target/linux/qualcommbe/patches-6.18, the changes to the OpenWrt tree itself are in [patches/tree](../patches/tree).
+Beam WRT 1.6.1 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.1.md)
+
+The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.1, use [beam-wrt-v1.6.1-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.1/beam-wrt-v1.6.1-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
+
+## QCA8084 clock checks during boot
+
+In 1.6.1, patch [0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) fixes `scheduling while atomic` during boot. When the kernel checked unused clocks, the QCA8084 driver read registers over MDIO under a spinlock. The driver now checks RX and TX clocks for all five ports in `.is_prepared`, where it can wait for MDIO transactions to complete.
+
+The BE7000 logged two such warnings during boot on 1.6.0, none during the 1.6.1 trial boot and two again after returning to the original slot. This test did not establish a link to random reboots.
+
+## Additional patches in the 1.6.1 archive
+
+The root of `replay/` contains copies of all 16 patches from the root of `patches/`. The table lists the remaining patches in the archive. The watchdog series reuses numbers from the kernel series, so use the full path.
+
+| Archive path | Change |
+|---|---|
+| `replay/0919-net-qcom-ppe-track-tx-dma-mappings.patch` | EDMA records each TX fragment’s DMA address and length in the ring for NAPI completion and error cleanup. |
+| `replay/0920-net-qcom-ppe-avoid-edma-macro-shadowing.patch` | RX and TX descriptor macros no longer shadow their arguments with local variables. |
+| `profiles/be7000-pcie2-port.patch` | Places QCN9274 under the correct PCIe node so ath12k sees `board_id = 0x02` and the reserved 5 GHz memory. |
+| `replay/316.patch` | ath12k allocates callback state before submitting a REO command and registers it under the same lock. |
+| `replay/317.patch` | After a failed REO flush, ath12k keeps the RX queue mapped for DMA until datapath teardown. |
+| `replay/318.patch` | ath12k flushes the REO queue extension segments before releasing the queue. |
+| `replay/319-wifi-ath12k-fix-truncated-tx-buffer-dma-address.patch` | ath12k preserves the upper bits of the buffer DMA address in the TX descriptor. |
+| `replay/403-wifi-ath12k-match-tx-completions-to-station-lifetime.patch` | ath12k matches EAPOL TX completions to the original station instance even after peer ID reuse. |
+| `replay/404-wifi-ath12k-fix-eapol-descriptor-and-snap-rx.patch` | ath12k sends received SNAP EAPOL frames to the control port. The TX address fix is in 319. |
+| `replay/awg-patches/001-wireguard-noise-reject-response-after-intermediate-initiation.patch` | AmneziaWG rejects a stale response after a new handshake initiation. |
+| `replay/awg-patches/002-wireguard-send-append-trailer-after-expanding-head.patch` | AmneziaWG appends the trailer after expanding the packet headroom. |
+| `replay/watchdog/0908-watchdog-qcom-add-early-boot-opt-in.patch` | Allows the DTS to opt into early watchdog startup. |
+| `replay/watchdog/0909-dt-bindings-watchdog-qcom-trial-bark-dump.patch` | Documents the pretimeout dump interval in the device tree binding. |
+| `replay/watchdog/0910-watchdog-qcom-dump-on-trial-bark.patch` | Dumps diagnostics on the trial watchdog pretimeout. |
+| `replay/watchdog/0911-watchdog-qcom-enforce-trial-deadline.patch` | Enforces the trial boot deadline before handoff. |
+| `replay/watchdog/0912-watchdog-qcom-active-trial-cutoff.patch` | Uses an active timer to enforce the trial deadline. |
+| `replay/watchdog/0913-watchdog-qcom-expired-stop-and-late-timer.patch` | Handles stop requests after expiry and late timer callbacks. |
+| `replay/watchdog/0914-watchdog-qcom-cancel-trial-timers-on-detach.patch` | Cancels trial timers when the driver detaches. |
+
+### Layouts, extroot and crash logs
+
+The same `sysupgrade.bin` supports the stock two-slot layout and single-slot QWRT. Trial boot rollback requires two slots. Use Factory UBI only for the first installation on the stock layout. [Installation and upgrades](qwrt-install.md)
+
+The archive includes `replay/watchdog/watchdog-normal.py` to let QWRT switch the watchdog to normal operation.
+
+After an upgrade, [the extroot preinit script](../overlay-files/lib/preinit/79_be7000_extroot_seed) restores storage settings from the backup before `mount_root`. If the drive is unavailable, the backup stays in internal storage.
+
+The DTS reserves RAM for crashstash. After a warm reboot, run `be7000-last-crash` to read the saved log. A power cut can erase it. Uploading the full log requires a separate opt-in in LuCI. [Crash reports](crash-reports.md)
 
 ## Why the first patches were needed
 
@@ -16,48 +59,104 @@ It turned out that startup is broken by three bugs that feed into each other.
 
 The last two patches fix real driver bugs and do not depend on the board, they are worth sending upstream. The first one is a workaround, the proper fix would be to configure the SoC's SerDes before attaching the PHY.
 
-## Kernel patches
+## Kernel patches in the repository
 
-| Patch | What it does |
-|------|-----------|
-| 0900 | qcom-ppe: do not disable NAPI a second time when tearing down the rings, otherwise insmod hangs forever holding RTNL |
-| 0901 | QCA8084: missing BaseR when attaching the PHY is no longer an error but a warning |
-| 0902 | qcom-ppe: the index does not go negative when rolling back the port setup |
-| 0903 | QCA8084: if BaseR did not lock when attaching, redo the XPCS setup on the first link up |
-| 0904 | qcom-ppe: EDMA receive buffers are mapped and unmapped with the same DMA direction (from OpenWrt main, 0362) |
-| 0905 | qcom-ppe: EDMA receive takes the next buffer on every round, before, after a dropped frame the loop took one already freed |
-| 0906 | qcom-ppe: rows of multi-word PPE tables are written whole, the hardware loses a single-word write |
-| 0907 | qcom-ppe: bridging the ports in the PPE is enabled by the module parameter bridge_offload, off by default |
-| 0908 | spi-qpic-snand: the ECC strength comes from the flash model, from the same table as in stock (GigaDevice GD5F1GQ5REYIG 8 bits, ESMT F50D1G41LB 4 bits and 15 more parts), not from the DTS. On newer boards with the ESMT part the firmware did not boot at all before |
-| 0910 | QCA8084: EEE is no longer advertised by default. With some link partners (Eltex and Huawei ISP ONTs at 1 Gbit/s) EEE causes a storm of rx CRC errors, UDP loss and link flaps, and the SoC MAC cannot signal LPI anyway. It can be turned back on with ethtool --set-eee |
+Older lists include 0904. The OpenWrt base already fixed the EDMA RX DMA direction, so [6cf0665](https://github.com/timofey-maykov/be7000-openwrt/commit/6cf0665176b45fe308ec21bdcc20174fd1469d7b) removed the duplicate.
+
+| Patch `patches/` | Change |
+|---|---|
+| [0900](../patches/0900-net-qcom-ppe-fix-napi-disable-hang.patch) | qcom-ppe: do not disable NAPI a second time when tearing down the rings, otherwise insmod hangs forever holding RTNL |
+| [0901](../patches/0901-net-phy-qca8084-baser-wait-non-fatal.patch) | QCA8084: missing BaseR when attaching the PHY is no longer an error but a warning |
+| [0902](../patches/0902-net-qcom-ppe-fix-port-unwind.patch) | qcom-ppe: the index does not go negative when rolling back the port setup |
+| [0903](../patches/0903-net-phy-qca8084-redo-xpcs-setup-after-baser-lock.patch) | QCA8084: if BaseR did not lock when attaching, redo the XPCS setup on the first link up |
+| [0905](../patches/0905-net-qcom-ppe-edma-rx-no-stale-next-skb.patch) | qcom-ppe: EDMA receive takes the next buffer on every round, before, after a dropped frame the loop took one already freed |
+| [0906](../patches/0906-net-qcom-ppe-write-whole-table-rows.patch) | qcom-ppe: rows of multi-word PPE tables are written whole, the hardware loses a single-word write |
+| [0907](../patches/0907-net-qcom-ppe-bridge-offload-opt-in.patch) | qcom-ppe: bridging the ports in the PPE is enabled by the module parameter bridge_offload, off by default |
+| [0908](../patches/0908-spi-qpic-snand-vendor-ecc-strength.patch) | spi-qpic-snand: the ECC strength comes from the flash model, from the same table as in stock (GigaDevice GD5F1GQ5REYIG 8 bits, ESMT F50D1G41LB 4 bits and 15 more parts), not from the DTS. On newer boards with the ESMT part the firmware did not boot at all before |
+| [0909](../patches/0909-spi-qpic-snand-no-stale-ecc-context.patch) | SPI NAND sets the ECC context before the first page access and clears the reference on detach. |
+| [0910](../patches/0910-net-phy-qca8084-eee-default-off.patch) | QCA8084: EEE is no longer advertised by default. With some link partners (Eltex and Huawei ISP ONTs at 1 Gbit/s) EEE causes a storm of rx CRC errors, UDP loss and link flaps, and the SoC MAC cannot signal LPI anyway. It can be turned back on with ethtool --set-eee |
+| [0912](../patches/0912-net-qcom-ppe-program-flow-pmtu.patch) | PPE programs the IP MTU per flow, using the actual PPPoE interface MTU for PPPoE traffic. |
+| [0913](../patches/0913-net-qcom-ppe-count-vp-uplink-path.patch) | Counts Wi-Fi uplink packets reaching the virtual port and EDMA. |
+| [0914](../patches/0914-net-qcom-ppe-inject-from-nft-flowtable.patch) | Passes eligible Wi-Fi packets from the nft flowtable to EDMA. |
+| [0915](../patches/0915-net-qcom-ppe-report-vp-hardware-ingress.patch) | Reports hardware ingress on the virtual port and the counter read result in `counter_read`. |
+| [0916](../patches/0916-net-qcom-ppe-deliver-foreign-fdb-events.patch) | Delivers bridge FDB events to PPE when a client moves from LAN to Wi-Fi. |
+| [0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) | Moves QCA8084 clock reads over MDIO to `.is_prepared`. |
 
 ## OpenWrt tree changes
 
-| Patch | What it does |
-|------|-----------|
-| 001 | BE7000 DTS: switching of the 5 GHz RF path (TLMM6 and TLMM7) as on stock, without it 5 GHz reception is weak; kernel parameters for mtdoops and the settings volume |
-| 002 | device profile: kmod-ath11k-ahb, without it the built-in 2.4 GHz radio is left without a driver |
-| 003 | sysupgrade writes to the slot it booted from |
-| 004 | mtdoops in the kernel config |
-| 006 | BE7000 DTS: a 12 MB reservation for the MLO global memory of the 5 GHz dual-MAC firmware, like stock mlo_global_mem |
-| 014 | PPE hardware offload, the series from OpenWrt PR 24178, see below |
-| 005 | BE7000 DTS: the kernel does not vote the l2 regulator over RPM, same as stock. With that request some boards had no reception on the UNIPHY0 lane from the QCA8084, i.e. no Ethernet at all. USB gets a fixed 1.8 V supply |
-| 015 | ath11k-firmware: the hash of the archive made from git is not checked. It depends on the git, tar and zstd of the build machine, and after the CI runner image changed the same commit packed to another hash and the build stopped with "Hash mismatch". The source commit itself stays pinned |
+The kravasuper port applies to [OpenWrt base](../patches/port/BASE) `d958caf`. The CI path `target/linux/qualcommbe/patches-6.18` belongs to the earlier kernel.
+
+| `patches/port/` | Change |
+|---|---|
+| [0001](../patches/port/0001-qualcommbe-add-Xiaomi-BE7000-support.patch), [0002](../patches/port/0002-qualcommbe-update-Xiaomi-BE7000-support.patch), [0003](../patches/port/0003-qualcommbe-update-Xiaomi-BE7000-support.patch) | Initial Xiaomi BE7000 port for qualcommbe and two updates. |
+| [0004](../patches/port/0004-mac80211-drop-ath11k-951-and-ath12k-307-both-are-in-.patch) | Drops duplicate ath11k 951 and ath12k 307 patches from mac80211. |
+| [0005](../patches/port/0005-mac80211-ath11k-950-no-max_tx_ring-in-backports-7.2.patch) | Adapts ath11k 950 to backports 7.2 without `max_tx_ring`. |
+
+| Patch `patches/tree/` | Change |
+|---|---|
+| [001](../patches/tree/001-dts-be7000.patch) | BE7000 DTS: switching of the 5 GHz RF path (TLMM6 and TLMM7) as on stock, without it 5 GHz reception is weak; kernel parameters for mtdoops and the settings volume |
+| [002](../patches/tree/002-image-be7000.patch) | device profile: kmod-ath11k-ahb, without it the built-in 2.4 GHz radio is left without a driver |
+| [003](../patches/tree/003-sysupgrade-slot.patch) | Original sysupgrade change for writing to the running slot. [Upgrades on both layouts](qwrt-install.md) |
+| [004](../patches/tree/004-kernel-config-mtdoops.patch) | mtdoops in the kernel config |
+| [005](../patches/tree/005-dts-be7000-no-l2-rpm-vote.patch) | BE7000 DTS: the kernel does not vote the l2 regulator over RPM, same as stock. With that request some boards had no reception on the UNIPHY0 lane from the QCA8084, i.e. no Ethernet at all. USB gets a fixed 1.8 V supply |
+| [006](../patches/tree/006-dts-be7000-mlo-global-mem.patch) | BE7000 DTS: a 12 MB reservation for the MLO global memory of the 5 GHz dual-MAC firmware, like stock mlo_global_mem |
+| [007](../patches/tree/007-dts-be7000-rf-select-pinctrl.patch) | Uses pinctrl for the 5 GHz RF path so radio mode can change at runtime. |
+| [008](../patches/tree/008-iwinfo-freqlist-per-radio.patch) | iwinfo lists frequencies per radio. |
+| [009](../patches/tree/009-image-keep-openwrt-prefix.patch) | Keeps the `openwrt` prefix in image names. |
+| [010](../patches/tree/010-kernel-config-cma.patch) | Enables CMA for reserved pools defined in the DTS. |
+| [011](../patches/tree/011-dts-be7000-tz-reservations.patch) | Reserves memory for TrustZone and the boot chain. |
+| [012](../patches/tree/012-dts-be7000-reserve-crashstash.patch) | Reserves 512 KiB for crashstash. |
+| [013](../patches/tree/013-sysupgrade-no-provisioning-volume.patch) | Skips the `provisioning` volume so the stock bootloader finds the kernel in UBI volume 0. |
+| [014](../patches/tree/014-qualcommbe-ppe-offload.patch) | PPE hardware offload, the series from OpenWrt PR 24178, see below |
+| [015](../patches/tree/015-ath11k-firmware-skip-hash.patch) | ath11k-firmware: the hash of the archive made from git is not checked. It depends on the git, tar and zstd of the build machine, and after the CI runner image changed the same commit packed to another hash and the build stopped with "Hash mismatch". The source commit itself stays pinned |
+| [016](../patches/tree/016-dts-be7000-cpu-voltage-floor.patch) | Sets a CPU supply voltage floor of 875 mV. |
+| [017](../patches/tree/017-base-files-openwrt-compatible-release.patch) | Provides OpenWrt-compatible release metadata for third-party scripts. |
+| [020](../patches/tree/020-qcom-ppe-depend-on-nf-flow.patch) | Makes `kmod-qcom-ppe` depend on `kmod-nf-flow`. |
+
+## LuCI and packages
+
+These patches change package sources. Some packages are optional and must be installed separately.
+
+| `patches/feeds/luci/` | Change |
+|---|---|
+| [010](../patches/feeds/luci/010-confirm-new-lan-address.patch) | Allows confirmation after signing back in at the new LAN address. The rollback window is 120 seconds. |
+
+| `patches/luci/` | Change |
+|---|---|
+| [network-js-mlo.diff](../patches/luci/network-js-mlo.diff) | Uses the first radio of an MLO network where LuCI expects a single radio name. |
+| [wireless-js-be7000.diff](../patches/luci/wireless-js-be7000.diff) | Adds the 5 GHz mode panel to the wireless page. |
+
+| `patches/feeds/packages/` | Change |
+|---|---|
+| [0001](../patches/feeds/packages/0001-minidlna-ffmpeg-channel-layout.patch) | Adapts MiniDLNA to the pinned FFmpeg channel layout API. |
+| [0002](../patches/feeds/packages/0002-ffmpeg-v4l2m2m-filter-dependencies.patch) | Enables the FFmpeg V4L2 M2M filter only when its dependencies are present. |
+
+| `patches/feeds/roamd/` | Change |
+|---|---|
+| [0001](../patches/feeds/roamd/0001-leave-mlo-networks-alone.patch) | Leaves MLO network settings unchanged. |
+| [0002](../patches/feeds/roamd/0002-no-self-update-check-on-beam-wrt.patch) | Skips the upstream roamd self-update check on Beam WRT. |
+| [0003](../patches/feeds/roamd/0003-beam-wrt-nodes-install-from-their-own-feed.patch) | Lets a Beam WRT node install roamd from its own feed. |
+| [0004](../patches/feeds/roamd/0004-beam-wrt-node-packages-from-the-controller.patch) | Lets the Beam WRT controller supply packages from its feed to a node. |
+
+| `beam-apps-feed/zapret-manager-beam/patches/` | Change |
+|---|---|
+| [001](../beam-apps-feed/zapret-manager-beam/patches/001-steer-plugin-registry.patch) | Zapret Manager checks plugins against the Steer registry. |
+| [002](../beam-apps-feed/zapret-manager-beam/patches/002-steer-remove-real-packages.patch) | Steer removal skips packages that are absent and stops with an error if the installed package list cannot be read. |
 
 ## Hardware offload (PPE)
 
-The PPE network engine can route and do NAT by itself, but in OpenWrt its driver still only passes packets to the CPU. The offload is based on the open OpenWrt PR 24178, the series 0500-0520 in tree 014 without its documentation. It has switchdev bridging, an L3 flow table, netfilter flowtable offload, IPv6, PPPoE, VLAN on the WAN and virtual ports for Wi-Fi. On the BE7000 it did not work as is, it took our fixes.
+The original BE7000 port sent packets to the CPU. Tree patch 014 adds PPE routing and NAT based on patches 0500–0520 from OpenWrt PR 24178. The series covers switchdev bridging, the L3 flow table, netfilter flowtable, IPv6, PPPoE, WAN VLANs and Wi-Fi virtual ports.
 
 - 0906. The PPE applies a row of a multi-word table only when the whole row is written. The series changed single words, so the ports had no L3 interface and PPPoE had no router MAC bit. Flows were installed but never hit, all traffic went to the CPU with code L3 no-route.
-- mac80211 393 (patches/mac80211-subsys). ath12k has no net_fill_forward_path, mac80211 returned an error then, and the kernel dropped the whole path through the bridge to a Wi-Fi client. The flow kept br-lan as its output device and the PPE rejected every reply direction. Now the path ends at the Wi-Fi interface itself for an access point.
+- mac80211 [393](../patches/mac80211-subsys/393-wifi-mac80211-end-forward-path-at-ap-interface.patch) (patches/mac80211-subsys). ath12k has no net_fill_forward_path, mac80211 returned an error then, and the kernel dropped the whole path through the bridge to a Wi-Fi client. The flow kept br-lan as its output device and the PPE rejected every reply direction. Now the path ends at the Wi-Fi interface itself for an access point.
 - 0905. A bug in the receive path of the driver itself, there without offload too.
 - 0907. The PPE bridge started as soon as a port joined a bridge. Now it is a separate choice.
 
-What it looks like in practice. During a download with offload on we counted what the PPE does with the packets coming from the WAN. Without the fixes every one of them went to the CPU as a packet with no route. With the fixes 86 % of the packets are routed and translated by the PPE itself. About 2 % still go to the CPU, those are the first packets of new connections. The remaining 12 % the PPE hands to the CPU for other reasons we have not sorted out yet.
+In an early WAN download test, before the fixes all packets reached the CPU with no route. After the fixes PPE routed and translated 86% of packets. About 2% reached the CPU at connection setup and 12% for other reasons. These figures describe that test only.
 
 ![Where download packets go with offload on](img/ppe-packet-path-en.svg)
 
-It is turned on at Network, Hardware offload. For Wi-Fi clients packets still pass the CPU once, because ath12k cannot hand them to the radio directly.
+Enable offload under Network, Hardware offload. The CPU still handles part of the Wi-Fi uplink path. Eligible flows reach PPE through a virtual port. Bridge offload is a separate option and defaults to off.
 
 ## Ethernet reception on some boards
 
@@ -67,11 +166,11 @@ Before 1.3.0, on some boards Ethernet reception did not work after installation.
 
 On stock the QCN9274 5 GHz module can run as two independent radios (5G-1 and 5G-2). For that stock loads a different firmware, dual-MAC, with different board data (board id 0x1008 instead of 0x02). It is already inside firmware-2.bin and ath12k can load it, but chose it only from the OTP board id, which the BE7000 does not have.
 
-| Patch (mac80211, ath12k) | What it does |
-|------|-----------|
-| 308 | the DTS board id also selects the dual-MAC firmware |
-| 309 | with fixed radio memory, hand the firmware every segment it asked for: dual-MAC asks for six, including MLO global memory, and never answers a reply with fewer |
-| 310 | ath12k board_id module parameter: overrides the DTS board id, with bit 0x1000 it lifts the DTS radio count cap |
+| Patch `patches/mac80211-ath12k/` | Change |
+|---|---|
+| [308](../patches/mac80211-ath12k/308-wifi-ath12k-dt-board-id-selects-dualmac.patch) | the DTS board id also selects the dual-MAC firmware |
+| [309](../patches/mac80211-ath12k/309-wifi-ath12k-pci-fixed-mem-keep-all-segments.patch) | with fixed radio memory, hand the firmware every segment it asked for: dual-MAC asks for six, including MLO global memory, and never answers a reply with fewer |
+| [310](../patches/mac80211-ath12k/310-wifi-ath12k-board-id-parameter.patch) | ath12k board_id module parameter: overrides the DTS board id, with bit 0x1000 it lifts the DTS radio count cap |
 
 The mode is switched by be7000-5g-split (on, off, status) or the 5 GHz mode block at the top of Network, Wireless. The script sets the parameter, rebinds the module on the PCI bus without rebooting the router and adds a second 5 GHz radio to the Wi-Fi config with copies of the first one's networks. The choice is kept in /etc/config/be7000. At boot an init script at S09, before ath12k loads, prepares the mode and the module starts in it right away. The board data for dual-MAC is the stock one (bdwlan.b1008), shipped as board.bin.
 
@@ -79,13 +178,14 @@ Like stock (set_5g_split), in the two-radio mode the script flips the RF lines. 
 
 With two radios iwinfo gives each radio only its own channels (tree 008), before that LuCI offered the lower radio the upper one's channels and the AP did not start.
 
-## 5 GHz firmware crash
+## 5 GHz scanning and recovery
 
 When the QCN9274 firmware crashes, ath12k restarts it and builds the datapath again. If hostapd was removing an MLO interface with connected clients or LuCI was asking for channel statistics at that moment, the kernel crashed and the router rebooted.
 
-| Patch (mac80211, ath12k) | What it does |
-|------|-----------|
-| 312 | the peer address table is no longer freed under a reader during firmware recovery, and a lookup in a missing table finds nothing instead of reading address zero |
-| 313 | CRASH_FLUSH is cleared only after the CE and DP rings are set up again, otherwise WMI commands sent during recovery went into rings pointing at freed memory |
-| 314 | the same for the link station address table, and after a failed recovery WMI commands and data are refused at once instead of going into half torn down rings |
-| 315 | removing an MLO station skips links that were left without a vdev by a firmware crash, before the kernel read address zero on such a link |
+| Patch `patches/mac80211-ath12k/` | Change |
+|---|---|
+| [311](../patches/mac80211-ath12k/311-wifi-ath12k-skip-links-without-vdev-on-scan-failure.patch) | On scan failure, ath12k skips links without a vdev. |
+| [312](../patches/mac80211-ath12k/312-wifi-ath12k-keep-peer-table-valid-during-recovery.patch) | the peer address table is no longer freed under a reader during firmware recovery, and a lookup in a missing table finds nothing instead of reading address zero |
+| [313](../patches/mac80211-ath12k/313-wifi-ath12k-keep-crash-flush-until-rings-are-rebuilt.patch) | CRASH_FLUSH is cleared only after the CE and DP rings are set up again, otherwise WMI commands sent during recovery went into rings pointing at freed memory |
+| [314](../patches/mac80211-ath12k/314-wifi-ath12k-keep-link-sta-table-valid-during-recovery.patch) | the same for the link station address table, and after a failed recovery WMI commands and data are refused at once instead of going into half torn down rings |
+| [315](../patches/mac80211-ath12k/315-wifi-ath12k-skip-links-without-vdev-on-ml-station-remove.patch) | removing an MLO station skips links that were left without a vdev by a firmware crash, before the kernel read address zero on such a link |

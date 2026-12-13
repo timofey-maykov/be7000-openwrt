@@ -2,7 +2,50 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
-这里列出在 OpenWrt main（提交 d958caf）和 kravasuper 移植版之上加的所有改动。移植版本身以补丁系列的形式放在 [patches/port](../patches/port)。内核补丁在 [patches](../patches)，构建时复制到 target/linux/qualcommbe/patches-6.18。对 OpenWrt 源码树本身的改动在 [patches/tree](../patches/tree)。
+小米 BE7000 RC06 的 Beam WRT 1.6.1 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.1.md)
+
+[仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.1 的实际代码，请下载 [beam-wrt-v1.6.1-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.1/beam-wrt-v1.6.1-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
+
+## 启动时检查 QCA8084 时钟
+
+在 1.6.1 中，补丁 [0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) 修复了启动时的 `scheduling while atomic` 错误。内核检查未使用的时钟时，QCA8084 驱动原先会在持有自旋锁时通过 MDIO 读取寄存器。现在驱动通过 `.is_prepared` 检查五个端口的收发时钟，此时可以等待 MDIO 事务完成。
+
+同一台 BE7000 启动 1.6.0 时出现两次警告，试启动 1.6.1 时没有出现，切回原槽位后又出现两次。目前尚未证实此问题与随机重启有关。
+
+## 1.6.1 源码包中的其他补丁
+
+`replay/` 根目录包含 `patches/` 根目录中全部 16 个补丁的副本。下表列出源码包中的其余补丁。看门狗系列与部分内核补丁编号相同，请按完整路径查找。
+
+| 包内路径 | 作用 |
+|---|---|
+| `replay/0919-net-qcom-ppe-track-tx-dma-mappings.patch` | EDMA 在环中保存每个 TX 分片的 DMA 地址和长度，供 NAPI 完成处理和发送失败时解除映射。 |
+| `replay/0920-net-qcom-ppe-avoid-edma-macro-shadowing.patch` | 修正 RX 和 TX 描述符宏中局部变量遮蔽参数的问题。 |
+| `profiles/be7000-pcie2-port.patch` | 将 QCN9274 放到正确的 PCIe 节点下，让 ath12k 读取 `board_id = 0x02` 和 5 GHz 预留内存。 |
+| `replay/316.patch` | ath12k 在提交 REO 命令前分配回调所需的内存，在同一把锁下提交命令并注册回调。 |
+| `replay/317.patch` | REO 刷新失败时，ath12k 保留 RX 队列的 DMA 映射，直到拆除数据通路。 |
+| `replay/318.patch` | ath12k 释放队列前先刷新 REO 队列的各个扩展段。 |
+| `replay/319-wifi-ath12k-fix-truncated-tx-buffer-dma-address.patch` | ath12k 在 TX 描述符中保留缓冲区 DMA 地址的高位。 |
+| `replay/403-wifi-ath12k-match-tx-completions-to-station-lifetime.patch` | 即使 peer ID 被重用，ath12k 也能将 EAPOL 发送结果对应到原来的客户端连接。 |
+| `replay/404-wifi-ath12k-fix-eapol-descriptor-and-snap-rx.patch` | ath12k 将带 SNAP 头的 EAPOL 接收帧交给控制端口。发送地址修复见 319。 |
+| `replay/awg-patches/001-wireguard-noise-reject-response-after-intermediate-initiation.patch` | AmneziaWG 发起新握手后拒绝旧握手的响应。 |
+| `replay/awg-patches/002-wireguard-send-append-trailer-after-expanding-head.patch` | AmneziaWG 先扩展包头空间，再添加包尾数据。 |
+| `replay/watchdog/0908-watchdog-qcom-add-early-boot-opt-in.patch` | 可通过 DTS 启用早期看门狗。 |
+| `replay/watchdog/0909-dt-bindings-watchdog-qcom-trial-bark-dump.patch` | 在设备树绑定中定义复位前保存日志的时间间隔。 |
+| `replay/watchdog/0910-watchdog-qcom-dump-on-trial-bark.patch` | 试启动时收到看门狗预超时信号就保存诊断信息。 |
+| `replay/watchdog/0911-watchdog-qcom-enforce-trial-deadline.patch` | 限制试启动移交控制权前的等待时间。 |
+| `replay/watchdog/0912-watchdog-qcom-active-trial-cutoff.patch` | 通过独立计时器落实试启动时限。 |
+| `replay/watchdog/0913-watchdog-qcom-expired-stop-and-late-timer.patch` | 处理超时后的停止请求和迟到的定时器回调。 |
+| `replay/watchdog/0914-watchdog-qcom-cancel-trial-timers-on-detach.patch` | 驱动解绑时取消试启动定时器。 |
+
+### 分区布局、extroot 和崩溃日志
+
+同一个 `sysupgrade.bin` 适用于原厂双槽和 QWRT 单槽布局。试启动自动回退需要两个槽位。Factory UBI 仅用于原厂布局首次安装。[安装与升级](qwrt-install.md)
+
+源码包中的 `replay/watchdog/watchdog-normal.py` 让 QWRT 可以将看门狗切换到正常模式。
+
+升级后，[extroot 预初始化脚本](../overlay-files/lib/preinit/79_be7000_extroot_seed) 在 `mount_root` 之前从备份恢复挂载设置。若外置存储不可用，备份仍保留在内部存储中。
+
+DTS 为 crashstash 预留内存。热重启后可执行 `be7000-last-crash` 读取已保存的日志。断电可能导致日志丢失。完整日志上传需要在 LuCI 单独启用。[崩溃报告](crash-reports.md)
 
 ## 为什么需要最早的几个补丁
 
@@ -16,48 +59,104 @@
 
 后两个补丁修的是驱动里真实存在的 bug，和具体板子无关，值得提交到上游。第一个只是绕过问题，正确的做法是在挂接 PHY 之前先把 SoC 这边的 SerDes 配好。
 
-## 内核补丁
+## 仓库中的内核补丁
 
-| 补丁 | 作用 |
-|------|-----------|
-| 0900 | qcom-ppe，拆除收发环时不再第二次关闭 NAPI，否则 insmod 会持有 RTNL 永远卡住 |
-| 0901 | QCA8084，挂接 PHY 时没有 BaseR 不再算错误，只给出警告 |
-| 0902 | qcom-ppe，回滚端口设置时索引不会变成负数 |
-| 0903 | QCA8084，如果挂接时 BaseR 没有锁定，在第一次 link up 时重新配置 XPCS |
-| 0904 | qcom-ppe，EDMA 接收缓冲区映射和解除映射用同一个 DMA 方向（来自 OpenWrt main，0362） |
-| 0905 | qcom-ppe，EDMA 接收每一轮都取下一个缓冲区。以前丢掉一帧以后，循环会拿到一个已经释放的缓冲区 |
-| 0906 | qcom-ppe，多字宽的 PPE 表按整行写入，只写一个字的话硬件会丢掉这次写入 |
-| 0907 | qcom-ppe，PPE 里的端口桥接由模块参数 bridge_offload 打开，默认关闭 |
-| 0908 | spi-qpic-snand：ECC 强度根据闪存型号从与原厂固件相同的表中选取（GigaDevice GD5F1GQ5REYIG 为 8 位，ESMT F50D1G41LB 为 4 位，另有 15 个型号），而不是取自 DTS。此前在配备 ESMT 闪存的较新主板上固件根本无法启动 |
-| 0910 | QCA8084：默认不再通告 EEE。对于某些链路对端（Eltex 和 Huawei 运营商光猫在 1 Gbit/s 下），EEE 会导致接收端 CRC 错误激增、UDP 丢包和链路抖动，而 SoC 的 MAC 本来就不支持 LPI。如需重新启用，可使用 ethtool --set-eee |
+旧列表中有 0904。OpenWrt 基础源码已修正 EDMA 接收缓冲区的 DMA 方向，因此 [6cf0665](https://github.com/timofey-maykov/be7000-openwrt/commit/6cf0665176b45fe308ec21bdcc20174fd1469d7b) 删除了重复补丁。
+
+| 补丁 `patches/` | 作用 |
+|---|---|
+| [0900](../patches/0900-net-qcom-ppe-fix-napi-disable-hang.patch) | qcom-ppe，拆除收发环时不再第二次关闭 NAPI，否则 insmod 会持有 RTNL 永远卡住 |
+| [0901](../patches/0901-net-phy-qca8084-baser-wait-non-fatal.patch) | QCA8084，挂接 PHY 时没有 BaseR 不再算错误，只给出警告 |
+| [0902](../patches/0902-net-qcom-ppe-fix-port-unwind.patch) | qcom-ppe，回滚端口设置时索引不会变成负数 |
+| [0903](../patches/0903-net-phy-qca8084-redo-xpcs-setup-after-baser-lock.patch) | QCA8084，如果挂接时 BaseR 没有锁定，在第一次 link up 时重新配置 XPCS |
+| [0905](../patches/0905-net-qcom-ppe-edma-rx-no-stale-next-skb.patch) | qcom-ppe，EDMA 接收每一轮都取下一个缓冲区。以前丢掉一帧以后，循环会拿到一个已经释放的缓冲区 |
+| [0906](../patches/0906-net-qcom-ppe-write-whole-table-rows.patch) | qcom-ppe，多字宽的 PPE 表按整行写入，只写一个字的话硬件会丢掉这次写入 |
+| [0907](../patches/0907-net-qcom-ppe-bridge-offload-opt-in.patch) | qcom-ppe，PPE 里的端口桥接由模块参数 bridge_offload 打开，默认关闭 |
+| [0908](../patches/0908-spi-qpic-snand-vendor-ecc-strength.patch) | spi-qpic-snand：ECC 强度根据闪存型号从与原厂固件相同的表中选取（GigaDevice GD5F1GQ5REYIG 为 8 位，ESMT F50D1G41LB 为 4 位，另有 15 个型号），而不是取自 DTS。此前在配备 ESMT 闪存的较新主板上固件根本无法启动 |
+| [0909](../patches/0909-spi-qpic-snand-no-stale-ecc-context.patch) | SPI NAND 在首次访问页之前设置 ECC 上下文，在解绑时清除引用。 |
+| [0910](../patches/0910-net-phy-qca8084-eee-default-off.patch) | QCA8084：默认不再通告 EEE。对于某些链路对端（Eltex 和 Huawei 运营商光猫在 1 Gbit/s 下），EEE 会导致接收端 CRC 错误激增、UDP 丢包和链路抖动，而 SoC 的 MAC 本来就不支持 LPI。如需重新启用，可使用 ethtool --set-eee |
+| [0912](../patches/0912-net-qcom-ppe-program-flow-pmtu.patch) | PPE 按流设置 IP MTU，PPPoE 流量使用接口实际 MTU。 |
+| [0913](../patches/0913-net-qcom-ppe-count-vp-uplink-path.patch) | 统计 Wi-Fi 上行到达虚拟端口和 EDMA 的包数。 |
+| [0914](../patches/0914-net-qcom-ppe-inject-from-nft-flowtable.patch) | 将符合条件的 Wi-Fi 数据包从 nft flowtable 送入 EDMA。 |
+| [0915](../patches/0915-net-qcom-ppe-report-vp-hardware-ingress.patch) | 显示虚拟端口硬件接收计数和读取结果 `counter_read`。 |
+| [0916](../patches/0916-net-qcom-ppe-deliver-foreign-fdb-events.patch) | 客户端从有线切换到 Wi-Fi 时，将网桥 FDB 事件传给 PPE。 |
+| [0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) | 将 QCA8084 的 MDIO 时钟检查移至 `.is_prepared`。 |
 
 ## OpenWrt 源码树的改动
 
-| 补丁 | 作用 |
-|------|-----------|
-| 001 | BE7000 DTS，像原厂固件一样切换 5 GHz 射频通路（TLMM6 和 TLMM7），不切的话 5 GHz 接收很弱。另外加了 mtdoops 和设置卷用的内核参数 |
-| 002 | 设备配置，kmod-ath11k-ahb，没有它内置的 2.4 GHz 射频就没有驱动 |
-| 003 | sysupgrade 写入当前启动所在的槽位 |
-| 004 | 内核配置里打开 mtdoops |
-| 006 | BE7000 DTS，为 5 GHz dual-MAC 固件的 MLO 全局内存预留 12 MB，和原厂固件的 mlo_global_mem 一样 |
-| 014 | PPE 硬件加速，来自 OpenWrt PR 24178 的补丁系列，见下文 |
-| 005 | BE7000 DTS，内核不再通过 RPM 给 l2 稳压器投票，和原厂固件一样。有了这个请求，部分板子上 QCA8084 过来的 UNIPHY0 通道收不到数据，也就是以太网完全不通。USB 改用固定的 1.8 V 供电 |
-| 015 | ath11k-firmware，不再检查由 git 打包出的压缩包的哈希。这个哈希取决于构建机器上的 git、tar 和 zstd，CI 运行器镜像更新后同一个提交打出了不同的哈希，构建因此在 "Hash mismatch" 处中断。源码提交本身仍然是固定的 |
+kravasuper 移植基于 [OpenWrt 基础提交](../patches/port/BASE) `d958caf`。CI 中的 `target/linux/qualcommbe/patches-6.18` 路径用于旧内核。
+
+| `patches/port/` | 作用 |
+|---|---|
+| [0001](../patches/port/0001-qualcommbe-add-Xiaomi-BE7000-support.patch), [0002](../patches/port/0002-qualcommbe-update-Xiaomi-BE7000-support.patch), [0003](../patches/port/0003-qualcommbe-update-Xiaomi-BE7000-support.patch) | 为 qualcommbe 添加小米 BE7000 支持并更新移植代码。 |
+| [0004](../patches/port/0004-mac80211-drop-ath11k-951-and-ath12k-307-both-are-in-.patch) | 移除 mac80211 中重复的 ath11k 951 和 ath12k 307 补丁。 |
+| [0005](../patches/port/0005-mac80211-ath11k-950-no-max_tx_ring-in-backports-7.2.patch) | 调整 ath11k 950 以适配没有 `max_tx_ring` 的 backports 7.2。 |
+
+| 补丁 `patches/tree/` | 作用 |
+|---|---|
+| [001](../patches/tree/001-dts-be7000.patch) | BE7000 DTS，像原厂固件一样切换 5 GHz 射频通路（TLMM6 和 TLMM7），不切的话 5 GHz 接收很弱。另外加了 mtdoops 和设置卷用的内核参数 |
+| [002](../patches/tree/002-image-be7000.patch) | 设备配置，kmod-ath11k-ahb，没有它内置的 2.4 GHz 射频就没有驱动 |
+| [003](../patches/tree/003-sysupgrade-slot.patch) | 早期 sysupgrade 写入当前槽位的改动。[两种布局的升级说明](qwrt-install.md) |
+| [004](../patches/tree/004-kernel-config-mtdoops.patch) | 内核配置里打开 mtdoops |
+| [005](../patches/tree/005-dts-be7000-no-l2-rpm-vote.patch) | BE7000 DTS，内核不再通过 RPM 给 l2 稳压器投票，和原厂固件一样。有了这个请求，部分板子上 QCA8084 过来的 UNIPHY0 通道收不到数据，也就是以太网完全不通。USB 改用固定的 1.8 V 供电 |
+| [006](../patches/tree/006-dts-be7000-mlo-global-mem.patch) | BE7000 DTS，为 5 GHz dual-MAC 固件的 MLO 全局内存预留 12 MB，和原厂固件的 mlo_global_mem 一样 |
+| [007](../patches/tree/007-dts-be7000-rf-select-pinctrl.patch) | 用 pinctrl 控制 5 GHz 射频路径，支持运行时切换模式。 |
+| [008](../patches/tree/008-iwinfo-freqlist-per-radio.patch) | iwinfo 分别列出每个射频的可用频率。 |
+| [009](../patches/tree/009-image-keep-openwrt-prefix.patch) | 保留镜像文件名的 `openwrt` 前缀。 |
+| [010](../patches/tree/010-kernel-config-cma.patch) | 为 DTS 预留内存池启用 CMA。 |
+| [011](../patches/tree/011-dts-be7000-tz-reservations.patch) | 预留 TrustZone 和引导程序的内存。 |
+| [012](../patches/tree/012-dts-be7000-reserve-crashstash.patch) | 为 crashstash 预留 512 KiB。 |
+| [013](../patches/tree/013-sysupgrade-no-provisioning-volume.patch) | 跳过 `provisioning` 卷，确保原厂引导程序能在 UBI 卷 0 找到内核。 |
+| [014](../patches/tree/014-qualcommbe-ppe-offload.patch) | PPE 硬件加速，来自 OpenWrt PR 24178 的补丁系列，见下文 |
+| [015](../patches/tree/015-ath11k-firmware-skip-hash.patch) | ath11k-firmware，不再检查由 git 打包出的压缩包的哈希。这个哈希取决于构建机器上的 git、tar 和 zstd，CI 运行器镜像更新后同一个提交打出了不同的哈希，构建因此在 "Hash mismatch" 处中断。源码提交本身仍然是固定的 |
+| [016](../patches/tree/016-dts-be7000-cpu-voltage-floor.patch) | 将 CPU 最低供电电压设为 875 mV。 |
+| [017](../patches/tree/017-base-files-openwrt-compatible-release.patch) | 为第三方脚本提供兼容 OpenWrt 的发行版信息。 |
+| [020](../patches/tree/020-qcom-ppe-depend-on-nf-flow.patch) | 为 `kmod-qcom-ppe` 添加 `kmod-nf-flow` 依赖。 |
+
+## LuCI 和软件包
+
+以下补丁用于软件包源码。部分软件包需要另行安装。
+
+| `patches/feeds/luci/` | 作用 |
+|---|---|
+| [010](../patches/feeds/luci/010-confirm-new-lan-address.patch) | 更改 LAN 地址后可在新地址重新登录并确认设置，回退等待时间为 120 秒。 |
+
+| `patches/luci/` | 作用 |
+|---|---|
+| [network-js-mlo.diff](../patches/luci/network-js-mlo.diff) | LuCI 需要单个射频名称时，使用 MLO 网络列表中的第一个射频。 |
+| [wireless-js-be7000.diff](../patches/luci/wireless-js-be7000.diff) | 在无线页面添加 5 GHz 模式面板。 |
+
+| `patches/feeds/packages/` | 作用 |
+|---|---|
+| [0001](../patches/feeds/packages/0001-minidlna-ffmpeg-channel-layout.patch) | 让 MiniDLNA 适配指定版本 FFmpeg 的声道布局接口。 |
+| [0002](../patches/feeds/packages/0002-ffmpeg-v4l2m2m-filter-dependencies.patch) | 仅在依赖满足时启用 FFmpeg V4L2 M2M 硬件滤镜。 |
+
+| `patches/feeds/roamd/` | 作用 |
+|---|---|
+| [0001](../patches/feeds/roamd/0001-leave-mlo-networks-alone.patch) | 保留 MLO 网络原有设置。 |
+| [0002](../patches/feeds/roamd/0002-no-self-update-check-on-beam-wrt.patch) | 在 Beam WRT 上跳过 roamd 上游自更新检查。 |
+| [0003](../patches/feeds/roamd/0003-beam-wrt-nodes-install-from-their-own-feed.patch) | 允许 Beam WRT 节点从自身软件源安装 roamd。 |
+| [0004](../patches/feeds/roamd/0004-beam-wrt-node-packages-from-the-controller.patch) | 允许 Beam WRT 控制器将自身软件源中的软件包传给节点。 |
+
+| `beam-apps-feed/zapret-manager-beam/patches/` | 作用 |
+|---|---|
+| [001](../beam-apps-feed/zapret-manager-beam/patches/001-steer-plugin-registry.patch) | Zapret Manager 通过 Steer 注册表检查插件。 |
+| [002](../beam-apps-feed/zapret-manager-beam/patches/002-steer-remove-real-packages.patch) | 卸载 Steer 时跳过未安装的软件包，读取已安装软件包列表失败时停止并报错。 |
 
 ## 硬件加速（PPE）
 
-PPE 网络引擎自己就能做路由和 NAT，但 OpenWrt 里它的驱动目前只会把包交给 CPU。加速功能基于 OpenWrt 还没合并的 PR 24178，也就是 tree 014 里的 0500-0520 系列，去掉了其中的文档部分。它包括 switchdev 桥接、L3 流表、netfilter flowtable 加速、IPv6、PPPoE、WAN 上的 VLAN 以及给 Wi-Fi 用的虚拟端口。在 BE7000 上直接用是不行的，需要加上我们自己的修复。
+最初的 BE7000 移植将数据包交给 CPU 处理。源码树补丁 014 基于 OpenWrt PR 24178 的 0500–0520 系列，为 PPE 添加路由和 NAT 功能，包括 switchdev 桥接、L3 流表、netfilter flowtable、IPv6、PPPoE、WAN VLAN 和 Wi-Fi 虚拟端口。
 
 - 0906。PPE 只有在多字宽表的一整行都写完以后才会生效。原来的补丁系列只改单个字，结果端口没有 L3 接口，PPPoE 也没有 router MAC 位。流表项装上了，但从来没有命中过，所有流量都以 L3 no-route 的原因送到 CPU。
-- mac80211 393（patches/mac80211-subsys）。ath12k 没有实现 net_fill_forward_path，mac80211 于是返回错误，内核就把经过网桥到 Wi-Fi 客户端的整条路径丢掉了。流表项的输出设备一直是 br-lan，PPE 拒绝了所有回程方向。现在对于接入点，路径会一直走到 Wi-Fi 接口本身。
+- mac80211 [393](../patches/mac80211-subsys/393-wifi-mac80211-end-forward-path-at-ap-interface.patch)（patches/mac80211-subsys）。ath12k 没有实现 net_fill_forward_path，mac80211 于是返回错误，内核就把经过网桥到 Wi-Fi 客户端的整条路径丢掉了。流表项的输出设备一直是 br-lan，PPE 拒绝了所有回程方向。现在对于接入点，路径会一直走到 Wi-Fi 接口本身。
 - 0905。驱动自己接收路径里的 bug，不开加速也存在。
 - 0907。以前端口一加入网桥，PPE 桥接就启动了。现在这是一个单独的选项。
 
-实际效果是这样的。我们在开着加速下载的时候，统计了 PPE 对 WAN 进来的包是怎么处理的。没有这些修复时，每个包都作为没有路由的包送到 CPU。加上修复后，86 % 的包由 PPE 自己完成路由和地址转换。大约 2 % 仍然送到 CPU，这些是新连接的头几个包。剩下的 12 % 是 PPE 因为别的原因交给 CPU 的，具体原因我们还没弄清楚。
+在早期的一次 WAN 下载测试中，修复前所有包都因没有路由而送到 CPU。修复后 PPE 完成了 86% 数据包的路由和地址转换，约 2% 在建立连接时交给 CPU，另有 12% 因其他原因交给 CPU。比例仅代表这次测试。
 
 ![开启加速时下载流量的包去了哪里](img/ppe-packet-path-zh.svg)
 
-在 网络, 硬件加速 里打开。Wi-Fi 客户端的包仍然要经过一次 CPU，因为 ath12k 没法把包直接交给射频。
+可在网络菜单的硬件加速页面启用。Wi-Fi 上行仍有部分处理由 CPU 完成，符合条件的流量通过虚拟端口进入 PPE。硬件桥接需单独启用，默认关闭。
 
 ## 部分主板上的以太网接收问题
 
@@ -67,11 +166,11 @@ PPE 网络引擎自己就能做路由和 NAT，但 OpenWrt 里它的驱动目前
 
 在原厂固件上，QCN9274 5 GHz 模块可以作为两个独立的射频（5G-1 和 5G-2）工作。为此原厂固件会加载另一套固件，也就是 dual-MAC 固件，并配上不同的板级数据（board id 是 0x1008 而不是 0x02）。这套固件本来就在 firmware-2.bin 里，ath12k 也能加载，但它只根据 OTP 里的 board id 来选，而 BE7000 的 OTP 里没有这个值。
 
-| 补丁（mac80211, ath12k） | 作用 |
-|------|-----------|
-| 308 | DTS 里的 board id 也可以选中 dual-MAC 固件 |
-| 309 | 使用固定射频内存时，把固件要的每一段内存都交给它。dual-MAC 要六段，其中包括 MLO 全局内存，给少了它就不会回应 |
-| 310 | ath12k 模块参数 board_id，覆盖 DTS 里的 board id，带上 0x1000 位时取消 DTS 对射频数量的限制 |
+| 补丁 `patches/mac80211-ath12k/` | 作用 |
+|---|---|
+| [308](../patches/mac80211-ath12k/308-wifi-ath12k-dt-board-id-selects-dualmac.patch) | DTS 里的 board id 也可以选中 dual-MAC 固件 |
+| [309](../patches/mac80211-ath12k/309-wifi-ath12k-pci-fixed-mem-keep-all-segments.patch) | 使用固定射频内存时，把固件要的每一段内存都交给它。dual-MAC 要六段，其中包括 MLO 全局内存，给少了它就不会回应 |
+| [310](../patches/mac80211-ath12k/310-wifi-ath12k-board-id-parameter.patch) | ath12k 模块参数 board_id，覆盖 DTS 里的 board id，带上 0x1000 位时取消 DTS 对射频数量的限制 |
 
 模式用 be7000-5g-split（on, off, status）切换，也可以在 网络, 无线 页面顶部的 5 GHz 模式区域切换。脚本会设置参数，在 PCI 总线上重新绑定模块，不用重启路由器，然后在 Wi-Fi 配置里加上第二个 5 GHz 射频，并复制第一个射频上的网络。选择保存在 /etc/config/be7000。启动时 S09 的 init 脚本会在 ath12k 加载之前准备好模式，模块一启动就处在这个模式下。dual-MAC 用的板级数据是原厂的（bdwlan.b1008），以 board.bin 的名字打包。
 
@@ -79,13 +178,14 @@ PPE 网络引擎自己就能做路由和 NAT，但 OpenWrt 里它的驱动目前
 
 双射频时，iwinfo 只给每个射频列出它自己的信道（tree 008）。以前 LuCI 会把上半段射频的信道也提供给下半段射频，结果 AP 起不来。
 
-## 5 GHz 固件崩溃
+## 5 GHz 扫描和恢复
 
 QCN9274 固件崩溃时，ath12k 会重启固件并重新建立数据通路。如果这时 hostapd 正在删除带有已连接客户端的 MLO 接口，或者 LuCI 正在读取信道统计，内核就会崩溃，路由器随之重启。
 
-| 补丁（mac80211, ath12k） | 作用 |
-|------|-----------|
-| 312 | 固件恢复期间不再在读取者使用时释放 peer 地址表，表不存在时查找直接返回空，而不是读取零地址 |
-| 313 | 只有在 CE 和 DP 环重新建立之后才清除 CRASH_FLUSH 标志，否则恢复期间发出的 WMI 命令会写进指向已释放内存的环 |
-| 314 | 对按地址查找的站点表做同样处理，并且恢复失败后 WMI 命令和数据会被直接拒绝，不再写进拆了一半的环 |
-| 315 | 删除 MLO 站点时跳过固件崩溃后已经没有 vdev 的链路，以前内核会在这种链路上读取零地址 |
+| 补丁 `patches/mac80211-ath12k/` | 作用 |
+|---|---|
+| [311](../patches/mac80211-ath12k/311-wifi-ath12k-skip-links-without-vdev-on-scan-failure.patch) | 扫描失败时，ath12k 跳过没有 vdev 的链路。 |
+| [312](../patches/mac80211-ath12k/312-wifi-ath12k-keep-peer-table-valid-during-recovery.patch) | 固件恢复期间不再在读取者使用时释放 peer 地址表，表不存在时查找直接返回空，而不是读取零地址 |
+| [313](../patches/mac80211-ath12k/313-wifi-ath12k-keep-crash-flush-until-rings-are-rebuilt.patch) | 只有在 CE 和 DP 环重新建立之后才清除 CRASH_FLUSH 标志，否则恢复期间发出的 WMI 命令会写进指向已释放内存的环 |
+| [314](../patches/mac80211-ath12k/314-wifi-ath12k-keep-link-sta-table-valid-during-recovery.patch) | 对按地址查找的站点表做同样处理，并且恢复失败后 WMI 命令和数据会被直接拒绝，不再写进拆了一半的环 |
+| [315](../patches/mac80211-ath12k/315-wifi-ath12k-skip-links-without-vdev-on-ml-station-remove.patch) | 删除 MLO 站点时跳过固件崩溃后已经没有 vdev 的链路，以前内核会在这种链路上读取零地址 |

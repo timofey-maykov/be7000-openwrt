@@ -137,7 +137,7 @@ be7000-stock-import undo
 
 ## 槽位和回到原厂固件
 
-闪存里有两个槽位。"系统, 槽位" 显示每个槽位里装了什么，当前运行的是哪个，默认启动的是哪个，也可以切换到另一个。启动起来的固件会把自己的槽位设为默认，所以切换是长期生效的。切换之前页面会告诉你以后怎么从原厂固件回来。引导程序的更多说明见 [bootloader.zh.md](bootloader.zh.md)。
+原厂闪存分区有两个槽位。"系统, 槽位" 显示每个槽位里装了什么，当前运行的是哪个，默认启动的是哪个，也可以切换到另一个。启动起来的固件会把自己的槽位设为默认，所以切换是长期生效的。切换之前页面会告诉你以后怎么从原厂固件回来。引导程序的更多说明见 [bootloader.zh.md](bootloader.zh.md)。
 
 ## 硬件加速
 
@@ -167,3 +167,26 @@ be7000-update apply     # 下载、校验并安装
 ```
 
 你装过的软件包会在更新后、路由器联网时为新内核重新安装。如果你是从 1.x 更新到 1.4，请先读 docs/instruction/2-update-zh.txt 开头关于这次更新的部分。这个文件在发布压缩包里也有。
+
+## 更新软件包
+
+先刷新索引并查看可更新的软件包。最后一条命令只显示计划。
+
+```sh
+apk update
+apk list --upgradable
+apk upgrade --simulate
+```
+
+从本地 APK 安装的软件包可能仍绑定到该文件。如果 Arrakis 出现在可更新列表中，但更新计划里没有它，请按包名从软件源更新。
+
+```sh
+apk add --simulate --upgrade luci-theme-arrakis
+apk add --upgrade luci-theme-arrakis
+```
+
+先核对第一条命令的输出，确认只涉及需要更新的软件包，再执行第二条。Nimbus 的包名为 `luci-theme-nimbus`，NFC 页面的包名为 `luci-app-be7000-nfc`。仅指定已安装的包，否则 `apk add` 会安装新包。更新后再次运行 `apk list --upgradable`，并强制刷新 LuCI 页面。
+
+## Zapret Manager 与 Steer
+
+Beam WRT 1.5.7–1.6.1 可通过 `zapret-manager-beam` 软件包的 `9.90.3.97-r6` 版本修复 Steer 卸载问题。运行 `apk update && apk add --upgrade zapret-manager-beam` 即可更新软件包，无需刷机。

@@ -17,6 +17,7 @@
 	const boardinfo = ubus.call('system', 'board');
 	const hostname = striptags(boardinfo?.hostname ?? '?');
 	const model = striptags(boardinfo?.model ?? '');
+	const page = join('-', ctx.path ?? ctx.request_path);
 
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
@@ -59,7 +60,7 @@
 		<script src="{{ resource }}/cbi.js"></script>
 	</head>
 
-	<body class="lang_{{ dispatcher.lang }} {{ entityencode(striptags(node?.title ?? ''), true) }}" data-page="{{ entityencode(join('-', ctx.request_path), true) }}">
+	<body class="lang_{{ dispatcher.lang }} {{ entityencode(striptags(node?.title ?? ''), true) }}" data-page="{{ entityencode(page, true) }}">
 		{% if (!blank_page): %}
 		<div class="nb-app">
 			<aside class="nb-sidebar" id="nb-sidebar">
@@ -123,4 +124,14 @@
 					</noscript>
 
 					<div id="tabmenu" style="display:none"></div>
+					{% if (page === 'admin-status-overview'): %}
+						<section id="nb-overview" class="nb-overview"
+							data-model="{{ entityencode(model || hostname, true) }}"
+							data-firmware="{{ entityencode(boardinfo?.release?.description ?? '', true) }}"
+							data-kernel="{{ entityencode(boardinfo?.kernel ?? '', true) }}"
+							{% if (dispatcher.lookup('admin/network/wireless')): %}data-wifi-url="{{ dispatcher.build_url('admin/network/wireless') }}"{% endif %}
+							{% if (dispatcher.lookup('admin/status/logs')): %}data-log-url="{{ dispatcher.build_url('admin/status/logs') }}"{% endif %}
+							{% if (dispatcher.lookup('admin/services/hybrid-failover')): %}data-failover-url="{{ dispatcher.build_url('admin/services/hybrid-failover') }}"{% endif %}
+						></section>
+					{% endif %}
 		{% endif %}

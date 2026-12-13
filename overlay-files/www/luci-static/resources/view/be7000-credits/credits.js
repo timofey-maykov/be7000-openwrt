@@ -28,21 +28,21 @@ var TEXT = {
 		star: 'на этой плате нашлась причина',
 		more: 'исходники, релизы и обсуждение',
 		support: 'поддержать проект',
-		crypto: 'криптовалюта и WeChat'
+		methods: 'CloudTips, криптовалюта и WeChat'
 	},
 	en: {
 		hello: 'Thanks to everyone this build would not exist without.',
 		star: 'the cause was found on that board',
 		more: 'sources, releases and discussion',
 		support: 'support the project',
-		crypto: 'crypto and WeChat'
+		methods: 'CloudTips, crypto and WeChat'
 	},
 	zh: {
 		hello: '感谢所有人，没有你们就没有这个固件。',
 		star: '在这块主板上找到了原因',
 		more: '源代码、发布版本和讨论',
 		support: '支持本项目',
-		crypto: '加密货币和微信'
+		methods: 'CloudTips、加密货币和微信'
 	}
 };
 
@@ -113,16 +113,9 @@ return view.extend({
 			body.push(E('div', { 'class': 'bct-p' }, [
 				E('span', { 'class': 'bct-pr' }, '$ '),
 				'open ',
-				E('a', { 'href': d.support.url, 'target': '_blank', 'rel': 'noopener' }, d.support.url.replace('https://', '')),
+				E('a', { 'href': d.support.url, 'target': '_blank', 'rel': 'noopener' }, 'Beam WRT'),
 				' ',
-				E('span', { 'class': 'bct-site' }, '(Boosty)')
-			]));
-			body.push(E('div', { 'class': 'bct-p' }, [
-				E('span', { 'class': 'bct-pr' }, '$ '),
-				'open ',
-				E('a', { 'href': t(d.support.more), 'target': '_blank', 'rel': 'noopener' }, 'README'),
-				' ',
-				E('span', { 'class': 'bct-site' }, '(' + tx.crypto + ')')
+				E('span', { 'class': 'bct-site' }, '(' + tx.methods + ')')
 			]));
 		}
 

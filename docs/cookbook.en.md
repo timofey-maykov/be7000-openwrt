@@ -137,7 +137,7 @@ Stock keeps its settings in an encrypted container. The script opens it read-onl
 
 ## Slots and going back to stock
 
-The flash has two slots. System, Slots shows what each one holds, which one runs and which one boots by default, and switches to the other one. The firmware that boots makes its own slot the default, so a switch is for good. Before the switch the page tells how to come back from stock. More about the bootloader in [bootloader.en.md](bootloader.en.md).
+The factory flash layout has two slots. System, Slots shows what each one holds, which one runs and which one boots by default, and switches to the other one. The firmware that boots makes its own slot the default, so a switch is for good. Before the switch the page tells how to come back from stock. More about the bootloader in [bootloader.en.md](bootloader.en.md).
 
 ## Hardware offload
 
@@ -167,3 +167,26 @@ be7000-update apply     # download, verify and install
 ```
 
 Packages you installed are installed again for the new kernel after the update, once the router is online. If you update to 1.4 from 1.x, first read the section on it at the top of docs/instruction/2-update-en.txt. The file is in the release archive too.
+
+## Package updates
+
+Refresh the indexes and check which packages can be updated. The last command only shows the plan.
+
+```sh
+apk update
+apk list --upgradable
+apk upgrade --simulate
+```
+
+Packages installed from a local APK can be pinned to that file. If Arrakis appears in the list of updates but is missing from the plan, request the feed package by name.
+
+```sh
+apk add --simulate --upgrade luci-theme-arrakis
+apk add --upgrade luci-theme-arrakis
+```
+
+Review the first command’s output before running the second. For Nimbus use `luci-theme-nimbus`, for the NFC page use `luci-app-be7000-nfc`. Only request installed packages unless you intend to install new ones. Check `apk list --upgradable` again and reload LuCI without the browser cache.
+
+## Zapret Manager and Steer
+
+The Steer removal fix for Beam WRT 1.5.7–1.6.1 is in `zapret-manager-beam` version `9.90.3.97-r6`. Run `apk update && apk add --upgrade zapret-manager-beam` to update the package on your current firmware.

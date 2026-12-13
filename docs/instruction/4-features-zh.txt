@@ -1,5 +1,6 @@
 固件能做什么
 
+Beam WRT 1.6.1 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。Nimbus 更新了概览页，OLED 模式也适用于登录页。如果路由器因故障重启，可用 be7000-last-crash 检查保存的日志。详情 https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
 
 软件包
 
@@ -42,7 +43,7 @@ be7000-5g-split mode single
 
 槽位
 
-系统, 槽位 页面会显示两个槽位里各装了什么，哪个正在运行，哪个用来启动。你可以在这里切换到另一个槽位，比如切回原厂固件。页面上详细说明了它的工作原理，以及以后怎样切回来。
+在原厂分区上，系统的槽位页面会显示两个槽位里各装了什么，哪个正在运行，哪个用来启动。你可以在这里切换到另一个槽位，比如切回原厂固件。页面上详细说明了它的工作原理，以及以后怎样切回来。
 
 
 硬件加速
@@ -81,7 +82,8 @@ be7000-docker setup --data-root /mnt/usb/docker --yes
 
 其他功能
 
-Nimbus 主题。旧主题可以在 系统, 系统, 语言和界面 里换回来。
+全新安装或恢复出厂设置后默认使用 Arrakis，保留配置升级时沿用原有主题。在 LuCI 的系统 → 系统 → 语言和界面中可切换至 Nimbus。
+
 UPnP 在 服务, UPnP IGD 和 PCP 里，默认关闭。
 透明代理需要的内核模块。
 

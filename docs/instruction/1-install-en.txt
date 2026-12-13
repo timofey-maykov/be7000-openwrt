@@ -95,4 +95,4 @@ ssh root@192.168.1.1 "sh /tmp/install-from-openwrt.sh install /tmp/openwrt-qualc
 
 If Beam WRT does not boot, the next power-on brings back the OpenWrt you installed from.
 
-If the bootloader is not the factory one (QWRT, for example), the script refuses. Put the factory bootloader back first, as that firmware's instruction says.
+This method needs the factory bootloader. For QWRT, check the layout and supported installation path in the separate guide. https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md

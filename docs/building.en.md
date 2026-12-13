@@ -2,7 +2,27 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
-Nothing is built by hand anymore. Everything is done by a single workflow in `.github/workflows/build.yml` on GitHub Actions.
+## Next Linux 7.3.8 build
+
+In Actions select [Beam WRT Linux 7.3.8](../.github/workflows/linux738.yml) and Run workflow. Manual checks use a temporary key and publish nothing. A 1.6.x release requires a tag starting at `v1.6.2`, notes in `docs/release-notes/` and an APK signing key trusted by 1.6.1.
+
+The [build script](../scripts/linux738/build.sh) compiles the kernel and modules from pinned sources, starts with the 1.6.1 root filesystem and installs the signed Arrakis package. It enables the Qualcomm random number generator driver, disables the unused QCE node in the DTS and uses a separate ABI directory for modules. Update the `templates` revision in Actions when changing the theme package. The build compares its files with the repository.
+
+[Image tests](../scripts/linux738/test-themes.sh) compile the templates and check that a fresh installation or reset selects Arrakis while an upgrade with settings preserved keeps the selected theme.
+
+## Release 1.6.1
+
+Beam WRT 1.6.1 was built locally with Linux 7.3.8 and Wi-Fi backports 7.2. The release archive `beam-wrt-v1.6.1-linux7.3.8-source.tar.zst` contains the prepared kernel and Wi-Fi trees, configurations, DTS and external module sources. The recipes in `replay/` refer to paths on the original build machine. [1.6.1 sources](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.1)
+
+The `linux-7.3.8` tree already includes [patch 0921](patches.en.md). The `replay/` directory contains a copy of the patch and `assemble-1.6.1.sh`. This recipe uses the 1.6.0 root filesystem, the updated kernel FIT, the updated Nimbus package and overlays from `v1.6.1`. The kernel module ABI is unchanged from 1.6.0.
+
+Use the prepared `ath-backports/` tree to inspect the Wi-Fi changes. The script `replay/external-replay.sh` expects `/out/backports-prepared.tar.gz` and `/out/instrument.py`. Neither file is included, so the archive alone cannot replay that preparation step from scratch.
+
+Kernel modules, including AmneziaWG, are built and published for the exact kernel ABI. [7.3.8 package index](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/packages.adb)
+
+## Earlier Linux 6.18 builds
+
+The steps below describe the OpenWrt tree build in `.github/workflows/build.yml`. Use the release source archive for the published Linux 7.3.8 build.
 
 - A manual run (Actions, Build, Run workflow) builds all packages from `config.buildinfo`, signs the indexes with the key from the `APK_SIGNING_KEY` secret and pushes the feed to the gh-pages branch.
 - Pushing a tag like `v1.2.6` does the same and additionally builds the firmware, puts the installer with the instructions into the archive, computes checksums and creates a Release. The release text is taken from `docs/release-notes/<tag>.md`.

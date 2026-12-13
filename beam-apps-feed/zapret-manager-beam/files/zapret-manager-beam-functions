@@ -55,9 +55,6 @@ _st_install_awg() {
 	command -v awg >/dev/null 2>&1 && _st_awg_loaded
 }
 
-# steer: the upstream releases have no aarch64_cortex-a73 build, the Beam WRT
-# feed rebuilds every steer release for it (feed/steer). Same packages and the
-# same module choice as upstream, only from the signed feed.
 BEAM_STEER_FEED="https://timofey-maykov.github.io/be7000-openwrt/feed/steer/aarch64_cortex-a73/packages.adb"
 
 _beam_steer_feed() {
@@ -81,7 +78,7 @@ stl_engine_install() {
 		case " $legacy " in *" steer-extended "*) mods="$mods vless" ;; esac
 	fi
 	mods="$(for m in $mods $(_stl_mods_present); do echo "$m"; done | awk '!s[$0]++' | tr '\n' ' ')"
-	pkgs="steer-core$(for m in $mods; do printf ' steer-%s' "$m"; done)"
+	pkgs="steer-core"
 	STL_NEW=""; STL_PKGS="$pkgs"
 	for p in $pkgs; do _pkg_is_installed "$p" || STL_NEW="$STL_NEW $p"; done
 	_beam_steer_feed
@@ -96,10 +93,7 @@ stl_engine_install() {
 		_stl_say "Снимаем прежнее ядро steer $(stl_version), оно мешает новому"
 		"$STL_INIT" stop >/dev/null 2>&1
 		$DELETE $legacy >&2
-	elif [ -n "$STL_REINSTALL" ]; then
-		"$STL_INIT" stop >/dev/null 2>&1
-		n=""; for p in $pkgs; do _pkg_is_installed "$p" && n="$n $p"; done
-		[ -n "$n" ] && $DELETE $n >&2
+
 	fi
 	$INSTALL -u $pkgs >&2; rc=$?
 	[ "$rc" = 0 ] || { $INSTALL -u $pkgs >&2; rc=$?; }
@@ -111,6 +105,10 @@ stl_engine_install() {
 		echo "ОШИБКА: ядро steer из фида Beam WRT не установилось"
 		return 1
 	fi
+	for m in $mods; do
+		stl_has "$m" && continue
+		steerd plugin ensure "$m" >&2 && stl_has "$m" || return 1
+	done
 	if [ -n "$was_on" ]; then stl_restart >/dev/null 2>&1; else stl_stop; fi
 	[ -n "$ver" ] && [ "$(stl_version)" != "$ver" ] &&
 		_stl_say "В фиде Beam WRT пока steer $(stl_version), сборка $ver появится в течение нескольких часов"

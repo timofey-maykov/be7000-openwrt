@@ -1,0 +1,16 @@
+LicenseRef-Arrakis-Mixed
+
+This identifier describes the contents of luci-theme-arrakis. It is not
+a single license for everything visible in the interface.
+
+The Beam WRT repository permits unrestricted use of its original scripts
+and text. See the License section of the top-level README. This notice
+does not change the terms of any upstream LuCI or OpenWrt component.
+Bootstrap is loaded from the separately installed luci-theme-bootstrap.
+
+The five AVIF backgrounds are generated artwork for this fan theme.
+The optional wind and percussion are synthesized in the browser.
+No movie footage, stills or soundtrack recordings are included.
+The repository does not specify a separate reuse license for the artwork.
+This notice grants no rights to third-party names, marks or characters.
+This project is unofficial and is not endorsed by the Dune rights holders.

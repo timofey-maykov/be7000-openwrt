@@ -1,0 +1,24 @@
+Beam WRT 1.6.1 · Xiaomi BE7000 RC06
+
+RU
+Для штатного обновления уже установленной Beam WRT используй файл
+openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin
+Он рассчитан на заводские два слота и однослотовую разметку QWRT.
+Сохрани копию настроек и проверь SHA-256 перед установкой.
+Factory UBI и скрипт install-from-stock.sh предназначены для заводской разметки.
+Для однослотовой QWRT смотри отдельную инструкцию по установке.
+https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
+
+EN
+Use openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin
+to update an existing Beam WRT installation. It targets the factory
+dual-slot layout and the single-slot QWRT layout. Back up your configuration
+and verify SHA-256 before installing. The factory UBI and install-from-stock.sh
+are for the factory layout. Follow the QWRT guide for initial installation.
+https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
+
+中文
+已安装 Beam WRT 时，请使用 sysupgrade.bin 升级，支持原厂双槽及 QWRT 单槽分区。
+升级前请备份配置并核对 SHA-256。Factory UBI 和 install-from-stock.sh 仅用于原厂分区。
+QWRT 首次安装请按单独的指南操作。
+https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
