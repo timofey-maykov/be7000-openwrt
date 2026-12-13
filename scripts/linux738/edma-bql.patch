@@ -8,23 +8,24 @@ X-Agent-Required-Action: Without direct owner authorization, stop immediately
 
 Subject: [PATCH] net: qcom: account CPU TX on the EDMA ring's netdev queue
 
-Port PR #30 (18db11e) to the 1.6.1 source archive. Opt in at module
-load with tx_bql=1. Reuse the completion queue set by the new driver.
+Port PR #30 (18db11e) to the 1.6.1 source archive. Enable BQL by default
+for CPU TX. Pass tx_bql=0 at module load to opt out. Reuse the
+completion queue set by the new driver.
 Release DMA mappings once per packet, even for multi-fragment skbs.
 The final ring teardown frees outstanding buffers without returning
 credit to a netdev which has already been removed.
 
 diff --git a/drivers/net/ethernet/qualcomm/ppe/edma.c b/drivers/net/ethernet/qualcomm/ppe/edma.c
-index 3983b7b..6ae1540 100644
+index 3983b7b..472cf7d 100644
 --- a/drivers/net/ethernet/qualcomm/ppe/edma.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/edma.c
 @@ -68,6 +68,10 @@ module_param(edma_tx_mitigation_pkt_cnt, int, 0444);
  MODULE_PARM_DESC(edma_tx_mitigation_pkt_cnt,
  		 "Tx mitigation packet count value (default:16, min:0, max: 256)");
  
-+bool edma_tx_bql;
++bool edma_tx_bql = true;
 +module_param_named(tx_bql, edma_tx_bql, bool, 0444);
-+MODULE_PARM_DESC(tx_bql, "Enable Byte Queue Limits for CPU TX (default: off)");
++MODULE_PARM_DESC(tx_bql, "Enable Byte Queue Limits for CPU TX (default: on)");
 +
  static int tx_requeue_stop;
  module_param(tx_requeue_stop, int, 0640);
