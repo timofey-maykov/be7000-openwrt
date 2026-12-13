@@ -55,6 +55,8 @@ If your settings live on a USB disk, the router reboots once by itself. That is 
 
 Once the internet is up, the router installs your packages. You can watch it in Status, System Log, in the lines with be7000-romsync. If a package is missing from the new feed, it is skipped and the rest are installed. The skipped ones are listed in the line "not in the feed of this image, dropped".
 
+A be7000-romsync entry with "keeping installed" means the router found the local LuCI theme files and checked their dependencies offline. It will try to install themes listed under "retry next boot" on the next boot. If your theme is missing from the feed, keep its original APK before upgrading in case you need to reinstall it manually.
+
 The 5 GHz mode stays as it was. The new MLO mode can be turned on later.
 
 Stock settings are not imported on an update. That only happens on the first install from stock, your settings stay as they were.
