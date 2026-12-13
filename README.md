@@ -14,11 +14,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
   <a name="поддержать-проект"></a><a href="docs/support.md"><strong>💙 Поддержать проект</strong></a><br>
   <a href="https://pay.cloudtips.ru/p/aac5d03c"><img src="docs/img/support/cloudtips.svg" height="28" alt="Поддержать в рублях через CloudTips"></a>
-  <a href="docs/support.md#ton"><img src="docs/img/support/ton.svg" height="28" alt="USDT · TON"></a>
-  <a href="docs/support.md#ethereum"><img src="docs/img/support/ethereum.svg" height="28" alt="ETH / USDT"></a>
-  <a href="docs/support.md#solana"><img src="docs/img/support/solana.svg" height="28" alt="SOL"></a>
-  <a href="docs/support.md#bitcoin"><img src="docs/img/support/bitcoin.svg" height="28" alt="BTC"></a>
-  <a href="docs/support.md#wechat"><img src="docs/img/support/wechat.svg" height="28" alt="WeChat"></a>
+  <a href="https://web.tribute.tg/d/WhK"><img src="docs/img/support/tribute.svg" height="28" alt="Поддержать картой в евро через Tribute"></a>
+  <a href="docs/support.md#crypto"><img src="docs/img/support/crypto.svg" height="28" alt="Криптовалюта · USDT, ETH, SOL, BTC"></a>
 </p>
 
 <table>

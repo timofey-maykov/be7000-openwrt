@@ -12,6 +12,20 @@
 
 Сумму выбираете сами, комментарий можно не заполнять.
 
+## Tribute
+
+[<img src="img/support/tribute.svg" height="28" alt="Tribute">](https://web.tribute.tg/d/WhK)
+
+[Поддержать в евро](https://web.tribute.tg/d/WhK) · [Donate in EUR](https://web.tribute.tg/d/WhK) · [用欧元支持项目](https://web.tribute.tg/d/WhK)
+
+По умолчанию выбран разовый платёж. Сумму можно изменить, перед оплатой Tribute покажет итог с учётом комиссии.
+
+The default is a one-time donation. Choose your amount and check the total including the service fee before paying.
+
+默认为单次捐赠，金额自定。付款前可查看含服务费的总额。
+
+<a name="crypto"></a>
+
 ## Криптовалюта · Crypto · 加密货币
 
 Перед переводом сверьте сеть и адрес. Для USDT в сетях TON и Ethereum используются разные адреса.
@@ -20,7 +34,10 @@ Check the network before sending. USDT on TON and Ethereum uses different addres
 
 转账前请核对网络和地址，TON 和以太坊上的 USDT 收款地址不同。
 
-[TON](#ton) · [Ethereum](#ethereum) · [Solana](#solana) · [Bitcoin](#bitcoin) · [WeChat](#wechat)
+<a href="#ton"><img src="img/support/ton.svg" height="28" alt="USDT · TON"></a>
+<a href="#ethereum"><img src="img/support/ethereum.svg" height="28" alt="ETH / USDT"></a>
+<a href="#solana"><img src="img/support/solana.svg" height="28" alt="SOL"></a>
+<a href="#bitcoin"><img src="img/support/bitcoin.svg" height="28" alt="BTC"></a>
 
 ### TON
 
@@ -55,6 +72,8 @@ bc1qcyd3kaa3y2cv2yn90rsa628y3ptz56zs05z2jq
 ```
 
 ## WeChat
+
+<img src="img/support/wechat.svg" height="28" alt="WeChat">
 
 **WeChat ID**　`itnitro`
 
