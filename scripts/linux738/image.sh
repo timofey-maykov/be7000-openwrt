@@ -21,7 +21,7 @@ python3 - <<'PY'
 import json, os
 from pathlib import Path
 meta = json.loads(Path('base.meta').read_text())
-assert meta['version']['version'] == '1.6.1'
+assert meta['version']['version'] == os.environ.get('BASE_VERSION', '1.6.1')
 meta['version']['version'] = os.environ['VERSION']
 Path('image.meta').write_text(json.dumps(meta, indent=2)+'\n')
 PY

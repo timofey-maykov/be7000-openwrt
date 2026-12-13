@@ -2,9 +2,13 @@
 
 [English](patches.en.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.2 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.2.md)
+Beam WRT 1.6.3 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.3.md)
 
-В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.2, откройте [beam-wrt-v1.6.2-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.2/beam-wrt-v1.6.2-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
+В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.3, откройте [beam-wrt-v1.6.3-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/beam-wrt-v1.6.3-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
+
+## 1.6.3 · extroot
+
+Старая копия обновлятора на USB больше не перекрывает версию из прошивки. При смене ABI ядра совместимые локальные темы LuCI остаются в базе APK. Ядро Linux 7.3.8 и подписанный фид модулей те же, что в 1.6.2.
 
 ## 1.6.2 · Ethernet и Wi-Fi
 

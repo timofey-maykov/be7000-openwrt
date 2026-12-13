@@ -2,6 +2,10 @@
 
 [English](building.en.md) · [中文](building.zh.md)
 
+## Beam WRT 1.6.3 · GitHub Actions · Linux 7.3.8
+
+Ядро Linux 7.3.8 и подписанный фид модулей те же, что в 1.6.2. Для 1.6.3 [сценарий сборки](../scripts/linux738/maintenance.sh) проверяет SHA-256 образа и исходников 1.6.2, сохраняет FIT и проверяет подписи пакетов. Он обновляет `be7000-romsync` и данные версии, собирает SquashFS и [проверяет восстановление тем](../scripts/linux738/test-romsync.sh). Ручной запуск GitHub Actions собирает тестовый образ без публикации. Тег `v1.6.3` запускает публикацию после проверки зеркала и фида.
+
 ## Beam WRT 1.6.2 · GitHub Actions · Linux 7.3.8
 
 В 1.6.2 изменился ABI ядра. Для этой версии есть отдельный [индекс модулей](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/784a864fd87cd379af11608e45a6fc6b/packages/packages.adb). При обновлении используйте пакеты из фида запущенной версии.
