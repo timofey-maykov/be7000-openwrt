@@ -54,3 +54,15 @@ grep -E "^(kmod-ath11k-ahb|kmod-ath12k|kmod-qcom-ppe|wpad-mbedtls|luci-ssl) " *.
 第二个 workflow `.github/workflows/hybrid-failover-feed.yml` 维护一个单独的 hybrid-failover 软件源。它每三个小时查看一次 openwrt-hybrid-failover 的最新 release，如果比软件源里的新，就用项目自己的打包脚本构建 aarch64_cortex-a73 的软件包。索引用同一个密钥签名，放到 `feed/hybrid-failover/aarch64_cortex-a73/`。也可以在 Actions 里手动启动。它从 main 分支运行，因为 GitHub 要求定时任务必须这样。
 
 LuCI 的翻译放在 `i18n`，英文是 `be7000.en.po`，中文是 `be7000.zh-cn.po`，编译好的 `.lmo` 文件和其他固件文件放在一起。`scripts/i18n-check.sh` 会检查我们页面上的每个字符串在两种语言里都有翻译。
+
+## 验证已发布的软件源
+
+GitHub Pages 部署完成后，[检查任务](../.github/workflows/verify-pages-feed.yml) 会通过 apk 实际使用的网址下载 `feed/` 下的所有文件，并与此次部署的 `gh-pages` 提交逐一核对大小和内容，包括旧版软件包及其索引。正式版构建也会在向 GitHub Releases 发布固件之前执行这项检查。
+
+可在 **Actions → Verify published package feed → Run workflow** 手动运行，或在装有 Python 3 且已登录 GitHub CLI 的电脑上执行以下命令。
+
+```sh
+python3 scripts/verify-pages-feed.py --wait
+```
+
+脚本只对失败的文件重试三次，每次分别等待 15、45 和 120 秒。如仍有错误，请在日志中查找 `FAILED`，并对比 Git 和 Pages 构建产物中的文件。若 HTTP 200 响应正文为空，请重新部署 Pages 后再次验证。如果检查期间分支发生变化，请验证最新部署。脚本不会修改仓库。

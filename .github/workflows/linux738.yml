@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 180
     permissions:
       contents: write
+      pages: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -146,6 +147,12 @@ jobs:
           done
           echo 'Public feed or mirror does not match this build' >&2
           exit 1
+      - name: Verify the full published feed
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 repo/scripts/verify-pages-feed.py --commit "$(git -C pages rev-parse HEAD)" --wait
+
       - name: Publish verified RC06 assets
         if: github.event_name == 'push'
         env:
