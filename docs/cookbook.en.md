@@ -189,4 +189,4 @@ Review the first command’s output before running the second. For Nimbus use `l
 
 ## Zapret Manager and Steer
 
-The Steer removal fix for Beam WRT 1.5.7–1.6.2 is in `zapret-manager-beam` version `9.90.3.97-r6`. Run `apk update && apk add --upgrade zapret-manager-beam` to update the package on your current firmware.
+The Steer removal fix for Beam WRT 1.5.7–1.6.3 is in `zapret-manager-beam` version `9.90.3.97-r6`. Run `apk update && apk add --upgrade zapret-manager-beam` to update the package on your current firmware.

@@ -2,9 +2,13 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
-小米 BE7000 RC06 的 Beam WRT 1.6.2 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.2.md)
+小米 BE7000 RC06 的 Beam WRT 1.6.3 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.3.md)
 
-[仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.2 的实际代码，请下载 [beam-wrt-v1.6.2-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.2/beam-wrt-v1.6.2-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
+[仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.3 的实际代码，请下载 [beam-wrt-v1.6.3-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/beam-wrt-v1.6.3-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
+
+## 1.6.3 · extroot
+
+修复 USB 上旧版更新程序覆盖固件内置版本的问题。内核 ABI 变化时，APK 会保留兼容的本地 LuCI 主题。 沿用 1.6.2 的 Linux 7.3.8 内核和已签名的模块软件源。
 
 ## 1.6.2 · Ethernet 和 Wi-Fi
 

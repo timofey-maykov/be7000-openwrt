@@ -2,9 +2,13 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
-On 1.6.2, USB extroot settings are restored before mounting `/overlay` after an upgrade. If the drive is unavailable on the first boot, the backup stays on internal storage. Check the source of `/overlay` with `mount` before recovery. The internal flash layout described below is for the factory layout. [RC06 layouts](qwrt-install.md)
+On 1.6.3, USB extroot settings are restored before mounting `/overlay` after an upgrade. If the drive is unavailable on the first boot, the backup stays on internal storage. Check the source of `/overlay` with `mount` before recovery. The internal flash layout described below is for the factory layout. [RC06 layouts](qwrt-install.md)
 
-For a slow USB drive, check the wait time with `uci -q get 'fstab.@global[0].delay_root'`. On first boot after an upgrade, 1.6.2 reads the saved `fstab` and honors waits longer than 15 seconds. Missing, invalid or shorter values use 15 seconds.
+For a slow USB drive, check the wait time with `uci -q get 'fstab.@global[0].delay_root'`. On first boot after an upgrade, 1.6.3 reads the saved `fstab` and honors waits longer than 15 seconds. Missing, invalid or shorter values use 15 seconds.
+
+## 1.6.3 · extroot
+
+The updater now replaces a stale copy on USB. Compatible local LuCI themes stay registered in APK when the kernel ABI changes. Linux 7.3.8 and the signed module feed are unchanged from 1.6.2.
 
 Inside the slot about 8 MB is left for rootfs_data, and that is not much. Starting with 1.2, on first boot the system moves /overlay to a separate 28 MB flash partition where the factory firmware keeps its settings. Free space becomes 19.4 MB instead of 7.4.
 

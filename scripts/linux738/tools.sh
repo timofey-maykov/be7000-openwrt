@@ -11,17 +11,22 @@ here=$(cd "$(dirname "$0")" && pwd)
 : "${INPUT:?}" "${TOOLS:?}"
 mkdir -p "$INPUT" "$TOOLS/alpine"
 cd "$INPUT"
+inputs=inputs.sha256
+base=v1.6.1
+case "$VERSION" in
+    1.6.3|1.6.3-test) inputs=maintenance.sha256; base=v1.6.2 ;;
+esac
 while read -r digest file; do
     case "$file" in
         linux-*) url=https://cdn.kernel.org/pub/linux/kernel/v7.x ;;
         fwtool-*|nat46-*) url=https://sources.openwrt.org ;;
-        *) url=https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.1 ;;
+        *) url=https://github.com/timofey-maykov/be7000-openwrt/releases/download/$base ;;
     esac
     if ! echo "$digest  $file" | sha256sum --status -c -; then
         curl --retry 4 -fsSL "$url/$file" -o "$file"
     fi
-done < "$here/inputs.sha256"
-sha256sum -c "$here/inputs.sha256"
+done < "$here/$inputs"
+sha256sum -c "$here/$inputs"
 tar --zstd -xf fwtool-*.tar.zst -C "$TOOLS"
 cc -O2 -o "$TOOLS/fwtool" "$TOOLS"/fwtool-*/fwtool.c
 # The target's apk lacks mkpkg/mkndx. Run Alpine's apk with its own loader.

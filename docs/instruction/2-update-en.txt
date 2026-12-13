@@ -1,14 +1,14 @@
 Updating an installed firmware
 
-UPDATING TO 1.6.2
+UPDATING TO 1.6.3
 
-Save a configuration backup to your computer. Both the factory dual-slot layout and supported single-slot QWRT use the same sysupgrade.bin. It is available in the 1.6.2 ZIP and as a separate download. Check your layout at https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
+Save a configuration backup to your computer. Both the factory dual-slot layout and supported single-slot QWRT use the same sysupgrade.bin. It is available in the 1.6.3 ZIP and as a separate download. Check your layout at https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
 
-In 1.6.2 the files ending in -squashfs-sysupgrade.bin and -squashfs-universal-sysupgrade.bin are identical. The 1.6.0 updater looks for the second name. For a manual upgrade, use either file once. Never use factory.ubi for an upgrade.
+In 1.6.3 the files ending in -squashfs-sysupgrade.bin and -squashfs-universal-sysupgrade.bin are identical. The 1.6.0 updater looks for the second name. For a manual upgrade, use either file once. Never use factory.ubi for an upgrade.
 
 For a manual update, verify SHA-256 first. Over SSH, run sysupgrade -T with the selected file before flashing. If validation fails, do not use -F.
 
-After an extroot upgrade, check that /overlay is mounted from USB. If the drive is unavailable, 1.6.2 keeps the backup on internal storage. Keep the contents of the USB drive intact while recovering extroot.
+After an extroot upgrade, check that /overlay is mounted from USB. If the drive is unavailable, 1.6.3 keeps the backup on internal storage. Keep the contents of the USB drive intact while recovering extroot.
 
 The sections below cover older upgrades, including 1.4.
 
@@ -54,6 +54,8 @@ The first boot takes longer than usual, up to a couple of minutes. Do not cut th
 If your settings live on a USB disk, the router reboots once by itself. That is expected.
 
 Once the internet is up, the router installs your packages. You can watch it in Status, System Log, in the lines with be7000-romsync. If a package is missing from the new feed, it is skipped and the rest are installed. The skipped ones are listed in the line "not in the feed of this image, dropped".
+
+A be7000-romsync entry with "keeping installed" means the router found the local LuCI theme files and checked their dependencies offline. It will try to install themes listed under "retry next boot" on the next boot. If your theme is missing from the feed, keep its original APK before upgrading in case you need to reinstall it manually.
 
 The 5 GHz mode stays as it was. The new MLO mode can be turned on later.
 

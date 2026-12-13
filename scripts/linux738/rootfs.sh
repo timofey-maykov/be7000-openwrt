@@ -65,6 +65,8 @@ for file in view/status/include/05_be7000.js be7000-credits/credits.json view/be
 done
 install -m755 "$repo/scripts/linux738/30_luci-theme-nimbus" root/etc/uci-defaults/
 # The Linux 7 build reuses a 1.6.1 rootfs instead of copying the full overlay.
+install -m755 "$repo/overlay-files/etc/init.d/be7000-romsync" root/etc/init.d/
+test -L root/etc/rc.d/S13be7000-romsync
 install -m755 "$repo/overlay-files/etc/uci-defaults/95_be7000_crash_autostart" root/etc/uci-defaults/
 for link in S50be7000-crash K10be7000-crash; do
     cp -aT "$repo/overlay-files/etc/rc.d/$link" "root/etc/rc.d/$link"

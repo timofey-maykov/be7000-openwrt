@@ -3,8 +3,8 @@
 <p align="center"><strong>OpenWrt for the Xiaomi BE7000 RC06</strong><br>
 Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.2"><strong>Download 1.6.2 Universal</strong></a> ·
-  <a href="docs/release-notes/v1.6.2.md">Release notes</a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.3"><strong>Download 1.6.3 Universal</strong></a> ·
+  <a href="docs/release-notes/v1.6.3.md">Release notes</a> ·
   <a href="#choose-the-right-file">Install</a> ·
   <a href="#documentation">Documentation</a>
 </p>
@@ -45,8 +45,8 @@ Back up your settings to your computer first. Choose the row that matches the fi
 
 | Current firmware | What to use |
 | --- | --- |
-| **Beam WRT** | LuCI updater or [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.2/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) on either supported layout<br>[Upgrade](docs/instruction/2-update-en.txt) |
-| **Xiaomi stock** | Extract [be7000-openwrt-v1.6.2.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.2/be7000-openwrt-v1.6.2.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
+| **Beam WRT** | LuCI updater or [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) on either supported layout<br>[Upgrade](docs/instruction/2-update-en.txt) |
+| **Xiaomi stock** | Extract [be7000-openwrt-v1.6.3.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/be7000-openwrt-v1.6.3.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
 | **QWRT or other** | Check the bootloader and partition sizes first. Do not use the stock installer.<br>[Check layout](docs/qwrt-install.md) |
 
 **Trial boot rollback requires the stock two-slot layout.** Supported QWRT has one 80 MiB slot and a separate 28 MiB `overlay`. Stop if the layout differs. Leave the bootloader partitions `0:APPSBL` and `0:APPSBL_1` untouched.
@@ -54,11 +54,11 @@ Back up your settings to your computer first. Choose the row that matches the fi
 <details>
 <summary>Why there are two sysupgrade files and how to verify them</summary>
 
-For a manual upgrade use the filename below. The 1.6.0 updater looks for the copy ending in `-universal-sysupgrade.bin`. Both files in 1.6.2 are identical. Install just one.
+For a manual upgrade use the filename below. The 1.6.0 updater looks for the copy ending in `-universal-sysupgrade.bin`. Both files in 1.6.3 are identical. Install just one.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.2/sha256sums.txt). Do not force a failed check with `-F`.
+Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.3/sha256sums.txt). Do not force a failed check with `-F`.
 
 </details>
 

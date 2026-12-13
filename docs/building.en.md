@@ -2,6 +2,10 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
+## Beam WRT 1.6.3 · GitHub Actions · Linux 7.3.8
+
+Linux 7.3.8 and the signed module feed are unchanged from 1.6.2. The [1.6.3 build](../scripts/linux738/maintenance.sh) verifies the 1.6.2 image and sources, keeps the FIT and verifies package signatures. It updates `be7000-romsync` and version files, builds SquashFS and [tests theme migration](../scripts/linux738/test-romsync.sh). Manual GitHub Actions runs publish nothing. Tag `v1.6.3` triggers publication after the mirror and feed checks.
+
 ## Beam WRT 1.6.2 · GitHub Actions · Linux 7.3.8
 
 The kernel ABI changed in 1.6.2. This version uses its own [module index](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/784a864fd87cd379af11608e45a6fc6b/packages/packages.adb). Use the feed for the running firmware when installing modules.

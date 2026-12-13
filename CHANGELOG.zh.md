@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
+**1.6.3 Universal**
+
+- 修复 USB 上旧版更新程序覆盖固件内置版本的问题。内核 ABI 变化时，APK 会保留兼容的本地 LuCI 主题。
+- 沿用 1.6.2 的 Linux 7.3.8 内核和已签名的模块软件源。
+- [详情与安装](docs/release-notes/v1.6.3.md)
+
 **1.6.2 Universal**
 
 - 修复有线发送队列选择和 TX 错误计数。5 GHz 的 ath12k 驱动启用 AQL，有线 BQL 默认关闭。

@@ -10,6 +10,9 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 : "${INPUT:?}" "${PAGES:?}" "${VERSION:?}" "${GITHUB_SHA:?}"
 test "$(uname -m)" = aarch64
+case "$VERSION" in
+    1.6.3|1.6.3-test) exec bash "$here/maintenance.sh" ;;
+esac
 export ARCH=arm64 LOCALVERSION='' KBUILD_BUILD_USER=beam-build KBUILD_BUILD_HOST=github KBUILD_BUILD_VERSION=1
 jobs=${JOBS:-$(nproc)}
 export SYS_BASE="$INPUT/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-universal-sysupgrade.bin"
