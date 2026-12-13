@@ -1,0 +1,18 @@
+Beam WRT 1.6.0 through 1.6.4, optional packages
+
+netdata 1.33.1-r8 (GPL-3.0-or-later)
+Source archive
+https://github.com/netdata/netdata/releases/download/v1.33.1/netdata-v1.33.1.tar.gz
+SHA-256 20ba8695d87187787b27128ac3aab9b09aa29ca6b508c48542e0f7d50ec9322b
+OpenWrt build recipe, patches, init script and configuration
+https://github.com/openwrt/packages/tree/1073e61fb3928dc7b6d30d60bd58c1ca3cf41659/admin/netdata
+Target aarch64_cortex-a73, musl, CONFIG_PACKAGE_netdata=m
+make package/feeds/packages/netdata/compile
+
+luci-theme-vantage, luci-app-vantage and Russian and Simplified Chinese translations
+1.3.7-r1 by anothaDev (GPL-3.0-or-later, OFL-1.1 for theme fonts)
+Source including build scripts
+https://github.com/anothaDev/luci-theme-vantage/tree/007392c1c06b6b935a06b29d387b0cbb92119609
+Original release packages and checksums
+https://github.com/anothaDev/luci-theme-vantage/releases/tag/v1.3.7
+The original package payloads are unchanged and signed for the Beam WRT feed.
