@@ -11,6 +11,16 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><a href="README.md">Русский</a> · <strong>English</strong> · <a href="README.zh.md">中文</a></p>
 
+<p align="center">
+  <a name="support-the-project"></a><a href="docs/support.md"><strong>💙 Support the project</strong></a><br>
+  <a href="https://pay.cloudtips.ru/p/aac5d03c"><img src="docs/img/support/cloudtips.svg" height="28" alt="Donate in RUB via CloudTips"></a>
+  <a href="docs/support.md#ton"><img src="docs/img/support/ton.svg" height="28" alt="USDT · TON"></a>
+  <a href="docs/support.md#ethereum"><img src="docs/img/support/ethereum.svg" height="28" alt="ETH / USDT"></a>
+  <a href="docs/support.md#solana"><img src="docs/img/support/solana.svg" height="28" alt="SOL"></a>
+  <a href="docs/support.md#bitcoin"><img src="docs/img/support/bitcoin.svg" height="28" alt="BTC"></a>
+  <a href="docs/support.md#wechat"><img src="docs/img/support/wechat.svg" height="28" alt="WeChat"></a>
+</p>
+
 <table>
 <tr>
 <td width="50%" valign="top">
@@ -72,7 +82,6 @@ After `apk update`, you can install Zapret, Zapret 2, Zapret Manager, Steer, Hyb
 - **Install and recover** · [Rollback and issues](docs/instruction/3-rollback-and-problems-en.txt) · [QWRT](docs/qwrt-install.md) · [Bootloader](docs/bootloader.en.md) · [MTD backup](docs/mtd-backup.md) · [Slots and extroot](docs/storage.en.md)
 - **Testing** · [Benchmarks](docs/benchmarks.en.md) · [Boot logs](docs/debugging.en.md) · [Crash logs](docs/crash-reports.md) · [Report a problem](https://github.com/timofey-maykov/be7000-openwrt/issues)
 - **Development** · [Patches](docs/patches.en.md) · [Build guide](docs/building.en.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/timofey-maykov/be7000-openwrt/releases)
-- [Support the project](#support-the-project)
 
 <details>
 <summary>What has been tested</summary>
@@ -136,39 +145,5 @@ Services that are not in regular OpenWrt live in overlay-files.
 The patches in patches are distributed under GPL-2.0-only, like the Linux kernel. The scripts and text can be used however you like. The images are built from OpenWrt sources, the kravasuper port, these patches and packages from awg-feed. Versions and config are listed in config.buildinfo and feeds-pins.txt.
 
 The full list with links is on the System, Credits page in LuCI, and the same list is in the SSH login greeting. Special thanks to zerc00l for remote access to the router. The cause of the dead Ethernet was found on that board, and on his new board with an ESMT flash UART showed the bug that sometimes kept such routers from booting. And to kravasuper for the port everything stands on. Thanks to everyone who helped in the GitHub issues, BurmecianKnight, KaMaToZzz, zh8416, xiaoqi2020 and tera2null.
-
-</details>
-
-## Support the project
-
-The build is made in spare time. That means debugging on other people's boards, dozens of test images and CI. If it was useful to you, you can support the work. Thank you!
-
-<a href="https://boosty.to/itnitro"><img alt="Boosty" src="https://img.shields.io/badge/Boosty-itnitro-F15F2C?style=for-the-badge&logo=boosty&logoColor=white"></a>
-
-<details>
-<summary>Crypto and WeChat</summary>
-
-<img alt="USDT TON" src="https://img.shields.io/badge/USDT-TON-26A17B?style=for-the-badge&logo=tether&logoColor=white">
-
-`UQBZhwBuZCgQOtrgRGMu4PKiiOcf9dTKxRpapZt1oDn0m3yH`
-
-<img alt="USDT ETH ERC-20" src="https://img.shields.io/badge/USDT%20%2F%20ETH-ERC--20-627EEA?style=for-the-badge&logo=ethereum&logoColor=white">
-
-`0xeb05803030afB64C903C7BfB79d18957efD6bcCd`
-
-<img alt="SOL" src="https://img.shields.io/badge/SOL-Solana-9945FF?style=for-the-badge&logo=solana&logoColor=white">
-
-`GcKxgUeSfKnsPL9iEaYKJArosfYKMtE4W5wVDdHrRVTu`
-
-<img alt="BTC" src="https://img.shields.io/badge/BTC-Bitcoin-F7931A?style=for-the-badge&logo=bitcoin&logoColor=white">
-
-`bc1qcyd3kaa3y2cv2yn90rsa628y3ptz56zs05z2jq`
-
-<img alt="WeChat" src="https://img.shields.io/badge/WeChat-itnitro-07C160?style=for-the-badge&logo=wechat&logoColor=white">
-
-`itnitro`
-
-
-<img src="docs/img/wechat-itnitro-qr.jpg" alt="WeChat itnitro" width="200">
 
 </details>

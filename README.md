@@ -11,6 +11,16 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a> · <a href="README.zh.md">中文</a></p>
 
+<p align="center">
+  <a name="поддержать-проект"></a><a href="docs/support.md"><strong>💙 Поддержать проект</strong></a><br>
+  <a href="https://pay.cloudtips.ru/p/aac5d03c"><img src="docs/img/support/cloudtips.svg" height="28" alt="Поддержать в рублях через CloudTips"></a>
+  <a href="docs/support.md#ton"><img src="docs/img/support/ton.svg" height="28" alt="USDT · TON"></a>
+  <a href="docs/support.md#ethereum"><img src="docs/img/support/ethereum.svg" height="28" alt="ETH / USDT"></a>
+  <a href="docs/support.md#solana"><img src="docs/img/support/solana.svg" height="28" alt="SOL"></a>
+  <a href="docs/support.md#bitcoin"><img src="docs/img/support/bitcoin.svg" height="28" alt="BTC"></a>
+  <a href="docs/support.md#wechat"><img src="docs/img/support/wechat.svg" height="28" alt="WeChat"></a>
+</p>
+
 <table>
 <tr>
 <td width="50%" valign="top">
@@ -72,7 +82,6 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 - **Установка и восстановление** · [Откат и проблемы](docs/instruction/3-rollback-and-problems.txt) · [QWRT](docs/qwrt-install.md) · [Загрузчик](docs/bootloader.md) · [Бэкап MTD](docs/mtd-backup.md) · [Слоты и extroot](docs/storage.md)
 - **Проверка и отладка** · [Замеры](docs/benchmarks.md) · [Логи загрузки](docs/debugging.md) · [Крашлоги](docs/crash-reports.md) · [Сообщить о проблеме](https://github.com/timofey-maykov/be7000-openwrt/issues)
 - **Разработка** · [Патчи](docs/patches.md) · [Сборка](docs/building.md) · [История версий](CHANGELOG.md) · [Все релизы](https://github.com/timofey-maykov/be7000-openwrt/releases)
-- [Поддержать проект](#поддержать-проект)
 
 <details>
 <summary>Что проверено</summary>
@@ -136,39 +145,5 @@ OpenWrt main r20260929-d958caf, ядро 7.3.8, драйверы Wi-Fi из back
 Патчи в `patches/` распространяются на условиях GPL-2.0-only, как ядро Linux. Скрипты и текст можно использовать как угодно. Образы собраны из исходников OpenWrt, порта kravasuper, этих патчей и пакетов из awg-feed, версии и конфиг указаны в config.buildinfo и feeds-pins.txt.
 
 Полный список со ссылками открывается в LuCI на странице Система, Благодарности, и его же видно в приветствии по SSH. Отдельно спасибо zerc00l за удалённый доступ к роутеру. Именно на этой плате нашлась причина мёртвого Ethernet, а на его новой плате с флешкой ESMT по UART нашлась ошибка, из-за которой такие роутеры иногда не загружались. И kravasuper за сам порт, на котором всё стоит. Спасибо всем, кто помогал в issues на GitHub, это BurmecianKnight, KaMaToZzz, zh8416, xiaoqi2020 и tera2null.
-
-</details>
-
-## Поддержать проект
-
-Сборка делается в свободное время. Это отладка на чужих платах, десятки тестовых образов и CI. Если она вам пригодилась, можно поддержать работу. Спасибо!
-
-<a href="https://boosty.to/itnitro"><img alt="Boosty" src="https://img.shields.io/badge/Boosty-itnitro-F15F2C?style=for-the-badge&logo=boosty&logoColor=white"></a>
-
-<details>
-<summary>Криптовалюта и WeChat</summary>
-
-<img alt="USDT TON" src="https://img.shields.io/badge/USDT-TON-26A17B?style=for-the-badge&logo=tether&logoColor=white">
-
-`UQBZhwBuZCgQOtrgRGMu4PKiiOcf9dTKxRpapZt1oDn0m3yH`
-
-<img alt="USDT ETH ERC-20" src="https://img.shields.io/badge/USDT%20%2F%20ETH-ERC--20-627EEA?style=for-the-badge&logo=ethereum&logoColor=white">
-
-`0xeb05803030afB64C903C7BfB79d18957efD6bcCd`
-
-<img alt="SOL" src="https://img.shields.io/badge/SOL-Solana-9945FF?style=for-the-badge&logo=solana&logoColor=white">
-
-`GcKxgUeSfKnsPL9iEaYKJArosfYKMtE4W5wVDdHrRVTu`
-
-<img alt="BTC" src="https://img.shields.io/badge/BTC-Bitcoin-F7931A?style=for-the-badge&logo=bitcoin&logoColor=white">
-
-`bc1qcyd3kaa3y2cv2yn90rsa628y3ptz56zs05z2jq`
-
-<img alt="WeChat" src="https://img.shields.io/badge/WeChat-itnitro-07C160?style=for-the-badge&logo=wechat&logoColor=white">
-
-`itnitro`
-
-
-<img src="docs/img/wechat-itnitro-qr.jpg" alt="WeChat itnitro" width="200">
 
 </details>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="28" viewBox="0 0 96 28" font-family="Arial, sans-serif">
+  <title>WeChat</title>
+  <rect x=".5" y=".5" width="95" height="27" rx="13.5" fill="#172238" stroke="#384966"/>
+  <g transform="translate(5 4) scale(.83333)">
+    <circle cx="12" cy="12" r="12" fill="#11af62"/>
+    <path fill="white" d="M5 15a7 6 0 1 1 4 1l-5 2z"/><ellipse cx="15" cy="14" rx="6" ry="5" fill="white" stroke="#11af62"/><path d="m16 18 4 2-1-4" fill="white"/><path stroke="#11af62" stroke-width="1.6" d="M6 9h1m4 0h1m.5 4.5h1m3 0h1"/>
+  </g>
+  <text x="60.0" y="18" fill="#f0f6ff" font-size="13" font-weight="bold" text-anchor="middle">WeChat</text>
+</svg>

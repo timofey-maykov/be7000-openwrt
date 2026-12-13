@@ -172,11 +172,6 @@
 		}
 	],
 	"support": {
-		"url": "https://boosty.to/itnitro",
-		"more": {
-			"ru": "https://github.com/timofey-maykov/be7000-openwrt#поддержать-проект",
-			"en": "https://github.com/timofey-maykov/be7000-openwrt/blob/main/README.en.md#support-the-project",
-			"zh": "https://github.com/timofey-maykov/be7000-openwrt/blob/main/README.en.md#support-the-project"
-		}
+		"url": "https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/support.md"
 	}
 }
