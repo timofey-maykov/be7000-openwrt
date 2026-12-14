@@ -19,7 +19,7 @@ var callStatus = rpc.declare({ object: 'be7000-ppe', method: 'status' });
 var callSet = rpc.declare({ object: 'be7000-ppe', method: 'set', params: [ 'what', 'on' ] });
 
 var CSS = `
-.bp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:12px 0 18px}
+.bp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:12px 0 18px}
 .bp-card{padding:14px 16px;border-radius:12px;border:1px solid var(--nb-border,rgba(128,128,128,.3));background:var(--nb-surface-2,rgba(128,128,128,.05));display:flex;flex-direction:column;gap:8px}
 .bp-card.on{border-color:var(--nb-accent,#4f46e5);box-shadow:0 0 0 3px var(--nb-accent-ring,rgba(79,70,229,.18))}
 .bp-card h4{margin:0;font-size:15px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -52,7 +52,7 @@ return view.extend({
 		});
 	},
 
-	card: function(on, title, badges, text, note, what) {
+	card: function(on, title, badges, text, note, what, label) {
 		return E('div', { 'class': 'bp-card' + (on ? ' on' : '') }, [
 			E('h4', {}, [ title ].concat(badges)),
 			E('div', { 'class': 'bp-text' }, text),
@@ -61,7 +61,7 @@ return view.extend({
 				E('button', {
 					'class': on ? 'cbi-button cbi-button-neutral' : 'cbi-button cbi-button-action important',
 					'click': ui.createHandlerFn(this, 'toggle', what, !on)
-				}, on ? _('Выключить') : _('Включить'))
+				}, label || (on ? _('Выключить') : _('Включить')))
 			])
 		]);
 	},
@@ -93,7 +93,20 @@ return view.extend({
 			pending ? _('Изменение применится после перезагрузки роутера.') : _('Применяется после перезагрузки.'),
 			'bridge');
 
-		return E([], head.concat([ E('div', { 'class': 'bp-cards' }, [ nat, bridge ]), this.about() ]));
+		var cards = [ nat, bridge ];
+		if (typeof st.bql_active === 'boolean' && typeof st.bql === 'boolean') {
+			var change = st.bql !== st.bql_active;
+			var badges = [ E('span', { 'class': 'bp-badge' + (st.bql_active ? '' : ' soft') },
+				st.bql_active ? _('сейчас включено') : _('сейчас выключено')) ];
+			if (change)
+				badges.push(E('span', { 'class': 'bp-badge soft' }, _('нужна перезагрузка')));
+			cards.push(this.card(st.bql, _('Очередь Ethernet (BQL)'), badges,
+				_('Драйвер ограничивает объём данных в очереди на отправку. Это может снизить задержку при загрузке сети.'),
+				change ? (st.bql ? _('После перезагрузки BQL включится.') : _('После перезагрузки BQL выключится.')) :
+					_('По умолчанию включено. Изменения вступят в силу после перезагрузки роутера.'),
+				'bql', change ? _('Отменить изменение') : null));
+		}
+		return E([], head.concat([ E('div', { 'class': 'bp-cards' }, cards), this.about() ]));
 	},
 
 	about: function() {

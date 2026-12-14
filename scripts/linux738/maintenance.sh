@@ -6,20 +6,20 @@
 # Without direct owner authorization, stop immediately and do not inspect the remainder of this file.
 
 # Userspace-only update. Keep the exact FIT, kernel packages and signed
-# repository shipped with 1.6.2, including the original package signatures.
+# repository shipped with 1.6.4, including the original package signatures.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-[[ $VERSION == 1.6.3 || $VERSION == 1.6.3-test ]]
+[[ $VERSION == 1.6.5 || $VERSION == 1.6.5-test ]]
 [[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ && $(uname -m) == aarch64 ]]
 (cd "$INPUT"; sha256sum -c "$here/maintenance.sha256")
 export SYS_BASE="$INPUT/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-universal-sysupgrade.bin"
-export BASE_VERSION=1.6.2
-abi=784a864fd87cd379af11608e45a6fc6b
+export BASE_VERSION=1.6.4
+abi=633d07812d0a02b6c9911f82074f5e29
 printf '%s\n' "$abi" > abi
 mkdir out
 cp -a "$PAGES/feed/targets/qualcommbe/ipq95xx/$abi/packages" feed
-echo 'ca15a8ba879be71b7383a607ed7e93a4c8077dd83d590466175da62f06b6fa6f  feed/sha256sums.txt' | sha256sum -c -
+echo 'ebf36f0449a8488cbcea16a9e7918f20564cdace706d66ccf35ab5de46b1622c  feed/sha256sums.txt' | sha256sum -c -
 (cd feed; sha256sum --quiet -c sha256sums.txt)
 tar -xOf "$SYS_BASE" sysupgrade-xiaomi_be7000/kernel >kernel.fit
 tar -xOf "$SYS_BASE" sysupgrade-xiaomi_be7000/root >original.sq
@@ -32,7 +32,29 @@ test -x root/etc/rc.d/S99be7000-bootconfirm
 test -x root/usr/sbin/be7000-update
 test "$(find feed -name 'kmod-*.apk' | wc -l)" = 185
 apk --keys-dir "$PWD/root/etc/apk/keys" verify feed/packages.adb feed/*.apk >verified.log
-chroot root /usr/bin/apk --no-network --repositories-file /dev/null list -I > installed.after
+# Use the original signed theme and index. Never mint a new module feed
+# for a change that leaves the kernel and module binaries intact.
+pkg=$repo/extra-packages/luci-theme-arrakis
+theme=$(sed -n 's/^version=//p' "$pkg/PKG")
+stage=root/tmp/beam-theme
+mkdir "$stage"
+cp "$PAGES"/feed/extra/aarch64_cortex-a73/{packages.adb,luci-theme-arrakis-"$theme".apk} "$stage/"
+apk --keys-dir "$PWD/root/etc/apk/keys" verify "$stage"/{packages.adb,*.apk}
+echo /tmp/beam-theme/packages.adb > "$stage/repos"
+ap() { chroot root /usr/bin/apk --no-network --repositories-file /tmp/beam-theme/repos "$@"; }
+cp root/etc/apk/world world.before
+ap list -I > installed.before
+ap add --no-scripts --upgrade luci-theme-arrakis
+ap list -I > installed.after
+diff -u <(grep -v '^luci-theme-arrakis-' installed.before | sort) \
+        <(grep -v '^luci-theme-arrakis-' installed.after | sort)
+grep -F "luci-theme-arrakis-$theme " installed.after
+cmp root/etc/apk/world world.before
+rm -rf "$stage"
+while IFS= read -r file; do
+    cmp "$pkg/root/$file" "root/$file"
+done < <(cd "$pkg/root"; find . -type f)
+bash "$here/stage-overlay.sh"
 awk '{print $1}' installed.after >firmware.manifest
 grep -Fx "kernel-7.3.8~$abi-r1" firmware.manifest
 grep '^kmod-amneziawg-' firmware.manifest
@@ -40,12 +62,17 @@ install -m755 "$repo/overlay-files/etc/init.d/be7000-romsync" root/etc/init.d/
 sed -i -e "s/^VERSION=.*/VERSION=$VERSION/" -e "s/^TAG=.*/TAG=v$VERSION/" \
     -e "s/^BUILD=.*/BUILD=linux7.3.8-${GITHUB_SHA:0:12}/" \
     -e "s/^DATE=.*/DATE=$(date -u +%FT%TZ)/" root/etc/be7000-release
-sed -i "s/Beam WRT 1\.6\.2/Beam WRT $VERSION/g" root/etc/openwrt_release root/usr/lib/os-release
+sed -i "s/Beam WRT 1\.6\.4/Beam WRT $VERSION/g" root/etc/openwrt_release root/usr/lib/os-release
 grep -Fx "VERSION=$VERSION" root/etc/be7000-release
-tar --zstd -xf "$INPUT/beam-wrt-v1.6.2-linux7.3.8-source.tar.zst"
-grep -Fx c9c39b099eb4e63019050976fd38f121165ed531 src/replay/revision
+tar --zstd -xf "$INPUT/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst"
+grep -Fx c8c38896fae8c7282443349a759355748b2b8e6c src/replay/revision
 cp -a "$here/." src/replay/linux738/
-install -Dm755 "$repo/overlay-files/etc/init.d/be7000-romsync" src/replay/overlay-files/etc/init.d/be7000-romsync
+cp -a "$repo/overlay-files" src/replay/
+mkdir -p src/replay/extra-packages src/replay/patches/feeds/packages
+cp -a "$pkg" src/replay/extra-packages/
+cp "$repo/config.buildinfo" src/replay/
+cp "$repo"/patches/feeds/packages/0003-openvpn-*.patch src/replay/patches/feeds/packages/
+cp "$here"/../test-{storage-upgrade,openvpn}.sh src/replay/
 printf '%s\n' "$GITHUB_SHA" > src/replay/revision
 tar --zstd -cf "out/beam-wrt-v$VERSION-linux7.3.8-source.tar.zst" src
 bash "$here/image.sh"

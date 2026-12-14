@@ -1379,3 +1379,27 @@ msgstr "Reset incomplete"
 
 msgid "Назад"
 msgstr "Back"
+
+msgid "Отменить изменение"
+msgstr "Undo change"
+
+msgid "сейчас включено"
+msgstr "currently on"
+
+msgid "сейчас выключено"
+msgstr "currently off"
+
+msgid "Очередь Ethernet (BQL)"
+msgstr "Ethernet queue (BQL)"
+
+msgid "Драйвер ограничивает объём данных в очереди на отправку. Это может снизить задержку при загрузке сети."
+msgstr "The driver limits the number of bytes waiting for transmission. This can reduce latency under load."
+
+msgid "После перезагрузки BQL включится."
+msgstr "BQL will turn on after reboot."
+
+msgid "После перезагрузки BQL выключится."
+msgstr "BQL will turn off after reboot."
+
+msgid "По умолчанию включено. Изменения вступят в силу после перезагрузки роутера."
+msgstr "On by default. Changes take effect after a router reboot."

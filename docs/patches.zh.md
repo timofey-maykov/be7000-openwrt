@@ -2,9 +2,15 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
-小米 BE7000 RC06 的 Beam WRT 1.6.4 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.4.md#中文)
+小米 BE7000 RC06 的 Beam WRT 1.6.5 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.5.md#中文)
 
-[仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.4 的实际代码，请下载 [beam-wrt-v1.6.4-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
+[仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.5 的实际代码，请下载 [beam-wrt-v1.6.5-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5/beam-wrt-v1.6.5-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
+
+## 1.6.5 · BQL
+
+**以太网 BQL 默认开启。** 它限制发送队列中的字节数，有助于降低网络繁忙时的延迟。在 LuCI 的 **网络 → 硬件加速 → 以太网队列 (BQL)** 中可以查看当前状态和下次启动时的设置，重启前可撤销更改。无需更改硬件 NAT 或 LAN 桥接设置。
+
+[PPE 脚本](../overlay-files/usr/libexec/be7000-ppe) 在加载 1.6.4 驱动前设置 `tx_bql`。构建时会运行 [BQL 测试](../scripts/linux738/test-bql.sh)。[OpenVPN 补丁](../patches/feeds/packages/0003-openvpn-netifd-dco.patch) 用于软件源中的可选软件包。
 
 ## 1.6.4 · PPE
 

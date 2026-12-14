@@ -2,6 +2,10 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
+## Beam WRT 1.6.5 · GitHub Actions · Linux 7.3.8
+
+The [1.6.5 build](../scripts/linux738/maintenance.sh) checks the 1.6.4 image and source hashes and reuses the kernel and verified signed modules. It updates Arrakis from its signed package, stages BQL controls and the extroot and Docker fixes, then tests the extracted filesystem.
+
 ## Beam WRT 1.6.4 · GitHub Actions · Linux 7.3.8
 
 The full build uses the 1.6.1 base and retains the extroot fixes from 1.6.3. The module set ID includes the kernel configuration and the SHA-256 of the patched `edma_tx.c`. The build tests buffer release and compares the PPE module in the image with the compiled driver.
@@ -10,7 +14,7 @@ The [1.6.4 module index](https://timofey-maykov.github.io/be7000-openwrt/feed/ta
 
 ## Beam WRT 1.6.3 · GitHub Actions · Linux 7.3.8
 
-Linux 7.3.8 and the signed module feed are unchanged from 1.6.2. The [1.6.3 build](../scripts/linux738/maintenance.sh) verifies the 1.6.2 image and sources, keeps the FIT and verifies package signatures. It updates `be7000-romsync` and version files, builds SquashFS and [tests theme migration](../scripts/linux738/test-romsync.sh). Manual GitHub Actions runs publish nothing. Tag `v1.6.3` triggers publication after the mirror and feed checks.
+Linux 7.3.8 and the signed module feed are unchanged from 1.6.2. The [1.6.3 build](https://github.com/timofey-maykov/be7000-openwrt/blob/v1.6.3/scripts/linux738/maintenance.sh) verifies the 1.6.2 image and sources, keeps the FIT and verifies package signatures. It updates `be7000-romsync` and version files, builds SquashFS and [tests theme migration](../scripts/linux738/test-romsync.sh). Manual GitHub Actions runs publish nothing. Tag `v1.6.3` triggers publication after the mirror and feed checks.
 
 ## Beam WRT 1.6.2 · GitHub Actions · Linux 7.3.8
 

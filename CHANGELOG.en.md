@@ -2,6 +2,12 @@
 
 [Русская версия](CHANGELOG.md) · [中文](CHANGELOG.zh.md)
 
+**1.6.5 Universal**
+
+- **Ethernet BQL is on by default.** It limits the bytes queued for transmission and can reduce latency under load. Open **Network → Hardware offload → Ethernet queue (BQL)** in LuCI to see the current state and change the setting for the next boot. You can undo a pending change before rebooting. Hardware NAT and LAN bridging have separate controls.
+- Updated Arrakis, fixed settings recovery from `cfg` and extroot partition selection. Docker now checks package and data space before installation. OpenVPN 2.7.7-r2 is available separately in the feed.
+- [Details and installation](docs/release-notes/v1.6.5.md#english)
+
 **1.6.4 Universal**
 
 - Fixed a memory leak when forwarding Wi-Fi traffic through PPE. On 1.6.2 and 1.6.3 the router could lose connectivity or reboot under load, even with BQL disabled.

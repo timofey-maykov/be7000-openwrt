@@ -23,8 +23,8 @@ return {
 			args: { what: '', on: false },
 			call: function(req) {
 				let what = req.args?.what;
-				if (what != 'nat' && what != 'bridge')
-					return { ok: false, output: 'what is nat or bridge' };
+				if (what != 'nat' && what != 'bridge' && what != 'bql')
+					return { ok: false, output: 'expected nat, bridge or bql' };
 				let r = run(`${what} ${req.args?.on ? 'on' : 'off'}`);
 				return { ok: r.rc == 0, output: r.out };
 			}

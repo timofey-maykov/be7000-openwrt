@@ -3,15 +3,17 @@
 <p align="center"><strong>OpenWrt for the Xiaomi BE7000 RC06</strong><br>
 Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.4"><strong>Download 1.6.4 Universal</strong></a> ·
-  <a href="docs/release-notes/v1.6.4.md#english">Release notes</a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.5"><strong>Download 1.6.5 Universal</strong></a> ·
+  <a href="docs/release-notes/v1.6.5.md#english">Release notes</a> ·
   <a href="#choose-the-right-file">Install</a> ·
   <a href="#documentation">Documentation</a>
 </p>
 
 <p align="center"><a href="README.md">Русский</a> · <strong>English</strong> · <a href="README.zh.md">中文</a></p>
 
-> Upgrade from 1.6.2 or 1.6.3 to 1.6.4. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
+> Upgrade from 1.6.2 or 1.6.3 to 1.6.5. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
+
+**Ethernet BQL is on by default.** It limits the bytes queued for transmission and can reduce latency under load. Open **Network → Hardware offload → Ethernet queue (BQL)** in LuCI to see the current state and change the setting for the next boot. You can undo a pending change before rebooting. Hardware NAT and LAN bridging have separate controls.
 
 <p align="center">
   <a name="support-the-project"></a><a href="docs/support.md"><strong>💙 Support the project</strong></a><br>
@@ -47,8 +49,8 @@ Back up your settings to your computer first. Choose the row that matches the fi
 
 | Current firmware | What to use |
 | --- | --- |
-| **Beam WRT** | LuCI updater or [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) on either supported layout<br>[Upgrade](docs/instruction/2-update-en.txt) |
-| **Xiaomi stock** | Extract [be7000-openwrt-v1.6.4.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/be7000-openwrt-v1.6.4.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
+| **Beam WRT** | LuCI updater or [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) on either supported layout<br>[Upgrade](docs/instruction/2-update-en.txt) |
+| **Xiaomi stock** | Extract [be7000-openwrt-v1.6.5.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5/be7000-openwrt-v1.6.5.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
 | **QWRT or other** | Check the bootloader and partition sizes first. Do not use the stock installer.<br>[Check layout](docs/qwrt-install.md) |
 
 **Trial boot rollback requires the stock two-slot layout.** Supported QWRT has one 80 MiB slot and a separate 28 MiB `overlay`. Stop if the layout differs. Leave the bootloader partitions `0:APPSBL` and `0:APPSBL_1` untouched.
@@ -56,11 +58,11 @@ Back up your settings to your computer first. Choose the row that matches the fi
 <details>
 <summary>Why there are two sysupgrade files and how to verify them</summary>
 
-For a manual upgrade use the filename below. The 1.6.0 updater looks for the copy ending in `-universal-sysupgrade.bin`. Both files in 1.6.4 are identical. Install just one.
+For a manual upgrade use the filename below. The 1.6.0 updater looks for the copy ending in `-universal-sysupgrade.bin`. Both files in 1.6.5 are identical. Install just one.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/sha256sums.txt). Do not force a failed check with `-F`.
+Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5/sha256sums.txt). Do not force a failed check with `-F`.
 
 </details>
 

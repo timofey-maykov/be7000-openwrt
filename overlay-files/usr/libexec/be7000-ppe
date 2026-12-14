@@ -13,6 +13,7 @@
 #                 flow_offloading and flow_offloading_hw, applies at once
 #   bridge on|off bridging of the LAN ports in the PPE, module option
 #                 bridge_offload, applies after a reboot
+#   bql on|off    limit Ethernet CPU TX queues after reboot
 #   sync          write the module option from uci into /etc/modules.conf,
 #                 run at boot before the modules load
 #
@@ -20,19 +21,73 @@
 # update; /etc/modules.conf is only its copy for kmodloader.
 
 CONF=/etc/modules.conf
+LOAD=/etc/modules.d/qcom-ppe
+BQL=/sys/module/qcom_ppe/parameters/tx_bql
 PARAM=/sys/module/qcom_ppe/parameters/bridge_offload
 
 bridge_cfg() {
 	[ "$(uci -q get be7000.ppe.bridge_offload)" = 1 ] && echo 1 || echo 0
 }
 
-sync_conf() {
-	local tmp=$CONF.tmp
-	[ -f $CONF ] || : > $CONF
-	grep -v '^options qcom-ppe ' $CONF > $tmp
-	[ "$(bridge_cfg)" = 1 ] && echo 'options qcom-ppe bridge_offload=1' >> $tmp
-	cmp -s $tmp $CONF && rm -f $tmp || mv $tmp $CONF
+# The module is read-only after load. Prefer a saved LuCI choice, then
+# honour existing module arguments. kmodloader gives modules.d precedence.
+bql_cfg() {
+	local v
+	v=$(uci -q get be7000.ppe.tx_bql)
+	case "$v" in 0|1) echo "$v"; return ;; esac
+	awk '
+		$1 == "options" && $2 ~ /^qcom[-_]ppe$/ || $1 ~ /^qcom[-_]ppe$/ {
+			for (i=2; i<=NF && $i !~ /^#/; i++) {
+				if ($i ~ /^tx_bql=[0nN]$/) v=0
+				if ($i ~ /^tx_bql=[1yY]$/) v=1
+			}
+		}
+		END { print v == "0" ? 0 : 1 }
+	' "$CONF" "$LOAD"
 }
+
+sync_conf() (
+	local tmp bql bridge
+	[ -f "$CONF" ] || : > "$CONF" || exit 1
+	[ -f "$LOAD" ] || exit 1
+	bql=$(bql_cfg) || exit 1
+	bridge=$(bridge_cfg) || exit 1
+	tmp=$(mktemp "$CONF.XXXXXX") || exit 1
+	trap 'rm -f "$tmp"' EXIT
+	awk -v bridge="$bridge" -v bql="$bql" '
+		$1 == "options" && $2 ~ /^qcom[-_]ppe$/ {
+			for (i=3; i<=NF && $i !~ /^#/; i++)
+				if ($i !~ /^(bridge_offload|tx_bql)=/) other=other " " $i
+			if (i<=NF) print substr($0, index($0,"#"))
+			next
+		}
+		{print}
+		END {print "options qcom-ppe" other " bridge_offload=" bridge " tx_bql=" bql}
+	' "$CONF" > "$tmp" || exit 1
+	if ! cmp -s "$tmp" "$CONF"; then
+		chmod 644 "$tmp" && mv -f "$tmp" "$CONF" || exit 1
+	fi
+	rm -f "$tmp"
+	# Earlier test installations set tx_bql directly on the module line.
+	# Drop just that argument once LuCI takes ownership of the setting.
+	case "$(uci -q get be7000.ppe.tx_bql)" in 0|1) ;; *) exit 0 ;; esac
+	grep -q 'tx_bql=' "$LOAD" || exit 0
+	[ ! -L "$LOAD" ] || exit 1
+	tmp=$(mktemp "$LOAD.XXXXXX") || exit 1
+	awk '
+		$1 ~ /^qcom[-_]ppe$/ {
+			for (i=2; i<=NF && $i !~ /^#/; i++)
+				if ($i ~ /^tx_bql=/) {
+					for (j=i; j<NF; j++) $j=$(j+1)
+					NF--; i--
+				}
+		}
+		{print}
+	' "$LOAD" > "$tmp" || exit 1
+	if ! cmp -s "$tmp" "$LOAD"; then
+		chmod 644 "$tmp" && mv -f "$tmp" "$LOAD" || exit 1
+	fi
+)
 
 ensure_section() {
 	[ -f /etc/config/be7000 ] || : > /etc/config/be7000
@@ -48,12 +103,15 @@ status)
 		present=1
 		case "$(cat $PARAM)" in Y|1) active=1 ;; esac
 	fi
+	bql_active=null
+	case "$(cat "$BQL" 2>/dev/null)" in Y|1) bql_active=true ;; N|0) bql_active=false ;; esac
 	hw_conns=$(grep -c HW_OFFLOAD /proc/net/nf_conntrack 2>/dev/null)
-	printf '{"present":%s,"nat":%s,"bridge":%s,"bridge_active":%s,"hw_conns":%s}\n' \
+	printf '{"present":%s,"nat":%s,"bridge":%s,"bridge_active":%s,"bql":%s,"bql_active":%s,"hw_conns":%s}\n' \
 		$present \
 		$([ "$nat_sw" = 1 ] && [ "$nat_hw" = 1 ] && echo true || echo false) \
 		$([ "$(bridge_cfg)" = 1 ] && echo true || echo false) \
 		$([ $active = 1 ] && echo true || echo false) \
+		$([ "$(bql_cfg)" = 1 ] && echo true || echo false) "$bql_active" \
 		${hw_conns:-0}
 	;;
 nat)
@@ -68,23 +126,25 @@ nat)
 	/etc/init.d/firewall reload >/dev/null 2>&1
 	echo "nat $2"
 	;;
-bridge)
+bridge|bql)
 	case "$2" in
 	on) v=1 ;;
 	off) v=0 ;;
-	*) echo "bridge on|off"; exit 1 ;;
+	*) echo "$1 on|off"; exit 1 ;;
 	esac
-	ensure_section
-	uci set be7000.ppe.bridge_offload=$v
-	uci commit be7000
-	sync_conf
-	echo "bridge $2, applies after a reboot"
+	key=bridge_offload
+	if [ "$1" = bql ]; then
+		[ -r "$BQL" ] || { echo "BQL unavailable"; exit 1; }
+		key=tx_bql
+	fi
+	ensure_section && uci set "be7000.ppe.$key=$v" && uci commit be7000 && sync_conf || exit 1
+	echo "$1 $2, applies after a reboot"
 	;;
 sync)
 	sync_conf
 	;;
 *)
-	echo "usage: $0 status | nat on|off | bridge on|off | sync"
+	echo "usage: $0 status | nat on|off | bridge on|off | bql on|off | sync"
 	exit 1
 	;;
 esac

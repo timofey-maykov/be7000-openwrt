@@ -2,9 +2,15 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.4 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.4.md#english)
+Beam WRT 1.6.5 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.5.md#english)
 
-The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.4, use [beam-wrt-v1.6.4-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
+The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.5, use [beam-wrt-v1.6.5-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5/beam-wrt-v1.6.5-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
+
+## 1.6.5 · BQL
+
+**Ethernet BQL is on by default.** It limits the bytes queued for transmission and can reduce latency under load. Open **Network → Hardware offload → Ethernet queue (BQL)** in LuCI to see the current state and change the setting for the next boot. You can undo a pending change before rebooting. Hardware NAT and LAN bridging have separate controls.
+
+The [PPE helper](../overlay-files/usr/libexec/be7000-ppe) sets `tx_bql` before loading the original 1.6.4 driver. The [BQL test](../scripts/linux738/test-bql.sh) runs during the build. The [OpenVPN patch](../patches/feeds/packages/0003-openvpn-netifd-dco.patch) applies to the optional feed packages.
 
 ## 1.6.4 · PPE
 

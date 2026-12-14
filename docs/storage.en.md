@@ -2,6 +2,14 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
+## 1.6.5 · extroot
+
+Upgrading from 1.6.4 keeps the same kernel module set. Leave the USB extroot drive connected and check `df -h /overlay` after boot. If the drive is missing, do not format it again.
+
+On the factory layout, an already migrated `cfg` volume mounts early after the router checks its migration marker and network configuration. USB extroot takes priority. Single-slot QWRT skips this step. The extroot list shows logical partitions but hides their extended container.
+
+## 1.6.4 · extroot
+
 On 1.6.4, USB extroot settings are restored before mounting `/overlay` after an upgrade. If the drive is unavailable on the first boot, the backup stays on internal storage. Check the source of `/overlay` with `mount` before recovery. The internal flash layout described below is for the factory layout. [RC06 layouts](qwrt-install.md)
 
 For a slow USB drive, check the wait time with `uci -q get 'fstab.@global[0].delay_root'`. On first boot after an upgrade, 1.6.4 reads the saved `fstab` and honors waits longer than 15 seconds. Missing, invalid or shorter values use 15 seconds.

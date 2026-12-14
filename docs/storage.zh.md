@@ -2,6 +2,14 @@
 
 [Русский](storage.md) · [English](storage.en.md)
 
+## 1.6.5 · extroot
+
+从 1.6.4 升级时内核模块集不变。使用 USB extroot 时请保持硬盘连接，启动后运行 `df -h /overlay`。如果看不到 USB 磁盘，请勿重新格式化。
+
+原厂分区布局会检查迁移标记和网络配置，提前挂载已迁移的 `cfg` 卷。USB extroot 仍然优先，单槽 QWRT 跳过此步骤。extroot 列表保留逻辑分区，不允许选择扩展分区本身进行格式化。
+
+## 1.6.4 · extroot
+
 1.6.4 升级后会在挂载 `/overlay` 前恢复 USB extroot 设置。首次启动时若 USB 磁盘不可用，备份会留在内部存储。恢复之前请用 `mount` 核对 `/overlay` 的来源。以下内部闪存说明适用于原厂分区。[RC06 分区](qwrt-install.md)
 
 如果 USB 磁盘启动较慢，可用 `uci -q get 'fstab.@global[0].delay_root'` 查看等待时间。升级到 1.6.4 后首次启动时，系统会读取备份中的 `fstab`。若设置大于 15 秒，则采用该值。若设置缺失、无效或小于 15 秒，则等待 15 秒。

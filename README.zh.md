@@ -3,15 +3,17 @@
 <p align="center"><strong>适用于小米 BE7000 RC06 的 OpenWrt 固件</strong><br>
 Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.4"><strong>下载 1.6.4 Universal</strong></a> ·
-  <a href="docs/release-notes/v1.6.4.md#中文">更新内容</a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.5"><strong>下载 1.6.5 Universal</strong></a> ·
+  <a href="docs/release-notes/v1.6.5.md#中文">更新内容</a> ·
   <a href="#该下载哪个文件">安装</a> ·
   <a href="#文档">文档</a>
 </p>
 
 <p align="center"><a href="README.md">Русский</a> · <a href="README.en.md">English</a> · <strong>中文</strong></p>
 
-> 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.4。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
+> 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.5。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
+
+**以太网 BQL 默认开启。** 它限制发送队列中的字节数，有助于降低网络繁忙时的延迟。在 LuCI 的 **网络 → 硬件加速 → 以太网队列 (BQL)** 中可以查看当前状态和下次启动时的设置，重启前可撤销更改。无需更改硬件 NAT 或 LAN 桥接设置。
 
 <p align="center">
   <a name="支持项目"></a><a href="docs/support.md"><strong>💙 支持项目</strong></a><br>
@@ -47,8 +49,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 | 当前固件 | 操作 |
 | --- | --- |
-| **Beam WRT** | 两种受支持的布局都可使用 LuCI 在线更新或 [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin)<br>[升级](docs/instruction/2-update-zh.txt) |
-| **小米原厂固件** | 解压 [be7000-openwrt-v1.6.4.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/be7000-openwrt-v1.6.4.zip)，打开 `instruction-zh.txt`<br>[首次安装](docs/instruction/1-install-zh.txt) |
+| **Beam WRT** | 两种受支持的布局都可使用 LuCI 在线更新或 [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin)<br>[升级](docs/instruction/2-update-zh.txt) |
+| **小米原厂固件** | 解压 [be7000-openwrt-v1.6.5.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5/be7000-openwrt-v1.6.5.zip)，打开 `instruction-zh.txt`<br>[首次安装](docs/instruction/1-install-zh.txt) |
 | **QWRT 或其他固件** | 先确认引导程序与分区大小，请勿运行原厂安装脚本<br>[检查分区](docs/qwrt-install.md) |
 
 **只有原厂双槽布局支持试启动自动回退。** 受支持的 QWRT 布局有一个 80 MiB 槽和独立的 28 MiB `overlay`。分区不符请停止操作。请勿改写引导分区 `0:APPSBL` 和 `0:APPSBL_1`。
@@ -56,11 +58,11 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>为什么有两个 sysupgrade 文件，如何校验</summary>
 
-手动升级请使用下方文件。1.6.0 更新器使用以 `-universal-sysupgrade.bin` 结尾的副本。1.6.4 中两个文件内容完全相同，使用其中一个即可。
+手动升级请使用下方文件。1.6.0 更新器使用以 `-universal-sysupgrade.bin` 结尾的副本。1.6.5 中两个文件内容完全相同，使用其中一个即可。
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-请将 SHA-256 与以下文件中的值进行核对 [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/sha256sums.txt)。校验失败时请勿使用 `-F` 强制升级。
+请将 SHA-256 与以下文件中的值进行核对 [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5/sha256sums.txt)。校验失败时请勿使用 `-F` 强制升级。
 
 </details>
 
