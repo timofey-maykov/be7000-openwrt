@@ -46,3 +46,35 @@ assert.equal(await submit(),'ready');
 env.LIMIT.limit=async()=>({success:false});
 assert.equal(await submit(),'limited');
 console.log('PASS profile, allowlist, queue authentication, deduplication, cooldown, retry, ready, rate limit');
+
+db.exec(readFileSync(new URL('store.sql',import.meta.url),'utf8'));
+env.LIMIT.limit=async()=>({success:true});
+async function v2(path,method='GET'){
+  return (await worker.fetch(new Request('https://test.invalid/v2/'+path,{method}),env)).json();
+}
+const base='main-d958caf/aarch64_cortex-a73/', agh=base+'userspace/adguardhome';
+assert.equal((await v2('search?q=adguardhome')).items[0].name,'adguardhome');
+assert.equal((await v2(base+'userspace/kmod-usb-serial','POST')).state,'profile');
+assert.equal((await v2(base+'userspace/busybox','POST')).state,'restricted');
+assert.equal((await v2(agh,'POST')).position,1);
+assert.equal((await v2(agh,'POST')).position,1);
+assert.equal(JSON.parse(await ci('store/claim',12)).name,'adguardhome');
+assert.equal(JSON.parse(await ci('store/building',12)).state,'building');
+assert.equal((await v2(agh)).state,'building');
+assert.equal(JSON.parse(await ci('store/failed',12)).state,'failed');
+assert.equal((await v2(agh)).reason,'building');
+assert.equal(JSON.parse(await ci('store/ready',12)).state,'stale');
+console.log('PASS store catalogue, ABI, deduplication, progress, failure stage and stale report');
+const kmod=base+'7.3.8~633d07812d0a02b6c9911f82074f5e29-r1/kmod-usb-serial-ch341';
+assert.equal((await v2(kmod,'POST')).position,1);
+assert.equal(JSON.parse(await ci('store/claim',13)).name,'kmod-usb-serial-ch341');
+for (const stage of ['building','signing','publishing','ready'])
+  assert.equal(JSON.parse(await ci('store/'+stage,13)).state,stage);
+assert.equal((await v2(agh)).state,'failed');
+db.exec("UPDATE store_jobs SET changed=0 WHERE state='failed'");
+for(let i=0;i<3;i++)
+  db.prepare("INSERT INTO store_jobs(id,name,profile,state,created,changed,duration) VALUES(?,?,?,'ready',0,0,240)").run('test'+i,'test'+i,base+'userspace');
+assert.equal((await v2(agh,'POST')).position,1);
+assert.equal(JSON.parse(await ci('store/claim',14)).name,'adguardhome');
+assert.ok((await v2(agh)).remaining>=239);
+console.log('PASS kmod, signing, publishing and estimated time');

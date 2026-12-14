@@ -135,7 +135,7 @@ jobs:
           if [ "$RESULT" = success ]; then state=ready; fi
           curl -fsS --max-time 30 -X POST -H "Authorization: Bearer $KEY" -H "X-Run: $GITHUB_RUN_ID" "$QUEUE/$state"
   store-claim:
-    if: github.repository == 'timofey-maykov/be7000-openwrt' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/beam-store-ci') && (github.event_name == 'schedule' || github.actor == github.repository_owner)
+    if: github.repository == 'timofey-maykov/be7000-openwrt' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
@@ -251,10 +251,10 @@ jobs:
             0b9cc93d992537b49e1523b427085b9eb03e173d1256639f082d0f17f34f15de|c97508228dd93423d003acebeb6a1d1b608a14e9dbe2f68fc4eb567889275754) ;;
             *) exit 1 ;;
           esac
-          jq -e --arg n "$PKG" '.state=="ready" and (.package==$n or (.package|startswith($n)))' in/info.json
+          jq -e --arg n "$PKG" '.state=="ready" and (.package==$n or ((.package|startswith($n)) and (.package[($n|length):]|test("^-?[0-9]"))))' in/info.json
           jq '{package,state,dependencies,size,kernel}' in/info.json >out/info.json
           cp in/*.apk out/
-          docker run --rm --network none -v "$PWD/out:/out" -v "$key:/key.pem:ro" -v "$PWD/keys:/keys:ro" -e PROFILE             alpine@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83 sh -ec '
+          docker run --rm --network none -v "$PWD/out:/out" -v "$key:/key.pem:ro" -v "$PWD/keys:/keys:ro" -e PROFILE alpine@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83 sh -ec '
               cd /out
               for a in *.apk; do
                 apk adbdump "$a" >/tmp/meta
