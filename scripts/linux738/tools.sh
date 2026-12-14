@@ -14,7 +14,7 @@ cd "$INPUT"
 inputs=inputs.sha256
 base=v1.6.1
 case "$VERSION" in
-    1.6.3|1.6.3-test) inputs=maintenance.sha256; base=v1.6.2 ;;
+    1.6.5|1.6.5-test) inputs=maintenance.sha256; base=v1.6.4 ;;
 esac
 while read -r digest file; do
     case "$file" in
