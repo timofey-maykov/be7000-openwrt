@@ -1,0 +1,9 @@
+{
+  "package": "kmod-usb-serial-ch341",
+  "state": "ready",
+  "dependencies": [
+    "kmod-usb-serial"
+  ],
+  "size": 74104,
+  "kernel": "7.3.8~633d07812d0a02b6c9911f82074f5e29-r1"
+}
