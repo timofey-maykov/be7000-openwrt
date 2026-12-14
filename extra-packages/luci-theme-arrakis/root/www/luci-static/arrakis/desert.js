@@ -367,10 +367,76 @@
    });
   };
  }
+ // Sand leaves each exposed ledge with a small lateral impulse, then falls
+ // under gravity. Dust starts at the foot of a fall only after its transit.
+ function sandfalls(panel){
+  const g=panel(904,18,1268,590);
+  if(!g)return ()=>{};
+  // Native panorama coordinates, from each lit ridge to the dust below.
+  const falls=[
+   [1250,42,-276,385,18,-32],[1180,110,-169,332,17,-20],
+   [1124,177,-106,253,12,2],[1154,351,-49,151,12,3],
+   [1776,41,261,424,14,39],[1859,276,35,228,12,-5],
+   [1922,244,105,251,19,2],[1961,235,150,183,11,8]
+  ];
+  let age=0,last=-10;
+  return (dt,wind,gust,impact)=>{
+   age+=dt;
+   if(impact)last=age;
+   g.clearRect(904,18,1268,590);
+   for(const [i,[x,y,dx,h,width,bend]] of falls.entries()){
+    const duration=Math.sqrt(h/280);
+    const release=time=>{
+     const wave=(time+6.8-i*.19)%6.6;
+     const pulse=Math.max(0,Math.min(wave*6,1,(2.6-wave)*.61));
+     const tap=Math.max(0,1-Math.abs(time-last-.42-i*.055)/.55);
+     return Math.min(1,.13+.79*pulse+.98*tap+.26*gust);
+    };
+    // A short pulse first loosens the dry sand at the lip of each runnel.
+    const tremor=release(age+.15);
+    const base=release(age-duration);
+    g.fillStyle='#ffc779';
+    for(let j=0;j<16;j++){
+     const [a,b,z,k]=grains[16*i+j];
+     const lift=Math.max(0,Math.sin(age*17+k))*tremor;
+     g.globalAlpha=tremor*(.4+z*.45);
+     g.fillRect(x+(a-.5)*width+lift*Math.sin(k)*3,y-lift*(4+9*b),1+z,1.5);
+    }
+    for(let j=0;j<8;j++){
+     const u=(age/(1.8+j*.06)+j*.417+i*.17)%1;
+     const radius=(34+79*u)*width/16;
+     g.globalAlpha=.47*base*Math.sin(Math.PI*u);
+     g.drawImage(cloud,x+dx+u*(65+gust*85)-radius,y+h-33*u-radius*.39,radius*2,radius*.82);
+    }
+    g.save();g.globalCompositeOperation='lighter';
+    for(let j=0;j<95;j++){
+     const [a,b,z,k]=grains[(i*97+j)%grains.length];
+     const u=(age/duration+a)%1,path=u*(.14+.86*u);
+     const force=release(age-duration*u),fan=width*(.21+u*1.5)*(.45+force);
+     const fall=x+dx*path+4*bend*path*(1-path)+fan*(b-.5)+u*u*(9+26*gust);
+     const drop=y+path*h;
+     const alpha=force*Math.min(1,u*18,(1-u)*6);
+     if(j%5===0){
+      const size=fan*(.32+z*.85);
+      g.globalAlpha=alpha*.39;
+      g.drawImage(cloud,fall-size*.5,drop-size,size,size*2);
+     }
+     g.globalAlpha=alpha*(.17+z*.32);
+     g.fillStyle=j%4?'#d78937':'#ffd88a';
+     const r=.53+z*1.25;
+     g.fillRect(fall+Math.sin(k+wind*2)*u*3,drop,r,r+u*(2+z*3));
+    }
+    g.restore();
+   }
+   g.globalAlpha=1;
+  };
+ }
  function ridgeCape(panel,image){
+  const fall=sandfalls(panel);
   const g=panel(1267,516,93,67);
   if(!g)return;
-  return (t,drift,gust)=>{
+  return (t,drift,gust,dt,impact)=>{
+   fall(dt,drift,gust,impact);
    g.clearRect(1267,516,93,67);
    for(let x=1268;x<1356;x++){
     const u=(1356-x)/88,phase=t*2.6+drift*1.3-8*u;
@@ -382,46 +448,188 @@
    }
   };
  }
+ // Extract the two lit faces once. Keep the horizon, stars and hikers fixed.
+ function lunarOrbit(panel,image){
+  const bg=panel(1300,99,481,259),sky=panel(1250,39,630,317);
+  if(!bg||!sky)return ()=>{};
+  bg.drawImage(image,0,0);
+  const original=bg.getImageData(0,0,481,259),base=bg.createImageData(481,259);
+  const bodies=[];
+  for(const [cx,cy,r,pad] of [[1460,252,109,36],[1698,180,21,20]]){
+   const d=(r+pad)*2,sprite=document.createElement('canvas');
+   sprite.width=d;sprite.height=d;
+   const ink=sprite.getContext('2d'),face=ink.createImageData(d,d);
+   for(let j=0;j<d;j++){
+    const y=cy+j-d/2-99;
+    if(y<0||y>=259)continue;
+    const row=y*481,l=row+cx-1300-d/2,b=l+d;
+    for(let i=0;i<d;i++){
+     const px=4*(l+i),k=4*(j*d+i),f=i/d;
+     const dist=Math.hypot(i-d/2,j-d/2);
+     const mix=Math.max(0,Math.min(1,(r+pad-dist)/(pad*.63),(258-y)/24));
+     if(!mix)continue;
+     let opacity=0;
+     for(let c=0;c<3;c++){
+      const v=original.data[4*l+c]*(1-f)+original.data[4*b+c]*f;
+      base.data[px+c]=v;
+      opacity=Math.max(opacity,(original.data[px+c]-v)/Math.max(1,255-v));
+     }
+     // Unmatte against this row of sky to avoid a black border in layers
+     // which establish their own stacking context (mobile and chapter views).
+     base.data[px+3]=255*mix;
+     if(opacity<.018)continue;
+     for(let c=0;c<3;c++){
+      const v=base.data[px+c];
+      face.data[k+c]=v+(original.data[px+c]-v)/opacity;
+     }
+     face.data[k+3]=255*opacity*mix;
+    }
+   }
+   ink.putImageData(face,0,0);bodies.push({sprite,cx,cy,d});
+  }
+  bg.putImageData(base,0,0);
+  let elapsed=0;
+  return dt=>{
+   elapsed+=dt;
+   sky.clearRect(1250,39,630,317);
+   bodies.forEach(({sprite,cx,cy,d},i)=>{
+    const angle=elapsed*TAU/(i?42:76)+(i ? .13 : .38);
+    const x=cx+(i?-37:47)*Math.sin(angle);
+    const y=cy-(i?30:34)*(1-Math.cos(angle))*.5-(i?6:5)*Math.sin(angle);
+    sky.save();sky.translate(x,y);sky.rotate((i ? .19 : -.075)*Math.sin(angle));
+    sky.drawImage(sprite,-d/2,-d/2);sky.restore();
+   });
+  };
+ }
  function caravan(panel,image){
-  const path=panel(1604,340,152,56),g=panel(1490,320,402,94,2);
+  const orbit=lunarOrbit(panel,image);
+  const path=panel(1594,328,166,74),g=panel(1490,310,402,107,3);
   if(!path||!g)return;
-  const crest=x=>371.5+(x<1786 ? .00040 : .00064)*(x-1786)**2;
-  // Reconnect the illuminated ridge between unoccupied samples on either side.
+  // Follow the photographed crest, including its shallower eastern slope.
+  function crest(x){
+   const d=x-1790;
+   return 371.5+(d<0 ? .000473 : .00051)*d*d;
+  }
+  // Sample the two empty ends of the dune at subpixel heights. Blend across
+  // the complete old silhouettes, including their shadows below the skyline.
   path.drawImage(image,0,0);
-  const patch=path.getImageData(0,0,152,56);
-  for(let x=0;x<152;x++)for(let y=0;y<56;y++){
-   const p=(y*152+x)*4,f=x/151;
-   const distance=y+340-crest(1604+x);
-   const a=Math.round(crest(1604)+distance)-340,b=Math.round(crest(1755)+distance)-340;
-   if(a<0||a>=56||b<0||b>=56||distance>4){patch.data[p+3]=0;continue}
-   for(let c=0;c<3;c++)patch.data[p+c]=patch.data[608*a+c]*(1-f)+patch.data[608*b+604+c]*f;
-   patch.data[p+3]=255*Math.min(1,x/10,(151-x)/10,y/6,(5-distance)/3);
+  const patch=path.getImageData(0,0,166,74),pixels=patch.data.slice();
+  function sample(x,y,c){
+   const k=(Math.floor(y)*166+x)*4+c;
+   return pixels[k]+(pixels[k+664]-pixels[k])*(y%1);
+  }
+  for(let x=0;x<166;x++)for(let y=0;y<74;y++){
+   const p=(y*166+x)*4,f=x/165,dist=y+328-crest(1594+x);
+   const a=dist+61,b=dist+45;
+   const fade=Math.min(1,x/17,(165-x)/16,(dist+42)/12,(12-dist)/7);
+   if(fade<=0||b<0||a>=73){patch.data[p+3]=0;continue}
+   for(let c=0;c<3;c++)patch.data[p+c]=sample(0,a,c)*(1-f)+sample(165,b,c)*f;
+   patch.data[p+3]=255*fade;
   }
   path.putImageData(patch,0,0);
+  const people=[
+   {offset:0,scale:.93,period:1.56,lean:2.8,length:12,weight:.8,pack:true},
+   {offset:37,scale:1.14,period:1.91,lean:.7,length:21,weight:1.12,hood:true},
+   {offset:92,scale:1.03,period:1.73,lean:2.1,length:16,weight:1,staff:true}
+  ];
+  const ink='#131322',shade='#252337',rim='#b66949';
+  function line(colour,width,...pts){
+   g.beginPath();g.strokeStyle=colour;g.lineWidth=width;
+   for(let i=0;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);
+   g.stroke();
+  }
+  const shapes=new Map();
+  function fill(colour,d){
+   if(!shapes.has(d))shapes.set(d,new Path2D(d));
+   g.fillStyle=colour;g.fill(shapes.get(d));
+  }
+  // Integrate fixed-length segments from the pinned shoulder. A gust
+  // reaches the hem later and lifts lighter cloth farther from the legs.
+  function mantle(p,i,t,wind,gust,step){
+   const upper=[],lower=[],n=9;
+   const phase=2.35*t+.44*wind+i*2.1;
+   let x=-1.6,y=-.6;
+   for(let j=0;j<=n;j++){
+    const u=j/n;
+    const wave=Math.sin(phase-u*6.7)+.35*Math.sin(phase*1.87-10*u);
+    const fall=1.1*p.weight-.82*u-.53*gust+u*(.29*wave+.09*step);
+    if(j){x-=Math.cos(fall)*p.length/n;y+=Math.sin(fall)*p.length/n}
+    upper.push([x,y]);
+    lower.push([x+1.8*(1-u),y+(p.pack?8:11)*(1-.76*u*u)+u*Math.sin(phase*1.4-u*8)]);
+   }
+   function strip(lo,hi,col,tail){
+    const point=(j,k)=>{
+     const a=upper[j],b=lower[j];
+     return [a[0]+k*(b[0]-a[0]),a[1]+k*(b[1]-a[1])];
+    };
+    g.fillStyle=col;g.beginPath();g.moveTo(...point(0,lo));
+    for(let j=1;j<=n;j++)g.lineTo(...point(j,lo));
+    const tip=point(n,hi);
+    g.lineTo(tip[0]-tail,tip[1]+Math.sin(phase-6.5)*tail*.42);
+    for(let j=n;j>=0;j--)g.lineTo(...point(j,hi));
+    g.fill();
+   }
+   strip(0,1,ink,0);strip(.04,.26,shade,2.9);strip(.55,.79,'#0d1120',p.hood?4:1.5);
+   strip(.01,.055,'#604043',.2);
+   if(!p.hood){
+    const flutter=Math.sin(phase*1.6),reach=p.pack?16:10;
+    g.beginPath();g.moveTo(-1,-2);
+    g.bezierCurveTo(-6,1,-9,3+flutter,-reach,2+2*flutter-4*gust);
+    g.bezierCurveTo(-10,5+flutter,-6,3,-1,-.4);g.fillStyle=ink;g.fill();
+   }
+  }
   let elapsed=0;
   return (t,wind,gust,dt)=>{
-   elapsed+=dt;
-   g.clearRect(1490,320,402,94);
-   // Each foot stays on the ridge during the planted half of the stride.
-   for(let i=0;i<3;i++){
-    const u=((elapsed+15)/39)%1,x=1530+244*u+i*42;
-    const phase=elapsed*TAU/1.78+i*2.2,step=Math.sin(phase),height=11+Math.abs(step);
-    g.save();g.translate(x,crest(x)+2.4);
+   orbit(dt);elapsed+=dt;g.clearRect(1490,310,402,107);
+   const u=((elapsed+15)/39)%1,speed=244/39;
+   people.forEach((p,i)=>{
+    const x=1530+244*u+p.offset,s=p.scale;
+    const ground=crest(x)+1.65;
+    const cycle=(elapsed/p.period+i*.37)%1,step=Math.sin(cycle*TAU);
+    const hip=-10.1+.42*Math.cos(2*TAU*cycle);
+    g.save();g.translate(x,ground);g.scale(s,s);
     g.globalAlpha=Math.min(1,u*8,(1-u)*8);
-    g.fillStyle=g.strokeStyle='#171526';g.lineCap='round';g.lineWidth=2.35;
-    for(const side of [-1,1]){
-     const foot=step*3.3*side;
-     g.beginPath();g.moveTo(0,-height);
-     g.lineTo(foot*.5+1,-5);g.lineTo(foot,Math.min(0,-side*Math.cos(phase)*2)-foot*.1);g.stroke();
+    g.lineCap='round';g.lineJoin='round';
+    g.fillStyle='#100f225c';g.beginPath();g.ellipse(-3,.85,6.4,.72,-.08,0,TAU);g.fill();
+    for(let side=0;side<2;side++){
+     const f=(cycle+side*.5)%1,v=Math.max(0,f*2-1);
+     // Keep the supporting foot at a fixed world position during stance.
+     const foot=(.25-f+v*v*(3-2*v))*speed*p.period/s;
+     const sole=(crest(x+s*foot)+1.65-ground)/s-.34-2.2*Math.sin(Math.PI*v);
+     const knee=foot*.42+.55+2.1*Math.sin(Math.PI*v);
+     const c=side?ink:'#241d2b';
+     line(c,2.28,-.4,hip,knee,hip*.52,foot,sole-.5);
+     line(c,1.42,foot-.45,sole,foot+1.4,sole-.13);
     }
-    g.translate(0,-height);g.beginPath();g.arc(1,-10,2.55,0,TAU);g.fill();
-    g.beginPath();g.moveTo(-1,-11);g.quadraticCurveTo(3,-10,3.2,4.5);
-    const edge=2*Math.sin(wind*4+i)+1.3*Math.cos(t*6+i)-gust*3;
-    g.quadraticCurveTo(-9,8,-18,4+edge);g.lineTo(-14,3+edge);g.lineTo(-21,2+edge);
-    g.quadraticCurveTo(-10,2-edge,-1,-10);g.fill();
-    g.lineWidth=1.5;g.beginPath();g.moveTo(0,-7);g.lineTo(4-step*2,-2);g.stroke();
-    g.globalAlpha*=.46;g.beginPath();g.ellipse(-4,height,7,1.1,-.1,0,TAU);g.fill();g.restore();
-   }
+    g.translate(p.lean+.27*step,hip-8);
+    if(p.staff){
+     // Lift and swing the staff forward over the last third of a stride.
+     const swing=Math.max(0,3*cycle-2);
+     const tip=6.7+(.33-cycle+swing*swing*(3-2*swing))*speed*p.period/s;
+     const plant=tip-p.lean-.27*step;
+     const base=(crest(x+s*tip)+1.65-ground)/s-hip+8-2*Math.sin(Math.PI*swing);
+     line(ink,.86,6,-1,plant,base);
+     line(ink,1.8,0,1,3,5,6+(plant-6)*.22,3.1);
+    }
+    mantle(p,i,t,wind,gust,step);
+    g.save();g.transform(1,0,-p.lean/9,1,0,0);
+    fill(ink,'M-3 0Q-1 -2 2 -1L3 3 2 7 3.5 11 0 10 -4 12 -3 6Z');
+    if(p.pack)fill('#211a27','M-3 -1L-6 0 -7 5 -6 7 -3 7 -2 2Z');
+    g.restore();
+    if(p.hood){
+     fill(ink,'M-4 1L-2.9 -3Q-2 -7 1 -5.8L3 -3 2 0 0 1Z');
+     line(rim,.44,.8,-5.5,2.6,-3.4,2,-2.2);
+    }else if(p.pack){
+     fill(ink,'M-2.8 -3.7Q-.4 -6.6 2.5 -4L3 -2 2.3 -1.7 2 .4 -2 .3Z');
+     line('#674048',.7,-2.5,-2.4,1.9,-3.1);
+    }else{
+     fill(ink,'M-3 0L-2.1 -4 -1 -5.2 1.8 -5 2.9 -2.4 2.3 -.5 3 1Z');
+     line(shade,1.1,-2,-.7,2,.1);
+    }
+    if(!p.staff)line(ink,1.8,.7,1,1.4-step*1.35,4.6,2.2-step*2.8,7.1);
+    else line(shade,1.6,-1,1,-2-step,4,-2.2-step*2,7);
+    g.restore();
+   });
   };
  }
  // Cover the two baked-in aircraft with the sky between adjacent clear rows.
@@ -432,7 +640,7 @@
   const craft=[0,1].map(()=>document.createElement('canvas'));
   patch.width=w;patch.height=h;
   const g=patch.getContext('2d'),pens=craft.map(c=>{
-   c.width=288;c.height=160;c.className='ar-aircraft';c.setAttribute('aria-hidden','true');
+   c.width=704;c.height=448;c.className='ar-aircraft';c.setAttribute('aria-hidden','true');
    return c.getContext('2d');
   });
   if(!g||pens.some(p=>!p))return;
@@ -459,52 +667,165 @@
    elapsed+=dt;
    pens.forEach((pen,i)=>{
     // The wingman takes a lower line. Each pass starts offscreen and ends in haze.
-    const u=((elapsed+(i?2.8:4.2))/(i?23:21))%1;
+    const u=((elapsed+(i?3.2:5.4))/(i?19:18))%1;
     const lift=Math.sin(Math.PI*u),bank=Math.cos(2*Math.PI*u+i*.3);
-    const x=111-118*u+2*Math.sin(TAU*u);
-    const y=23+8*i+5*Math.sin(TAU*u-1.75+i*.35)+.65*Math.sin(2.7*elapsed+i)
+    const x=112-126*u+3*Math.sin(TAU*u);
+    const y=26+9*i+3.6*Math.sin(TAU*u+.24+i*.35)+.45*Math.sin(2.7*elapsed+i)
      +gust*(1.1*Math.sin(5*elapsed+i)-3);
-    const size=(i ? .61 : .9)*(.65+.52*lift);
-    const roll=.16*bank+.05*Math.sin(elapsed*1.9+i)+gust*.09*Math.sin(4*elapsed+i);
+    const size=(i ? .56 : 1)*(.54+.56*lift);
+    const roll=.095*bank+.024*Math.sin(elapsed*1.9+i)+gust*.055*Math.sin(4*elapsed+i);
     const node=pen.canvas;
     node.style.transform='translate3d('+x+'cqw,'+y+'cqh,0) translate(-50%,-50%) rotate('+roll+'rad) scale('+size+')';
     node.style.opacity=Math.max(0,Math.min(1,(1-u)*5))*(i ? .78 : .97)*(1-.34*gust);
-    pen.clearRect(0,0,288,160);
-    drawAircraft(pen,elapsed*(i?5.6:4.9)*TAU+i*2,bank);
+    pen.setTransform(2,0,0,2,352,224);
+    pen.clearRect(-176,-112,352,224);
+    drawAircraft(pen,elapsed*(i?3.55:3.18)*TAU+i*2,bank);
    });
   };
  }
+ // Local axes run aft, out along each spar, and up. Project each hinge
+ // separately so the blade roots stay bolted to the hull during banking.
+ const frameParts=[
+  // Forked rudders, tapered tail boom and its sunlit dorsal seam.
+  ['#29170e','M37 -3L63 -7 77 -23 82 -22 78 -7 86 -5 80 -1 53 4Z'],
+  ['#150f0c','M24 -6L63 -5 88 -1 79 3 58 4 30 9 14 7Z'],
+  ['#392119','M53 0L73 2 94 12 88 14 64 9 50 5Z'],
+  ['#ad6431','M32 -7L64 -7 77 -23 65 -5 38 -4Z'],
+  ['#140f0c','M-59 1L-52 -8 -35 -15 -22 -16 -15 -12 10 -13 29 -9 49 -5 46 4 26 11 4 15 -23 14 -28 17 -46 14 -56 9Z'],
+  ['#59311a','M-58 0L-50 -8 -35 -15 -22 -16 -16 -12 -32 -11 -41 -4Z'],
+  // Faceted glazing and the split windscreen.
+  ['#ffc176','M-56 0L-51 -7 -36 -13 -43 -5Z'],
+  ['#63391e','M-56 2L-44 -2 -49 10 -55 7Z'],
+  ['#a35d2d','M-41 -4L-34 -13 -24 -14 -25 -6Z'],
+  ['#40251a','M-42 -1L-26 -4 -29 7 -45 10Z'],
+  ['#ffda93','M-41 -3L-34 -12 -25 -13 -33 -10Z'],
+  ['#a46538','M-45 10L-41 -1 -35 -2 -40 0Z'],
+  // Shoulder armour, turbine ducts and underslung fairing.
+  ['#42271b','M-24 -6L-20 -13 15 -14 39 -7 30 0 -8 6 -25 4Z'],
+  ['#09090a','M-20 0L-13 -7 20 -7 34 -3 26 5 -13 10 -20 8Z'],
+  ['#301d14','M-13 2L26 -2 34 0 28 5 -10 10Z'],
+  ['#a35c29','M-16 0L13 -4 29 -3 -10 2Z'],
+  ['#100d0a','M-33 12L-20 11 4 13 -2 18 -23 19Z M-14 -13L-8 -20 7 -20 14 -12Z'],
+  ['#854823','M-8 -20L8 -20 12 -16 -10 -17Z'],
+  ['#edaa5e','M-56 -4L-36 -15 -22 -16 -34 -13Z M12 -14L26 -11 40 -6 23 -10Z'],
+  ['#0c0a09','M-57 6L-68 9 -55 8Z M17 9L46 11 50 9 39 14 8 14Z'],
+  ['#352218','M-19 14L-30 20 -29 24 -33 24 -34 20 -27 14Z M3 12L13 18 29 17 16 21 10 21 -4 14Z'],
+  ['#bd7946','M-33 19L-27 14 -25 14 -33 21Z M10 19L23 18 14 20Z'],
+  ['#f79c44','M34 0L43 -1 41 1 36 2Z']
+ ].map(([colour,d])=>[colour,new Path2D(d)]);
  function drawAircraft(g,phase,bank,opacity=1){
-  g.save();g.translate(144,80);
-  // Paired wings sweep out of phase. The light second stroke follows the tips.
-  for(const side of [-1,1]){
-   g.save();g.scale(side*(1+side*bank*.09),1);
-   for(let j=0;j<4;j++)for(let trail=1;trail>=0;trail--){
-    const angle=phase-j*.83-trail*.62;
-    const tip=100+10*Math.cos(angle)-j*4;
-    const rise=-16+j*8-30*Math.sin(angle);
-    g.globalAlpha=opacity*(trail ? .16 : .71);
-    g.fillStyle='#281205';
-    g.beginPath();g.moveTo(7,-3+j);
-    g.quadraticCurveTo(tip*.5,rise*.36-4,tip,rise);
-    g.quadraticCurveTo(tip*.54,rise*.48+2,8,2+j);
-    g.fill();
-    if(!trail){
-     g.strokeStyle='#ffac5570';g.lineWidth=1.15;g.stroke();
+  const yaw=.69+.085*bank,fore=Math.cos(yaw),span=Math.sin(yaw);
+  const pitch=.29+.04*bank;
+  g.save();
+  function wings(side){
+   // Counter-stroking pairs. Feather the blades through each reversal,
+   // reducing their apparent chord on the return stroke.
+   for(let j=3;j>=0;j--){
+    const angle=phase+(j%2)*Math.PI-j*.32;
+    const root=-17+j*11,reach=141-3*j;
+    const x=root*fore+side*11*span,y=-9-root*span*pitch+side*11*fore*pitch;
+    const sweep=-.19+.137*j+.022*Math.cos(angle);
+    g.save();g.translate(x,y);
+    // Sample the fast part of the stroke twice more for a short shutter trail.
+    const blur=Math.abs(Math.cos(angle));
+    for(let step=blur>.32?2:0;step>=0;step--){
+     const t=angle-step*.139;
+     const beat=.268*Math.sin(t)+side*bank*.043;
+     const width=reach*Math.cos(beat),aft=width*Math.sin(sweep),out=side*width*Math.cos(sweep);
+     const dx=aft*fore+out*span,dy=(out*fore-aft*span)*pitch-reach*Math.sin(beat);
+     const length=Math.hypot(dx,dy),bend=side*3*Math.sin(t-.7);
+     const chord=2.9+1.1*Math.cos(t);
+     // Keep the chord normal to the projected spar, even at a steep bank.
+     g.save();
+     g.transform(dx,dy,-dy/length,dx/length,0,0);
+     g.globalAlpha=opacity*(step ? (3-step)*.115*blur : 1-.17*blur);
+     g.fillStyle=side<0?'#392012':'#191111';
+     g.beginPath();g.moveTo(0,-1.8);g.lineTo(.16,-1.7);g.lineTo(.24,-chord);
+     g.quadraticCurveTo(.61,bend-chord,1,-1.38);
+     g.lineTo(.984,.85);g.quadraticCurveTo(.64,chord*.86+bend,.24,chord*.86);
+     g.lineTo(.16,1.65);g.lineTo(0,1.8);g.fill();
+     if(!step){
+      g.beginPath();g.moveTo(.24,-chord);g.quadraticCurveTo(.61,bend-chord,1,-1.38);
+      g.quadraticCurveTo(.61,bend-chord+1.28,.24,.76-chord);
+      g.fillStyle='#eca154aa';g.fill();
+      g.fillStyle='#090707';g.fillRect(.04,-1.65,.14,3.3);
+      g.fillStyle='#915431';g.fillRect(.15,-1.55,.015,3.1);
+     }
+     g.restore();
     }
+    g.globalAlpha=opacity;
+    g.fillStyle='#160f0c';g.beginPath();g.arc(0,0,4,0,TAU);g.fill();
+    g.strokeStyle='#9d5b32';g.lineWidth=1.1;g.stroke();
+    g.fillStyle='#d29352';g.fillRect(-1.7,-2.3,2.8,1.3);
+    g.restore();
    }
-   g.restore();
   }
-  g.globalAlpha=opacity;g.fillStyle='#1d1009';
-  g.beginPath();g.moveTo(-24,4);g.lineTo(-14,-3);
-  g.bezierCurveTo(-10,-16,1,-15,6,-5);
-  g.lineTo(22,1);g.lineTo(15,7);g.lineTo(-7,9);g.closePath();g.fill();
-  g.strokeStyle='#fcab58aa';g.lineWidth=1.45;g.stroke();
-  g.fillStyle='#ffc77c';g.fillRect(-11,-6,6,2.2);
+  wings(-1);
+  g.save();g.transform(fore,-span*pitch,0,1,0,0);g.globalAlpha=opacity;
+  for(const [colour,shape] of frameParts){g.fillStyle=colour;g.fill(shape)}
+  g.restore();
+  wings(1);
   g.restore();
  }
  // Separate the foreground from the solar disc once, using the same 2172x724
  // panorama as CSS. The two small canvases share its cover crop on phones too.
+ // The sun sets through several layers of dust. The shadow is clipped to
+ // the solar disc. The ridge and foreground are composited above it.
+ function sunset(host){
+  const c=document.createElement('canvas');
+  c.width=696;c.height=488;
+  const g=c.getContext('2d');if(!g)return ()=>{};
+  host.append(c);
+  const bands=Array.from({length:18},(_,i)=>[random()*740,190+random()*234,80+random()*270,3+random()*13,.025+random()*.06]);
+  let elapsed=0,last=-1;
+  function paint(dt,gust){
+   elapsed+=dt;
+   if(elapsed-last<.075)return;
+   last=elapsed;
+   const season=elapsed*TAU/98;
+   const x=348+10*Math.sin(season),y=289+72*(1-Math.cos(season))*.5;
+   const shift=((elapsed+5)%64-32)*26;
+   const dusk=Math.max(0,1-Math.abs(shift)/495),r=219;
+   host.parentElement.style.setProperty('--ar-dusk',(.54*dusk).toFixed(3));
+   const wash=g.createLinearGradient(0,0,0,488);
+   wash.addColorStop(0,'#b64509');wash.addColorStop(.38,'#ee660a');
+   wash.addColorStop(.74,'#ff8615');wash.addColorStop(1,'#ffad38');
+   g.fillStyle=wash;g.fillRect(0,0,696,488);
+   g.fillStyle='rgba(63,20,23,'+dusk*.21+')';g.fillRect(0,0,696,488);
+   const glow=g.createRadialGradient(x,y,r-10,x,y,r+116);
+   glow.addColorStop(0,'#fff6a5b0');glow.addColorStop(.14,'#ffb53788');glow.addColorStop(1,'#ff801100');
+   g.fillStyle=glow;g.fillRect(0,0,696,488);
+   g.save();
+   g.beginPath();g.ellipse(x,y,r,211,0,0,TAU);g.clip();
+   const disc=g.createLinearGradient(0,y-211,0,466);
+   disc.addColorStop(0,'#fff4bc');disc.addColorStop(.28,'#ffe58d');disc.addColorStop(.66,'#ffbf55');disc.addColorStop(1,'#ff8d20');
+   g.fillStyle=disc;g.fillRect(0,0,696,488);
+   if(dusk){
+    const sx=x+shift,sy=y-18+shift*.19;
+    const eclipse=g.createRadialGradient(sx,sy,100,sx,sy,212);
+    eclipse.addColorStop(0,'#211316');eclipse.addColorStop(.94,'#3d1a11');eclipse.addColorStop(.99,'#78320e');eclipse.addColorStop(1,'#ffb74e');
+    g.fillStyle=eclipse;g.beginPath();g.arc(sx,sy,212,0,TAU);g.fill();
+   }
+   g.restore();
+   const haze=g.createLinearGradient(0,243,0,472);
+   haze.addColorStop(0,'#ff801000');haze.addColorStop(.64,'#ff952339');haze.addColorStop(1,'#ff9b26ee');
+   g.fillStyle=haze;g.fillRect(0,0,696,488);
+   for(const [seed,alt,width,height,tint] of bands){
+    const dx=(seed+wind*(6+height*.6))%1440-365;
+    g.globalAlpha=tint*(1+gust*.87);g.drawImage(cloud,dx-width*.5,alt,width,height);
+   }
+   // Dust bands attenuate the lower limb much more than the upper sky.
+   g.globalCompositeOperation='source-atop';
+   for(let j=0;j<7;j++){
+    const dx=86+((wind*(j%2?2.4:3.2)+137*j)%550);
+    const alt=258+23*j+12*Math.sin(j*5);
+    g.globalAlpha=.11+.05*Math.sin(j*3);
+    g.drawImage(cloud,dx-263,alt,526,8+7*(j%3));
+   }
+   g.globalCompositeOperation='source-over';g.globalAlpha=1;
+  }
+  return paint;
+ }
  function desertLayers(layer){
   const ground=layer.el.querySelector('.ar-ground'),sky=layer.el.querySelector('.ar-sky');
   const sun=ground?.querySelector('.ar-sun');
@@ -514,8 +835,7 @@
   const image=new Image();
   image.onload=()=>{
    if(!ground.isConnected||image.naturalWidth!==2172||image.naturalHeight!==724)return;
-   const w=208,h=152,left=1456,top=332,seam=39;
-   const sunX=1479.5,sunY=304,radius=221;
+   const w=240,h=168,left=1456,top=332,seam=39;
    function plane(){
     const c=document.createElement('canvas');
     c.width=w;c.height=h;c.className='ar-cloth';
@@ -524,32 +844,32 @@
    }
    const back=plane(),front=plane(),fabric=plane();
    if(!back||!front||!fabric)return;
-   // The unobstructed half of the sun provides light behind the moving hem.
-   // Keep the dune and the figure's feet in the original landscape.
    fabric.drawImage(image,-left,-top);
-   back.setTransform(-1,0,0,1,2*sunX-left,-top);
-   back.drawImage(image,0,0);
-   let sprite,light;
-   try{
-    sprite=fabric.getImageData(0,0,w,h);light=back.getImageData(0,0,w,h);
-   }catch{return} // Canvas readback blocked. Leave the still panorama intact.
-   const cloth=sprite.data,skyPixels=light.data;
-   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const k=(y*w+x)*4;
-    const ridge=126+Math.abs(x-26)*(x<26 ? .23 : .32);
-    // Clear orange sky stays transparent even outside the solar rim.
-    const alpha=y>=ridge?0:Math.min(1,Math.max(0,(225-cloth[k])/144));
-    cloth[k+3]=255*alpha;
-    skyPixels[k+3]=x>=seam&&alpha>0?255:0;
-    if(x>135&&alpha>0){
-     // Beyond the rim use clear sky to the right, not the mirrored cliffs.
-     const rim=Math.hypot(x+left-sunX,y+top-sunY)-radius;
-     const blend=Math.min(1,Math.max(0,(rim+2)/4));
-     const sample=(y*w+w-1)*4;
-     for(let j=0;j<3;j++)skyPixels[k+j]+=blend*(cloth[sample+j]-skyPixels[k+j]);
+   let sprite;
+   try{sprite=fabric.getImageData(0,0,w,h)}catch{return}
+   const light=back.createImageData(w,h),cloth=sprite.data,skyPixels=light.data;
+   const clamp=v=>Math.max(0,Math.min(1,v));
+   const ease=v=>{const t=clamp(v);return t*t*(3-2*t)};
+   // Reconstruct an unbroken sky behind the moving hem. The old silhouette
+   // includes translucent fibres and a bright fringe outside the dark pixels.
+   // A soft perimeter stays clear of the dune and the fixed shoulder.
+   for(let y=0;y<h;y++){
+    const rim=231-.39*(y-35)-.0041*(y-35)**2;
+    const glow=ease((y-62)/79);
+    const sun=[254-5*glow,192-.18*(y-35)-42*glow,77-.2*(y-35)-29*glow];
+    const sky=[255-28*glow,137-.40*(y-35),10];
+    for(let x=0;x<w;x++){
+     const k=(y*w+x)*4,ridge=126+Math.abs(x-26)*(x<26 ? .23 : .32);
+     const outside=ease(.5+(x-rim)/(5+16*glow));
+     const blend=ease((x-seam)/6)*ease((w-1-x)/25)*ease((y-29)/16)*ease((Math.min(150,ridge)-y)/11);
+     for(let c=0;c<3;c++)skyPixels[k+c]=sun[c]+(sky[c]-sun[c])*outside;
+     skyPixels[k+3]=255*blend;
+     const deficit=skyPixels[k]-cloth[k];
+     const alpha=y>=ridge?0:clamp((deficit-20-21*ease((x-153)/34))/139);
+     cloth[k+3]=255*alpha;
+     if(alpha>0&&alpha<1)for(let c=k;c<k+3;c++)
+      cloth[c]=(cloth[c]-skyPixels[c]*(1-alpha))/alpha;
     }
-    if(alpha>0&&alpha<1)for(let j=k;j<k+3;j++)
-     cloth[j]=(cloth[j]-skyPixels[j]*(1-alpha))/alpha;
    }
    back.putImageData(light,0,0);fabric.putImageData(sprite,0,0);
    // Pinned shoulder, travelling folds and a loose lower edge. Shorten the
@@ -559,7 +879,7 @@
     front.clearRect(seam,0,w-seam,h);
     let lastY=0,span=seam;
     for(let x=seam;x<w;x++){
-     const u=(x-seam)/(w-seam),flex=u*u*(2-u);
+     const u=Math.min(1,(x-seam)/166),flex=u*u*(2-u);
      const bend=phase-8*u,flutter=phase*1.65-15*u+Math.sin(time*1.3);
      const y=force*flex*(11*Math.sin(bend)+4*Math.sin(flutter)+3*Math.sin(2.1*time-4*u))-gust*11*flex;
      const fold=force*flex*(.12*Math.sin(bend+1.7)+.08*Math.cos(flutter));
@@ -575,8 +895,9 @@
    };
    front.drawImage(fabric.canvas,0,0,seam,h,0,0,seam,h);
    layer.cloak(clock,wind,0);
-   sun.before(back.canvas);ground.append(front.canvas);
+   ground.prepend(back.canvas);ground.append(front.canvas);
    ground.classList.add('ar-foreground');
+   layer.dusk=sunset(sun);
    layer.fly=launchFlight(layer.el,sky,image);
   };
   image.src=source[1];
@@ -592,12 +913,14 @@
    if(!layer.desertStarted){layer.desertStarted=true;desertLayers(layer)}
    layer.cloak?.(t,drift,power);
    layer.fly?.(dt,power);
+   layer.dusk?.(dt,power);
   }else if(scene==='2'){
    if(!layer.locks)landscapeMotion(layer,el.querySelector('.ar-sky'),'locks',hair);
    layer.locks?.(t,drift,power,dt);
   }else if(scene==='3'){
    if(!layer.cape)landscapeMotion(layer,el.querySelector('.ar-sky'),'cape',ridgeCape);
-   layer.cape?.(t,drift,power,dt);
+   layer.cape?.(t,drift,power,dt,layer.strike);
+   layer.strike=false;
   }else if(corner||scene==='1'||landType==='signal'||landType==='orbit'){
    const selector=corner?'.ar-distant':scene==='1'?'.ar-sky':'.ar-land';
    if(!layer.march)landscapeMotion(layer,el.querySelector(selector),'march',caravan);
@@ -615,7 +938,7 @@
    g.globalAlpha=Math.min(1,(.28*lit+strength*.61)*Math.sin(Math.PI*f));
    g.drawImage(cloud,x-w*.5,y-h*.5,w,h);
   }
-  if(!corner){
+  if(!corner&&scene!=='0'&&scene!=='3'){
    const x=W*((night ? .72 : .62)+px*.09),y=H*(land-.08);
    g.globalAlpha=.38+.22*Math.sin(t*.95)+power*.32;
    const glint=g.createLinearGradient(x-W*.32,0,x+W*.32,0);
@@ -655,10 +978,10 @@
     // Keep low passes below the controls, away from the page title.
     g.save();g.globalCompositeOperation='source-over';
     const u=(t/15+.33)%1,bank=Math.sin(TAU*u);
-    const span=Math.min(H*.28,W*.086)/200;
+    const span=Math.min(H*.34,W*.123)/245;
     g.translate(W*(.94-.58*u),H*(.52+.09*bank));
-    g.rotate(-.18*Math.cos(TAU*u));g.scale(span,span);g.translate(-144,-80);
-    drawAircraft(g,t*TAU*5.25,bank,Math.min(1,u*8,(1-u)*8));
+    g.rotate(-.18*Math.cos(TAU*u));g.scale(span,span);
+    drawAircraft(g,t*TAU*3.4,bank,Math.min(1,u*8,(1-u)*8));
     g.restore();
    }
   }
@@ -671,7 +994,9 @@
     if(age<0||age>=1)continue;
     const r=Math.sqrt(age)*(.29+z*.18),x=layer.cx+Math.cos(k)*r;
     const y=layer.cy+Math.sin(k)*r*.39-4*age*(1-age)*b*b*.29;
-    g.globalAlpha=1-age;g.fillRect(x*W,y*H,1+3*z,1+1.4*b);
+    const grain=scene==='3' ? .52 : 1;
+    g.globalAlpha=(1-age)*grain;
+    g.fillRect(x*W,y*H,(1+3*z)*grain,(1+1.4*b)*grain);
    }
   }
   g.globalAlpha=1;
@@ -835,6 +1160,7 @@
    const box=canvas.getBoundingClientRect();
    if(!box.width||!box.height)return;
    const source=el.querySelector('.ar-shock'),thump=e.target.closest('.ar-thump');
+   if(thump)l.strike=true;
    const center=thump&&source?source.getBoundingClientRect():null;
    l.cx=((center?center.left+center.width/2:e.clientX)-box.left)/box.width;
    l.cy=((center?center.top+center.height/2:e.clientY)-box.top)/box.height;
