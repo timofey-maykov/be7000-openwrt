@@ -48,7 +48,7 @@ jobs:
         with:
           path: templates
           persist-credentials: false
-          ref: 3cdad609ba9d40a7e21ca010c2b01ec497bf1d96
+          ref: b902a7b256edc9d3c9d8fe42858b1650397cd7df
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /feed/targets/qualcommbe/ipq95xx/784a864fd87cd379af11608e45a6fc6b/packages/
