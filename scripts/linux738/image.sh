@@ -19,6 +19,9 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
     cp "$here/../test-storage-upgrade.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-storage-upgrade.sh
+    cp "$here/test-bql.sh" "$tmp/check/tmp/"
+    touch "$tmp/check/tmp/beam-image-test"
+    chroot "$tmp/check" /bin/sh /tmp/test-bql.sh
 )
 bash "$here/test-themes.sh"
 bash "$here/test-romsync.sh"

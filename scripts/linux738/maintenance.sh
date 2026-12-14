@@ -54,7 +54,7 @@ rm -rf "$stage"
 while IFS= read -r file; do
     cmp "$pkg/root/$file" "root/$file"
 done < <(cd "$pkg/root"; find . -type f)
-bash "$here/stage-storage.sh"
+bash "$here/stage-overlay.sh"
 awk '{print $1}' installed.after >firmware.manifest
 grep -Fx "kernel-7.3.8~$abi-r1" firmware.manifest
 grep '^kmod-amneziawg-' firmware.manifest
