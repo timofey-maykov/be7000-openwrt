@@ -2,9 +2,15 @@
 
 [English](patches.en.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.4 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.4.md)
+Beam WRT 1.6.5 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.5.md)
 
-В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.4, откройте [beam-wrt-v1.6.4-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
+В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.5, откройте [beam-wrt-v1.6.5-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5/beam-wrt-v1.6.5-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
+
+## 1.6.5 · BQL
+
+**BQL включён по умолчанию.** Он ограничивает объём данных в очереди Ethernet и может снизить задержку под нагрузкой. В LuCI откройте **Сеть → Аппаратная разгрузка → Очередь Ethernet (BQL)**. Карточка показывает, что работает сейчас и что изменится после перезагрузки. До перезагрузки выбор можно отменить. Настройки аппаратного NAT и моста LAN менять не нужно.
+
+[Служба PPE](../overlay-files/usr/libexec/be7000-ppe) задаёт `tx_bql` до загрузки модуля, сам драйвер остался от 1.6.4. [Проверка BQL](../scripts/linux738/test-bql.sh) запускается при сборке. [Патч OpenVPN](../patches/feeds/packages/0003-openvpn-netifd-dco.patch) относится к пакетам фида.
 
 ## 1.6.4 · PPE
 

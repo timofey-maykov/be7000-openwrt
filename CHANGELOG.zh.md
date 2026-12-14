@@ -2,6 +2,12 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
+**1.6.5 Universal**
+
+- **以太网 BQL 默认开启。** 它限制发送队列中的字节数，有助于降低网络繁忙时的延迟。在 LuCI 的 **网络 → 硬件加速 → 以太网队列 (BQL)** 中可以查看当前状态和下次启动时的设置，重启前可撤销更改。无需更改硬件 NAT 或 LAN 桥接设置。
+- 更新 Arrakis，修复从 `cfg` 恢复配置和 extroot 分区选择的问题。安装 Docker 前检查软件包及数据所需空间。OpenVPN 2.7.7-r2 可通过软件源单独更新。
+- [详情与安装](docs/release-notes/v1.6.5.md#中文)
+
 **1.6.4 Universal**
 
 - 修复 Wi-Fi 流量经 PPE 转发时的内存泄漏。1.6.2 和 1.6.3 在高负载下可能断网或重启，关闭 BQL 也会触发该问题。
