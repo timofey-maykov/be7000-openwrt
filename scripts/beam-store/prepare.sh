@@ -23,8 +23,9 @@ for feed in packages luci; do
 done
 ./scripts/feeds install -a >/tmp/install.log 2>&1 || { tail /tmp/install.log; exit 1; }
 cp ../repo/config.buildinfo .config
-printf '%s\n' CONFIG_SIGNED_PACKAGES=y CONFIG_SIGNATURE_CHECK=y CONFIG_CCACHE=y CONFIG_USE_APK=y >>.config
+printf '%s\n' CONFIG_SIGNED_PACKAGES=y CONFIG_SIGNATURE_CHECK=y CONFIG_DEVEL=y CONFIG_CCACHE=y CONFIG_USE_APK=y >>.config
 make defconfig >/tmp/config.log 2>&1 || { tail /tmp/config.log; exit 1; }
+grep -qx CONFIG_CCACHE=y .config
 cp .config ../shop/profile
 openssl genrsa -out private-key.pem 2048
 openssl rsa -in private-key.pem -pubout -out public-key.pem

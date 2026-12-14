@@ -167,6 +167,8 @@ jobs:
     if: needs.store-claim.outputs.package != ''
     env:
       PKG: ${{ needs.store-claim.outputs.package }}
+      CCACHE_MAXSIZE: 384M
+      CCACHE_COMPILERCHECK: content
     runs-on: ${{ needs.store-claim.outputs.runner }}
     timeout-minutes: 100
     steps:
@@ -196,7 +198,7 @@ jobs:
             bash repo/scripts/beam-store/kernel.sh
           else
             cd owrt
-            if ! test -x staging_dir/host/bin/apk || ! ls staging_dir/toolchain-*/bin/aarch64-openwrt-linux-musl-gcc; then
+            if ! test -x staging_dir/host/bin/ccache || ! test -x staging_dir/host/bin/apk || ! ls staging_dir/toolchain-*/bin/aarch64-openwrt-linux-musl-gcc; then
               make -j4 tools/install toolchain/install
             fi
             curl -fsSL --retry 3 https://go.dev/dl/go1.26.12.linux-amd64.tar.gz -o ../go.tgz
@@ -206,6 +208,33 @@ jobs:
             echo "CONFIG_GOLANG_EXTERNAL_BOOTSTRAP_ROOT=\"$GITHUB_WORKSPACE/go\"" >>../shop/profile
             echo '# CONFIG_GOLANG_BUILD_BOOTSTRAP is not set' >>../shop/profile
           fi
+      - name: Compute compiler cache namespace
+        id: namespace
+        if: runner.arch == 'X64'
+        env:
+          PROFILE: ${{ hashFiles('repo/patches/port/**','repo/patches/tree/**','repo/patches/feeds/**','repo/feeds-pins.txt','repo/config.buildinfo','repo/scripts/beam-store/prepare.sh') }}
+        run: |
+          [[ $PROFILE =~ ^[0-9a-f]{64}$ ]]
+          echo "prefix=beam-objects-v1-$PROFILE-" >>"$GITHUB_OUTPUT"
+      - name: Restore shared compiler outputs
+        id: objects
+        if: runner.arch == 'X64'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            owrt/.ccache
+            owrt/tmp/go-build
+          key: ${{ steps.namespace.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ steps.namespace.outputs.prefix }}
+      - name: Reset compiler statistics
+        if: runner.arch == 'X64'
+        run: |
+          cd owrt
+          export CCACHE_DIR="$PWD/.ccache"
+          mkdir -p tmp/go-build
+          staging_dir/host/bin/ccache -z
+          du -sh .ccache tmp/go-build || true
       - name: Report build stage
         env:
           KEY: ${{ secrets.BEAM_QUEUE_KEY }}
@@ -213,12 +242,59 @@ jobs:
           curl -fsS --max-time 20 -X POST -H "Authorization: Bearer $KEY" -H "X-Run: $GITHUB_RUN_ID" "$QUEUE/store/building"
       - name: Compile and resolve dependencies
         run: python3 -u repo/scripts/beam-store/ci.py
+      - name: Measure and bound compiler cache
+        id: measure
+        continue-on-error: true
+        if: runner.arch == 'X64'
+        run: |
+          cd owrt
+          grep -qx CONFIG_CCACHE=y .config
+          export CCACHE_DIR="$PWD/.ccache"
+          staging_dir/host/bin/ccache -s | tee -a "$GITHUB_STEP_SUMMARY"
+          staging_dir/host/bin/ccache -M 384M -c
+          mkdir -p tmp/go-build
+          if (( $(du -sm tmp/go-build | cut -f1) > 384 )); then
+            python3 ../repo/scripts/beam-store/trim-go.py tmp/go-build
+          fi
+          du -sh .ccache tmp/go-build
+          echo "save=yes" >>"$GITHUB_OUTPUT"
+      - name: Save shared compiler outputs
+        if: steps.measure.outputs.save == 'yes'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            owrt/.ccache
+            owrt/tmp/go-build
+          key: ${{ steps.objects.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: store-apks
           path: out/
           if-no-files-found: error
           retention-days: 1
+  # Separate job with no checkout or artifacts, never grant actions:write to builds.
+  store-cache-retention:
+    needs: [store-claim, store-build]
+    if: needs.store-claim.outputs.runner == 'ubuntu-24.04' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Keep two recent Beam Store snapshots on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions/caches"
+          gh api "$api?key=beam-objects-v1-&ref=refs%2Fheads%2Fmain&sort=created_at&direction=desc&per_page=100" \
+            --jq '[.actions_caches[] | select(.ref=="refs/heads/main" and (.key|test("^beam-objects-v1-[a-f0-9]{64}-[0-9]+-[0-9]+$")))] | .[2:][].id' |
+          while read -r id; do
+            [[ $id =~ ^[0-9]+$ ]]
+            gh api --method DELETE "$api/$id"
+          done
   store-publish:
     needs: [store-claim, store-build]
     runs-on: ubuntu-latest
