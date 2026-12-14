@@ -16,6 +16,77 @@ be7000_extroot_read_seed() (
 	printf '%s\n' "$uuid"
 )
 
+# Only a previously migrated stock settings volume is safe to reuse. A
+# factory cfg or a half-finished migration must still go through S11.
+be7000_cfg_ready() (
+	local probe
+	probe="$(mktemp -d /tmp/be7000-cfg.XXXXXX)" || exit 1
+	mount -t ubifs -o ro,noatime "$1" "$probe" 2>/dev/null || { rmdir "$probe"; exit 1; }
+	local ready=1
+	if [ -f "$probe/.bigoverlay_migrated" ] && [ ! -L "$probe/.bigoverlay_migrated" ] &&
+	   [ -d "$probe/work" ] && [ ! -L "$probe/work" ] &&
+	   [ ! -L "$probe/upper" ] && [ ! -L "$probe/upper/etc" ] &&
+	   [ ! -L "$probe/upper/etc/config" ] && [ -s "$probe/upper/etc/config/network" ]; then
+		ready=0
+	fi
+	umount "$probe" || exit 1
+	rmdir "$probe"
+	exit "$ready"
+)
+
+# Use a private, minimal fstab for block extroot. Never let the saved USB
+# data mounts compete with /overlay, nor redirect a configured USB extroot.
+be7000_cfg_prepare() (
+	local cfg="$1" scratch="$2" seed="$3" dev="" n mtd file
+	[ -r /lib/functions/be7000-layout.sh ] || exit 1
+	. /lib/functions/be7000-layout.sh
+	[ "$(be7000_layout)" = stock ] || exit 1
+	[ ! -e /sys/class/ubi/ubi2 ] && ! grep -q '"be7000_concat"' /proc/mtd || exit 1
+	mtd="$(awk '$4 == "\"overlay\"" {print $1}' /proc/mtd)"
+	[ "$mtd" = "mtd$(cat /sys/class/ubi/ubi1/mtd_num 2>/dev/null):" ] || exit 1
+	[ -s "$cfg/fstab" ] && [ ! -L "$cfg/fstab" ] || exit 1
+	[ "$(uci -qc "$cfg" get fstab.bigoverlay)" = mount ] &&
+	[ "$(uci -qc "$cfg" get fstab.bigoverlay.enabled)" = 1 ] &&
+	[ "$(uci -qc "$cfg" get fstab.bigoverlay.target)" = /overlay ] &&
+	[ "$(uci -qc "$cfg" get fstab.bigoverlay.fstype)" = ubifs ] || exit 1
+	# Respect other overlay choices, including anonymous mount sections.
+	uci -qc "$cfg" show fstab > "$scratch/mounts" || exit 1
+	awk -F= '
+		/\.target=.(\/overlay|\/).$/ && $1 != "fstab.bigoverlay.target" {
+			sub(/\.target$/, "", $1); other[$1]=1
+		}
+		/\.enabled=.0.$/ { sub(/\.enabled$/, "", $1); disabled[$1]=1 }
+		END { for (k in other) if (!(k in disabled)) exit 1 }
+	' "$scratch/mounts" || exit 1
+	for file in extroot slotstorage; do
+		[ "$(uci -qc "$cfg" get "fstab.$file.enabled")" != 1 ] || exit 1
+	done
+	if [ -e "$cfg/bigoverlay" ]; then
+		[ ! -L "$cfg/bigoverlay" ] || exit 1
+		[ "$(uci -qc "$cfg" get bigoverlay.main.enabled)" = 1 ] || exit 1
+	else
+		[ "$(uci -q get bigoverlay.main.enabled)" = 1 ] || exit 1
+	fi
+	for n in /sys/class/ubi/ubi1_*/name; do
+		[ -f "$n" ] && [ "$(cat "$n")" = cfg ] || continue
+		[ -z "$dev" ] || exit 1
+		dev="/dev/$(basename "$(dirname "$n")")"
+	done
+	[ -n "$dev" ] && [ "$(uci -qc "$cfg" get fstab.bigoverlay.device)" = "$dev" ] || exit 1
+	be7000_cfg_ready "$dev" || exit 1
+	cat > "$scratch/seed" <<-EOT || exit 1
+		config mount 'bigoverlay'
+			option target '/overlay'
+			option device '$dev'
+			option fstype 'ubifs'
+			option options 'rw,noatime'
+			option enabled '1'
+	EOT
+	mkdir -p "${seed%/*}" && cp "$scratch/seed" "$seed" &&
+		echo "$dev $4" >/tmp/be7000-cfg-seed || { rm -f "$seed" /tmp/be7000-cfg-seed; exit 1; }
+	echo "be7000: selected migrated cfg $dev for early /overlay" >/dev/kmsg
+)
+
 be7000_extroot_prepare_seed() (
 	umask 077
 	local seed=/tmp/overlay/etc/config/fstab
@@ -29,10 +100,22 @@ be7000_extroot_prepare_seed() (
 	. /lib/functions/be7000-factory-reset-guard.sh
 	be7000_reset_open ro || exit 0
 	scratch="$(mktemp -d /tmp/be7000-extroot-seed.XXXXXX)" || { be7000_reset_close; exit 0; }
-	trap 'rm -f "$scratch/fstab" "$scratch/seed"; rmdir "$scratch"; be7000_reset_close' EXIT
+	trap 'rm -f "$scratch/fstab" "$scratch/seed" "$scratch/bigoverlay" "$scratch/mounts"; rmdir "$scratch"; be7000_reset_close' EXIT
 	[ ! -e "$BR_DIR/.be7000_factory_reset" ] && [ ! -L "$BR_DIR/.be7000_factory_reset" ] || exit 0
+	if [ ! -e "$BR_DIR/sysupgrade.tgz" ] && [ ! -L "$BR_DIR/sysupgrade.tgz" ]; then
+		[ ! -e "$BR_DIR/upper/etc/bigoverlay.failed" ] || exit 0
+		be7000_cfg_prepare "$BR_DIR/upper/etc/config" "$scratch" "$seed" normal || :
+		exit 0
+	fi
 	[ -f "$BR_DIR/sysupgrade.tgz" ] && [ ! -L "$BR_DIR/sysupgrade.tgz" ] || exit 0
-	uuid="$(be7000_extroot_read_seed "$BR_DIR/sysupgrade.tgz" "$scratch")" || exit 0
+	if ! uuid="$(be7000_extroot_read_seed "$BR_DIR/sysupgrade.tgz" "$scratch")"; then
+		[ -s "$scratch/fstab" ] || exit 0
+		tar -tzf "$BR_DIR/sysupgrade.tgz" >/dev/null 2>&1 || exit 0
+		tar -xOzf "$BR_DIR/sysupgrade.tgz" etc/config/bigoverlay >"$scratch/bigoverlay" 2>/dev/null ||
+			rm -f "$scratch/bigoverlay"
+		be7000_cfg_prepare "$scratch" "$scratch" "$seed" upgrade || :
+		exit 0
+	fi
 	delay=$(uci -qc "$scratch" get 'fstab.@global[0].delay_root') || delay=15
 	case "$delay" in
 		''|*[!0-9]*) delay=15 ;;
@@ -55,26 +138,53 @@ be7000_extroot_prepare_seed() (
 	echo "be7000: seeded USB extroot from sysupgrade settings" > /dev/kmsg
 )
 
-# If fstools chose the USB disk, hand the original backup to the usual
+# If fstools chose the requested volume, hand the original backup to the usual
 # mount_root restore step. Otherwise the NAND overlay owns the backup as usual.
 be7000_extroot_restore_seed() (
 	umask 077
 	local marker=/tmp/be7000-extroot-seed.uuid
 	local seed_dir=/tmp/overlay/etc/config
 	local uuid usb backup=/sysupgrade.tgz
-	[ -f "$marker" ] || exit 0
-	read -r uuid < "$marker" || exit 0
+	local cfg="" raw dir mode
+	if [ -f /tmp/be7000-cfg-seed ]; then
+		read -r cfg mode </tmp/be7000-cfg-seed || exit 0
+		marker=/tmp/be7000-cfg-seed
+	else
+		[ -f "$marker" ] || exit 0
+		read -r uuid < "$marker" || exit 0
+	fi
 	rm -f "$marker" "$seed_dir/fstab"
 	rmdir "$seed_dir" /tmp/overlay/etc /tmp/overlay 2>/dev/null || :
 	[ ! -e "$backup" ] && [ ! -L "$backup" ] || exit 0
-	usb="$(awk '$2 == "/overlay" && $3 == "ext4" && $1 ~ /^\/dev\// {print $1; exit}' /proc/mounts)"
-	[ -n "$usb" ] && block info "$usb" | grep -Fq " UUID=\"$uuid\"" || exit 0
+	if [ -n "$cfg" ]; then
+		awk -v dev="$cfg" '$1 == dev && $2 == "/overlay" && $3 == "ubifs" {ok=1} END {exit !ok}' /proc/mounts ||
+			{ echo "be7000: cfg did not become /overlay, keeping slot fallback" >/dev/kmsg; exit 0; }
+		[ "$mode" = upgrade ] || exit 0
+	else
+		usb="$(awk '$2 == "/overlay" && $3 == "ext4" && $1 ~ /^\/dev\// {print $1; exit}' /proc/mounts)"
+		[ -n "$usb" ] && block info "$usb" | grep -Fq " UUID=\"$uuid\"" || exit 0
+	fi
 
 	. /lib/functions/be7000-factory-reset-guard.sh
 	be7000_reset_open rw || exit 0
 	trap 'be7000_reset_close' EXIT
 	[ ! -e "$BR_DIR/.be7000_factory_reset" ] && [ ! -L "$BR_DIR/.be7000_factory_reset" ] || exit 0
 	[ -f "$BR_DIR/sysupgrade.tgz" ] && [ ! -L "$BR_DIR/sysupgrade.tgz" ] || exit 0
+	# On the next boot the archive will be gone. Keep the original fstab
+	# for fstools in the fresh slot, without replacing any existing config.
+	if [ -n "$cfg" ]; then
+		raw="$BR_DIR/upper/etc/config"
+		for dir in "$BR_DIR/upper" "$BR_DIR/upper/etc" "$raw" "$raw/fstab"; do
+			[ ! -L "$dir" ] || exit 0
+		done
+		mkdir -p "$raw" || exit 0
+		if [ ! -e "$raw/fstab" ]; then
+			local temp
+			temp="$(mktemp "$raw/.fstab.XXXXXX")" || exit 0
+			tar -xOzf "$BR_DIR/sysupgrade.tgz" etc/config/fstab >"$temp" &&
+				[ -s "$temp" ] && mv "$temp" "$raw/fstab" || { rm -f "$temp"; exit 0; }
+		fi
+	fi
 	local staged
 	staged="$(mktemp /sysupgrade.tgz.be7000.XXXXXX)" || exit 0
 	if cp "$BR_DIR/sysupgrade.tgz" "$staged" && cmp -s "$BR_DIR/sysupgrade.tgz" "$staged" &&
@@ -84,7 +194,7 @@ be7000_extroot_restore_seed() (
 		sync
 	else
 		rm -f "$staged"
-		echo "be7000: settings archive could not be moved to USB, kept in rootfs_data" > /dev/kmsg
+		echo "be7000: settings archive could not be moved to /overlay, kept in rootfs_data" > /dev/kmsg
 	fi
 )
 

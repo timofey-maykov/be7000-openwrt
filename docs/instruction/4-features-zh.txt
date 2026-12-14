@@ -67,13 +67,13 @@ be7000-extroot revert --yes
 
 Docker
 
-Docker 用一条命令就能装好。它会自己找到已连接的硬盘，把数据放在上面。如果没有硬盘，Docker 会写到内部存储，第一个镜像就会把空间占满。
+BE7000 的内部空间连 Docker 软件包都装不下。请先在备用 USB 盘或空闲分区上设置 extroot，运行 df -h /overlay 确认。LuCI 迁移和 be7000-extroot use 都会格式化所选分区，请先备份数据。
+
+先运行 apk update 和不带 --yes 的 be7000-docker setup 进行检查。安装程序会计算依赖和预留空间，优先使用独立挂载的 Linux 分区，否则使用 USB extroot 上的 /overlay/docker。除了软件包所需空间，还要为数据留出至少 1 GiB。--data-root 仅更改数据目录，软件包仍安装在 /overlay。
 
 be7000-docker status
 be7000-docker setup --yes
 be7000-docker setup --data-root /mnt/usb/docker --yes
-
-不带参数时，命令会寻找已挂载、至少有 1 GB 空闲空间的硬盘。Docker 已在这款路由器上测试过：可以安装，容器能访问互联网，容器端口可以从局域网打开。
 
 容器、镜像、网络和卷在 服务, Dockerman 里管理。docker-compose 堆栈、一键安装的现成组合以及清理功能在 服务, "Docker 堆栈" 里。现成组合有 Portainer、AdGuard Home、Uptime Kuma、Vaultwarden、qBittorrent、Nginx Proxy Manager、Home Assistant 和 Watchtower。
 

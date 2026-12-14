@@ -67,13 +67,13 @@ How the space for settings works is described in docs/storage.en.md in the repos
 
 Docker
 
-Docker installs with one command. It finds a connected disk by itself and puts the data there. Without that Docker writes to internal memory, and the first image fills it up.
+Docker packages alone exceed the internal space on the BE7000. Set up extroot on a spare USB drive or unused partition and check df -h /overlay. Both LuCI migration and be7000-extroot use format the selected partition. Back up your data first.
+
+Run apk update and be7000-docker setup without --yes to preview the installation. The installer accounts for dependencies and extra space. It looks for a separate mounted Linux partition or uses /overlay/docker on USB extroot. Leave at least 1 GiB for data in addition to package space. --data-root only changes the data directory. Packages still go into /overlay.
 
 be7000-docker status
 be7000-docker setup --yes
 be7000-docker setup --data-root /mnt/usb/docker --yes
-
-Without parameters the command looks for a mounted disk with at least a gigabyte free. Docker is tested on this board: it installs, containers reach the internet and their ports open from the local network.
 
 Containers, images, networks and volumes are on Services, Dockerman. docker-compose stacks, ready-made sets in one click and cleanup are on Services, "Docker: stacks". Ready-made sets exist for Portainer, AdGuard Home, Uptime Kuma, Vaultwarden, qBittorrent, Nginx Proxy Manager, Home Assistant and Watchtower.
 

@@ -51,13 +51,13 @@ It is usually `usb0` or an `eth` with a new number. In LuCI open Network, Interf
 
 ## Docker
 
-Docker images do not fit into the internal flash, a USB disk is needed. Plug it in, format and mount it as described in [storage.en.md](storage.en.md). Then run the command below.
+Docker packages alone exceed the internal space on the BE7000. Set up extroot on a spare USB drive or unused partition and check df -h /overlay. Both LuCI migration and be7000-extroot use format the selected partition. Back up your data first. [storage.en.md](storage.en.md)
+
+Run apk update and be7000-docker setup without --yes to preview the installation. The installer accounts for dependencies and extra space. It looks for a separate mounted Linux partition or uses /overlay/docker on USB extroot. Leave at least 1 GiB for data in addition to package space. --data-root only changes the data directory. Packages still go into /overlay.
 
 ```
-be7000-docker setup
+be7000-docker setup --yes
 ```
-
-The script finds a mounted disk with free space and moves the Docker data there. It also installs Dockerman, the page for containers, images and networks. Ready container sets run from Services, "Docker: stacks".
 
 ### Containers without internet
 

@@ -145,8 +145,8 @@ msgstr "Starting"
 msgid "Сохранить и запустить"
 msgstr "Save and start"
 
-msgid "Docker не установлен. Поставьте его командой be7000-docker setup, она сама найдёт диск и положит данные туда, а не в 19 МБ внутренней памяти."
-msgstr "Docker is not installed. Install it with be7000-docker setup, it finds a disk by itself and keeps the data there instead of the 19 MB of internal memory."
+msgid "Для установки Docker сначала перенесите /overlay на USB через extroot. Перенос форматирует раздел, заранее сохраните данные."
+msgstr "Move /overlay to USB using extroot before installing Docker. Back up your data first, migration formats the partition."
 
 msgid "Docker установлен, но служба не отвечает. Проверьте /etc/init.d/dockerd status"
 msgstr "Docker is installed but the service does not answer. Check /etc/init.d/dockerd status"
@@ -778,8 +778,8 @@ msgstr "Docker runs programs in isolated containers. A container already holds e
 msgid "Контейнеры ставятся из готовых образов. Набор контейнеров, который запускается вместе, описывается одним файлом docker-compose.yml. Такой набор здесь называется стеком."
 msgstr "Containers are installed from ready-made images. A set of containers that start together is described by one docker-compose.yml file. Such a set is called a stack here."
 
-msgid "USB-диск или SSD с файловой системой ext4 и хотя бы гигабайтом свободного места. Образы занимают сотни мегабайт, а во внутренней памяти роутера около 19 МБ, поэтому первый же образ её забьёт."
-msgstr "A USB disk or SSD with the ext4 file system and at least a gigabyte of free space. Images take hundreds of megabytes, and the router internal memory is about 19 MB, so the first image fills it."
+msgid "Пакеты Docker ставятся в /overlay. Для образов и томов оставьте ещё хотя бы 1 ГиБ на ext4. Можно использовать тот же extroot."
+msgstr "Docker packages install to /overlay. Allow at least 1 GiB more on ext4 for images and volumes. You can use the same extroot."
 
 msgid "Оперативная память общая с роутером. У BE7000 её 1 ГБ, поэтому несколько тяжёлых программ вместе лучше не запускать."
 msgstr "The memory is shared with the router. The BE7000 has 1 GB, so it is better not to run several heavy programs together."
@@ -787,8 +787,8 @@ msgstr "The memory is shared with the router. The BE7000 has 1 GB, so it is bett
 msgid "Как установить"
 msgstr "How to install"
 
-msgid "Подключите и смонтируйте диск, потом выполните команду ниже. Она найдёт диск, поставит Docker и Dockerman, перенесёт данные Docker на диск и настроит файрвол."
-msgstr "Plug in and mount the disk, then run the command below. It finds the disk, installs Docker and Dockerman, moves the Docker data to the disk and sets up the firewall."
+msgid "Проверьте место командой df -h /overlay. Команда ниже проверит размеры пакетов, выберет каталог данных и установит Docker и Dockerman. Параметр --data-root меняет только каталог данных."
+msgstr "Check space with df -h /overlay. The command below checks package sizes, selects a data directory and installs Docker and Dockerman. --data-root only changes the data directory."
 
 msgid "Где что лежит"
 msgstr "Where things are"
