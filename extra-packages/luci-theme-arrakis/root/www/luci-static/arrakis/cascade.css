@@ -261,12 +261,17 @@ dialog.ar-drawer{background:#15110e;color:var(--ink);position:fixed;inset:0 auto
 .ar-hero:not([data-scene="3"]) .ar-shock,
 .ar-hero:not([data-scene="0"]) .ar-sun{display:none}
 .ar-ground,.ar-flight-sky{position:absolute;z-index:-3;pointer-events:none;aspect-ratio:3;width:max(100cqw,300cqh);top:48%;left:68%;transform:translate(-68%,-48%)}
-.ar-ground .ar-halo{top:41.4%;left:68.1%;width:22.8%;z-index:auto}
-.ar-sun{position:absolute;top:11.8%;left:58.05%;width:20.1%;aspect-ratio:1;overflow:hidden;border-radius:50%;mask:linear-gradient(#000 45%,transparent 62%)}
-.ar-ground.ar-foreground .ar-sun{
- clip-path:polygon(0 0,100% 0,100% 100%,86% 99%,67% 92%,51% 86%,49% 86%,23% 93%,0 100%);
- mask:radial-gradient(ellipse 56% 42% at 54% 88%,transparent 22%,#0009 69%,#000 100%)}
-.ar-ground .ar-halo{clip-path:polygon(-12% -12%,112% -12%,112% 100%,50% 81%,-12% 97%)}
+/* Keep the solar light behind the silhouette, out of the foreground sand. */
+.ar-ground .ar-halo{display:none}
+.ar-sun{position:absolute;top:0;left:52.07%;width:32.045%;pointer-events:none;
+ mask:radial-gradient(ellipse 50% 60% at 50% 55%,#000 67%,transparent 100%),linear-gradient(transparent,#000 15%,#000 71%,transparent 94%);mask-composite:intersect}
+.ar-sun canvas{display:block;width:100%;height:auto}
+.ar-hero[data-scene="0"] .ar-ground:after{content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(#100e24 1%,#352024ab 57%,#29161255);opacity:var(--ar-dusk,0)}
+[data-still=true] .ar-hero .ar-ground:after{display:none}
+@media(prefers-reduced-motion:reduce){.ar-hero .ar-ground:after{display:none}}
+[data-still=true] .ar-sun{display:none}
+@media(prefers-reduced-motion:reduce){.ar-sun{display:none}}
 /* Local animation windows use the same crop as each background. */
 .ar-locks,.ar-cape,.ar-march{position:absolute;pointer-events:none;display:none}
 [data-scene="2"] .ar-locks{display:block;aspect-ratio:16/9;width:68%;right:0;top:31%;transform:translateY(-31%)}
@@ -283,13 +288,11 @@ dialog.ar-drawer{background:#15110e;color:var(--ink);position:fixed;inset:0 auto
  [data-scene="3"] .ar-cape{width:210cqh;top:0;left:69%;transform:translateX(-69%)}
 }
 .ar-sky>.ar-flight-sky{z-index:auto}
-.ar-hero>.ar-aircraft{position:absolute;left:0;top:0;z-index:-3;width:clamp(92px,10cqw,210px);height:auto;pointer-events:none}
+.ar-hero>.ar-aircraft{position:absolute;left:0;top:0;z-index:-3;width:clamp(152px,20cqw,400px);height:auto;pointer-events:none}
 .ar-hero:not([data-scene="0"]) :is(.ar-flight-sky,.ar-aircraft){display:none}
 .ar-ground>.ar-cloth{position:absolute;pointer-events:none}
 .ar-hero:not([data-scene="0"]) .ar-cloth,[data-still=true] .ar-cloth{display:none}
 @media(prefers-reduced-motion:reduce){.ar-cloth{display:none}}
-.ar-sun:before{content:"";position:absolute;inset:1.5%;border-radius:50%;background:radial-gradient(circle at 55% 58%,#160e09,#2e1609 68%,#bf6b1d);box-shadow:0 0 14px 2px #fff5ad;animation:eclipse 48s linear infinite;transform:translate(-125%,-25%)}
-@keyframes eclipse{0%,30%{transform:translate(-125%,-25%)}60%{transform:translate(0,-3%)}90%,100%{transform:translate(125%,19%)}}
 .ar-wind{position:absolute;inset:57% 18% 17% 29%;transform:rotate(-9deg)}
 [data-scene="3"] .ar-wind{inset:72% 0 7% 38%;transform:rotate(6deg)}
 .ar-wind:before,.ar-wind:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 30% 20% at 44% 46%,#ffb84975,transparent),radial-gradient(ellipse 22% 8% at 20% 58%,#ffe0a07a,transparent),radial-gradient(ellipse 35% 16% at 58% 59%,#ffb64a90,transparent);opacity:0;animation:gust 7s ease-in-out infinite}
@@ -322,10 +325,10 @@ dialog.ar-drawer{background:#15110e;color:var(--ink);position:fixed;inset:0 auto
  :root:not([data-still=true]) #ar-home [data-scene="3"] .ar-thump{display:inline-flex}
  :root:not([data-still=true]) .ar-tip:not([hidden])+.ar-pulse{display:block}
 }
-[data-still=true] .ar-shock i,[data-still=true] .ar-sun:before,[data-still=true] .ar-wind:before,[data-still=true] .ar-wind:after{animation:none}
+[data-still=true] .ar-shock i,[data-still=true] .ar-wind:before,[data-still=true] .ar-wind:after{animation:none}
 .ar-hero.ar-away *,.ar-hero.ar-away *:before,.ar-hero.ar-away *:after{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){
- .ar-shock i,.ar-sun:before,.ar-wind:before,.ar-wind:after{animation:none}
+ .ar-shock i,.ar-wind:before,.ar-wind:after{animation:none}
 }
 
 /* Night wind. All the moving layers are separate from the stills and controls. */
