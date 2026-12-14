@@ -40,7 +40,11 @@ Worker хранит в D1 по одной заявке на пакет. GitHub A
 wrangler.toml и примените schema.sql. Выполните npx wrangler deploy.
 Запишите одно и то же случайное значение в секрет Worker QUEUE_KEY
 и GitHub Actions BEAM_QUEUE_KEY. Не передавайте их на устройство.
-В workflow и overlay-files/etc/beam-package-host укажите адрес Worker.
+В workflow укажите адрес Worker. Для устройств разверните из pages/
+отдельный проект Pages с привязкой PACKAGE_WORKER к Worker и укажите его
+домен в overlay-files/etc/beam-package-host. Прокси передаёт только
+публичные запросы, методы /ci/ доступны только через Worker.
+Публикацию Pages запускает push в gh-pages, повторный вызов API не нужен.
 Для подписания нужен APK_SIGNING_KEY, которому доверяет целевой образ.
 
 Проверки из корня проекта с Node 24 или новее
