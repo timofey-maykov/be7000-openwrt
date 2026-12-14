@@ -48,7 +48,7 @@ data_root_now() {
 free_mb_of() {
 	local path="$1"
 	while [ ! -d "$path" ] && [ "$path" != "/" ]; do path="$(dirname "$path")"; done
-	df -m "$path" 2>/dev/null | awk 'NR==2 { print $4 }'
+	df -Pk "$path" 2>/dev/null | awk 'NR==2 && $4 ~ /^[0-9]+$/ { print int($4/1024) }'
 }
 
 fs_type_of() {
@@ -75,16 +75,75 @@ installed() {
 	command -v dockerd >/dev/null 2>&1
 }
 
-# A mounted disk that is not the root filesystem and has room.
+# Keep the loop in this shell. A return inside a pipeline only exits ash's
+# subshell. Prefer a separate native filesystem, then an active USB extroot.
 suggest_data_root() {
-	local dev mp free
-	mount | while read -r dev _ mp _; do
+	local dev mp fs opts rest free fallback=""
+	while read -r dev mp fs opts rest; do
 		case "$dev" in /dev/sd*|/dev/mmcblk*) ;; *) continue ;; esac
-		case "$mp" in /|/rom|/overlay|/tmp) continue ;; esac
+		case "$fs" in ext4|f2fs|xfs|btrfs) ;; *) continue ;; esac
+		case ",$opts," in *,rw,*) ;; *) continue ;; esac
+		case "$mp" in /|/rom|/tmp|*\\*) continue ;; esac
 		free="$(free_mb_of "$mp")"
-		[ -n "$free" ] && [ "$free" -ge "$MIN_FREE_MB" ] && { echo "$mp/docker"; return 0; }
-	done
-	return 1
+		[ -n "$free" ] && [ "$free" -ge "$MIN_FREE_MB" ] || continue
+		if [ "$mp" = /overlay ]; then
+			fallback=/overlay/docker
+		else
+			echo "$mp/docker"
+			return 0
+		fi
+	done < /proc/mounts
+	[ -n "$fallback" ] || return 1
+	echo "$fallback"
+}
+
+# Match the actual transaction against uncompressed sizes from apk v3.
+# Count full replacements, not just the difference between old and new.
+package_mb() (
+	local tmp
+	tmp="$(mktemp -d /tmp/docker-plan.XXXXXX)" || exit 1
+	trap 'rm -f "$tmp/plan" "$tmp/sizes"; rmdir "$tmp"' EXIT
+	LC_ALL=C apk add --simulate "$@" >"$tmp/plan" 2>&1 || { cat "$tmp/plan" >&2; exit 1; }
+	LC_ALL=C apk query --recursive --fields name,version,installed-size "$@" >"$tmp/sizes" || exit 1
+	awk '
+		FILENAME == ARGV[1] {
+			if ($1 == "Name:") { name=$2; version="" }
+			if ($1 == "Version:") version=$2
+			if ($1 == "Installed-Size:" && $2 ~ /^[0-9]+$/ && name && version)
+				size[name SUBSEP version]=$2
+			next
+		}
+		/^OK:/ { ok=1; next }
+		/^\(/ {
+			count++
+			steps=$0; sub(/\).*/, "", steps); sub(/^.*\//, "", steps)
+			if (steps !~ /^[0-9]+$/) exit 1
+			sub(/^\( *[0-9]+\/[0-9]+\) +/, "")
+			if ($1 !~ /^(Installing|Upgrading|Downgrading|Reinstalling|Replacing)$/) exit 1
+			v=$NF; gsub(/[()]/, "", v)
+			key=$2 SUBSEP v
+			if (!(key in size)) exit 1
+			total+=size[key]
+		}
+		END { if (!ok || !length(size) || count+0 != steps+0) exit 1; print int((total+1048575)/1048576) }
+	' "$tmp/sizes" "$tmp/plan"
+)
+
+check_space() {
+	local path="$1" need="$2" free="$3" avail reserve shared=0
+	avail="$(free_mb_of /overlay)"
+	case "$avail" in ''|*[!0-9]*) die "$(t 'Не удалось проверить /overlay' 'Cannot check /overlay' '无法检查 /overlay')" ;; esac
+	# Leave room for filesystem metadata, the apk database and settings.
+	reserve=$((8 + (need + 9) / 10))
+	if [ "$need" -gt 0 ] && [ "$avail" -lt $((need + reserve)) ]; then
+		die "$(t "Для пакетов Docker нужно $need МиБ и ещё $reserve МиБ запаса, на /overlay свободно $avail МиБ. Сначала перенесите /overlay на USB через extroot. --data-root меняет только каталог данных Docker." \
+			"Docker packages need $need MiB plus $reserve MiB reserve, /overlay has $avail MiB free. Set up USB extroot first. --data-root only moves Docker data." \
+			"Docker 软件包需要 $need MiB，另需预留 $reserve MiB，/overlay 仅剩 $avail MiB。请先配置 USB extroot，--data-root 只指定 Docker 数据目录。")"
+	fi
+	case "$path" in /overlay|/overlay/*) shared=$((need + reserve)) ;; esac
+	[ "$free" -ge $((MIN_FREE_MB + shared)) ] || die "$(t "На разделе $path нужно как минимум $((MIN_FREE_MB + shared)) МиБ, свободно $free МиБ" \
+		"$path needs at least $((MIN_FREE_MB + shared)) MiB, $free MiB available" \
+		"$path 至少需要 $((MIN_FREE_MB + shared)) MiB，可用 $free MiB")"
 }
 
 # The firewall side. dockerd only adds a "docker" zone that accepts traffic
@@ -260,7 +319,7 @@ cmd_status() {
 }
 
 cmd_setup() {
-	local want="$1" yes="$2" dr free
+	local want="$1" yes="$2" dr free need packages="$PKGS"
 
 	if [ -n "$want" ]; then
 		dr="$want"
@@ -273,10 +332,22 @@ Plug in a disk, mount it and give the path: be7000-docker setup --data-root /mnt
 
 	free="$(free_mb_of "$dr")"
 	[ -n "$free" ] || die "$(t "Не удалось определить свободное место для $dr" "Could not find out the free space for $dr" "无法确定 $dr 的可用空间")"
-	if [ "$free" -lt "$MIN_FREE_MB" ]; then
-		t "Свободно всего ${free} МБ, это мало для докера." "Only ${free} MB free, that is not enough for Docker." "只有 ${free} MB 可用空间，不足以运行 Docker。" >&2
-		[ "$yes" = 1 ] || die "$(t "Если уверены, повторите с --yes" "If you are sure, repeat with --yes" "如果确定要继续，请加上 --yes 再次运行")"
+	case "$dr" in /*) ;; *) die "Expected an absolute Docker data path" ;; esac
+	case "$dr" in
+		/mnt/*)
+			awk -v p="$dr/" '$2 ~ /^\/mnt\// && index(p, $2 "/") == 1 && $4 ~ /(^|,)rw(,|$)/ {ok=1} END {exit !ok}' /proc/mounts ||
+				die "$(t "Не найден подключённый диск для $dr" "No writable disk mounted for $dr" "未找到 $dr 对应的可写挂载点")"
+			;;
+	esac
+	if [ "$yes" = 1 ]; then
+		apk update >/dev/null || die "$(t 'Не удалось обновить индексы apk' 'Could not refresh apk indexes' '无法更新 apk 索引')"
 	fi
+	# Keep translations optional, but include them in the same checked transaction.
+	if apk add --simulate $PKGS luci-i18n-dockerman-ru luci-i18n-dockerman-zh-cn >/dev/null 2>&1; then
+		packages="$PKGS luci-i18n-dockerman-ru luci-i18n-dockerman-zh-cn"
+	fi
+	need="$(package_mb $packages)" || die "$(t 'Не удалось рассчитать размер пакетов Docker, проверьте apk update' 'Cannot calculate Docker package sizes, check apk update' '无法计算 Docker 软件包大小，请检查 apk update')"
+	check_space "$dr" "$need" "$free"
 
 	if [ "$yes" != 1 ]; then
 		echo "$(t "Поставлю" "Will install" "将安装"): $PKGS"
@@ -284,16 +355,6 @@ Plug in a disk, mount it and give the path: be7000-docker setup --data-root /mnt
 		t "Повторите с --yes, чтобы выполнить." "Repeat with --yes to do it." "请加上 --yes 再次运行以开始安装。"
 		exit 1
 	fi
-
-	if ! installed; then
-		t "Ставлю пакеты" "Installing packages" "正在安装软件包"
-		apk update >/dev/null 2>&1 || true
-		# shellcheck disable=SC2086
-		apk add $PKGS || die "$(t "Не удалось поставить пакеты. Проверьте apk update." "Could not install the packages. Check apk update." "软件包安装失败。请检查 apk update。")"
-	fi
-
-	# Dockerman's own texts; not fatal when the feed does not have them yet
-	apk add luci-i18n-dockerman-ru luci-i18n-dockerman-zh-cn >/dev/null 2>&1 || true
 
 	mkdir -p "$dr"
 	local fs
@@ -304,6 +365,9 @@ Plug in a disk, mount it and give the path: be7000-docker setup --data-root /mnt
 Use an ext4 partition or a directory under /overlay if /overlay has already been moved to a USB drive." "$dr 所在的文件系统（${fs:-未知}）不支持 Docker 分层存储。
 请使用 ext4 分区。如果 /overlay 已经迁移到 USB 磁盘，也可以使用 /overlay 下的目录。")"
 	fi
+	check_space "$dr" "$need" "$(free_mb_of "$dr")"
+	t "Ставлю пакеты" "Installing packages" "正在安装软件包"
+	apk add $packages || die "$(t "Не удалось поставить пакеты. Проверьте apk update." "Could not install the packages. Check apk update." "软件包安装失败。请检查 apk update。")"
 	t "Прописываю data-root" "Setting data-root" "正在设置 data-root"
 	uci -q set dockerd.globals.data_root="$dr"
 	uci -q commit dockerd

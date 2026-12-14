@@ -65,6 +65,13 @@ for file in view/status/include/05_be7000.js be7000-credits/credits.json view/be
 done
 install -m755 "$repo/scripts/linux738/30_luci-theme-nimbus" root/etc/uci-defaults/
 # The Linux 7 build reuses a 1.6.1 rootfs instead of copying the full overlay.
+for path in lib/preinit/79_be7000_extroot_seed usr/sbin/be7000-extroot usr/sbin/be7000-docker \
+    www/luci-static/resources/view/be7000-docker/stacks.js \
+    usr/lib/lua/luci/i18n/be7000.{en,zh-cn}.lmo; do
+    case "$path" in *.js|*.lmo) mode=644 ;; *) mode=755 ;; esac
+    install -m "$mode" "$repo/overlay-files/$path" "root/$path"
+    cmp "$repo/overlay-files/$path" "root/$path"
+done
 install -m755 "$repo/overlay-files/etc/init.d/be7000-romsync" root/etc/init.d/
 test -L root/etc/rc.d/S13be7000-romsync
 install -m755 "$repo/overlay-files/etc/uci-defaults/95_be7000_crash_autostart" root/etc/uci-defaults/

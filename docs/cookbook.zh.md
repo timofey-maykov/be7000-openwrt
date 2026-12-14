@@ -51,13 +51,13 @@ dmesg | tail -20
 
 ## Docker
 
-Docker 镜像放不进内部闪存，需要一个 USB 硬盘。插上硬盘，按 [storage.zh.md](storage.zh.md) 里的说明格式化并挂载。然后运行下面的命令。
+BE7000 的内部空间连 Docker 软件包都装不下。请先在备用 USB 盘或空闲分区上设置 extroot，运行 df -h /overlay 确认。LuCI 迁移和 be7000-extroot use 都会格式化所选分区，请先备份数据。 [storage.zh.md](storage.zh.md)
+
+先运行 apk update 和不带 --yes 的 be7000-docker setup 进行检查。安装程序会计算依赖和预留空间，优先使用独立挂载的 Linux 分区，否则使用 USB extroot 上的 /overlay/docker。除了软件包所需空间，还要为数据留出至少 1 GiB。--data-root 仅更改数据目录，软件包仍安装在 /overlay。
 
 ```
-be7000-docker setup
+be7000-docker setup --yes
 ```
-
-脚本会找到一个已挂载且有空闲空间的硬盘，把 Docker 数据移过去。它还会安装 Dockerman，也就是管理容器、镜像和网络的页面。现成的容器组合在 "服务, Docker 堆栈" 里启动。
 
 ### 容器无法上网
 

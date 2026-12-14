@@ -13,6 +13,13 @@ factory=out/$device-squashfs-factory.ubi
 # Drop build-time logs and cached indexes.
 rm -rf root/tmp/{.uci,cache/apk,log/apk.log}
 mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root -no-progress -processors 4
+(
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
+    cp "$here/../test-storage-upgrade.sh" "$tmp/check/tmp/"
+    chroot "$tmp/check" /bin/sh /tmp/test-storage-upgrade.sh
+)
 bash "$here/test-themes.sh"
 bash "$here/test-romsync.sh"
 bash "$here/test-crash-autostart.sh"
