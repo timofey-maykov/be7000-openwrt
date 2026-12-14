@@ -1,5 +1,9 @@
 #!/bin/bash
 set -euo pipefail
+sudo apt-get install -y gcc-14
+mkdir -p "$GITHUB_WORKSPACE/compiler"
+ln -s /usr/bin/gcc-14 "$GITHUB_WORKSPACE/compiler/gcc"
+echo "$GITHUB_WORKSPACE/compiler" >>"$GITHUB_PATH"
 url=https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5
 curl -fsSL --retry 3 "$url/beam-wrt-v1.6.5-linux7.3.8-source.tar.zst" -o src.tar.zst
 echo 'ddd4e26b8d248f139ac2582626898f4d5543c032d0a2b265ee251243676133e3  src.tar.zst' | sha256sum -c -

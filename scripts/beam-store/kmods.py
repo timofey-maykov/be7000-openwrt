@@ -81,7 +81,7 @@ def build(shop,name,log,tmp):
     include(name)
     staging = shop.tree/'staging_dir'
     if os.uname().machine=='aarch64' and os.environ.get('GITHUB_ACTIONS')=='true':
-        tool, prefix = '/usr/bin', ''
+        tool, prefix = str(Path(os.environ['GITHUB_WORKSPACE'])/'compiler'), ''
     else:
         tool, = staging.glob('toolchain-aarch64_cortex-a73_gcc-14.4.0_musl/bin')
         prefix = 'aarch64-openwrt-linux-musl-'
