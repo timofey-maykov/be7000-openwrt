@@ -1,0 +1,43 @@
+'use strict';
+import { popen } from 'fs';
+
+function call(args) {
+	let f = popen('/usr/libexec/beam-store ' + args + ' 2>/dev/null', 'r');
+	if (!f) return {state:'offline'};
+	let out = f.read('all');
+	let rc = f.close();
+	if (!rc && out) {
+		try { return json(out); } catch (e) {}
+	}
+	return {state:'offline'};
+}
+
+function action(method, req) {
+	let n = req.args?.name;
+	if (!n || length(n)>96 || !match(n,/^[a-zA-Z0-9]/) || match(n,/[^a-zA-Z0-9+._-]/))
+		return {state:'invalid'};
+	let hash = req.args?.hash;
+	if (method == 'install' && (!hash || length(hash)!=64 || match(hash,/[^0-9a-f]/)))
+		return {state:'invalid'};
+	return call(method + ' ' + n + (method == 'install' ? ' ' + hash : ''));
+}
+
+return {
+	'beam-store': {
+		history:{args:{},call:function(){ return call('history'); }},
+		forget:{args:{name:''},call:function(req){ return action('forget', req); }},
+		search: {
+			args:{q:'',feed:'',page:0},
+			call:function(req) {
+				let q=req.args?.q || '', feed=req.args?.feed || '', page=req.args?.page || 0;
+				if (length(q)>80 || match(q,/[^a-zA-Z0-9+._ -]/) || length(feed)>16 ||
+				    match(feed,/[^a-z]/) || page<0 || page>9999) return {state:'invalid'};
+				return call("search '" + q + "' '" + feed + "' " + page);
+			}
+		},
+		status:{args:{name:''},call:function(req){ return action('status', req); }},
+		request:{args:{name:''},call:function(req){ return action('request', req); }},
+		prepare:{args:{name:''},call:function(req){ return action('prepare', req); }},
+		install:{args:{name:'',hash:''},call:function(req){ return action('install', req); }}
+	}
+};

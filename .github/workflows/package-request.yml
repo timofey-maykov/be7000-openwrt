@@ -134,3 +134,190 @@ jobs:
           state=failed
           if [ "$RESULT" = success ]; then state=ready; fi
           curl -fsS --max-time 30 -X POST -H "Authorization: Bearer $KEY" -H "X-Run: $GITHUB_RUN_ID" "$QUEUE/$state"
+  store-claim:
+    if: github.repository == 'timofey-maykov/be7000-openwrt' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      package: ${{ steps.pick.outputs.package }}
+      profile: ${{ steps.pick.outputs.profile }}
+      runner: ${{ steps.pick.outputs.runner }}
+    steps:
+      - id: pick
+        env:
+          KEY: ${{ secrets.BEAM_QUEUE_KEY }}
+        run: |
+          set -euo pipefail
+          data=$(curl -fsS --max-time 25 -X POST -H "Authorization: Bearer $KEY" -H "X-Run: $GITHUB_RUN_ID" "$QUEUE/store/claim")
+          pkg=$(jq -r '.name // empty' <<<"$data")
+          [[ -n $pkg ]] || exit 0
+          [[ $pkg =~ ^[a-zA-Z0-9][a-zA-Z0-9+_.-]{0,95}$ ]]
+          profile=main-d958caf/aarch64_cortex-a73
+          if [[ $pkg == kmod-* ]]; then
+            profile+=/7.3.8~633d07812d0a02b6c9911f82074f5e29-r1
+            echo runner=ubuntu-24.04-arm >>"$GITHUB_OUTPUT"
+          else
+            profile+=/userspace
+            echo runner=ubuntu-24.04 >>"$GITHUB_OUTPUT"
+          fi
+          [[ $(jq -r .profile <<<"$data") == "$profile" ]]
+          printf 'package=%s\nprofile=%s\n' "$pkg" "$profile" >>"$GITHUB_OUTPUT"
+  store-build:
+    needs: store-claim
+    if: needs.store-claim.outputs.package != ''
+    env:
+      PKG: ${{ needs.store-claim.outputs.package }}
+    runs-on: ${{ needs.store-claim.outputs.runner }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: repo
+          persist-credentials: false
+      - name: Prepare pinned sources
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools rsync swig unzip zlib1g-dev squashfs-tools build-essential
+          bash repo/scripts/beam-store/prepare.sh
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: runner.arch == 'X64'
+        with:
+          path: |
+            owrt/dl
+            owrt/build_dir/host*
+            owrt/build_dir/toolchain*
+            owrt/staging_dir/host*
+            owrt/staging_dir/toolchain*
+          key: owrt-d958caff0c9ffa215dceb0718caad7d4955d8954-${{ hashFiles('repo/feeds-pins.txt') }}
+          restore-keys: owrt-d958caff0c9ffa215dceb0718caad7d4955d8954-
+      - name: Prepare toolchain
+        run: |
+          if [[ $PKG == kmod-* ]]; then
+            bash repo/scripts/beam-store/kernel.sh
+          else
+            cd owrt
+            if ! test -x staging_dir/host/bin/apk || ! ls staging_dir/toolchain-*/bin/aarch64-openwrt-linux-musl-gcc; then
+              make -j4 tools/install toolchain/install
+            fi
+            curl -fsSL --retry 3 https://go.dev/dl/go1.26.12.linux-amd64.tar.gz -o ../go.tgz
+            echo "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f  ../go.tgz" | sha256sum -c -
+            tar xzf ../go.tgz -C ..
+            sed -i '/^CONFIG_GOLANG_/d' ../shop/profile
+            echo "CONFIG_GOLANG_EXTERNAL_BOOTSTRAP_ROOT=\"$GITHUB_WORKSPACE/go\"" >>../shop/profile
+            echo '# CONFIG_GOLANG_BUILD_BOOTSTRAP is not set' >>../shop/profile
+          fi
+      - name: Report build stage
+        env:
+          KEY: ${{ secrets.BEAM_QUEUE_KEY }}
+        run: |
+          curl -fsS --max-time 20 -X POST -H "Authorization: Bearer $KEY" -H "X-Run: $GITHUB_RUN_ID" "$QUEUE/store/building"
+      - name: Compile and resolve dependencies
+        run: python3 -u repo/scripts/beam-store/ci.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: store-apks
+          path: out/
+          if-no-files-found: error
+          retention-days: 1
+  store-publish:
+    needs: [store-claim, store-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    env:
+      PKG: ${{ needs.store-claim.outputs.package }}
+      PROFILE: ${{ needs.store-claim.outputs.profile }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: store-apks
+          path: in
+      - name: Check package set and sign offline
+        env:
+          KEY: ${{ secrets.APK_SIGNING_KEY }}
+          QUEUE_KEY: ${{ secrets.BEAM_QUEUE_KEY }}
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 20 -X POST -H "Authorization: Bearer $QUEUE_KEY" -H "X-Run: $GITHUB_RUN_ID" "$QUEUE/store/signing"
+          key="$RUNNER_TEMP/store.pem"
+          trap 'rm -f "$key"' EXIT
+          mkdir keys out
+          (umask 077; printf '%s\n' "$KEY" >"$key")
+          unset KEY QUEUE_KEY
+          openssl pkey -in "$key" -pubout -out keys/feed.pem
+          hash=$(openssl pkey -pubin -in keys/feed.pem -outform DER | sha256sum | cut -d' ' -f1)
+          case "$hash" in
+            0b9cc93d992537b49e1523b427085b9eb03e173d1256639f082d0f17f34f15de|c97508228dd93423d003acebeb6a1d1b608a14e9dbe2f68fc4eb567889275754) ;;
+            *) exit 1 ;;
+          esac
+          jq -e --arg n "$PKG" '.state=="ready" and (.package==$n or ((.package|startswith($n)) and (.package[($n|length):]|test("^-?[0-9]"))))' in/info.json
+          jq '{package,state,dependencies,size,kernel}' in/info.json >out/info.json
+          cp in/*.apk out/
+          docker run --rm --network none -v "$PWD/out:/out" -v "$key:/key.pem:ro" -v "$PWD/keys:/keys:ro" -e PROFILE alpine@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83 sh -ec '
+              cd /out
+              for a in *.apk; do
+                apk adbdump "$a" >/tmp/meta
+                n=$(sed -n "s/^  name: //p" /tmp/meta | head -1)
+                v=$(sed -n "s/^  version: //p" /tmp/meta | head -1)
+                test "$n-$v.apk" = "$a"
+                grep -Eq "^  arch: (noarch|all|aarch64_cortex-a73)$" /tmp/meta
+                case "$n" in
+                  kernel|base-files|libc|busybox|procd|netifd|ubus|apk|apk-mbedtls|fstools) exit 1 ;;
+                  kmod-*) test "${PROFILE##*/}" != userspace; grep -Fx "    - kernel=${PROFILE##*/}" /tmp/meta ;;
+                  *) test "${PROFILE##*/}" = userspace ;;
+                esac
+                apk adbsign --allow-untrusted --reset-signatures --sign-key /key.pem "$a"
+              done
+              apk mkndx --keys-dir /keys --sign-key /key.pem -o packages.adb *.apk
+              apk verify --keys-dir /keys packages.adb *.apk
+            '
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: gh-pages
+          path: pages
+          sparse-checkout: feed/store
+      - name: Publish and verify all files
+        env:
+          KEY: ${{ secrets.BEAM_QUEUE_KEY }}
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 20 -X POST -H "Authorization: Bearer $KEY" -H "X-Run: $GITHUB_RUN_ID" "$QUEUE/store/publishing"
+          dir="feed/store/$PROFILE/$PKG"
+          cd pages
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          mkdir -p "$dir"
+          cp ../out/* "$dir/"
+          git add "$dir"
+          if ! git diff --cached --quiet; then
+            git commit -m "feed: publish requested $PKG for $PROFILE"
+            git pull --rebase origin gh-pages
+            git push origin HEAD:gh-pages
+          fi
+          cd "$dir"
+          for _ in {1..25}; do
+            ok=yes
+            for file in *.apk packages.adb info.json; do
+              if ! curl -fsS --max-time 35 "https://timofey-maykov.github.io/be7000-openwrt/$dir/$file" -o "$RUNNER_TEMP/check" || ! cmp "$file" "$RUNNER_TEMP/check"; then
+                ok=no
+                break
+              fi
+            done
+            if [ "$ok" = yes ]; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+  store-report:
+    needs: [store-claim, store-build, store-publish]
+    if: always() && needs.store-claim.outputs.package != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          KEY: ${{ secrets.BEAM_QUEUE_KEY }}
+          RESULT: ${{ needs.store-publish.result }}
+        run: |
+          state=failed
+          if [ "$RESULT" = success ]; then state=ready; fi
+          curl -fsS --max-time 25 -X POST -H "Authorization: Bearer $KEY" -H "X-Run: $GITHUB_RUN_ID" "$QUEUE/store/$state"

@@ -25,3 +25,15 @@ if [ -f "$endpoint" ]; then
     [[ $(cat "$endpoint") =~ ^[a-z0-9.-]+$ ]]
     install -m644 "$endpoint" root/etc/beam-package-host
 fi
+
+# The store menu stays hidden until a compatible service has been configured.
+for path in usr/libexec/beam-store usr/share/rpcd/ucode/beam-store \
+    usr/share/rpcd/acl.d/luci-app-beam-store.json usr/share/luci/menu.d/luci-app-beam-store.json \
+    www/luci-static/resources/view/beam-store.js; do
+    mode=644
+    if [[ "$path" == usr/libexec/* ]]; then mode=755; fi
+    install -Dm "$mode" "$repo/overlay-files/$path" "root/$path"
+done
+if [[ -s "$repo/overlay-files/etc/beam-store-url" ]]; then
+    install -m644 "$repo/overlay-files/etc/beam-store-url" root/etc/beam-store-url
+fi
