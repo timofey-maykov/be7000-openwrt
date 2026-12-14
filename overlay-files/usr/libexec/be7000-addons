@@ -178,7 +178,58 @@ install_zm() {
 	echo started
 }
 
+indexing=false
+stamp=/tmp/beam-request.indexed
+index_fresh() {
+	local now until_ts
+	now=$(date +%s)
+	until_ts=$(cat "$stamp" 2>/dev/null || echo 0)
+	case "$until_ts" in ''|*[!0-9]*) until_ts=0 ;; esac
+	[ "$until_ts" -gt "$now" ] && [ "$until_ts" -le "$((now + 600))" ]
+}
+
+request_index() {
+	index_fresh && return 0
+	flock -n 9 || { indexing=true; return; }
+	index_fresh && return 0
+	running && return 0
+	indexing=true
+	(
+		ttl=60
+		if timeout 25 apk update; then
+			ttl=600
+			rm -f "$stamp.failed"
+		else
+			touch "$stamp.failed"
+		fi
+		echo $(( $(date +%s) + ttl )) > "$stamp"
+	) </dev/null >/dev/null 2>&1 &
+} 9>/tmp/be7000-addons.index.lock
+
+package_request() {
+	local name="$1" mode="$2" host method=GET state
+	case "$name" in ''|[!a-z0-9]*|*[!a-z0-9+._-]*) echo invalid; return ;; esac
+	[ "${#name}" -le 64 ] || { echo invalid; return; }
+	if apk info -e "$name" >/dev/null 2>&1; then echo installed; return; fi
+	request_index
+	if [ "$indexing" = true ]; then echo indexing; return; fi
+	if [ -n "$(apk search -x "$name" 2>/dev/null)" ]; then
+		echo feed; return
+	fi
+	[ ! -e "$stamp.failed" ] || { echo offline; return; }
+	case "$name" in kmod-*) echo kernel; return ;; lz4|xxhash|pigz|dos2unix|unix2dos|sipcalc|dumb-init) ;; *) echo unsupported; return ;; esac
+	if ! grep -qx 'VERSION=1\.6\.5' /etc/be7000-release ||
+	   ! grep -qx 'FEED=main-d958caf' /etc/be7000-release ||
+	   [ "$(cat /etc/apk/arch)" != aarch64_cortex-a73 ]; then echo profile; return; fi
+	host=$(cat /etc/beam-package-host 2>/dev/null)
+	case "$host" in ''|*[!a-z0-9.-]*) echo disabled; return ;; esac
+	[ "$mode" != submit ] || method=POST
+	state=$(curl -fs --max-time 4 --max-filesize 128 -X "$method" "https://$host/v1/1.6.5/$name") || state=offline
+	case "$state" in queued|building|ready|failed|limited|missing|unsupported) echo "$state" ;; *) echo offline ;; esac
+}
+
 case "$1" in
+package_request) package_request "$2" "$3" ;;
 status)
 	case "$2" in
 	hybrid-failover) status_hf ;;
