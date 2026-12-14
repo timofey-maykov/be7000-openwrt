@@ -20,6 +20,8 @@ var callStatus = rpc.declare({ object: 'be7000-addons', method: 'status', params
 var callInstall = rpc.declare({ object: 'be7000-addons', method: 'install', params: [ 'id', 'bot' ] });
 var callLog = rpc.declare({ object: 'be7000-addons', method: 'log' });
 
+var requestPackage = rpc.declare({ object: 'be7000-addons', method: 'package_request', params: [ 'name', 'submit' ] });
+
 var CSS = `
 .ba-card{padding:16px 18px;border-radius:12px;border:1px solid var(--nb-border,rgba(128,128,128,.3));background:var(--nb-surface-2,rgba(128,128,128,.05));max-width:900px;margin:12px 0 18px}
 .ba-card h3{margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:17px}
@@ -89,6 +91,70 @@ return view.extend({
 			};
 			poll.add(tick, 2);
 		});
+	},
+
+	packageCard: function() {
+		var input = E('input', { type: 'text', maxlength: 64, placeholder: 'lz4', 'aria-label': _('Имя пакета') });
+		var result = E('div', { 'aria-live': 'polite', 'class': 'ba-note' });
+		var button = E('button', { type: 'button', 'class': 'btn cbi-button-action', click: start }, _('Проверить'));
+		var messages = {
+			invalid: _('Введите только имя пакета, например lz4'),
+			installed: _('Пакет уже установлен'),
+			indexing: _('Обновляем список пакетов…'),
+			feed: _('Пакет уже есть в фиде, выполните по SSH'),
+			kernel: _('Модули ядра собираются вместе с прошивкой'),
+			unsupported: _('Для этого пакета пока нет рецепта сборки'),
+			profile: _('Для этой версии прошивки сборка пока недоступна'),
+			disabled: _('Сервис сборки ещё не подключён'),
+			missing: _('Пакета в фиде нет, запустить сборку на GitHub?'),
+			queued: _('GitHub проверяет очередь каждые 15 минут, возможны задержки. Можно закрыть страницу и проверить позже по имени пакета'),
+			building: _('GitHub собирает пакет и проверяет публикацию…'),
+			ready: _('Пакет готов, выполните по SSH'),
+			limited: _('Слишком много запросов, повторите позже'),
+			failed: _('Сборка не завершилась, повторить можно через 30 минут после заявки'),
+			offline: _('Не удалось проверить статус, попробуйте позже')
+		};
+		var serial = 0, timer;
+		function start() {
+			clearTimeout(timer);
+			var name = input.value.trim(), id = ++serial;
+			if (!/^[a-z0-9][a-z0-9+._-]{0,63}$/.test(name)) {
+				result.replaceChildren(messages.invalid);
+				return;
+			}
+			function check(submit) {
+				if (id !== serial) return;
+				result.replaceChildren(_('Проверяем…'));
+				return requestPackage(name, submit).catch(function() { return {}; }).then(function(res) {
+					if (id !== serial) return;
+					var state = res && res.state;
+					result.replaceChildren(Object.prototype.hasOwnProperty.call(messages, state) ? messages[state] : messages.offline);
+					if (state === 'unsupported' || state === 'kernel')
+						result.appendChild(E('a', {
+							href: 'https://github.com/timofey-maykov/be7000-openwrt/issues/new?title=' + encodeURIComponent('Добавить пакет ' + name),
+							target: '_blank', rel: 'noopener noreferrer'
+						}, _(' Предложить пакет на GitHub')));
+					if (state === 'missing' || state === 'failed')
+						result.appendChild(E('button', { type: 'button', 'class': 'btn', click: function() { check(true); } }, _('Запросить сборку')));
+					if (state === 'feed' || state === 'ready') {
+						var repo = state === 'ready' ? ' --repository https://timofey-maykov.github.io/be7000-openwrt/feed/request/1.6.5/aarch64_cortex-a73/' + name + '/packages.adb' : '';
+						result.appendChild(E('pre', { style: 'white-space:pre-wrap;overflow-wrap:anywhere' },
+							(state === 'feed' ? 'apk update && ' : '') + 'apk add' + repo + ' ' + name));
+					}
+					if (['indexing','queued','building'].includes(state))
+						timer = setTimeout(function() {
+							if (result.isConnected) check(state === 'indexing' && submit);
+						}, state === 'indexing' ? 2500 : 15000);
+				});
+			}
+			return check(false);
+		}
+		input.oninput = function() { ++serial; clearTimeout(timer); result.replaceChildren(); };
+		return E('div', { 'class': 'ba-card' }, [
+			E('h3', {}, _('Поиск и сборка пакетов')),
+			E('p', {}, _('Проверим роутер и фид. Для lz4, xxhash, pigz, dos2unix, unix2dos, sipcalc и dumb-init дополнительно проверим статус сборки, сервис получит имя пакета и версию прошивки.')),
+			input, ' ', button, result
+		]);
 	},
 
 	render: function(data) {
@@ -263,7 +329,8 @@ return view.extend({
 					_('Исходники и подробная документация на GitHub'), ' ',
 					E('a', { 'href': 'https://github.com/timofey-maykov/openwrt-hybrid-failover', 'target': '_blank', 'rel': 'noopener' }, 'openwrt-hybrid-failover')
 				])
-			])
+			]),
+			this.packageCard()
 		]);
 	},
 

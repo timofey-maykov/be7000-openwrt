@@ -1,0 +1,13 @@
+name = "beam-package-request"
+main = "worker.mjs"
+compatibility_date = "2026-03-10"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "beam-package-request"
+database_id = "32639449-90be-493b-8f5f-783d5293f067"
+
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "42017"
+simple = { limit = 15, period = 60 }
