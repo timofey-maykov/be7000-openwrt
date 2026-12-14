@@ -80,8 +80,11 @@ def build(shop,name,log,tmp):
         wanted[n] = shop.modules[n]
     include(name)
     staging = shop.tree/'staging_dir'
-    tool, = staging.glob('toolchain-aarch64_cortex-a73_gcc-14.4.0_musl/bin')
-    prefix = 'aarch64-openwrt-linux-musl-'
+    if os.uname().machine=='aarch64' and os.environ.get('GITHUB_ACTIONS')=='true':
+        tool, prefix = '/usr/bin', ''
+    else:
+        tool, = staging.glob('toolchain-aarch64_cortex-a73_gcc-14.4.0_musl/bin')
+        prefix = 'aarch64-openwrt-linux-musl-'
     env = dict(os.environ, ARCH='arm64', SRCARCH='arm64', STAGING_DIR=str(staging),
                CROSS_COMPILE=prefix, PATH=f"{tool}:{os.environ['PATH']}:{staging}/host/bin")
     def run(*args, **kw):

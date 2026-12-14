@@ -6,8 +6,8 @@ jobs:
   trial:
     if: github.actor == github.repository_owner
     env:
-      PKG: adguardhome
-    runs-on: ubuntu-24.04
+      PKG: kmod-usb-serial-ch341
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
