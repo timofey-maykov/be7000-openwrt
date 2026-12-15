@@ -11,7 +11,13 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><a href="README.md">Русский</a> · <strong>English</strong> · <a href="README.zh.md">中文</a></p>
 
-**1.6.6** · [Services → Beam WRT Package Store](docs/features.en.md#store)
+**1.6.6** · [Services → Beam WRT Package Store](docs/store.en.md)
+
+<details><summary>Find and build packages in LuCI</summary>
+
+[![Beam WRT Package Store](docs/img/store/catalog.png)](docs/store.en.md)
+
+</details>
 
 > Upgrade from 1.6.2 or 1.6.3 to 1.6.6. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
 

@@ -4,7 +4,7 @@
 
 **1.6.6 Universal**
 
-- [服务 → Beam WRT 软件包商店](docs/features.zh.md#store)
+- [服务 → Beam WRT 软件包商店](docs/store.zh.md)
 - **5 GHz** 修复模式切换时的设置保留、各 MLO 链路的信道及功率显示和启动失败后的恢复。
 - **附加组件** 后台更新索引，修复 Hybrid Failover 和 roamd 的安装状态检测及 LuCI 面板恢复。
 - **Extroot** 升级中断后重试恢复主题、文件系统模块及 Hybrid Failover 的 DNS 配置。

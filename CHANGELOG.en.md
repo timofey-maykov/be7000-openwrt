@@ -4,7 +4,7 @@
 
 **1.6.6 Universal**
 
-- [Services → Beam WRT Package Store](docs/features.en.md#store)
+- [Services → Beam WRT Package Store](docs/store.en.md)
 - **5 GHz.** Retain settings across mode changes, show channel and power per MLO link and recover from failed radio startup.
 - **Add-ons.** Refresh indexes in the background, detect installed Hybrid Failover and roamd and repair missing LuCI panels.
 - **Extroot.** Retry theme, filesystem module and Hybrid Failover DNS recovery after interrupted upgrades.
