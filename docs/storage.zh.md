@@ -2,6 +2,10 @@
 
 [Русский](storage.md) · [English](storage.en.md)
 
+## 1.6.6 · USB
+
+- **Extroot** 升级中断后重试恢复主题、文件系统模块及 Hybrid Failover 的 DNS 配置。
+
 ## 1.6.5 · extroot
 
 从 1.6.4 升级时内核模块集不变。使用 USB extroot 时请保持硬盘连接，启动后运行 `df -h /overlay`。如果看不到 USB 磁盘，请勿重新格式化。

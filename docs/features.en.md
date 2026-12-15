@@ -8,9 +8,9 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 ## How Beam WRT differs from other firmware
 
-**Kernel and Wi-Fi.** Beam WRT 1.6.5 uses Linux 7.3.8 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
+**Kernel and Wi-Fi.** Beam WRT 1.6.6 uses Linux 7.3.8 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
 
-**Sources.** The repository contains the OpenWrt overlays and patches. The release archive contains the prepared Linux 7.3.8 and Wi-Fi source trees. [Release 1.6.5](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.5)
+**Sources.** The repository contains the OpenWrt overlays and patches. The release archive contains the prepared Linux 7.3.8 and Wi-Fi source trees. [Release 1.6.6](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.6)
 
 **Its own package feed.** More than 600 packages install with apk right on the router. Among them are modem drivers, Docker, tcpdump, htop and much more. AmneziaWG is already built into the firmware. hybrid-failover lives in a separate feed and updates itself there as soon as a new version is out. It installs with one button on the Services, Add-ons page, which also explains what it is and why.
 
@@ -21,6 +21,22 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 **Logs after a crash.** Run `be7000-last-crash` after reboot to read the saved log. Crash reporting is opt-in, with a separate option for full logs. [Crash reports](crash-reports.md)
 
 **Docs in Russian, English and Chinese.** Installing, updating, going back, recipes for common tasks and measurements with a method you can repeat yourself.
+
+<a id="store"></a>
+
+## 1.6.6 · Package store
+
+**Services → Beam WRT Package Store**
+
+Search by name or description and check availability. If the feed lacks a package, select **Build** for a supported recipe. GitHub Actions builds dependencies too. Your PC can be off. Kernel modules require an exact ABI match. Review the plan and free space before confirming installation.
+
+**My builds** shows queue position and progress. Estimates appear once enough builds have finished. Notifications appear in the open store or when you return in the same browser. Search terms, package names and firmware compatibility details go to the build service.
+
+- **5 GHz.** Retain settings across mode changes, show channel and power per MLO link and recover from failed radio startup.
+- **Add-ons.** Refresh indexes in the background, detect installed Hybrid Failover and roamd and repair missing LuCI panels.
+- **Extroot.** Retry theme, filesystem module and Hybrid Failover DNS recovery after interrupted upgrades.
+
+One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB and the 111 MiB Beam WRT 1.6.5 test build from #10. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only.
 
 ## 1.6.5 · BQL
 

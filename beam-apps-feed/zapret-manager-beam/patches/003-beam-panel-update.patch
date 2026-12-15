@@ -1,0 +1,62 @@
+--- a/ZapretManager_LuCI.sh
++++ b/ZapretManager_LuCI.sh
+@@ -14,4 +14,7 @@
+ else PM="opkg"; INSTALL="opkg install"; fi
+ _zmi_has() {
++	# During post-install APK has unpacked dependencies but not committed
++	# the database. Do not start another package transaction from this one.
++	case "$1" in curl|unzip) command -v "$1" >/dev/null 2>&1; return ;; esac
+ 	if [ "$PM" = apk ]; then apk info -e "$1" >/dev/null 2>&1
+ 	else opkg list-installed 2>/dev/null | grep -q "^$1 "; fi
+@@ -34,4 +37,5 @@
+ _zmi_say "Проверяем, что панель сейчас ничем не занята"
+ 
++_zm_keep_update=0
+ for _zm_pid in /tmp/zapret-manager-luci/*.pid; do
+ 	[ -f "$_zm_pid" ] || continue
+@@ -39,4 +43,9 @@
+ 	case "$_zm_job" in versions|sysinfo|*_download|fk-guard) continue ;; esac
+ 	if kill -0 "$(cat "$_zm_pid" 2>/dev/null)" 2>/dev/null && ! grep -q '^__DONE__' "/tmp/zapret-manager-luci/$_zm_job.log" 2>/dev/null; then
++		# APK runs this installer inside the panel's own update job.
++		if [ "$_zm_job" = zm_update ] && [ "$PKG_UPGRADE" = 1 ]; then
++			_zm_keep_update=1
++			continue
++		fi
+ 		echo -e "${YELLOW}Сейчас в панели идёт операция ($_zm_job) — дождитесь её окончания и запустите установку снова${NC}"
+ 		exit 1
+@@ -59,6 +68,6 @@
+ 	else cat /tmp/zapret-manager-luci/resolv.conf.zm-bak > /etc/resolv.conf 2>/dev/null || true; fi
+ fi
++[ "$_zm_keep_update" = 1 ] || rm -rf /tmp/zapret-manager-luci*
+ rm -rf \
+-	/tmp/zapret-manager-luci* \
+ 	/tmp/zm_uninstall_panel.sh \
+ 	/tmp/luci-indexcache* \
+@@ -7277,4 +7286,9 @@
+ _ver_item() {
+ 	local cur latest
++	# zm_update_status has already compared the complete APK versions.
++	if [ "$1" = 'Zapret Manager' ]; then
++		[ -n "$2" ] && printf '{"name":"Zapret Manager","installed":"%s","latest":"%s"}' "$(esc "$2")" "$(esc "$3")"
++		return 0
++	fi
+ 	cur="$(_ver_norm "$2")"; latest="$(_ver_norm "$3")"
+ 	[ -n "$cur" ] || return 0
+--- a/Zapret-Manager.sh
++++ b/Zapret-Manager.sh
+@@ -286,6 +286,6 @@
+ [ -n "$TGWS_VERSION" ] && echo -e "sTGWS: ${GREEN}$TGWS_VERSION${NC}"
+ 
+-ADD_FAKE_FLOW() { MSG=0; for f in stun2.bin quic_initial_tencent_com.bin quic_initial_steamcommunity_com.bin tls_clienthello_sochi_park.bin quic_initial_4pda_to.bin quic_initial_5ka_ru.bin tls_clienthello_5ka_ru.bin quic_initial_rutube_ru.bin
+-do [ -d /opt/zapret ] && [ ! -f "/opt/zapret/files/fake/$f" ] && [ -f "$CONF" ] && { [ "$MSG" = 0 ] && { echo -e "${CYAN}Скачиваем ${NC}fake ${CYAN}файлы${NC}"; MSG=1; }; wget -q -U "Mozilla/5.0" -O "/opt/zapret/files/fake/$f" "${GH_MAIN}/Flowseal/zapret-discord-youtube/raw/refs/heads/main/bin/$f" || { echo -e "\n${RED}Не удалось загрузить файл ${NC}$f\n"; }; }; done; }
++. /usr/libexec/zapret-manager-beam-common
++ADD_FAKE_FLOW() { _beam_manager_data; }
+ 
+ ADD_FAKE_FLOW
+@@ -2006,5 +2006,5 @@
+ echo -e "\n${CYAN}1) ${GREEN}Меню${NC} Zapret\n${CYAN}2) ${GREEN}$Z2_ACTION_TEXT${NC} Zapret2\n${CYAN}3) ${GREEN}Меню ${NC}Steer\n${CYAN}4) ${GREEN}Меню ${NC}Mixomo\n${CYAN}5) ${GREEN}Меню ${NC}ByeTube\n${CYAN}6) ${GREEN}Меню ${NC}NetShift\n${CYAN}7) ${GREEN}Меню ${NC}TG WS Proxy\n${CYAN}8) ${GREEN}Меню ${NC}DNS over HTTPS\n${CYAN}9) ${GREEN}Меню управления доменами в ${NC}hosts"
+ echo -e "${CYAN}f) ${GREEN}Удалить ${NC}→${GREEN} установить ${NC}→${GREEN} настроить${NC} Zapret\n${CYAN}m) ${GREEN}Системное меню${NC}"; [ "$SHOW_S" = "1" ] && echo -e "${CYAN}s) ${GREEN}$S_ACTION${NC} $S_NAME"
+-zm_luci_state; case "$ZML_ACT" in update) echo -e "${CYAN}w)${GREEN} Обновить ${NC}Zapret Manager ${GREEN}для ${NC}WEB ${GREEN}+ ${NC}LuCI ${GREEN}(${NC}${ZML_INST:-?} → $ZML_LAST${GREEN})${NC}" ;; remove) echo -e "${CYAN}w)${GREEN} Удалить ${NC}Zapret Manager ${GREEN}для ${NC}WEB ${GREEN}+ ${NC}LuCI" ;; *) echo -e "${CYAN}w)${GREEN} Установить ${NC}Zapret Manager ${GREEN}для ${NC}WEB ${GREEN}+ ${NC}LuCI" ;; esac
++zm_luci_state; case "$ZML_ACT" in update) echo -e "${CYAN}w)${GREEN} Обновить ${NC}Zapret Manager ${GREEN}для ${NC}WEB ${GREEN}+ ${NC}LuCI ${GREEN}(${NC}${ZML_INST:-?} → $ZML_LAST${GREEN})${NC}" ;; current) echo -e "${CYAN}w)${GREEN} Проверить обновления ${NC}Zapret Manager ${GREEN}для ${NC}WEB ${GREEN}+ ${NC}LuCI" ;; *) echo -e "${CYAN}w)${GREEN} Установить ${NC}Zapret Manager ${GREEN}для ${NC}WEB ${GREEN}+ ${NC}LuCI" ;; esac
+ [ "$SHOW_S" = "2" ] && echo -e "${CYAN}s1) ${GREEN}$S1_ACTION${NC} Zapret\n${CYAN}s2) ${GREEN}$S2_ACTION${NC} Zapret2"; echo -ne "${CYAN}Enter) ${GREEN}Выход${NC}\n\n${YELLOW}Выберите пункт:${NC} " && read choice
+ case "$choice" in 999) echo; uninstall_zapret "1"; install_Zapret "1"; curl -fsSL ${GH_RAW}/StressOzz/Test/refs/heads/main/zapret -o "$CONF"; hosts_add "$ALL_BLOCKS"; rm -f "$EXCLUDE_FILE"; wget -q -U "Mozilla/5.0" -O "$EXCLUDE_FILE" "$EXCLUDE_URL"; ZAPRET_RESTART; PAUSE;;

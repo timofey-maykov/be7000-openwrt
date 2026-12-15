@@ -1,0 +1,193 @@
+--- a/ZapretManager_LuCI.sh
++++ b/ZapretManager_LuCI.sh
+@@ -2255,5 +2255,5 @@
+ }
+ 
+-_flowseal_file() { echo "$JOBS_DIR/flowseal_strategies.txt"; }
++_flowseal_file() { echo /usr/share/zapret-manager-beam/data/flowseal.txt; }
+ 
+ # fake-файлы Flowseal, которых нет в пакете zapret (ACTIVE_*.bin — заглушки Windows-версии, не нужны)
+@@ -2283,95 +2283,9 @@
+ }
+ 
+-do_flowseal_download() {
+-	_ensure_deps
+-	local out zip tmp attempt=1 max_attempts=5
+-	out="$(_flowseal_file)"; zip="$JOBS_DIR/flowseal.zip"; tmp="$JOBS_DIR/flowseal_src"
+-	echo "==> Скачиваем список стратегий Flowseal"
+-	rm -rf "$tmp" "$zip"; : > "$out"
+-	command -v unzip >/dev/null 2>&1 || $INSTALL unzip >&2
+-
+-	while [ "$attempt" -le "$max_attempts" ]; do
+-		rm -f "$zip"
+-		wget -q --timeout=20 -U "Mozilla/5.0" -O "$zip" "$FLOWSEAL_ZIP" >&2
+-		if [ -s "$zip" ] && unzip -tq "$zip" >/dev/null 2>&1; then
+-			break
+-		fi
+-		attempt=$((attempt + 1))
+-	done
+-	if [ "$attempt" -gt "$max_attempts" ]; then
+-		echo "ОШИБКА: не удалось скачать целый архив за $max_attempts попыток — проверьте соединение с GitHub"
+-		return 1
+-	fi
+-
+-	mkdir -p "$tmp"; unzip -oq "$zip" -d "$tmp" || { echo "ОШИБКА распаковки"; return 1; }
+-	local base="$tmp/zapret-discord-youtube-main"
+-
+-	echo "==> Разбираем .bat-стратегии"
+-	find "$base" -type f -name 'general*.bat' ! -name 'general (ALT5).bat' | while read -r F; do
+-		MATCH=$(grep -E '^--filter-udp=19294-19344,50000-50100|^--filter-tcp=%GameFilterTCP%|^--filter-udp=%GameFilterUDP%|^--filter-tcp=2053,2083,2087,2096,8443|^--filter-tcp=443 --hostlist="%LISTS%list-google.txt"|^--filter-tcp=80,443 --hostlist="%LISTS%list-general.txt"' "$F")
+-		[ -z "$MATCH" ] && continue
+-		NAME=$(basename "$F" .bat)
+-		{ echo "#$NAME"; echo "$MATCH" | sed 's/--/\n--/g' | sed '/^$/d' | sed 's/[[:space:]]*$//'; echo; } >> "$out"
+-	done
+-
+-	echo "==> Приводим пути и плейсхолдеры к реальным (как в оригинальном download_strategies)"
+-	sed -i '/--hostlist="%LISTS%list-general.txt"/d' "$out"
+-	sed -i '/--ipset="%LISTS%ipset-all.txt"/d' "$out"
+-	sed -i '/--hostlist="%LISTS%list-general-user.txt"/d' "$out"
+-	sed -i '/--ipset-exclude="%LISTS%ipset-exclude.txt"/d' "$out"
+-	sed -i '/--ipset-exclude="%LISTS%ipset-exclude-user.txt"/d' "$out"
+-	sed -i '/--hostlist-exclude="%LISTS%list-exclude-user.txt"/d' "$out"
+-	sed -i 's|"%LISTS%list-exclude.txt"|/opt/zapret/ipset/zapret-hosts-user-exclude.txt|g' "$out"
+-	sed -i 's|"%LISTS%list-google.txt"|/opt/zapret/ipset/zapret-hosts-google.txt|g' "$out"
+-	sed -i 's/--new[[:space:]]\^/--new/g' "$out"
+-
+-	# ACTIVE_*.bin — заглушки Windows-версии (winws подставляет туда активный fake), на роутере — реальные файлы
+-	sed -i 's|"%BIN%ACTIVE_DISCORD_UDP.bin"|/opt/zapret/files/fake/quic_initial_steamcommunity_com.bin|g' "$out"
+-	sed -i 's|"%BIN%ACTIVE_GAME_UDP.bin"|/opt/zapret/files/fake/quic_initial_4pda_to.bin|g' "$out"
+-	# остальные fake — под теми же именами в /opt/zapret/files/fake (недостающие докачиваются ниже)
+-	sed -i 's|"%BIN%\([A-Za-z0-9_.-]*\.bin\)"|/opt/zapret/files/fake/\1|g; s|%BIN%\([A-Za-z0-9_.-]*\.bin\)|/opt/zapret/files/fake/\1|g' "$out"
+-	sed -i 's|\^!|/opt/zapret/files/fake/tls_clienthello_www_google_com.bin|g' "$out"
+-
+-	sed -i "s|%GameFilterTCP%|$PORTS_TCP|g" "$out"
+-	sed -i "s|%GameFilterUDP%|$PORTS_UDP|g" "$out"
+-
+-	sed -i 's/[[:space:]]\+$//' "$out"
+-	sed -i '/^[[:space:]]*$/d' "$out"
+-	sed -i '/^--new$/ { N; /^--new\n$/d; }' "$out"
+-
+-	local left
+-	left=$(grep -oE '%[A-Za-z_]+%' "$out" | sort -u | tr '\n' ' ')
+-	[ -n "$left" ] && echo "!! В стратегиях остались неизвестные плейсхолдеры: $left"
+-
+-	if [ -d /opt/zapret ]; then
+-		echo "==> Добавляем fake-файлы из архива Flowseal"
+-		mkdir -p /opt/zapret/files/fake
+-		local fb fn
+-		for fb in "$base"/bin/*.bin; do
+-			[ -s "$fb" ] || continue
+-			fn=$(basename "$fb")
+-			case "$fn" in ACTIVE_*) continue ;; esac
+-			if [ ! -s "/opt/zapret/files/fake/$fn" ]; then cp -f "$fb" "/opt/zapret/files/fake/$fn"
+-			else case " $FLOWSEAL_FAKES " in *" $fn "*) cmp -s "$fb" "/opt/zapret/files/fake/$fn" 2>/dev/null || cp -f "$fb" "/opt/zapret/files/fake/$fn" ;; esac; fi
+-		done
+-	fi
+-
+-	rm -rf "$tmp" "$zip"
+-
+-	do_add_fake_flow
+-
+-	local miss
+-	miss=$(grep -oE '/opt/zapret/files/fake/[A-Za-z0-9_.-]+\.bin' "$out" | sort -u | while read -r fb; do [ -s "$fb" ] || printf '%s ' "${fb##*/}"; done)
+-	[ -n "$miss" ] && [ -d /opt/zapret ] && echo "!! Нет fake-файлов: $miss— стратегии с ними работать не будут"
+-
+-	echo "==> Готово, стратегий: $(grep -c '^#' "$out")"
+-}
+-
++# Flowseal 2 uses winws2. The signed package carries nfqws-compatible data.
+ strategy_list_flowseal() {
++	_beam_manager_data zapret || { echo '{"error":"Не удалось восстановить файлы Flowseal"}'; return 1; }
+ 	local f; f="$(_flowseal_file)"
+-	if [ ! -s "$f" ] || [ "$1" = refresh ]; then
+-		job_start flowseal_download do_flowseal_download
+-		return
+-	fi
++	[ -s "$f" ] || { echo '{"error":"Переустановите zapret-manager-beam"}'; return 1; }
+ 	printf '{"items":[%s]}\n' "$(
+ 		grep '^#' "$f" | sed 's/^#//' | awk "$ZM_JESC_AWK"'{
+@@ -5147,10 +5061,10 @@
+ 		flowseal)
+ 			f="$(_flowseal_file)"
+-			[ -s "$f" ] || do_flowseal_download >/dev/null 2>&1
++			[ -s "$f" ] || return 1
+ 			[ -s "$f" ] && cat "$f" >> "$out"
+ 			;;
+ 		v_flowseal)
+ 			f="$(_flowseal_file)"
+-			[ -s "$f" ] || do_flowseal_download >/dev/null 2>&1
++			[ -s "$f" ] || return 1
+ 			[ -s "$f" ] && cat "$f" >> "$out"
+ 			for n in 1 2 3 4 5 6 7 8 9 10; do strategy_v"$n" >> "$out"; done
+@@ -33892,5 +33806,5 @@
+ 							if (busy) { zm.toast('Дождитесь завершения текущей операции', 'warning'); return; }
+ 							busy = true;
+-							zm.toast('Обновляем список Flowseal', 'warning');
++							zm.toast('Читаем список из пакета', 'warning');
+ 							fGrid.innerHTML = 'Загрузка списка';
+ 							zm.strategyListFlowseal('refresh').then(function(res) {
+@@ -33898,5 +33812,5 @@
+ 									zm.pollJob('flowseal_download', logEl, function(ok) {
+ 										busy = false;
+-										zm.toast(ok ? 'Список Flowseal обновлён' : 'Не удалось обновить список', ok ? 'info' : 'error');
++										zm.toast(ok ? 'Список Flowseal из пакета загружен' : 'Не удалось обновить список', ok ? 'info' : 'error');
+ 										zm.strategyListFlowseal().then(renderFlowseal);
+ 									});
+@@ -33904,9 +33818,9 @@
+ 									busy = false;
+ 									renderFlowseal(res);
+-									zm.toast('Список Flowseal обновлён', 'info');
++									zm.toast('Список Flowseal из пакета загружен', 'info');
+ 								}
+ 							}).catch(function() { busy = false; });
+ 						}
+-					}, 'Обновить список')
++					}, 'Перечитать список из пакета')
+ 				]),
+ 				fGrid
+--- a/Zapret-Manager.sh
++++ b/Zapret-Manager.sh
+@@ -53,5 +53,5 @@
+ GV_XTREME_FILE="/opt/zapret/tmp/GvXtreme"; GV_XTREME_PORTS="80,88,444-65535"; GV_XTREME_NFQWS_PORTS="80,88,443-65535"
+ IF_NAME="AWG"; PROTO="amneziawg"; DEV_NAME="amneziawg0"; DISCORD_DEF_HOSTLIST="/opt/zapret/ipset_def/zapret-hosts-user.txt"
+-SAVED_STR="$TMP_SF/StrYou.txt"; HOSTS_USER="$TMP_SF/hosts-user.txt"; OUT_DPI="$TMP_SF/dpi_urls.txt"; OUT="$TMP_SF/str_flow.txt"; ZIP="$TMP_SF/repo.zip"
++SAVED_STR="$TMP_SF/StrYou.txt"; HOSTS_USER="$TMP_SF/hosts-user.txt"; OUT_DPI="$TMP_SF/dpi_urls.txt"; OUT="/usr/share/zapret-manager-beam/data/flowseal.txt"; ZIP="$TMP_SF/repo.zip"
+ BACKUP_FILE="/opt/zapret/tmp/hosts_temp.txt"; STR_FILE="$TMP_SF/str_test.txt"; TEMP_FILE="$TMP_SF/str_temp.txt"
+ RESULTS="/opt/zapret/tmp/zapret_bench.txt"; BACK="$TMP_SF/zapret_back.txt"; TMP_RES="$TMP_SF/zapret_results_all.$$"; TEST_STOP_FLAG="$TMP_SF/zapret_test_stop.flag"
+@@ -753,8 +753,8 @@
+ # Cтратегии Flowseal
+ # ==========================================
+-flowseal_menu() { [ ! -f "$OUT" ] && download_strategies; while true; do STRATEGIES=$(grep '^#' "$OUT" | sed 's/^#//'); clear
++flowseal_menu() { download_strategies || return 1; while true; do STRATEGIES=$(grep '^#' "$OUT" | sed 's/^#//'); clear
+ echo -e "${YELLOW}Список стратегий от Flowseal${NC}\n"; i=1; echo "$STRATEGIES" | while IFS= read -r line; do if [ "$i" -lt 10 ]; then echo -e " ${CYAN}$i) ${NC}$line"; else echo -e "${CYAN}$i) ${NC}$line"; fi; i=$((i+1)); done
+-echo -en "${CYAN}99) ${GREEN}Обновить стратегии${NC}\n${CYAN}Enter) ${GREEN}Вернуться в предыдущее меню${NC}\n\n${YELLOW}Выберите пункт: ${NC}"; read CHOICE_SF
+-[ -z "$CHOICE_SF" ] && return; echo "$CHOICE_SF" | grep -qE '^[0-9]+$' || return; [ "$CHOICE_SF" -eq 99 ] && { rm -rf "$TMP_SF"; download_strategies; continue; mkdir -p "$TMP_SF"; }; SEL_NAME=$(echo "$STRATEGIES" | sed -n "${CHOICE_SF}p"); [ -z "$SEL_NAME" ] && return
++echo -en "${CYAN}99) ${GREEN}Перечитать стратегии из пакета${NC}\n${CYAN}Enter) ${GREEN}Вернуться в предыдущее меню${NC}\n\n${YELLOW}Выберите пункт: ${NC}"; read CHOICE_SF
++[ -z "$CHOICE_SF" ] && return; echo "$CHOICE_SF" | grep -qE '^[0-9]+$' || return; [ "$CHOICE_SF" -eq 99 ] && { download_strategies; continue; }; SEL_NAME=$(echo "$STRATEGIES" | sed -n "${CHOICE_SF}p"); [ -z "$SEL_NAME" ] && return
+ BLOCK=$(awk -v name="$SEL_NAME" '$0=="#"name {flag=1; print; next} /^#/ && flag {exit} flag {print}' "$OUT"); rm -f "$ZM_YV_OFF" "$ZM_DV_OFF"; save_custom_block; sed -i "/option NFQWS_OPT '/,/^[[:space:]]*'[[:space:]]*\$/d" "$CONF"; { echo "	option NFQWS_OPT '"; echo "$BLOCK"; echo "'"; } >> "$CONF"; restore_custom_block
+ if ! grep -q "option NFQWS_PORTS_UDP.*19294-19344,50000-50100" "$CONF"; then sed -i "/^[[:space:]]*option NFQWS_PORTS_UDP '/s/'$/,19294-19344,50000-50100'/" "$CONF"; fi; if ! grep -q "option NFQWS_PORTS_TCP.*2053,2083,2087,2096,8443" "$CONF"
+@@ -763,19 +763,9 @@
+ if echo "$BLOCK" | grep -qxF -e "--filter-udp=$PORTS_UDP" -e "--filter-tcp=$PORTS_TCP"; then for zp in UDP TCP; do eval "zl=\$PORTS_$zp"; zc=$(sed -n "s/^[[:space:]]*option NFQWS_PORTS_$zp '\([^']*\)'.*/\1/p" "$CONF" | head -n1); for p in $(echo "$zl" | tr ',' ' '); do case ",$zc," in *",$p,"*) ;; *) zc="$zc${zc:+,}$p" ;; esac; done; sed -i "s|^\([[:space:]]*option NFQWS_PORTS_$zp '\)[^']*'|\1$zc'|" "$CONF"; done; fi
+ echo -e "${CYAN}Применяем стратегию${NC}"; ZAPRET_RESTART; echo -e "${GREEN}Стратегия ${NC}$SEL_NAME ${GREEN}установлена!${NC}\n"; show_ts_warning; PAUSE; break; done; }
+-download_strategies() { local NO_PAUSE=$1; [ "$NO_PAUSE" != "1" ] && echo -e "\n${MAGENTA}Скачиваем и формируем стратегии${NC}"; mkdir -p "$TMP_SF"; : > "$OUT"; wget -q -U "Mozilla/5.0" -O "$ZIP" "$FLOWSEAL_STR_ZIP" || { echo -e "\n${RED}Не удалось загрузить файл стратегий${NC}\n"; PAUSE; return; }
+-if ! command -v unzip >/dev/null 2>&1; then echo -e "${CYAN}Устанавливаем ${NC}unzip";  update_packages || return; $INSTALL unzip >/dev/null 2>&1 || { echo -e "\n${RED}Не удалось установить unzip!${NC}\n"; PAUSE; return; }; fi
+-unzip -oq "$ZIP" -d "$TMP_SF" || { echo -e "\n${RED}Не удалось распоковать файл${NC}\n"; PAUSE; return; }; BASE="$TMP_SF/zapret-discord-youtube-main"
+-find "$BASE" -type f -name 'general*.bat' ! -name 'general (ALT5).bat' | while read -r F; do MATCH=$(grep -E '^--filter-udp=19294-19344,50000-50100|^--filter-tcp=%GameFilterTCP%|^--filter-udp=%GameFilterUDP%|^--filter-tcp=2053,2083,2087,2096,8443|^--filter-tcp=443 --hostlist="%LISTS%list-google.txt"|^--filter-tcp=80,443 --hostlist="%LISTS%list-general.txt"' "$F")
+-[ -z "$MATCH" ] && continue; NAME=$(basename "$F" .bat); { echo "#$NAME"; echo "$MATCH" | sed 's/--/\n--/g' | sed '/^$/d' | sed 's/[[:space:]]*$//'; echo; } >> "$OUT"; done
+-sed -i 's|"%BIN%tls_clienthello_www_google_com.bin"|/opt/zapret/files/fake/tls_clienthello_www_google_com.bin|g' "$OUT"; sed -i '/--hostlist="%LISTS%list-general.txt"/d' "$OUT"
+-sed -i '/--ipset="%LISTS%ipset-all.txt"/d' "$OUT"; sed -i '/--hostlist="%LISTS%list-general-user.txt"/d' "$OUT"; sed -i '/--ipset-exclude="%LISTS%ipset-exclude.txt"/d' "$OUT"; sed -i '/--ipset-exclude="%LISTS%ipset-exclude-user.txt"/d' "$OUT"
+-sed -i '/--hostlist-exclude="%LISTS%list-exclude-user.txt"/d' "$OUT"; sed -i 's|"%LISTS%list-exclude.txt"|/opt/zapret/ipset/zapret-hosts-user-exclude.txt|g' "$OUT"; sed -i 's/--new[[:space:]]\^/--new/g' "$OUT"; sed -i 's|"%LISTS%list-google.txt"|/opt/zapret/ipset/zapret-hosts-google.txt|g' "$OUT"
+-sed -i 's|"%BIN%tls_clienthello_sochi_park.bin"|/opt/zapret/files/fake/tls_clienthello_sochi_park.bin|g' "$OUT"; sed -i 's|"%BIN%stun.bin"|/opt/zapret/files/fake/stun.bin|g' "$OUT"; sed -i 's|"%BIN%tls_clienthello_4pda_to.bin"|/opt/zapret/files/fake/4pda.bin|g' "$OUT"
+-sed -i 's|"%BIN%quic_initial_www_google_com.bin"|/opt/zapret/files/fake/quic_initial_www_google_com.bin|g' "$OUT"; sed -i 's|"%BIN%stun2.bin"|/opt/zapret/files/fake/stun2.bin|g' "$OUT"; sed -i 's|"%BIN%quic_initial_tencent_com.bin"|/opt/zapret/files/fake/quic_initial_tencent_com.bin|g' "$OUT"
+-sed -i 's|"%BIN%quic_initial_steamcommunity_com.bin"|/opt/zapret/files/fake/quic_initial_steamcommunity_com.bin|g' "$OUT"; sed -i 's|"%BIN%quic_initial_4pda_to.bin"|/opt/zapret/files/fake/quic_initial_4pda_to.bin|g' "$OUT"
+-sed -i 's|"%BIN%ACTIVE_DISCORD_UDP.bin"|/opt/zapret/files/fake/quic_initial_steamcommunity_com.bin|g' "$OUT"; sed -i 's|"%BIN%ACTIVE_GAME_UDP.bin"|/opt/zapret/files/fake/quic_initial_4pda_to.bin|g' "$OUT"
+-sed -i 's|"%BIN%tls_clienthello_max_ru.bin"|/opt/zapret/files/fake/tls_clienthello_www_onetrust_com.bin|g' "$OUT"; sed -i 's|"%BIN%quic_initial_5ka_ru.bin"|/opt/zapret/files/fake/quic_initial_5ka_ru.bin|g' "$OUT"; sed -i 's|"%BIN%quic_initial_rutube_ru.bin"|/opt/zapret/files/fake/quic_initial_rutube_ru.bin|g' "$OUT"
+-sed -i "s|%GameFilterTCP%|$PORTS_TCP|g" "$OUT"; sed -i "s|%GameFilterUDP%|$PORTS_UDP|g" "$OUT"; sed -i 's|\^!|/opt/zapret/files/fake/tls_clienthello_www_google_com.bin|g' "$OUT"; sed -i 's/[[:space:]]\+$//' "$OUT"; sed -i '/^[[:space:]]*$/d' "$OUT"
+-sed -i '/^--new$/ { N; /^\--new\n$/d; }' "$OUT"; rm -rf "$TMP_SF/zapret-discord-youtube-main" "$ZIP"; ADD_FAKE_FLOW; [ "$NO_PAUSE" != "1" ] && echo -e "${GREEN}Стратегии сформированы!${NC}\n"; [ "$NO_PAUSE" != "1" ] && PAUSE; }
++download_strategies() {
++	_beam_manager_data zapret || return 1
++	mkdir -p "$TMP_SF" || return 1
++	[ -s "$OUT" ] || { echo "Переустановите zapret-manager-beam" >&2; return 1; }
++}
+ # ==========================================
+ # Меню стратегий

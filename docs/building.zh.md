@@ -2,9 +2,11 @@
 
 [Русский](building.md) · [English](building.en.md)
 
-## Beam WRT 1.6.5 · GitHub Actions · Linux 7.3.8
+## Beam WRT 1.6.6 · GitHub Actions · Linux 7.3.8
 
-[1.6.5 构建脚本](../scripts/linux738/maintenance.sh) 校验 1.6.4 的镜像和源码哈希，保留内核并验证原有模块的软件包签名。脚本更新 Arrakis 签名包，加入 BQL 开关和 extroot、Docker 修复，再解包检查新镜像。
+[1.6.6 构建脚本](../scripts/linux738/maintenance.sh) 校验 1.6.4 的镜像和源码哈希，保留内核并验证原有模块的软件包签名。脚本更新 Arrakis 签名包，加入 BQL 开关和 extroot、Docker 修复，再解包检查新镜像。
+
+1.6.6 加入软件包商店，更新附加组件，应用无线及 QWRT 补丁。构建时测试 5 GHz 模式切换和 111 MiB 分区的 UBI 卷检查。[分区测试](../scripts/linux738/test-qwrt111.sh)
 
 ## Beam WRT 1.6.4 · GitHub Actions · Linux 7.3.8
 

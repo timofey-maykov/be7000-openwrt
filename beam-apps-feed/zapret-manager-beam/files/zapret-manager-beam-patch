@@ -24,3 +24,18 @@ chmod 0755 /usr/bin/zms /usr/bin/zmsA
 
 rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/* 2>/dev/null || true
 /etc/init.d/rpcd reload >/dev/null 2>&1 || /etc/init.d/rpcd restart >/dev/null 2>&1 || true
+
+# Stock 1.6.5 shipped this unowned helper in ROM. Only migrate that exact
+# revision, leaving local edits and newer images alone.
+addons=/usr/libexec/be7000-addons
+if [ -f "$addons" ] && [ ! -L "$addons" ] &&
+   [ "$(sha256sum "$addons" | cut -d' ' -f1)" = 5100ab8e18b5d9f1956bfe32237e05030dc2933d329b914c978e5e43fef7e4ae ]; then
+	sed -i '/^ver_installed() {$/,/^}$/c\
+ver_installed() {\
+	apk list --installed --manifest "$1" 2>/dev/null | awk -v name="$1" '\''$1 == name {print $2; exit}'\''\
+}
+/feed=$(ver_feed zapret-manager-beam)$/a\
+	if [ -n "$inst" ] && [ -n "$feed" ] && [ "$(apk version -t "$inst" "$feed")" = ">" ]; then\
+		feed=""\
+	fi' "$addons"
+fi

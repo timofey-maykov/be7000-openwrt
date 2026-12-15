@@ -100,6 +100,48 @@ grep -q 11111111 tmp/overlay/etc/config/fstab || fail 'USB priority'
 echo '/dev/ubi0_2 /overlay ubifs rw 0 0' >proc/mounts
 be7000_extroot_restore_seed
 [ -s raw/sysupgrade.tgz ] || fail 'lost USB backup'
+# The archive must remain on the slot until we can prove the selected
+# overlay is the requested USB disk and a full copy has landed.
+cp raw/sysupgrade.tgz usb-original
+tar czf raw/sysupgrade.tgz etc/config/fstab ./etc/config/fstab
+no_seed duplicate-fstab
+head -c 40 usb-original >raw/sysupgrade.tgz
+no_seed truncated
+rm raw/sysupgrade.tgz
+ln -s ../usb-original raw/sysupgrade.tgz
+no_seed symlink
+rm raw/sysupgrade.tgz
+cp usb-original raw/sysupgrade.tgz
+echo '/dev/sda5 /overlay ext4 rw 0 0' >proc/mounts
+block() { echo "/dev/sda5: UUID=\"$test_uuid\" TYPE=\"ext4\""; }
+test_uuid=22222222-2222-2222-2222-222222222222
+be7000_extroot_prepare_seed
+be7000_extroot_restore_seed
+cmp usb-original raw/sysupgrade.tgz
+[ ! -e sysupgrade.tgz ] || fail 'unrelated USB took settings'
+test_uuid=11111111-1111-1111-1111-111111111111
+be7000_extroot_prepare_seed
+touch raw/.be7000_factory_reset
+be7000_extroot_restore_seed
+rm raw/.be7000_factory_reset
+cmp usb-original raw/sysupgrade.tgz
+be7000_extroot_prepare_seed
+( cp() { echo partial >"$2"; return 1; }; be7000_extroot_restore_seed )
+cmp usb-original raw/sysupgrade.tgz
+[ ! -e sysupgrade.tgz ] || fail 'incomplete archive published'
+be7000_extroot_prepare_seed
+echo existing >sysupgrade.tgz
+be7000_extroot_restore_seed
+grep -qx existing sysupgrade.tgz
+cmp usb-original raw/sysupgrade.tgz
+rm sysupgrade.tgz
+be7000_extroot_prepare_seed
+be7000_extroot_restore_seed
+cmp usb-original sysupgrade.tgz
+[ ! -e raw/sysupgrade.tgz ] || fail 'USB archive not handed off'
+rm sysupgrade.tgz
+echo '/dev/ubi0_2 /overlay ubifs rw 0 0' >proc/mounts
+echo 'PASS USB UUID, reset during boot, truncated and duplicate archives, interrupted copy and successful handoff'
 cp before etc/config/fstab
 archive
 be7000_extroot_prepare_seed
@@ -117,7 +159,47 @@ be7000_extroot_prepare_seed
 grep -q ubi1_1 tmp/overlay/etc/config/fstab || fail 'next boot'
 be7000_extroot_restore_seed
 [ ! -e tmp/be7000-cfg-seed ] || fail 'stale marker'
+rm sysupgrade.tgz raw/upper/etc/config/fstab
+tar czf raw/sysupgrade.tgz ./etc/config/fstab ./etc/config/bigoverlay
+cp raw/sysupgrade.tgz original
+be7000_extroot_prepare_seed
+grep -q ubi1_1 tmp/overlay/etc/config/fstab || fail 'dot archive'
+be7000_extroot_restore_seed
+cmp original sysupgrade.tgz
+cmp before raw/upper/etc/config/fstab
 echo 'PASS cfg early boot, backup handoff, USB priority, reset and fallback'
+
+# Simulate two successive upgrades with the same release string but
+# different ABI hashes. The second quarantine must not replace the first.
+(
+	sed -e '/^\[ "\$INITRAMFS"/,$d' -e "s|/tmp/be7000-stale-modules|$base/tmp/stale|g;s| /lib/apk/db/installed| $base/rom-db|g" \
+		/lib/preinit/79_be7000_stale_modules >stale-test
+	. ./stale-test
+	uname() { echo 7.3.8; }
+	# The actual mountpoint is created by the function before mount().
+	mount() { rmdir "$6" && mv volume "$6"; }
+	umount() { mv "$1" volume && mkdir "$1"; }
+	hash=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+	echo kernel=7.3.8~$hash >rom-db
+	mkdir -p volume/upper/lib/modules/7.3.8 volume/upper/lib/apk/db
+	cp rom-db volume/upper/lib/apk/db/installed
+	echo first >volume/upper/lib/modules/7.3.8/example.ko
+	be7000_stale_modules_vol /dev/test || fail 'same ABI'
+	test -f volume/upper/lib/modules/7.3.8/example.ko
+	echo kernel=7.3.8~bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb >rom-db
+	be7000_stale_modules_vol /dev/test || fail 'new ABI'
+	mkdir -p volume/upper/lib/modules/7.3.8
+	echo second >volume/upper/lib/modules/7.3.8/example.ko
+	be7000_stale_modules_vol /dev/test || fail 'already quarantined'
+	grep -qx first volume/upper/lib/modules.stale-$hash/7.3.8/example.ko
+	grep -qx second volume/upper/lib/modules.stale-$hash.*/7.3.8/example.ko
+	mkdir -p volume/upper/lib/modules/7.3.8
+	: >volume/upper/lib/apk/db/installed
+	echo unknown >volume/upper/lib/modules/7.3.8/example.ko
+	be7000_stale_modules_vol /dev/test || fail 'unknown ABI'
+	grep -qx unknown volume/upper/lib/modules/7.3.8/example.ko
+	echo 'PASS matching, changed and unknown kernel ABI and repeated quarantine'
+)
 
 sed -e 's/mkfs\.ext4/mkfs_guard/g' -e '/^YES=0/,$d' -e 's|in /dev/sd\[a-z\] /dev/sd\[a-z\]\[0-9\]\* /dev/mmcblk\[0-9\]p\[0-9\]\*|in /dev/sda1 /dev/sda2 /dev/sda5|g' -e '/^\. \/lib\/functions/d' -e 's/\[ -b "\$d" \]/[ -f ".$d" ]/g;s/\[ -b "\$dev" \]/[ -f ".$dev" ]/g' \
 	-e "s|/proc/partitions|$base/proc/partitions|g;s|/sys/class/block|$base/sys/class/block|g;s|\"/dev/\\\$disk\"|\"$base/dev/\\\$disk\"|g" \

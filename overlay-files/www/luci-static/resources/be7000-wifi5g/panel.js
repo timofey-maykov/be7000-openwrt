@@ -18,6 +18,16 @@
 // object be7000-wifi5g (/usr/share/rpcd/ucode/be7000-wifi5g).
 
 var callStatus = rpc.declare({ object: 'be7000-wifi5g', method: 'status' });
+var callLinks = rpc.declare({ object: 'be7000-wifi5g', method: 'links' });
+var liveLinks = {};
+
+function linkFor(idx, ifname) {
+	var pair = liveLinks[ifname];
+	if (!pair && !/^ap-mld[0-9]+$/.test(ifname) && Object.keys(liveLinks).length == 1)
+		pair = Object.values(liveLinks)[0];
+	return pair?.[idx];
+}
+
 var callSet = rpc.declare({ object: 'be7000-wifi5g', method: 'set', params: [ 'mode' ] });
 var callCountry = rpc.declare({ object: 'be7000-wifi5g', method: 'set_country', params: [ 'country' ] });
 
@@ -51,6 +61,7 @@ var T = {
 			'старые устройства тоже подключаются, одним звеном',
 			'нижнему можно дать 160 МГц, верхнему 80 МГц'
 		],
+		noChannels: 'Для двух радио и MLO нужны доступные каналы в обеих частях диапазона 5 ГГц, проверьте список каналов для своего региона.',
 		mloDown: 'Сеть MLO сейчас не поднята.',
 		active: 'включён',
 		radios: 'Радио 5 ГГц сейчас',
@@ -115,6 +126,7 @@ var T = {
 			'older devices join too, on one link',
 			'the lower one can take 160 MHz, the upper one 80 MHz'
 		],
+		noChannels: 'Split and MLO require an available channel on each radio. Check the channels allowed in your region.',
 		mloDown: 'The MLO network is not up right now.',
 		active: 'active',
 		radios: '5 GHz radios now',
@@ -174,6 +186,7 @@ var T = {
 			'旧设备也能连接，使用其中一条链路',
 			'低频射频可用 160 MHz，高频射频 80 MHz'
 		],
+		noChannels: '双射频和 MLO 需要两个频段都有可用的 5 GHz 信道，请检查所在地区的信道列表。',
 		mloDown: 'MLO 网络当前未启动。',
 		active: '已启用',
 		radios: '当前 5 GHz 射频',
@@ -255,7 +268,8 @@ function radioState() {
 					return L.resolveDefault(n.getAssocList(), []);
 			})).then(function(lists) {
 					var up = nets.some(function(n) { return n.isUp(); });
-					var mlo = nets.some(function(n) { return n.get('mlo') == '1'; });
+					var mld = nets.find(function(n) { return n.get('be7000_mlo') == '1'; });
+					var mlo = !!mld;
 					var ch = mlo ? d.get('channel') : null;
 					var width = mlo ? (String(d.get('htmode') || '').match(/(\d+)$/) || [])[1] : null;
 					nets.forEach(function(n) {
@@ -272,6 +286,7 @@ function radioState() {
 						width: width,
 						htmode: d.get('htmode'),
 						mlo: mlo,
+						ifname: mld?.getIfname(),
 						clients: lists.reduce(function(a, l) { return a + (l ? l.length : 0); }, 0)
 					};
 			});
@@ -294,8 +309,10 @@ function radioChip(tx, r) {
 	var mhz = r.width || (String(r.htmode || '').match(/(\d+)$/) || [])[1];
 	var label = (r.idx == '0') ? tx.low : (r.idx == '1') ? tx.high : tx.one;
 	var state = '%s %s%s'.format(tx.ch, r.channel || '?', mhz ? ', ' + mhz + ' ' + tx.mhz : '');
+	if (r.mlo && r.power != null) state += ', ' + r.power + ' dBm';
 	state += r.mlo ? ', ' + tx.mloLink : ', %d %s'.format(r.clients, tx.clients(r.clients));
-	return E('div', { 'class': 'b5-radio', 'title': r.name }, [
+	return E('div', { 'class': 'b5-radio', 'title': r.name,
+		'data-radio': r.mlo ? r.idx : null, 'data-ifname': r.ifname || null }, [
 		E('span', { 'class': 'b5-dot' + (r.up ? '' : ' off') }),
 		E('b', {}, label),
 		r.up
@@ -310,6 +327,18 @@ function pendingWifiChanges() {
 }
 
 return baseclass.extend({
+	refreshLinks: function() {
+		return L.resolveDefault(callLinks(), {}).then(function(st) {
+			liveLinks = st?.links || {};
+			document.querySelectorAll('.b5-radio[data-radio]').forEach(function(el) {
+				var idx = el.dataset.radio, link = linkFor(idx, el.dataset.ifname);
+				var next = radioChip(T[lang()], { idx: idx, mlo: true, name: el.title, ifname: el.dataset.ifname,
+					up: !!link?.channel, channel: link?.channel, width: link?.width, power: link?.power });
+				el.replaceWith(next);
+			});
+		});
+	},
+	linkFor: linkFor,
 	render: function() {
 		var tx = T[lang()];
 		var root = E('div', { 'class': 'cbi-section b5-wrap' }, E('div', { 'class': 'spinning' }, tx.title));
@@ -325,6 +354,15 @@ return baseclass.extend({
 	},
 
 	draw: function(root, tx, st, radios) {
+		liveLinks = st?.links || {};
+		radios.forEach(function(r) {
+			if (!r.mlo) return;
+			var link = linkFor(r.idx, r.ifname);
+			r.up = !!link?.channel;
+			r.channel = link?.channel;
+			r.width = link?.width;
+			r.power = link?.power;
+		});
 		var mode = st.mode || (st.split ? 'split' : 'single');
 		var note = '', blocked = false;
 
@@ -340,6 +378,9 @@ return baseclass.extend({
 			blocked = true;
 			note = tx.pending;
 		}
+		else if (st.can_split === false) {
+			note = tx.noChannels;
+		}
 		else if (mode == 'mlo' && !st.mlo_up) {
 			note = tx.mloDown;
 		}
@@ -349,7 +390,7 @@ return baseclass.extend({
 			var on = (mode == key);
 			var btn = on ? '' : E('button', {
 				'class': 'cbi-button ' + (key == 'single' ? 'cbi-button-neutral' : 'cbi-button-action important'),
-				'disabled': blocked ? '' : null,
+				'disabled': (blocked || (key != 'single' && st.can_split === false)) ? '' : null,
 				'click': ui.createHandlerFn(this, 'confirm', tx, mode, key)
 			}, label[key]);
 			return modeCard(tx, key, on, btn);
@@ -402,7 +443,12 @@ return baseclass.extend({
 					' ',
 					E('button', { 'class': 'cbi-button cbi-button-action important', 'click': L.bind(function() {
 						ui.showModal(tx.confirmTitle, [ E('p', { 'class': 'spinning' }, tx.busy) ]);
-						callSet(to).then(L.bind(function() {
+						callSet(to).then(L.bind(function(result) {
+							if (!result?.ok) {
+								ui.showModal(tx.failed, [ E('p', {}, result?.output || tx.busy),
+									E('button', { 'class': 'cbi-button', 'click': ui.hideModal }, 'OK') ]);
+								return;
+							}
 							this.wait(null, tx, from, to);
 						}, this));
 						resolve();

@@ -8,7 +8,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=zapret-manager-beam
 PKG_VERSION:=9.90.3.97
-PKG_RELEASE:=6
+PKG_RELEASE:=8
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL:=https://github.com/StressOzz/Zapret-Manager.git
@@ -44,7 +44,10 @@ define Package/zapret-manager-beam/install
 	sed -i 's/apk add --allow-untrusted/apk add/g' $(1)/usr/share/zapret-manager-beam/ZapretManager_LuCI.sh
 	sed -i 's/apk add --allow-untrusted/apk add/g' $(1)/usr/share/zapret-manager-beam/Zapret-Manager.sh
 	sed -i '\|> /usr/bin/zms|d' $(1)/usr/share/zapret-manager-beam/Zapret-Manager.sh
+	$(INSTALL_DIR) $(1)/usr/share/zapret-manager-beam/data
+	$(INSTALL_DATA) ./files/data/*.bin ./files/data/flowseal.txt ./files/data/LICENSE $(1)/usr/share/zapret-manager-beam/data/
 	$(INSTALL_DIR) $(1)/usr/libexec
+	$(INSTALL_DATA) ./files/zapret-manager-beam-common $(1)/usr/libexec/
 	$(INSTALL_BIN) ./files/zapret-manager-beam-install $(1)/usr/libexec/
 	$(INSTALL_BIN) ./files/zapret-manager-beam-patch $(1)/usr/libexec/
 	$(INSTALL_DATA) ./files/zapret-manager-beam-functions $(1)/usr/libexec/
@@ -55,7 +58,7 @@ endef
 
 define Package/zapret-manager-beam/postinst
 #!/bin/sh
-[ -n "$${IPKG_INSTROOT}" ] || /usr/libexec/zapret-manager-beam-install
+[ -n "$${IPKG_INSTROOT}" ] || /usr/libexec/zapret-manager-beam-install || exit 1
 exit 0
 endef
 

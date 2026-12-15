@@ -11,7 +11,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 : "${INPUT:?}" "${PAGES:?}" "${VERSION:?}" "${GITHUB_SHA:?}"
 test "$(uname -m)" = aarch64
 case "$VERSION" in
-    1.6.5|1.6.5-test) exec bash "$here/maintenance.sh" ;;
+    1.6.6|1.6.6-test) exec bash "$here/maintenance.sh" ;;
 esac
 export ARCH=arm64 LOCALVERSION='' KBUILD_BUILD_USER=beam-build KBUILD_BUILD_HOST=github KBUILD_BUILD_VERSION=1
 jobs=${JOBS:-$(nproc)}
@@ -43,6 +43,8 @@ grep -Fx CONFIG_BQL=y "$K/.config"
 # Save the prepared sources before creating objects. Never include the
 # signing directory, APK keys or a runner workspace in a source release.
 cp -a "$here" src/replay/linux738
+mkdir -p src/replay/overlay-files/lib/functions
+cp "$here/../../overlay-files/lib/functions/be7000-layout.sh" src/replay/overlay-files/lib/functions/
 cp "$here"/../../patches/linux738/092{2,3}-*.patch src/replay/linux738/
 cp "$K/.config" src/profiles/linux738.config
 printf '%s\n' "$GITHUB_SHA" > src/replay/revision

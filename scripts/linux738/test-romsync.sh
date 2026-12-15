@@ -12,6 +12,7 @@ repo=$(cd "$here/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
+cp -a feed "$tmp/check/tmp/driver-feed"
 cd "$tmp/check"
 cmp "$repo/overlay-files/etc/init.d/be7000-romsync" etc/init.d/be7000-romsync
 test -x etc/rc.d/S13be7000-romsync
@@ -95,4 +96,94 @@ test ! -e /www/luci-static/first/test.css
 test -s /www/luci-static/second/test.css
 tar -tzf "$DB/scripts.tar.gz" | grep -q '^luci-theme-second-.*pre-deinstall$'
 echo 'PASS romsync, offline local themes, pending retry, updater and test boot'
+
+# Use the signed kmods for the selected image. A chroot must never load a
+# module into its host, so only the kernel and block operations are simulated.
+echo /tmp/driver-feed/packages.adb >/tmp/driver.list
+apk() {
+    if [ "$1" = update ] && [ -f /tmp/feed-failed ]; then return 1; fi
+    if [ "$1" = add ]; then shift; set -- add --no-scripts "$@"; fi
+    /usr/bin/apk --no-network --repositories-file /tmp/driver.list "$@"
+}
+mkdir -p /proc
+: >/proc/filesystems
+modprobe() {
+    if [ -f /tmp/fail-"$1" ]; then return 1; fi
+    echo "load $1" >>/tmp/actions
+    echo "$1" >>/proc/filesystems
+}
+block() { echo "block $*" >>/tmp/actions; }
+printf 'kmod-fs-ntfs3\nkmod-fs-exfat\n' >"$PENDING"
+reinstall_pending
+wait
+test ! -s "$PENDING" || { cat /tmp/be7000-reinstall.log; exit 1; }
+for fs in ntfs3 exfat; do
+    apk info -e "kmod-fs-$fs"
+    test -s "/lib/modules/7.3.8/$fs.ko"
+done
+test "$(cat /tmp/actions)" = "$(printf 'load ntfs3\nload exfat\nblock mount')"
+: >/tmp/actions
+echo kmod-fs-ntfs3 > "$PENDING"
+reinstall_pending
+wait
+test ! -s /tmp/actions
+printf 'obsolete-library\nkmod-fs-ntfs3\n' >"$PENDING"
+cp "$PENDING" /tmp/original-pending
+cp "$WORLD" /tmp/original-world
+touch /tmp/feed-failed
+reinstall_pending
+wait
+cmp "$PENDING" /tmp/original-pending
+cmp "$WORLD" /tmp/original-world
+rm /tmp/feed-failed
+: >/proc/filesystems
+touch /tmp/fail-ntfs3
+printf 'kmod-fs-ntfs3\nkmod-fs-exfat\n' >"$PENDING"
+reinstall_pending
+wait
+test "$(cat "$PENDING")" = kmod-fs-ntfs3
+test "$(cat /tmp/actions)" = "$(printf 'load exfat\nblock mount')"
+rm /tmp/fail-ntfs3
+: >/tmp/actions
+reinstall_pending
+wait
+test ! -s "$PENDING"
+test "$(cat /tmp/actions)" = "$(printf 'load ntfs3\nblock mount')"
+echo 'PASS signed kmods, unchanged drivers, feed failure, partial loading and retry'
+
+# A failed restore must leave the temporary DNS and original config intact.
+for f in /etc/init.d/hybrid-failover /etc/init.d/dnsmasq /usr/sbin/hybrid-failover; do
+    printf '#!/bin/sh\nexit 0\n' >"$f"
+    chmod +x "$f"
+done
+netstat() { echo 'udp 0 0 127.0.0.42:53'; }
+echo original >"$DNS_BACKUP"
+echo temporary >/etc/config/dhcp
+if ( cp() { return 1; }; restore_reinstall_dns ); then exit 1; fi
+grep -qx temporary /etc/config/dhcp
+grep -qx original "$DNS_BACKUP"
+netstat() { :; }
+restore_reinstall_dns
+test -s "$DNS_BACKUP"
+netstat() { echo 'udp 0 0 127.0.0.42:53'; }
+restore_reinstall_dns
+grep -qx original /etc/config/dhcp
+test ! -e "$DNS_BACKUP"
+echo 'PASS Hybrid Failover DNS backup on copy failure, delayed startup and successful restore'
+
+uname() { echo 7.3.8; }
+stale=/lib/modules.stale-825a9d3c0166c5993030446b09619906
+mkdir -p "$stale/7.3.8" /lib/modules/6.18.52
+cp /lib/modules/7.3.8/ntfs3.ko "$stale/7.3.8/"
+echo old >"$stale/7.3.8/exfat.ko"
+echo old >/lib/modules/6.18.52/ntfs3.ko
+echo kmod-fs-exfat >"$PENDING"
+dedup_stale_modules
+test -s "$stale/7.3.8/ntfs3.ko"
+rm -f "$PENDING"
+dedup_stale_modules
+test ! -e "$stale/7.3.8/ntfs3.ko"
+test -s "$stale/7.3.8/exfat.ko"
+test -s /lib/modules/6.18.52/ntfs3.ko
+echo 'PASS stale duplicates only, previous kernel and pending restore preserved'
 SH

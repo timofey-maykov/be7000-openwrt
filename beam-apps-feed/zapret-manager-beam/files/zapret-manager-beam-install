@@ -15,3 +15,5 @@ fi
 
 sh /usr/share/zapret-manager-beam/ZapretManager_LuCI.sh
 /usr/libexec/zapret-manager-beam-patch
+. /usr/libexec/zapret-manager-beam-common
+_beam_manager_data
