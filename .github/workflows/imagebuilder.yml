@@ -44,9 +44,19 @@ jobs:
           scripts/imagebuilder/build.sh base.bin pages/feed kit.json output
           (cd output && sha256sum -c sha256sums.txt)
           git -C pages rev-parse HEAD > output/feed-revision.txt
+      - name: Upload sysupgrade
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          path: output/*-sysupgrade.bin
+          if-no-files-found: error
+          retention-days: 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: beam-personal-${{ github.run_id }}
-          path: output/
+          path: |
+            output/*.json
+            output/*.manifest
+            output/*.txt
           if-no-files-found: error
           retention-days: 3

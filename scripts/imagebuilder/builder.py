@@ -388,7 +388,11 @@ def build(base, feed, kit, out):
             cwd=work,
             env=env,
         )
+        # Keep the directory writable by the host runner on Linux bind mounts.
+        owner = Path(out).parent.stat()
         shutil.copytree(work / "out", out)
+        for path in [*Path(out).iterdir(), Path(out)]:
+            os.chown(path, owner.st_uid, owner.st_gid, follow_symlinks=False)
 
 
 if __name__ == "__main__":
