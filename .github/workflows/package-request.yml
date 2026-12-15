@@ -3,18 +3,36 @@
 name: Beam package request
 on:
   workflow_dispatch:
+    inputs:
+      warm_sdk:
+        type: boolean
+        default: false
+        description: Prepare store SDK only
+  workflow_run:
+    workflows: ["Beam WRT Linux 7.3.8"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/beam-store/sdk.sh'
+      - 'scripts/beam-store/prepare.sh'
+      - 'config.buildinfo'
+      - 'feeds-pins.txt'
+      - 'patches/port/**'
+      - 'patches/feeds/**'
+      - 'patches/tree/**'
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '2-59/5 * * * *'
 permissions:
   contents: read
 concurrency:
-  group: beam-request-queue
+  group: ${{ (github.event_name == 'workflow_run' || github.event_name == 'push' || inputs.warm_sdk) && 'beam-sdk-warm' || 'beam-request-queue' }}
   cancel-in-progress: false
 env:
   QUEUE: https://beam-package-request.beam-wrt-6d1200f5.workers.dev/ci
 jobs:
   claim:
-    if: github.repository == 'timofey-maykov/be7000-openwrt' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
+    if: github.repository == 'timofey-maykov/be7000-openwrt' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.warm_sdk && github.actor == github.repository_owner))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
@@ -135,7 +153,7 @@ jobs:
           if [ "$RESULT" = success ]; then state=ready; fi
           curl -fsS --max-time 30 -X POST -H "Authorization: Bearer $KEY" -H "X-Run: $GITHUB_RUN_ID" "$QUEUE/$state"
   store-claim:
-    if: github.repository == 'timofey-maykov/be7000-openwrt' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
+    if: github.repository == 'timofey-maykov/be7000-openwrt' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.warm_sdk && github.actor == github.repository_owner))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
@@ -164,25 +182,60 @@ jobs:
           printf 'package=%s\nprofile=%s\n' "$pkg" "$profile" >>"$GITHUB_OUTPUT"
   store-build:
     needs: store-claim
-    if: needs.store-claim.outputs.package != ''
+    if: >-
+      always() && !cancelled() && github.repository == 'timofey-maykov/be7000-openwrt' &&
+      github.ref == 'refs/heads/main' &&
+      ((needs.store-claim.result == 'success' && needs.store-claim.outputs.package != '') ||
+       github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.warm_sdk && github.actor == github.repository_owner) ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository))
     env:
       PKG: ${{ needs.store-claim.outputs.package }}
       CCACHE_MAXSIZE: 384M
       CCACHE_COMPILERCHECK: content
-    runs-on: ${{ needs.store-claim.outputs.runner }}
+    runs-on: ${{ needs.store-claim.outputs.runner || 'ubuntu-24.04' }}
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           path: repo
           persist-credentials: false
-      - name: Prepare pinned sources
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools rsync swig unzip zlib1g-dev squashfs-tools build-essential
-          bash repo/scripts/beam-store/prepare.sh
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - name: Identify release for SDK refresh
         if: runner.arch == 'X64'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.id' || echo 0)
+          [[ $id =~ ^[0-9]+$ ]]
+          echo "id=$id" >>"$GITHUB_OUTPUT"
+      - name: Restore prepared OpenWrt SDK
+        id: sdk
+        if: runner.arch == 'X64'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: beam-sdk.tar
+          key: beam-sdk-x64-2404-v1-${{ steps.release.outputs.id }}-${{ hashFiles('repo/patches/port/**','repo/patches/tree/**','repo/patches/feeds/**','repo/feeds-pins.txt','repo/config.buildinfo','repo/scripts/beam-store/prepare.sh','repo/scripts/beam-store/sdk.sh') }}
+      - name: Prepare pinned sources
+        env:
+          HIT: ${{ steps.sdk.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          (
+            sudo apt-get update -qq
+            sudo apt-get install -y flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools rsync swig unzip zlib1g-dev squashfs-tools build-essential
+          ) &
+          apt_pid=$!
+          if [[ $HIT == true ]]; then
+            bash repo/scripts/beam-store/sdk.sh restore
+            wait "$apt_pid"
+          else
+            wait "$apt_pid"
+            bash repo/scripts/beam-store/prepare.sh
+          fi
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: runner.arch == 'X64' && steps.sdk.outputs.cache-hit != 'true'
         with:
           path: |
             owrt/dl
@@ -193,6 +246,7 @@ jobs:
           key: owrt-d958caff0c9ffa215dceb0718caad7d4955d8954-${{ hashFiles('repo/feeds-pins.txt') }}
           restore-keys: owrt-d958caff0c9ffa215dceb0718caad7d4955d8954-
       - name: Prepare toolchain
+        if: steps.sdk.outputs.cache-hit != 'true'
         run: |
           if [[ $PKG == kmod-* ]]; then
             bash repo/scripts/beam-store/kernel.sh
@@ -201,16 +255,29 @@ jobs:
             if ! test -x staging_dir/host/bin/ccache || ! test -x staging_dir/host/bin/apk || ! ls staging_dir/toolchain-*/bin/aarch64-openwrt-linux-musl-gcc; then
               make -j4 tools/install toolchain/install
             fi
+          fi
+      - name: Pack clean SDK
+        if: runner.arch == 'X64' && steps.sdk.outputs.cache-hit != 'true'
+        run: bash repo/scripts/beam-store/sdk.sh pack
+      - name: Save prepared SDK
+        if: runner.arch == 'X64' && steps.sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: beam-sdk.tar
+          key: ${{ steps.sdk.outputs.cache-primary-key }}
+      - name: Prepare Go
+        if: env.PKG != '' && runner.arch == 'X64'
+        run: |
+            cd owrt
             curl -fsSL --retry 3 https://go.dev/dl/go1.26.12.linux-amd64.tar.gz -o ../go.tgz
             echo "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f  ../go.tgz" | sha256sum -c -
             tar xzf ../go.tgz -C ..
             sed -i '/^CONFIG_GOLANG_/d' ../shop/profile
             echo "CONFIG_GOLANG_EXTERNAL_BOOTSTRAP_ROOT=\"$GITHUB_WORKSPACE/go\"" >>../shop/profile
             echo '# CONFIG_GOLANG_BUILD_BOOTSTRAP is not set' >>../shop/profile
-          fi
       - name: Compute compiler cache namespace
         id: namespace
-        if: runner.arch == 'X64'
+        if: env.PKG != '' && runner.arch == 'X64'
         env:
           PROFILE: ${{ hashFiles('repo/patches/port/**','repo/patches/tree/**','repo/patches/feeds/**','repo/feeds-pins.txt','repo/config.buildinfo','repo/scripts/beam-store/prepare.sh') }}
         run: |
@@ -218,7 +285,7 @@ jobs:
           echo "prefix=beam-objects-v1-$PROFILE-" >>"$GITHUB_OUTPUT"
       - name: Restore shared compiler outputs
         id: objects
-        if: runner.arch == 'X64'
+        if: env.PKG != '' && runner.arch == 'X64'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
@@ -228,7 +295,7 @@ jobs:
           restore-keys: |
             ${{ steps.namespace.outputs.prefix }}
       - name: Reset compiler statistics
-        if: runner.arch == 'X64'
+        if: env.PKG != '' && runner.arch == 'X64'
         run: |
           cd owrt
           export CCACHE_DIR="$PWD/.ccache"
@@ -236,16 +303,18 @@ jobs:
           staging_dir/host/bin/ccache -z
           du -sh .ccache tmp/go-build || true
       - name: Report build stage
+        if: env.PKG != ''
         env:
           KEY: ${{ secrets.BEAM_QUEUE_KEY }}
         run: |
           curl -fsS --max-time 20 -X POST -H "Authorization: Bearer $KEY" -H "X-Run: $GITHUB_RUN_ID" "$QUEUE/store/building"
       - name: Compile and resolve dependencies
+        if: env.PKG != ''
         run: python3 -u repo/scripts/beam-store/ci.py
       - name: Measure and bound compiler cache
         id: measure
         continue-on-error: true
-        if: runner.arch == 'X64'
+        if: env.PKG != '' && runner.arch == 'X64'
         run: |
           cd owrt
           grep -qx CONFIG_CCACHE=y .config
@@ -268,6 +337,7 @@ jobs:
             owrt/tmp/go-build
           key: ${{ steps.objects.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: env.PKG != ''
         with:
           name: store-apks
           path: out/
@@ -295,7 +365,14 @@ jobs:
             [[ $id =~ ^[0-9]+$ ]]
             gh api --method DELETE "$api/$id"
           done
+          gh api "$api?key=beam-sdk-x64-2404-v1-&ref=refs%2Fheads%2Fmain&sort=created_at&direction=desc&per_page=100" \
+            --jq '[.actions_caches[] | select(.ref=="refs/heads/main" and (.key|test("^beam-sdk-x64-2404-v1-[0-9]+-[a-f0-9]{64}$")))] | .[1:][].id' |
+          while read -r id; do
+            [[ $id =~ ^[0-9]+$ ]]
+            gh api --method DELETE "$api/$id"
+          done
   store-publish:
+    if: needs.store-claim.outputs.package != ''
     needs: [store-claim, store-build]
     runs-on: ubuntu-latest
     timeout-minutes: 18

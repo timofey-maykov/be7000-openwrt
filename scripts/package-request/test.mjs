@@ -78,3 +78,34 @@ assert.equal((await v2(agh,'POST')).position,1);
 assert.equal(JSON.parse(await ci('store/claim',14)).name,'adguardhome');
 assert.ok((await v2(agh)).remaining>=239);
 console.log('PASS kmod, signing, publishing and estimated time');
+
+const requests=[], tasks=[], realFetch=globalThis.fetch;
+const ctx={waitUntil(p){tasks.push(p);}};
+env.GH_DISPATCH_TOKEN='mock';
+globalThis.fetch=async(url,opts)=>{
+  requests.push([url,opts.method,JSON.parse(opts.body)]);
+  return new Response(null,{status:204});
+};
+async function post(path) {
+  const response=await worker.fetch(new Request('https://test.invalid/'+path,{method:'POST'}),env,ctx);
+  await Promise.all(tasks.splice(0));
+  return response;
+}
+try {
+  const path='v2/'+base+'userspace/jq';
+  assert.equal((await (await post(path)).json()).state,'queued');
+  await post(path);
+  await post('v2/'+base+'userspace/busybox');
+  assert.deepEqual(requests,[['https://api.github.com/repos/timofey-maykov/be7000-openwrt/actions/workflows/package-request.yml/dispatches','POST',{ref:'main'}]]);
+  await post('v1/1.6.5/pigz');
+  await post('v1/1.6.5/pigz');
+  assert.equal(requests.length,2);
+  const done=await worker.fetch(new Request('https://test.invalid/ci/store/failed',{method:'POST',
+    headers:{Authorization:'Bearer '+env.QUEUE_KEY,'X-Run':'14'}}),env,ctx);
+  await Promise.all(tasks.splice(0));
+  assert.equal(done.status,200);
+  assert.equal(requests.length,3);
+  globalThis.fetch=async()=>{throw new Error('simulated outage');};
+  assert.equal((await (await post('v2/'+base+'userspace/htop')).json()).state,'queued');
+  console.log('PASS dispatch, duplicates, backlog and scheduled fallback');
+} finally {globalThis.fetch=realFetch;}
