@@ -56,6 +56,16 @@ jobs:
             /feed/extra/aarch64_cortex-a73/luci-theme-arrakis-*.apk
             /feed/beam-1.6.0/aarch64_cortex-a73/base/printer-support-1.apk
             /feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/
+      - name: Fetch signed Dropbear update separately from frozen kernel templates
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: gh-pages
+          path: security-feed
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /feed/beam-1.6.0/aarch64_cortex-a73/base/packages.adb
+            /feed/beam-1.6.0/aarch64_cortex-a73/base/dropbear-*.apk
       - name: Prepare native ARM64 tools and verified inputs
         run: |
           sudo apt-get update
@@ -81,6 +91,7 @@ jobs:
           fi
           unset RELEASE_KEY
           sudo env PATH="$TOOLS:$PATH" INPUT="$INPUT" PAGES="$PAGES" SIGN_KEY="$key" \
+            SECURITY_FEED="$GITHUB_WORKSPACE/security-feed/feed" \
             GITHUB_SHA="$GITHUB_SHA" VERSION="$VERSION" bash "$GITHUB_WORKSPACE/repo/scripts/linux738/build.sh"
           grep -E '^(kernel-|luci-theme-|kmod-amneziawg)' firmware.manifest
           sha256sum out/*.zip

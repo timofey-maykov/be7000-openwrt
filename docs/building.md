@@ -2,6 +2,8 @@
 
 [English](building.en.md) · [中文](building.zh.md)
 
+**Перед следующей сборкой** проверьте [порядок выпуска Dropbear 2026.95](dropbear.md). Для базового образа со старой версией требуется подписанное обновление из фида Beam.
+
 ## Beam WRT 1.6.7 · GitHub Actions · Linux 7.3.8
 
 Исправление утечки памяти в PPE из 1.6.4 сохранено. Ядро пересобрано, ABI и подписанные модули, включая AmneziaWG, остались прежними. [0924](../patches/linux738/0924-esmt-qpic-readid.patch) · [DTB / ABI](../scripts/linux738/verify-rc06.py)
