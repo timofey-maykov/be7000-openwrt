@@ -1,7 +1,7 @@
 {
   "luci-app-beam-store": {
     "description": "Beam WRT package store",
-    "read": {"ubus": {"beam-store": ["search", "status", "history"]}},
+    "read": {"ubus": {"beam-store": ["search", "status", "history", "profile"]}},
     "write": {"ubus": {"beam-store": ["request", "forget", "prepare", "install"]}}
   }
 }

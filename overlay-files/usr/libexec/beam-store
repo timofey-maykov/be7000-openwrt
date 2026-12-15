@@ -6,6 +6,47 @@ umask 077
 export LC_ALL=C
 state() { printf '{"state":"%s"}\n' "$1"; }
 valid() { case "$1" in ''|[!A-Za-z0-9]*|*[!A-Za-z0-9+._-]*) return 1 ;; esac; [ "${#1}" -le 96 ]; }
+if [ "${1:-}" = profile ]; then
+	[ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be7000 ] || { state profile; exit; }
+	version=$(sed -n 's/^VERSION=//p' /etc/be7000-release)
+	report=$(set +e
+(
+echo 'BEAM_PROFILE_1'
+printf 'board='; cat /tmp/sysinfo/board_name
+sed -n 's/^VERSION=/version=/p;s/^KERNEL=/abi=/p' /etc/be7000-release
+printf 'kernel='; uname -r
+awk '{print "uptime=" int($1)}' /proc/uptime
+awk '/^MemAvailable:/ {print "ramKiB=" $2}' /proc/meminfo
+awk '/^MemTotal:/ {print "ramTotalKiB=" $2}' /proc/meminfo
+awk '/^Tcp:/ {if($2=="RtoAlgorithm"){for(i=2;i<=NF;i++)col[$i]=i}else if(col["OutSegs"]&&col["RetransSegs"]){print "tcpOut=" $(col["OutSegs"]); print "tcpRetrans=" $(col["RetransSegs"])}}' /proc/net/snmp
+for net in /sys/class/net/lan[0-9] /sys/class/net/wan /sys/class/net/wan[0-9] /sys/class/net/eth[0-9]; do
+ [ -r "$net/carrier" ] || continue
+ carrier=$(cat "$net/carrier") || continue
+ speed=$(cat "$net/speed") || speed=0
+ echo "link_$(basename "$net")=$carrier,$speed"
+done
+if hw=$(/usr/libexec/be7000-ppe status); then
+ echo "$hw" | jsonfilter -e '@.nat' | sed 's/^/nat=/'
+ echo "$hw" | jsonfilter -e '@.bridge_active' | sed 's/^/bridgeActive=/'
+ if [ -r /proc/net/nf_conntrack ]; then echo "$hw" | jsonfilter -e '@.hw_conns' | sed 's/^/hwConns=/'; fi
+fi
+df -Pk /overlay | awk '$NF=="/overlay" {print "totalKiB=" $2;print "freeKiB=" $4;if($1~/^\/dev\/sd[a-z][0-9]+$/) print "overlay=disk";else if($1~/^(\/dev\/)?ubi[0-9]+[:_]/) print "overlay=ubi"}'
+apk info | awk 'END {if(NR) print "packages=" NR}'
+if upgrades=$(apk --no-network list --upgradable); then echo "$upgrades" | awk 'NF{n++} END {print "updates=" n+0}'; fi
+if [ "$(ubus call network.interface.wan status | jsonfilter -e '@.proto')" = pppoe ]; then
+case "$(ubus call network.interface.wan status | jsonfilter -e '@.up')" in true) echo pppoe=1;; false) echo pppoe=0;; esac
+fi
+if radios=$(iw dev); then echo "$radios" | awk '$1=="type" && $2=="AP"{n++} END {print "aps=" n+0}'; fi
+if [ -s /etc/be7000-crash/last.log ]; then echo crash=1; else echo crash=0; fi
+if [ -d /sys/module/qcom_ppe ]; then echo ppe=1; else echo ppe=0; fi
+if [ -r /sys/module/qcom_ppe/parameters/tx_bql ]; then printf 'bql='; cat /sys/module/qcom_ppe/parameters/tx_bql; fi
+cat /proc/mtd
+echo END_BEAM_PROFILE
+) 2>/dev/null
+	)
+	ucode -e 'print(sprintf("%J",{report:ARGV[0],version:ARGV[1],device:"rc06"}));' -- "$report" "$version"
+	exit
+fi
 url=$(cat /etc/beam-store-url)
 case "$url" in http://127.0.0.1:9186|https://*) ;; *) state offline; exit ;; esac
 feed=$(sed -n 's/^FEED=//p' /etc/be7000-release)
