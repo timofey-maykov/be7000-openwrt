@@ -29,8 +29,8 @@ grep -F 'below 2026.95' check.log
 reject root "$tmp/absent"
 base=beam-1.6.0/aarch64_cortex-a73/base
 mkdir -p "bad/$base"
-cp "$feed/$base"/{packages.adb,dropbear-2026.95-r1.apk} "bad/$base/"
-truncate -s 64 "bad/$base/dropbear-2026.95-r1.apk"
+cp "$feed/$base"/{packages.adb,dropbear-2026.95-r2.apk} "bad/$base/"
+truncate -s 64 "bad/$base/dropbear-2026.95-r2.apk"
 reject root "$tmp/bad"
 cmp root/usr/sbin/dropbear old
 bash "$here/dropbear.sh" root "$feed"
