@@ -11,11 +11,11 @@ export function wake(env,ctx,drain=false){
       if (!pending) return;
     }
     const res=await fetch(endpoint,{
-      method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+      method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),
       headers:{Authorization:'Bearer '+env.GH_DISPATCH_TOKEN,
         'User-Agent':'Beam-WRT-Store','Content-Type':'application/json',Accept:'application/vnd.github+json'},
       body:JSON.stringify({ref:'main'})
     });
     if (!res.ok) console.warn('Queue wake-up failed',res.status);
-  })().catch(()=>console.warn('Queue wake-up unavailable, scheduled retry')));
+  })().catch(e=>console.warn('Queue wake-up unavailable, scheduled retry',e.name)));
 }
