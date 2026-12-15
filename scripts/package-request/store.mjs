@@ -1,3 +1,4 @@
+import {wake} from './dispatch.mjs';
 // Public metadata only. No URLs, targets or build flags come from the client.
 import rows from './catalogue.json' with {type:'json'};
 const feed='main-d958caf/aarch64_cortex-a73/';
@@ -23,7 +24,7 @@ function search(params) {
   return json({count:rows.length,total:all.length,items:all.slice(page*15,page*15+15)
     .map(([name,title,category,feed,version,target])=>({name,title,category,feed,version,target:!!target}))});
 }
-export async function store(req,env){
+export async function store(req,env,ctx){
   const u=new URL(req.url), p=u.pathname;
   const sql=(q,...args)=>env.DB.prepare(q).bind(...args);
   const now=Math.floor(Date.now()/1000);
@@ -44,6 +45,7 @@ export async function store(req,env){
     const result=await sql(`UPDATE store_jobs SET state=?,changed=?,duration=CASE WHEN ?='ready' THEN ?-started ELSE NULL END,
       reason=CASE WHEN ?='failed' THEN state ELSE NULL END
       WHERE run=? AND state IN ('preparing','building','signing','publishing')`,op,now,op,now,op,run).run();
+    if (result.meta.changes && ['ready','failed'].includes(op)) wake(env,ctx,true);
     return result.meta.changes?error(op):error('stale',409);
   }
   if(p==='/v2/search' && req.method==='GET')return search(u.searchParams);
@@ -55,13 +57,14 @@ export async function store(req,env){
   if(req.method==='POST'){
     if(!(await env.LIMIT.limit({key:'store-'+(req.headers.get('CF-Connecting-IP')||'local')})).success)
       return error('busy');
-    await sql(`INSERT INTO store_jobs(id,name,profile,created,changed)
+    const accepted=await sql(`INSERT INTO store_jobs(id,name,profile,created,changed)
       SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM store_jobs WHERE state='queued')<12
         AND (SELECT count(*) FROM store_jobs WHERE created>?)<48
       ON CONFLICT(id) DO UPDATE SET state='queued',created=excluded.created,changed=excluded.changed,
         started=NULL,run=NULL,reason=NULL,duration=NULL WHERE
         (state='failed' AND changed<=?) OR (state NOT IN ('queued','ready','failed') AND changed<=?)`,
       id,name,profile,now,now,now-86400,now-300,now-7200).run();
+    if (accepted.meta.changes) wake(env,ctx);
   }
   const row=await sql('SELECT * FROM store_jobs WHERE id=?',id).first();
   if(!row)return error(req.method==='POST'?'busy':'missing');
