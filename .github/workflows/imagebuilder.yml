@@ -14,34 +14,30 @@ jobs:
   image:
     if: github.actor == github.repository_owner && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 25
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Validate selection
+      - name: Resolve stable release and build missing packages
+        id: resolve
         env:
+          GH_TOKEN: ${{ github.token }}
           KIT: ${{ inputs.kit }}
         run: |
           python3 -B scripts/imagebuilder/test.py
           printf '%s' "$KIT" > kit.json
-          PYTHONPATH=scripts/imagebuilder python3 -B -c 'from builder import request; request(open("kit.json","rb").read())'
+          sudo apt-get update -qq && sudo apt-get install -y squashfs-tools
+          python3 -B scripts/imagebuilder/resolve.py
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: gh-pages
           persist-credentials: false
           path: pages
-          sparse-checkout: |
-            feed/main-d958caf/aarch64_cortex-a73
-            feed/beam-1.6.0/aarch64_cortex-a73
-            feed/targets/qualcommbe/ipq95xx/633d07812d0a02b6c9911f82074f5e29/packages
-            feed/extra/aarch64_cortex-a73
-            feed/hybrid-failover/aarch64_cortex-a73
-            feed/steer/aarch64_cortex-a73
+          sparse-checkout: ${{ steps.resolve.outputs.paths }}
       - name: Build and verify personal image
         run: |
-          curl -fSL --retry 4 -o base.bin https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.7/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-universal-sysupgrade.bin
-          scripts/imagebuilder/build.sh base.bin pages/feed kit.json output
+          scripts/imagebuilder/build.sh base.bin pages/feed kit.json output release.json
           (cd output && sha256sum -c sha256sums.txt)
           git -C pages rev-parse HEAD > output/feed-revision.txt
       - name: Upload sysupgrade
