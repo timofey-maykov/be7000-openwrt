@@ -3,7 +3,7 @@
 服务 → Beam WRT 软件包商店
 按名称或描述搜索并检查软件包状态。软件源中没有时，可为支持的配方点击构建。GitHub Actions 会同时编译依赖，电脑可以关机。内核模块必须完全匹配 ABI。请检查安装列表和可用空间后再确认安装。
 
-Beam WRT 1.6.6 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。Nimbus 更新了概览页，OLED 模式也适用于登录页。如果路由器因故障重启，可用 be7000-last-crash 检查保存的日志。详情 https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
+Beam WRT 1.6.7 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。Nimbus 更新了概览页，OLED 模式也适用于登录页。如果路由器因故障重启，可用 be7000-last-crash 检查保存的日志。详情 https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
 
 软件包
 

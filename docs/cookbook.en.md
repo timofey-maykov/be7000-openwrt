@@ -1,6 +1,6 @@
 # Recipes
 
-[1.6.6 · Find and build packages in LuCI](store.en.md)
+[1.6.7 · Find and build packages in LuCI](store.en.md)
 
 [Русский](cookbook.md) · [中文](cookbook.zh.md)
 

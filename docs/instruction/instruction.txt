@@ -1,4 +1,4 @@
-Beam WRT 1.6.6 для Xiaomi BE7000
+Beam WRT 1.6.7 для Xiaomi BE7000
 
 Для версий с универсальным образом сначала проверьте разметку.
 https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
@@ -21,7 +21,7 @@ openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-factory.ubi для перво�
 install-from-stock.sh для установки со стока, install-from-openwrt.sh для другой OpenWrt с заводским загрузчиком.
 rollback-to-stock.sh переключает слот, если в нём сохранилась заводская прошивка.
 repair-extroot.sh восстанавливает подготовленный USB extroot без форматирования.
-openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin для обновления установленной Beam WRT. Если файла нет в ZIP, скачайте его отдельно из этого же релиза. В архиве 1.6.6 он есть.
+openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin для обновления установленной Beam WRT. Если файла нет в ZIP, скачайте его отдельно из этого же релиза. В архиве 1.6.7 он есть.
 sha256sums.txt содержит контрольные суммы.
 
 При обычной установке и обновлении не записывайте ничего в APPSBL и APPSBL_1. UART на плате работает на 1,8 В. Не подключайте к консоли адаптер на 3,3 В.

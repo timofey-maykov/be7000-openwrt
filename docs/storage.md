@@ -2,7 +2,7 @@
 
 [English](storage.en.md) · [中文](storage.zh.md)
 
-## 1.6.6 · USB
+## 1.6.7 · USB
 
 - **Extroot.** Исправил повторное восстановление тем, модулей файловых систем и DNS Hybrid Failover при прерванном обновлении.
 

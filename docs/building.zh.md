@@ -2,6 +2,10 @@
 
 [Русский](building.md) · [English](building.en.md)
 
+## Beam WRT 1.6.7 · GitHub Actions · Linux 7.3.8
+
+保留 1.6.4 的 PPE 内存泄漏修复。重新构建内核后 ABI 不变，继续使用原有签名模块，包括 AmneziaWG。 [0924](../patches/linux738/0924-esmt-qpic-readid.patch) · [DTB / ABI](../scripts/linux738/verify-rc06.py)
+
 ## Beam WRT 1.6.6 · GitHub Actions · Linux 7.3.8
 
 [1.6.6 构建脚本](../scripts/linux738/maintenance.sh) 校验 1.6.4 的镜像和源码哈希，保留内核并验证原有模块的软件包签名。脚本更新 Arrakis 签名包，加入 BQL 开关和 extroot、Docker 修复，再解包检查新镜像。

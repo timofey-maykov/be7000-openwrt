@@ -2,7 +2,7 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
-## 1.6.6 · USB
+## 1.6.7 · USB
 
 - **Extroot.** Retry theme, filesystem module and Hybrid Failover DNS recovery after interrupted upgrades.
 
