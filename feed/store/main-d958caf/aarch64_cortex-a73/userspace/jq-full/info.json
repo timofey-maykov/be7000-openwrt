@@ -1,0 +1,9 @@
+{
+  "package": "jq-full",
+  "state": "ready",
+  "dependencies": [
+    "oniguruma5"
+  ],
+  "size": 935719,
+  "kernel": null
+}
