@@ -24,6 +24,7 @@ function action(method, req) {
 
 return {
 	'beam-store': {
+		profile:{args:{},call:function(){ return call('profile'); }},
 		history:{args:{},call:function(){ return call('history'); }},
 		forget:{args:{name:''},call:function(req){ return action('forget', req); }},
 		search: {

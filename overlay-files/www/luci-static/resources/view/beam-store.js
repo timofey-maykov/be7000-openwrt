@@ -192,6 +192,61 @@ function entry(row, auto, remove) {
 		check,detail]);
 }
 
+function readKit(raw, profile) {
+	var kit=JSON.parse(raw);
+	if (!profile || profile.device!=='rc06' || !/^\d+\.\d+\.\d+$/.test(profile.version) ||
+	    !kit || kit.schema!=='beam-packages-v1' || kit.device!==profile.device ||
+	    kit.version!==profile.version || !Array.isArray(kit.packages) ||
+	    !kit.packages.length || kit.packages.length>64 ||
+	    new Set(kit.packages).size!==kit.packages.length ||
+	    !kit.packages.every(function(n){
+		    return typeof n==='string' && /^[a-zA-Z0-9][a-zA-Z0-9+_.-]{0,95}$/.test(n);
+	    })) throw Error('invalid kit');
+	return kit.packages;
+}
+
+function siteTools() {
+	var profile=method('profile',[]);
+	var input=E('input',{type:'file',accept:'.json','aria-label':_('Список пакетов с beamwrt.cc')});
+	var result=E('div',{'aria-live':'polite'});
+	input.onchange=async function() {
+		result.replaceChildren();
+		var file=input.files[0];
+		if (!file) return;
+		input.disabled=true;
+		try {
+			if (file.size>32768) throw Error();
+			var names=readKit(await file.text(),await profile());
+			result.appendChild(E('p',{},_('Установка ещё не началась, проверьте и подтвердите каждый пакет отдельно')));
+			names.forEach(function(name) {
+				result.appendChild(entry({name:name,title:'beamwrt.cc',version:''},false));
+			});
+		} catch(e) {
+			result.replaceChildren(text(_('Не удалось загрузить список, проверьте файл, модель и версию прошивки')));
+		} finally { input.disabled=false; input.value=''; }
+	};
+	var save=button(_('Скачать снимок роутера'),async function(){
+		save.disabled=true;
+		try {
+			var data=await profile();
+			if (!data.report || !data.report.startsWith('BEAM_PROFILE_1\n')) throw Error();
+			var url=URL.createObjectURL(new Blob([data.report],{type:'text/plain'}));
+			var link=document.createElement('a');
+			link.href=url; link.download='beam-profile-'+Date.now()+'.txt'; link.click();
+			setTimeout(function(){URL.revokeObjectURL(url);},30000);
+		} catch(e) {
+			ui.addNotification(null,E('p',{},_('Не удалось получить снимок роутера')));
+		} finally { save.disabled=false; }
+	});
+	return E('details',{},[
+		E('summary',{},_('Список пакетов и снимок для beamwrt.cc')),
+		E('p',{},_('Выберите JSON из конструктора для этой модели и версии прошивки')),
+		input,result,
+		E('p',{},_('Снимок содержит состояние сети, памяти и разделов. Файл останется у вас на устройстве.')),
+		save
+	]);
+}
+
 return view.extend({
 	render:function() {
 		var page=0, serial=0, timer, mine=false, cataloguePage=0;
@@ -280,7 +335,7 @@ return view.extend({
 		switchTab(pending.size>0);
 		return E('div',{'class':'bs-shop'},[
 			E('style',{},css), E('h2',{},_('Магазин пакетов')),
-			E('div',{'class':'bs-tabs'},[catalogue,builds]),tools,
+			E('div',{'class':'bs-tabs'},[catalogue,builds]),siteTools(),tools,
 			E('div',{'class':'bs-nav'},[info]),list,nav]);
 	},
 	handleSaveApply:null,handleSave:null,handleReset:null
