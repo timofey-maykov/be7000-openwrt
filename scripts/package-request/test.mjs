@@ -83,6 +83,7 @@ const requests=[], tasks=[], realFetch=globalThis.fetch;
 const ctx={waitUntil(p){tasks.push(p);}};
 env.GH_DISPATCH_TOKEN='mock';
 globalThis.fetch=async(url,opts)=>{
+  if (opts.redirect!=='manual') throw new TypeError('expected manual redirects');
   requests.push([url,opts.method,JSON.parse(opts.body)]);
   return new Response(null,{status:204});
 };
@@ -97,14 +98,18 @@ try {
   await post(path);
   await post('v2/'+base+'userspace/busybox');
   assert.deepEqual(requests,[['https://api.github.com/repos/timofey-maykov/be7000-openwrt/actions/workflows/package-request.yml/dispatches','POST',{ref:'main'}]]);
-  await post('v1/1.6.5/pigz');
-  await post('v1/1.6.5/pigz');
+  db.exec("UPDATE store_jobs SET changed=0 WHERE name='jq'");
+  assert.equal((await (await post(path)).json()).position,1);
+  await post(path);
   assert.equal(requests.length,2);
+  await post('v1/1.6.5/pigz');
+  await post('v1/1.6.5/pigz');
+  assert.equal(requests.length,3);
   const done=await worker.fetch(new Request('https://test.invalid/ci/store/failed',{method:'POST',
     headers:{Authorization:'Bearer '+env.QUEUE_KEY,'X-Run':'14'}}),env,ctx);
   await Promise.all(tasks.splice(0));
   assert.equal(done.status,200);
-  assert.equal(requests.length,3);
+  assert.equal(requests.length,4);
   globalThis.fetch=async()=>{throw new Error('simulated outage');};
   assert.equal((await (await post('v2/'+base+'userspace/htop')).json()).state,'queued');
   console.log('PASS dispatch, duplicates, backlog and scheduled fallback');

@@ -64,7 +64,10 @@ export async function store(req,env,ctx){
         started=NULL,run=NULL,reason=NULL,duration=NULL WHERE
         (state='failed' AND changed<=?) OR (state NOT IN ('queued','ready','failed') AND changed<=?)`,
       id,name,profile,now,now,now-86400,now-300,now-7200).run();
-    if (accepted.meta.changes) wake(env,ctx);
+    // A duplicate may recover a missed dispatch, at most once per five minutes.
+    const retry=!accepted.meta.changes && env.GH_DISPATCH_TOKEN &&
+      await sql("UPDATE store_jobs SET changed=? WHERE id=? AND state='queued' AND changed<=?",now,id,now-300).run();
+    if (accepted.meta.changes || retry?.meta?.changes) wake(env,ctx);
   }
   const row=await sql('SELECT * FROM store_jobs WHERE id=?',id).first();
   if(!row)return error(req.method==='POST'?'busy':'missing');
