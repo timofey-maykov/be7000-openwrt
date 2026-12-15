@@ -14,7 +14,7 @@ installed() { ap list -I | awk '{print $1}' | LC_ALL=C sort; }
 
 # Use the project's existing signed userspace feed. The upstream SDK
 # produces a nonshared package, not part of the Linux ABI module feed.
-if [[ $# == 2 ]] && ! ap info -e 'dropbear>=2026.95' >/dev/null; then
+if [[ $# == 2 ]] && ! ap info -e 'dropbear>=2026.95-r2' >/dev/null; then
     base=$2/beam-1.6.0/aarch64_cortex-a73/base
     for file in "$base/packages.adb" "$base"/dropbear-[0-9]*.apk; do
         [[ -f $file && ! -L $file ]] || { echo "Missing signed Dropbear feed: $file" >&2; exit 1; }
@@ -35,7 +35,7 @@ if [[ $# == 2 ]] && ! ap info -e 'dropbear>=2026.95' >/dev/null; then
     cmp "$stage/config" "$root/etc/config/dropbear"
 fi
 
-ap info -e 'dropbear>=2026.95' >/dev/null || { echo 'Dropbear package below 2026.95' >&2; exit 1; }
+ap info -e 'dropbear>=2026.95-r2' >/dev/null || { echo 'Dropbear package below 2026.95-r2' >&2; exit 1; }
 pkg=$(ap list -I dropbear | awk '$2 == "aarch64_cortex-a73" {print $1}')
 binary=$(chroot "$root" /usr/sbin/dropbear -V 2>&1)
 [[ $binary =~ ^Dropbear\ v([0-9]{4}\.[0-9]+)$ ]] || { echo 'Unexpected Dropbear binary' >&2; exit 1; }

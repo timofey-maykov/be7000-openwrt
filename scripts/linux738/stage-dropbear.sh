@@ -12,7 +12,7 @@ sdk_keys=$(realpath "$4")
 out=$5
 key=$(realpath "${SIGN_KEY:?path to the release signing key}")
 [[ ! -e $out && ! -L $out && -f $key && -d $keys ]]
-[[ ${pkg##*/} == dropbear-2026.95-r1.apk ]]
+[[ ${pkg##*/} == dropbear-2026.95-r2.apk ]]
 mkdir "$out"
 cp -a "$old/." "$out/"
 cd "$out"
@@ -22,7 +22,7 @@ pkg=./${pkg##*/}
 apk verify --keys-dir "$sdk_keys" "$pkg"
 meta=$(apk adbdump "$pkg")
 grep -Fxq '  name: dropbear' <<<"$meta"
-grep -Fxq '  version: 2026.95-r1' <<<"$meta"
+grep -Fxq '  version: 2026.95-r2' <<<"$meta"
 grep -Fxq '  arch: aarch64_cortex-a73' <<<"$meta"
 (
     cd "$old"
