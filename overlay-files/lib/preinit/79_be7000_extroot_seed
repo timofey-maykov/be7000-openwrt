@@ -174,11 +174,17 @@ be7000_extroot_restore_seed() (
 	rmdir "$seed_dir" /tmp/overlay/etc /tmp/overlay 2>/dev/null || :
 	[ ! -e "$backup" ] && [ ! -L "$backup" ] || exit 0
 	if [ -n "$cfg" ]; then
-		awk -v dev="$cfg" '$1 == dev && $2 == "/overlay" && $3 == "ubifs" {ok=1} END {exit !ok}' /proc/mounts ||
+		awk -v dev="$cfg" '($2 == "/overlay" || $2 == "/rom/overlay") {
+			count++
+			if ($1 == dev && $3 == "ubifs" && $4 ~ /^rw(,|$)/) ok=1
+		} END {exit !(count == 1 && ok)}' /proc/mounts ||
 			{ echo "be7000: cfg did not become /overlay, keeping slot fallback" >/dev/kmsg; exit 0; }
 		[ "$mode" = upgrade ] || exit 0
 	else
-		usb="$(awk '$2 == "/overlay" && $3 == "ext4" && $1 ~ /^\/dev\// {print $1; exit}' /proc/mounts)"
+		usb="$(awk '($2 == "/overlay" || $2 == "/rom/overlay") {
+			count++
+			if ($3 == "ext4" && $1 ~ /^\/dev\// && $4 ~ /^rw(,|$)/) disk=$1
+		} END {if (count == 1) print disk}' /proc/mounts)"
 		[ -n "$usb" ] && block info "$usb" | grep -Fq " UUID=\"$uuid\"" || exit 0
 	fi
 

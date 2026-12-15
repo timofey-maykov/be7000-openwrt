@@ -213,3 +213,33 @@ be7000_reset_cancel() (
 	sync
 	echo "reset cancelled, backup saved in $archive"
 )
+
+# After pivot_root the persistent mount can be below /rom. Never mistake
+# an empty directory on squashfs for a mounted writable overlay.
+be7000_overlay_path() {
+	awk -v p="${BE7000_RESET_OVERLAY:-/overlay}" -v r="${BE7000_ROM_OVERLAY:-/rom/overlay}" '
+		($2 == p || $2 == r) && $3 != "overlay" {
+			count++
+			if ($4 ~ /(^|,)rw(,|$)/) path=$2
+		}
+		END { if (count != 1 || !path) exit 1; print path }
+	' "${BE7000_RESET_PROC_MOUNTS:-/proc/mounts}"
+}
+
+be7000_overlay_device() {
+	local path dev n
+	path=$(be7000_overlay_path) || return 1
+	dev=$(awk -v p="$path" '$2 == p {print $1; exit}' "${BE7000_RESET_PROC_MOUNTS:-/proc/mounts}") || return 1
+	case "$dev" in
+	ubi[0-9]*:*)
+		for n in "${BE7000_RESET_SYS_UBI:-/sys/class/ubi}/${dev%%:*}"_*/name; do
+			[ -f "$n" ] && [ "$(cat "$n")" = "${dev#*:}" ] || continue
+			echo "/dev/$(basename "$(dirname "$n")")"
+			return 0
+		done
+		return 1 ;;
+	ubi[0-9]*_*) echo "/dev/$dev" ;;
+	/dev/*) echo "$dev" ;;
+	*) return 1 ;;
+	esac
+}

@@ -82,13 +82,29 @@ verify_extroot_config() (
 	return "$rc"
 )
 
+# Commit only a fully verified file, including on the slot boot volume.
 write_extroot_config() (
+	local dest="$1" stage
+	mkdir -p "$dest" || exit 1
+	[ ! -L "$dest/fstab" ] || exit 1
+	stage=$(mktemp -d "$dest/.extroot.XXXXXX") || exit 1
+	trap 'rm -rf "$stage"' EXIT
+	if [ -e "$dest/fstab" ]; then
+		[ -f "$dest/fstab" ] && cp -p "$dest/fstab" "$stage/fstab" || exit 1
+	fi
+	stage_extroot_config "$stage" "$2" && mv -f "$stage/fstab" "$dest/fstab"
+)
+
+stage_extroot_config() (
 	local dir="$1" uuid="$2" savedir delay
 	[ -n "$uuid" ] || exit 1
 	case "$uuid" in *[!A-Za-z0-9-]*) return 1 ;; esac
 	ensure_fstab_config "$dir" || exit 1
 	savedir=$(mktemp -d /tmp/be7000-uci.XXXXXX) || exit 1
 	trap 'rm -rf "$savedir"' EXIT
+	if uci -q -c "$dir" -t "$savedir" get fstab.extroot >/dev/null; then
+		uci -q -c "$dir" -t "$savedir" delete fstab.extroot || exit 1
+	fi
 	uci -q -c "$dir" -t "$savedir" set fstab.extroot=mount || exit 1
 	uci -q -c "$dir" -t "$savedir" set fstab.extroot.target=/overlay || exit 1
 	uci -q -c "$dir" -t "$savedir" set "fstab.extroot.uuid=$uuid" || exit 1
@@ -115,7 +131,7 @@ with_volume_config() {
 	fi
 	dir=$(awk -v d="$dev" -v n="$named" -v v="$vol" '$1 == d || $1 == v || (n != "" && $1 == n) { print $2; exit }' \
 		"${BE7000_RESET_PROC_MOUNTS:-/proc/mounts}")
-	if [ "$dir" = "${BE7000_RESET_OVERLAY:-/overlay}" ]; then
+	if [ -n "$dir" ] && [ "$dir" = "$(be7000_overlay_path)" ]; then
 		cfg="${BE7000_EXTROOT_CONFIG:-/etc/config}"
 	else
 		if [ -z "$dir" ]; then
@@ -146,7 +162,7 @@ with_rootfs_data() {
 }
 
 current_overlay_device() {
-	mount | awk '$3 == "/overlay" { print $1; exit }'
+	be7000_overlay_device
 }
 
 # In use: mounted, or an active swap partition (swap does not show in mount).
@@ -188,9 +204,9 @@ parent_busy() {
 
 cmd_status() {
 	local dev
-	dev="$(current_overlay_device)"
+	dev="$(current_overlay_device || true)"
 	echo "/overlay is on: ${dev:-unknown}"
-	df -h /overlay | tail -1
+	df -h "$(be7000_overlay_path || echo /)" | tail -1
 	echo
 	echo "configured in fstab:"
 	if uci -q get fstab.extroot >/dev/null; then
@@ -276,8 +292,8 @@ cmd_list_json() {
 
 cmd_status_json() {
 	local dev total avail uuid enabled
-	dev="$(current_overlay_device)"
-	set -- $(df -k /overlay | tail -1)
+	dev="$(current_overlay_device || true)"
+	set -- $(df -kP "$(be7000_overlay_path || echo /)" | tail -1)
 	total="$2"; avail="$4"
 	uuid="$(uci -q get fstab.extroot.uuid || true)"
 	enabled="$(uci -q get fstab.extroot.enabled || true)"
@@ -285,6 +301,44 @@ cmd_status_json() {
 	printf '{"device":"%s","total_kb":%s,"available_kb":%s,"extroot_uuid":"%s","extroot_enabled":"%s"}\n' \
 		"${dev:-}" "${total:-0}" "${avail:-0}" "$uuid" "$enabled"
 }
+
+prepare_usb_overlay() {
+	local src="$1" dst="$2" uuid="$3" config="$2/upper/etc/config"
+	# The overlayfs work directory contains transient kernel state.
+	mkdir -p "$dst/work" && cp -a "$src/upper" "$dst/" || return 1
+	[ -s "$config/network" ] && cmp -s "$src/upper/etc/config/network" "$config/network" || return 1
+	[ ! -L "$config/bigoverlay" ] || return 1
+	if [ ! -f "$config/bigoverlay" ]; then
+		cp /rom/etc/config/bigoverlay "$config/" || return 1
+	fi
+	uci -q -c "$config" set bigoverlay.main.enabled=0 &&
+		uci -q -c "$config" commit bigoverlay &&
+		[ "$(uci -q -c "$config" get bigoverlay.main.enabled)" = 0 ] || return 1
+	write_extroot_config "$config" "$uuid"
+}
+
+activate_extroot() (
+	local cfg="$1" uuid="$2" current="$3" backup rd
+	be7000_factory_reset_pending && exit 1
+	rd=$(rootfs_data_dev) || exit 1
+	[ "$current" = "$(current_overlay_device)" ] || exit 1
+	backup=$(mktemp -d /tmp/extroot-backup.XXXXXX) || exit 1
+	trap 'rm -rf "$backup"' EXIT
+	if [ -f "$cfg/fstab" ]; then cp -p "$cfg/fstab" "$backup/fstab" || exit 1; fi
+	if write_extroot_config "$cfg" "$uuid" &&
+	   { [ "$rd" = "$current" ] || with_rootfs_data "$uuid"; }; then
+		sync
+		exit 0
+	fi
+	if ! be7000_factory_reset_pending; then
+		if [ -f "$backup/fstab" ]; then
+			cp -p "$backup/fstab" "$cfg/fstab" || { trap - EXIT; echo "restore fstab from $backup" >&2; }
+		else
+			rm -f "$cfg/fstab"
+		fi
+	fi
+	exit 1
+)
 
 cmd_use() {
 	local dev="$1" yes="$2" do_reboot="$3" uuid cfg="${BE7000_EXTROOT_CONFIG:-/etc/config}"
@@ -298,7 +352,14 @@ cmd_use() {
 	case "$dev" in
 	/dev/ubi*|/dev/mtd*) die "$dev is internal flash, not an external disk" ;;
 	esac
-	[ "$dev" = "$(current_overlay_device)" ] && die "$dev already carries /overlay"
+	local src current
+	src=$(be7000_overlay_path) && current=$(current_overlay_device) || die "cannot identify active overlay, drive was not formatted"
+	[ -d "$src/upper/etc/config" ] && [ ! -L "$src/upper" ] &&
+		[ ! -L "$src/upper/etc" ] && [ ! -L "$src/upper/etc/config" ] &&
+		[ -s "$src/upper/etc/config/network" ] || die "invalid overlay source $src, drive was not formatted"
+	[ -f "$src/upper/etc/config/network" ] && cmp -s "$src/upper/etc/config/network" "$cfg/network" ||
+		die "overlay does not match live settings, drive was not formatted"
+	[ "$dev" = "$current" ] && die "$dev already carries /overlay"
 
 	if [ "$yes" != 1 ]; then
 		echo "This erases everything on $dev and moves /overlay onto it."
@@ -307,7 +368,8 @@ cmd_use() {
 	fi
 
 	command -v mkfs.ext4 >/dev/null || die "mkfs.ext4 is missing"
-	ensure_fstab_config "$cfg" || die "cannot prepare fstab, drive was not formatted"
+	[ ! -L "$cfg/fstab" ] && { [ ! -e "$cfg/fstab" ] || [ -f "$cfg/fstab" ]; } || die "unsafe fstab"
+	[ "$src" = "$(be7000_overlay_path)" ] && [ "$current" = "$(current_overlay_device)" ] || die "overlay changed"
 
 	# The list in LuCI can be stale when the detached job starts.
 	format_candidate "$dev" || die "cannot verify partition $dev"
@@ -318,34 +380,19 @@ cmd_use() {
 	mkfs.ext4 -q -F -L "$LABEL" "$dev"
 
 	mkdir -p "$MNT"
-	mount "$dev" "$MNT" || die "cannot mount $dev"
+	mount "$dev" "$MNT" || { rmdir "$MNT"; die "cannot mount $dev"; }
+	trap 'umount "$MNT" && rmdir "$MNT"' EXIT
 
 	uuid="$(block info "$dev" 2>/dev/null | sed -n 's/.*UUID="\([^"]*\)".*/\1/p')"
 	[ -n "$uuid" ] || die "cannot read the UUID of $dev"
 
-	# Settings first, so the copy on the disk already has its fstab entry.
-	write_extroot_config "$cfg" "$uuid" || die "could not save and verify the extroot settings"
-	echo "Copying the current overlay across"
-	# /overlay holds upper/ and work/; copy the contents, not the mount point.
-	cp -a /overlay/. "$MNT"/ 2>/dev/null || true
-	mkdir -p "$MNT/upper" "$MNT/work"
-	verify_extroot_config "$MNT/upper/etc/config" "$uuid" || die "copied extroot settings did not verify"
-	# On the disk bigoverlay must be off, otherwise its boot script reboots to
-	# "switch /overlay back" to mtd28. Only there: the internal settings keep
-	# whatever the user chose.
-	mkdir -p "$MNT/upper/etc/config"
-	[ -f "$MNT/upper/etc/config/bigoverlay" ] || cp /rom/etc/config/bigoverlay "$MNT/upper/etc/config/" 2>/dev/null || true
-	uci -q -c "$MNT/upper/etc/config" set bigoverlay.main.enabled='0' && uci -q -c "$MNT/upper/etc/config" commit bigoverlay || true
+	echo "Copying the current overlay from $src"
+	prepare_usb_overlay "$src" "$MNT" "$uuid" || die "USB overlay preparation failed, internal settings unchanged"
 	sync
-	umount "$MNT"
+	umount "$MNT" || die "cannot unmount $dev"
+	trap - EXIT
 	rmdir "$MNT"
-
-	echo "Pointing /overlay at $dev (UUID $uuid)"
-	# This is the fstab fstools actually reads at boot. The extroot entry sorts
-	# before bigoverlay (UUID against "ubi1_*"), so it wins while the disk is
-	# there; without the disk the router boots on the slot's small overlay.
-	with_rootfs_data "$uuid" || die "could not write and verify the extroot entry in rootfs_data"
-
+	activate_extroot "$cfg" "$uuid" "$current" || die "could not activate extroot"
 	echo "Done. The change takes effect on the next boot."
 	if [ "$do_reboot" = 1 ]; then sync; reboot; fi
 }
@@ -387,7 +434,7 @@ cmd_boot_sync() {
 	fi
 	[ -e /rom/etc/be7000-test ] && return 0
 	rd="$(rootfs_data_dev)" || return 0
-	cur="$(current_overlay_device)"
+	cur="$(current_overlay_device)" || return 0
 	# On the first boot after sysupgrade the restored fstab arrives only after
 	# fstools has already selected the new slot's small rootfs_data. Reboot once
 	# so the early boot can read that fstab and select the shared cfg volume.

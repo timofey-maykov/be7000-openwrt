@@ -79,7 +79,12 @@ migrate() {
 	mkdir -p /tmp/bigoverlay
 	mount -t ubifs "$dev" /tmp/bigoverlay || { logger -t bigoverlay "mount failed"; return 1; }
 	mkdir -p /tmp/bigoverlay/upper /tmp/bigoverlay/work
-	cp -a /overlay/upper/. /tmp/bigoverlay/upper/ 2>/dev/null
+	cp -a "$2/upper/." /tmp/bigoverlay/upper/ || {
+		logger -t bigoverlay "copy failed, leaving volume unmarked"
+		umount /tmp/bigoverlay
+		return 1
+	}
+	rm -f /tmp/bigoverlay/upper/etc/bigoverlay.failed
 	: > "/tmp/bigoverlay/$STAMP"
 	sync
 	umount /tmp/bigoverlay
@@ -147,18 +152,21 @@ switch_reboot() {
 	local dev="$1" why="$2" n=0
 	be7000_factory_reset_pending && return 0
 	ensure_fstab "$dev" || return 0
-	mkdir -p /tmp/bigoverlay.sw
-	if mount -t ubifs "$dev" /tmp/bigoverlay.sw 2>/dev/null; then
-		[ -f /tmp/bigoverlay.sw/$SWITCH_TRIES ] && n=$(cat /tmp/bigoverlay.sw/$SWITCH_TRIES)
-		n=$((n + 1))
-		echo "$n" > /tmp/bigoverlay.sw/$SWITCH_TRIES
-		sync
-		umount /tmp/bigoverlay.sw
+	# A shared counter used to survive sysupgrade if cfg came up under
+	# /rom/overlay. Keep the budget on this installation's rootfs_data.
+	local path counter
+	path=$(be7000_overlay_path) || return 1
+	counter="$path/$SWITCH_TRIES"
+	[ ! -L "$counter" ] || return 1
+	if [ -f "$counter" ]; then
+		n=$(cat "$counter") || return 1
+		case "$n" in 0|1|2) ;; *) n=2 ;; esac
 	fi
-	rmdir /tmp/bigoverlay.sw 2>/dev/null
+	n=$((n + 1))
+	echo "$n" > "$counter" || return 1
 	if [ "$n" -gt 2 ]; then
 		logger -t bigoverlay "$why, but /overlay did not switch after $((n - 1)) reboots, giving up"
-		: > "$STATE"
+		echo "switch retries exhausted for $dev" > "$STATE"
 		return 0
 	fi
 	if [ "$(fw_printenv -n flag_ota_reboot 2>/dev/null)" = "1" ]; then
@@ -205,11 +213,16 @@ boot() {
 		return 0
 	fi
 	# Already serving as /overlay: nothing left to do, forget any switch tries.
-	case "$(mount | grep ' on /overlay ')" in
+	local active path
+	active=$(be7000_overlay_device) && path=$(be7000_overlay_path) ||
+		{ logger -t bigoverlay "cannot identify active overlay, skipping migration"; return 0; }
+	case "$active" in
 	/dev/ubi1_*)
-		rm -f "/overlay/$SWITCH_TRIES"
-		ensure_fstab "$(mount | grep ' on /overlay ' | cut -d' ' -f1)"
+		rm -f "$path/$SWITCH_TRIES" "$STATE"
+		ensure_fstab "$active"
 		return 0 ;;
+	/dev/ubi0_*) [ "$(volume_name "$active")" = rootfs_data ] || return 0 ;;
+	*) return 0 ;;
 	esac
 	[ -f "$STATE" ] && {
 		logger -t bigoverlay "previous attempt failed, not retrying"
@@ -235,7 +248,7 @@ boot() {
 	fi
 	logger -t bigoverlay "copying the settings into the shared volume on mtd28 ($(volume_name "$dev"))"
 	: > "$STATE"
-	migrate "$dev" || return 0
+	migrate "$dev" "$path" || return 0
 	rm -f "$STATE"
 	switch_reboot "$dev" "settings copied"
 }
