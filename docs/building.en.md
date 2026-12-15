@@ -2,9 +2,11 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
-## Beam WRT 1.6.5 · GitHub Actions · Linux 7.3.8
+## Beam WRT 1.6.6 · GitHub Actions · Linux 7.3.8
 
-The [1.6.5 build](../scripts/linux738/maintenance.sh) checks the 1.6.4 image and source hashes and reuses the kernel and verified signed modules. It updates Arrakis from its signed package, stages BQL controls and the extroot and Docker fixes, then tests the extracted filesystem.
+The [1.6.6 build](../scripts/linux738/maintenance.sh) checks the 1.6.4 image and source hashes and reuses the kernel and verified signed modules. It updates Arrakis from its signed package, stages BQL controls and the extroot and Docker fixes, then tests the extracted filesystem.
+
+The 1.6.6 build stages the store and add-ons, applies Wi-Fi and QWRT patches, then tests 5 GHz mode changes and rejects unexpected UBI volumes on the 111 MiB layout. [Layout tests](../scripts/linux738/test-qwrt111.sh)
 
 ## Beam WRT 1.6.4 · GitHub Actions · Linux 7.3.8
 

@@ -8,9 +8,9 @@ Beam WRT 是适用于小米 BE7000 RC06 的 OpenWrt 固件。
 
 ## Beam WRT 和其他固件的区别
 
-**内核与无线驱动。** Beam WRT 1.6.5 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。原厂固件使用 Linux 5.4.164。
+**内核与无线驱动。** Beam WRT 1.6.6 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。原厂固件使用 Linux 5.4.164。
 
-**源码。** 本仓库包含 OpenWrt 的补丁和覆盖文件。发布包包含已准备好的 Linux 7.3.8 与无线源码树。[1.6.5 发布页](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.5)
+**源码。** 本仓库包含 OpenWrt 的补丁和覆盖文件。发布包包含已准备好的 Linux 7.3.8 与无线源码树。[1.6.6 发布页](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.6)
 
 **自己的软件源。** 有 600 多个软件包，可以直接在路由器上用 apk 安装。其中有调制解调器驱动、Docker、tcpdump、htop 等等。AmneziaWG 已经内置在固件里。hybrid-failover 放在单独的软件源里，新版本一出就会自动更新。在 "服务, 扩展程序" 页面一键就能安装，页面上也说明了它是什么、有什么用。
 
@@ -21,6 +21,22 @@ Beam WRT 是适用于小米 BE7000 RC06 的 OpenWrt 固件。
 **崩溃日志。** 重启后可用 `be7000-last-crash` 读取已保存的日志。崩溃报告需手动开启，完整日志有独立开关。[崩溃报告](crash-reports.md)
 
 **有俄文、英文和中文文档。** 包括安装、更新、回退、常见任务的做法，以及可以自己重复的测速方法。
+
+<a id="store"></a>
+
+## 1.6.6 · 软件包商店
+
+**服务 → Beam WRT 软件包商店**
+
+按名称或描述搜索并检查软件包状态。软件源中没有时，可为支持的配方点击**构建**。GitHub Actions 会同时编译依赖，电脑可以关机。内核模块必须完全匹配 ABI。请检查安装列表和可用空间后再确认安装。
+
+在**我的构建**中查看队列和进度。有足够的历史记录后才会显示预计时间。打开商店时或下次用同一浏览器访问时可看到通知。服务会收到搜索词、包名和固件兼容性信息。
+
+- **5 GHz** 修复模式切换时的设置保留、各 MLO 链路的信道及功率显示和启动失败后的恢复。
+- **附加组件** 后台更新索引，修复 Hybrid Failover 和 roamd 的安装状态检测及 LuCI 面板恢复。
+- **Extroot** 升级中断后重试恢复主题、文件系统模块及 Hybrid Failover 的 DNS 配置。
+
+同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB 及 #10 中的 111 MiB Beam WRT 1.6.5 测试版。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。单槽无法自动回退。factory.ubi 仅用于原厂分区。
 
 ## 1.6.5 · BQL
 

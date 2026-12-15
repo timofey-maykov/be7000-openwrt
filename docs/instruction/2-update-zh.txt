@@ -1,5 +1,7 @@
 升级已安装的固件
 
+同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB 及 #10 中的 111 MiB Beam WRT 1.6.5 测试版。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。单槽无法自动回退。factory.ubi 仅用于原厂分区。
+
 升级到 1.6.6
 
 先把配置备份到电脑。原厂双槽分区与受支持的 QWRT 单槽分区使用同一个 sysupgrade.bin，在 1.6.6 的 ZIP 包和发布页上均可下载。请按以下指南核对分区。https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md

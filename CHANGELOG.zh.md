@@ -2,6 +2,14 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
+**1.6.6 Universal**
+
+- [服务 → Beam WRT 软件包商店](docs/features.zh.md#store)
+- **5 GHz** 修复模式切换时的设置保留、各 MLO 链路的信道及功率显示和启动失败后的恢复。
+- **附加组件** 后台更新索引，修复 Hybrid Failover 和 roamd 的安装状态检测及 LuCI 面板恢复。
+- **Extroot** 升级中断后重试恢复主题、文件系统模块及 Hybrid Failover 的 DNS 配置。
+- [RC06 · QWRT 111 MiB](docs/release-notes/v1.6.6.md)
+
 **1.6.5 Universal**
 
 - **以太网 BQL 默认开启。** 它限制发送队列中的字节数，有助于降低网络繁忙时的延迟。在 LuCI 的 **网络 → 硬件加速 → 以太网队列 (BQL)** 中可以查看当前状态和下次启动时的设置，重启前可撤销更改。无需更改硬件 NAT 或 LAN 桥接设置。

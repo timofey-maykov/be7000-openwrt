@@ -2,9 +2,17 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.5 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.5.md#english)
+Beam WRT 1.6.6 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.6.md#english)
 
-The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.5, use [beam-wrt-v1.6.5-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5/beam-wrt-v1.6.5-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
+The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.6, use [beam-wrt-v1.6.6-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.6/beam-wrt-v1.6.6-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
+
+## 1.6.6 · RC06
+
+[Wi-Fi 5 GHz](../scripts/linux738/beam-wifi5g.patch) · [QWRT 111 MiB](../scripts/linux738/qwrt111.patch) · [MTD / UBI](../overlay-files/lib/functions/be7000-layout.sh)
+
+- **5 GHz.** Retain settings across mode changes, show channel and power per MLO link and recover from failed radio startup.
+- **Add-ons.** Refresh indexes in the background, detect installed Hybrid Failover and roamd and repair missing LuCI panels.
+- **Extroot.** Retry theme, filesystem module and Hybrid Failover DNS recovery after interrupted upgrades.
 
 ## 1.6.5 · BQL
 

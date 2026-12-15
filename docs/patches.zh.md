@@ -2,9 +2,17 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
-小米 BE7000 RC06 的 Beam WRT 1.6.5 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.5.md#中文)
+小米 BE7000 RC06 的 Beam WRT 1.6.6 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.6.md#中文)
 
-[仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.5 的实际代码，请下载 [beam-wrt-v1.6.5-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5/beam-wrt-v1.6.5-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
+[仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.6 的实际代码，请下载 [beam-wrt-v1.6.6-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.6/beam-wrt-v1.6.6-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
+
+## 1.6.6 · RC06
+
+[Wi-Fi 5 GHz](../scripts/linux738/beam-wifi5g.patch) · [QWRT 111 MiB](../scripts/linux738/qwrt111.patch) · [MTD / UBI](../overlay-files/lib/functions/be7000-layout.sh)
+
+- **5 GHz** 修复模式切换时的设置保留、各 MLO 链路的信道及功率显示和启动失败后的恢复。
+- **附加组件** 后台更新索引，修复 Hybrid Failover 和 roamd 的安装状态检测及 LuCI 面板恢复。
+- **Extroot** 升级中断后重试恢复主题、文件系统模块及 Hybrid Failover 的 DNS 配置。
 
 ## 1.6.5 · BQL
 

@@ -2,6 +2,10 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
+## 1.6.6 · USB
+
+- **Extroot.** Retry theme, filesystem module and Hybrid Failover DNS recovery after interrupted upgrades.
+
 ## 1.6.5 · extroot
 
 Upgrading from 1.6.4 keeps the same kernel module set. Leave the USB extroot drive connected and check `df -h /overlay` after boot. If the drive is missing, do not format it again.
