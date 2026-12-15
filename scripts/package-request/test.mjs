@@ -128,6 +128,7 @@ try {
   };
   let dispatches=0;
   globalThis.fetch=async(url,opts)=>{
+    if (url.startsWith(host+"/")) assert.equal(opts.redirect,"manual");
     if(url===host+'/stable.json')return Response.json({rc06:'1.6.7'});
     if(url===host+'/rc06.json')return Response.json(kit.packages.map(name=>({name,ready:true})));
     if(url.endsWith('/imagebuilder.yml/dispatches')){
