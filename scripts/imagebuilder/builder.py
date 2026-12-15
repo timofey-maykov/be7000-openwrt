@@ -113,6 +113,9 @@ def guards(root):
         "lib/upgrade/platform.sh",
         "lib/functions/be7000-layout.sh",
         "usr/sbin/be7000-update",
+        "usr/sbin/dropbear",
+        "etc/config/dropbear",
+        "etc/init.d/dropbear",
         "usr/libexec/beam-store",
         "usr/libexec/be7000-backup-space",
         "etc/apk/repositories.d/customfeeds.list",
@@ -153,6 +156,9 @@ def unpack():
         and "VERSION=" + VERSION in release,
         "wrong release ABI",
     )
+    # Upgrade the signed base before snapshotting packages and hooks.
+    # Kit packages still cannot replace any existing system package.
+    run("bash", Path(os.environ["TESTS"]) / "linux738/dropbear.sh", ROOT, os.environ["FEED"])
     with tarfile.open(ROOT / "lib/apk/db/scripts.tar.gz") as hooks:
         Path("hooks.json").write_text(json.dumps(hooks.getnames()))
     Path("before.json").write_text(
@@ -352,6 +358,7 @@ def verify():
         Path("verify.sq").write_bytes(tar.extractfile(DIR + "/root").read())
     check = Path("verified")
     unsquash("verify.sq", check)
+    run("bash", Path(os.environ["TESTS"]) / "linux738/dropbear.sh", check)
     require(
         guards(check) == json.loads(Path("before.json").read_text())[1],
         "system mismatch",

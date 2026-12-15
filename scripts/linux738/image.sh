@@ -10,6 +10,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 device=openwrt-qualcommbe-ipq95xx-xiaomi_be7000
 sys=out/$device-squashfs-sysupgrade.bin
 factory=out/$device-squashfs-factory.ubi
+# Both maintenance and full builds start from a previous release.
+bash "$here/dropbear.sh" root "${SECURITY_FEED:-$PAGES/feed}"
+chroot root /usr/bin/apk --no-network --repositories-file /dev/null list -I | awk '{print $1}' > firmware.manifest
 # Drop build-time logs and cached indexes.
 rm -rf root/tmp/{.uci,cache/apk,log/apk.log}
 mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root -no-progress -processors 4
@@ -17,6 +20,7 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
+    bash "$here/dropbear.sh" "$tmp/check"
     test -x "$tmp/check/usr/libexec/beam-store"
     grep -Fx 'https://beam-package-ingress.pages.dev' "$tmp/check/etc/beam-store-url"
     for f in lib/upgrade/platform.sh lib/functions/be7000-layout.sh usr/sbin/{fw_printsys,fw_setsys,be7000-update} usr/libexec/{be7000-backup-space,beam-store,be7000-addons}; do
