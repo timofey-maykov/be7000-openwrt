@@ -26,7 +26,7 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 ## 1.6.6 · Package store
 
-**Services → Beam WRT Package Store**
+**[Services → Beam WRT Package Store](store.en.md)**
 
 Search by name or description and check availability. If the feed lacks a package, select **Build** for a supported recipe. GitHub Actions builds dependencies too. Your PC can be off. Kernel modules require an exact ABI match. Review the plan and free space before confirming installation.
 

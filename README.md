@@ -11,7 +11,13 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a> · <a href="README.zh.md">中文</a></p>
 
-**1.6.6** · [Сервисы → Магазин пакетов Beam WRT](docs/features.md#store)
+**1.6.6** · [Службы → Магазин пакетов Beam WRT](docs/store.md)
+
+<details><summary>Поиск и сборка пакетов в LuCI</summary>
+
+[![Магазин пакетов Beam WRT](docs/img/store/catalog.png)](docs/store.md)
+
+</details>
 
 > Если у вас 1.6.2 или 1.6.3, обновитесь до 1.6.6. Обе версии сняты с публикации из-за утечки памяти в PPE. Отключение BQL её не устраняет.
 

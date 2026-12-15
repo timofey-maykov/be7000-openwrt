@@ -11,7 +11,13 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><a href="README.md">Русский</a> · <a href="README.en.md">English</a> · <strong>中文</strong></p>
 
-**1.6.6** · [服务 → Beam WRT 软件包商店](docs/features.zh.md#store)
+**1.6.6** · [服务 → Beam WRT 软件包商店](docs/store.zh.md)
+
+<details><summary>在 LuCI 中搜索和构建软件包</summary>
+
+[![Beam WRT 软件包商店](docs/img/store/catalog.png)](docs/store.zh.md)
+
+</details>
 
 > 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.6。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
 
