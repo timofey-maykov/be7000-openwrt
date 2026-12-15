@@ -27,16 +27,6 @@ return {
 				try { return json(r.out); } catch (e) { return { error: r.out }; }
 			}
 		},
-		package_request: {
-			args: { name: '', submit: false },
-			call: function(req) {
-				let name = req.args?.name;
-				if (!name || length(name) > 64 || !match(name, /^[a-z0-9]/) || match(name, /[^a-z0-9+._-]/))
-					return { state: 'invalid' };
-				let r = run('package_request ' + name + (req.args?.submit ? ' submit' : ' check'));
-				return { state: r.rc == 0 ? r.out : 'offline' };
-			}
-		},
 		install: {
 			args: { id: '', bot: false },
 			call: function(req) {

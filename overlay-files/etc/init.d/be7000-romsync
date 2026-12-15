@@ -78,7 +78,11 @@ restore_reinstall_dns() {
 		return 0
 	}
 
-	cp -f "$DNS_BACKUP" /etc/config/dhcp
+	# Do not truncate the working config or lose the only backup on ENOSPC.
+	local restored
+	restored=$(mktemp /etc/config/.dhcp.XXXXXX) || return 1
+	cp -p "$DNS_BACKUP" "$restored" && cmp -s "$DNS_BACKUP" "$restored" &&
+		mv -f "$restored" /etc/config/dhcp || { rm -f "$restored"; return 1; }
 	rm -f "$DNS_BACKUP"
 	/etc/init.d/dnsmasq restart >/dev/null 2>&1
 	logger -t be7000-romsync "restored Hybrid Failover DNS after package reinstall"
@@ -185,10 +189,10 @@ reset_packages() (
 	names_of "$WORLD_ROM" > "$r/rom"
 	names_of "$WORLD" > "$r/current"
 	[ -s "$r/rom" ] && [ -s "$r/current" ] || exit 1
-	# An incomplete theme may be pending from the previous image but no
+	# An incomplete package restore may be pending from the previous image but no
 	# longer in world. Do not lose that retry on a second ABI change.
 	if [ -s "$PENDING" ]; then
-		awk '/^luci-theme-[A-Za-z0-9_.+-]+$/' "$PENDING" >> "$r/current" || exit 1
+		awk '/^(luci-theme-|kmod-fs-)[A-Za-z0-9_.+-]+$/' "$PENDING" >> "$r/current" || exit 1
 	fi
 	awk 'NR==FNR {base[$0]=1; next} !($0 in base) {print; base[$0]=1}' "$r/rom" "$r/current" > "$r/extras" || exit 1
 	if grep -q '^luci-theme-' "$r/extras"; then
@@ -236,8 +240,60 @@ reconcile() {
 	reset_packages
 }
 
+# Only remove exact duplicate copies in Beam quarantine after recovery.
+# Other kernel versions may still be needed by the other slot.
+dedup_stale_modules() {
+	local dir hash old active ver
+	ver=$(uname -r) || return 0
+	[ -d "/lib/modules/$ver" ] && [ ! -s "$PENDING" ] || return 0
+	for dir in /lib/modules.stale-*; do
+		[ -d "$dir" ] && [ ! -L "$dir" ] && [ ! -L "$dir/$ver" ] || continue
+		hash=${dir##*.stale-}
+		echo "$hash" | grep -Eq '^[0-9a-f]{32}([.][a-zA-Z0-9]{6})?$' || continue
+		for old in "$dir/$ver/"*.ko; do
+			[ -f "$old" ] && [ ! -L "$old" ] || continue
+			active="/lib/modules/$ver/${old##*/}"
+			[ -s "$active" ] && [ -f "$active" ] && [ ! -L "$active" ] || continue
+			cmp -s "$old" "$active" && rm -f "$old"
+		done
+		rmdir "$dir/$ver" "$dir" 2>/dev/null || :
+	done
+}
+
+# S11fstab ran before the feed became available. Only retry for drivers
+# installed by this pass (including dependencies), never unmount a live disk.
+missing_fs_drivers() {
+	local fs
+	for fs in ntfs3 exfat vfat; do
+		if ! apk info -e "kmod-fs-$fs" >/dev/null 2>&1 ||
+		   { grep -qx "kmod-fs-$fs" "$PENDING" && ! grep -qw "$fs" /proc/filesystems; }; then
+			echo "$fs"
+		fi
+	done
+	return 0
+}
+
+restore_data_mounts() {
+	local fs ready=""
+	for fs in "$@"; do
+		apk info -e "kmod-fs-$fs" >/dev/null 2>&1 || continue
+		if grep -qw "$fs" /proc/filesystems ||
+		   { modprobe "$fs" && grep -qw "$fs" /proc/filesystems; }; then
+			ready="$ready $fs"
+		else
+			logger -t be7000-romsync "could not load $fs after package restore, retry next boot"
+			echo "kmod-fs-$fs" >>"$PENDING.new" || return 1
+		fi
+	done
+	[ -n "$ready" ] || return 0
+	logger -t be7000-romsync "retrying block mount after loading:$ready"
+	block mount >>/tmp/be7000-reinstall.log 2>&1 ||
+		logger -t be7000-romsync "block mount failed, see /tmp/be7000-reinstall.log"
+}
+
 reinstall_pending() {
 	if [ ! -s "$PENDING" ]; then
+		dedup_stale_modules
 		# a restore that gave up after the package was installed has no
 		# retry marker left, so try again on the next boot
 		[ -s "$DNS_BACKUP" ] && ( restore_reinstall_dns ) </dev/null >/dev/null 2>&1 &
@@ -260,9 +316,12 @@ reinstall_pending() {
 		# (distfeeds) must not hold the reinstall back forever.
 		while [ $n -lt 5 ]; do
 			n=$((n + 1))
-			apk update >/tmp/be7000-apk-update.log 2>&1
-			grep -q "$FEED_HOST" /etc/apk/repositories.d/*.list 2>/dev/null &&
-				! grep "$FEED_HOST" /tmp/be7000-apk-update.log | grep -q -i -E "unavailable|no such file|error|warning" &&
+			# A silent failure (including a full tmpfs) is not an empty feed.
+			local rc=0
+			apk update >/tmp/be7000-apk-update.log 2>&1 || rc=$?
+			{ [ "$rc" = 0 ] || grep -Ei 'warning|error' /tmp/be7000-apk-update.log | grep -Fq 'downloads.openwrt.org/'; } &&
+			grep -Fq "$FEED_HOST" /etc/apk/repositories.d/*.list 2>/dev/null &&
+				! grep -F "$FEED_HOST" /tmp/be7000-apk-update.log | grep -q -i -E "unavailable|no such file|error|warning" &&
 				{ ok=1; break; }
 			sleep 20
 		done
@@ -280,7 +339,7 @@ reinstall_pending() {
 				left="$left $p"
 			else
 				case "$p" in
-					luci-theme-*) retry="$retry $p" ;;
+					luci-theme-*|kmod-fs-*) retry="$retry $p" ;;
 					*) gone="$gone $p" ;;
 				esac
 			fi
@@ -307,12 +366,15 @@ reinstall_pending() {
 		# for retry, including when the user supplies the APK manually later.
 		: > "$PENDING.new" || exit 1
 		for p in $retry; do echo "$p" >> "$PENDING.new" || exit 1; done
+		local missing
+		missing=$(missing_fs_drivers)
 		if [ -n "$left" ] && ! apk add $left >/tmp/be7000-reinstall.log 2>&1; then
 			for p in $left; do
 				apk add "$p" >>/tmp/be7000-reinstall.log 2>&1 ||
 					echo "$p" >> "$PENDING.new" || exit 1
 			done
 		fi
+		restore_data_mounts $missing || exit 1
 		# Restore Hybrid Failover DNS as soon as its core is back, even when an
 		# unrelated package remains for the next boot.
 		restore_reinstall_dns
@@ -321,6 +383,7 @@ reinstall_pending() {
 			logger -t be7000-romsync "retry next boot: $(tr '\n' ' ' < "$PENDING")"
 		else
 			rm -f "$PENDING" "$PENDING.new"
+			dedup_stale_modules
 			logger -t be7000-romsync "reinstalled after image change:$left"
 		fi
 	) </dev/null >/dev/null 2>&1 &

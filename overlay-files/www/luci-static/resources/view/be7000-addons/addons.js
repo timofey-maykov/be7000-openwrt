@@ -20,7 +20,7 @@ var callStatus = rpc.declare({ object: 'be7000-addons', method: 'status', params
 var callInstall = rpc.declare({ object: 'be7000-addons', method: 'install', params: [ 'id', 'bot' ] });
 var callLog = rpc.declare({ object: 'be7000-addons', method: 'log' });
 
-var requestPackage = rpc.declare({ object: 'be7000-addons', method: 'package_request', params: [ 'name', 'submit' ] });
+
 
 var CSS = `
 .ba-card{padding:16px 18px;border-radius:12px;border:1px solid var(--nb-border,rgba(128,128,128,.3));background:var(--nb-surface-2,rgba(128,128,128,.05));max-width:900px;margin:12px 0 18px}
@@ -94,70 +94,39 @@ return view.extend({
 	},
 
 	packageCard: function() {
-		var input = E('input', { type: 'text', maxlength: 64, placeholder: 'lz4', 'aria-label': _('Имя пакета') });
-		var result = E('div', { 'aria-live': 'polite', 'class': 'ba-note' });
-		var button = E('button', { type: 'button', 'class': 'btn cbi-button-action', click: start }, _('Проверить'));
-		var messages = {
-			invalid: _('Введите только имя пакета, например lz4'),
-			installed: _('Пакет уже установлен'),
-			indexing: _('Обновляем список пакетов…'),
-			feed: _('Пакет уже есть в фиде, выполните по SSH'),
-			kernel: _('Модули ядра собираются вместе с прошивкой'),
-			unsupported: _('Для этого пакета пока нет рецепта сборки'),
-			profile: _('Для этой версии прошивки сборка пока недоступна'),
-			disabled: _('Сервис сборки ещё не подключён'),
-			missing: _('Пакета в фиде нет, запустить сборку на GitHub?'),
-			queued: _('GitHub проверяет очередь каждые 15 минут, возможны задержки. Можно закрыть страницу и проверить позже по имени пакета'),
-			building: _('GitHub собирает пакет и проверяет публикацию…'),
-			ready: _('Пакет готов, выполните по SSH'),
-			limited: _('Слишком много запросов, повторите позже'),
-			failed: _('Сборка не завершилась, повторить можно через 30 минут после заявки'),
-			offline: _('Не удалось проверить статус, попробуйте позже')
-		};
-		var serial = 0, timer;
-		function start() {
-			clearTimeout(timer);
-			var name = input.value.trim(), id = ++serial;
-			if (!/^[a-z0-9][a-z0-9+._-]{0,63}$/.test(name)) {
-				result.replaceChildren(messages.invalid);
-				return;
-			}
-			function check(submit) {
-				if (id !== serial) return;
-				result.replaceChildren(_('Проверяем…'));
-				return requestPackage(name, submit).catch(function() { return {}; }).then(function(res) {
-					if (id !== serial) return;
-					var state = res && res.state;
-					result.replaceChildren(Object.prototype.hasOwnProperty.call(messages, state) ? messages[state] : messages.offline);
-					if (state === 'unsupported' || state === 'kernel')
-						result.appendChild(E('a', {
-							href: 'https://github.com/timofey-maykov/be7000-openwrt/issues/new?title=' + encodeURIComponent('Добавить пакет ' + name),
-							target: '_blank', rel: 'noopener noreferrer'
-						}, _(' Предложить пакет на GitHub')));
-					if (state === 'missing' || state === 'failed')
-						result.appendChild(E('button', { type: 'button', 'class': 'btn', click: function() { check(true); } }, _('Запросить сборку')));
-					if (state === 'feed' || state === 'ready') {
-						var repo = state === 'ready' ? ' --repository https://timofey-maykov.github.io/be7000-openwrt/feed/request/1.6.5/aarch64_cortex-a73/' + name + '/packages.adb' : '';
-						result.appendChild(E('pre', { style: 'white-space:pre-wrap;overflow-wrap:anywhere' },
-							(state === 'feed' ? 'apk update && ' : '') + 'apk add' + repo + ' ' + name));
-					}
-					if (['indexing','queued','building'].includes(state))
-						timer = setTimeout(function() {
-							if (result.isConnected) check(state === 'indexing' && submit);
-						}, state === 'indexing' ? 2500 : 15000);
-				});
-			}
-			return check(false);
-		}
-		input.oninput = function() { ++serial; clearTimeout(timer); result.replaceChildren(); };
-		return E('div', { 'class': 'ba-card' }, [
-			E('h3', {}, _('Поиск и сборка пакетов')),
-			E('p', {}, _('Проверим роутер и фид. Для lz4, xxhash, pigz, dos2unix, unix2dos, sipcalc и dumb-init дополнительно проверим статус сборки, сервис получит имя пакета и версию прошивки.')),
-			input, ' ', button, result
-		]);
+		return E('a', { 'class': 'btn', href: L.url('admin/services/beam-store') }, _('Магазин пакетов Beam WRT'));
 	},
 
 	render: function(data) {
+		var self = this;
+		var cards = E('div', {}, [ this.cards(data) ]);
+		var box = E('div', {}, [ cards, this.packageCard() ]);
+		if (!data.some(function(s) { return s && s.indexing; }))
+			return box;
+
+		// Refresh just the cards, without navigating away or resetting the bot choice.
+		var tick = function() {
+			if (!box.isConnected) {
+				poll.remove(tick);
+				return;
+			}
+			return self.load().then(function(next) {
+				if (next.some(function(s) { return s && s.indexing; }))
+					return;
+				poll.remove(tick);
+				var oldBot = box.querySelector('input[type="checkbox"]');
+				var checked = oldBot && oldBot.checked;
+				cards.replaceChildren(self.cards(next));
+				var bot = box.querySelector('input[type="checkbox"]');
+				if (bot && oldBot) bot.checked = checked;
+			});
+		};
+		poll.add(tick, 2);
+		return box;
+	},
+
+	cards: function(data) {
+		var pending = data.some(function(s) { return s && s.indexing; });
 		var st = data[0] || {};
 		var zm = data[1] || {};
 		var installed = st.installed || '';
@@ -173,8 +142,13 @@ return view.extend({
 		if (installed && st.service)
 			badges.push(E('span', { 'class': 'ba-badge' }, _('работает')));
 
+		var broken = installed && st.panel === false;
+		if (broken)
+			badges.push(E('span', { 'class': 'ba-badge soft' }, _('панель LuCI неполная')));
 		var upToDate = installed && feed && installed == feed;
-		var label = !installed ? _('Установить') : upToDate ? _('Переустановить') : _('Обновить до %s').format(feed);
+		var label = !feed ? _('Фид недоступен') : st.newer ? _('Установлена более новая версия') :
+			!installed ? _('Установить') : !upToDate ? _('Обновить до %s').format(feed) :
+			broken ? _('Восстановить панель') : _('Переустановить');
 
 		var botBox = E('input', { 'type': 'checkbox' });
 		if (st.bot) botBox.checked = true;
@@ -183,17 +157,19 @@ return view.extend({
 		var act = E('div', { 'class': 'ba-act' }, [
 			E('button', {
 				'class': 'cbi-button cbi-button-action important',
-				'disabled': st.running ? true : null,
+				'disabled': pending || st.running || !feed || st.newer ? true : null,
 				'click': ui.createHandlerFn(this, 'install', st, botBox, logBox)
-			}, label),
+			}, pending && !feed ? _('Проверяем фид') : label),
 			E('label', {}, [ botBox, _('вместе с ботом для Telegram') ]),
-			installed ? E('a', { 'class': 'cbi-button cbi-button-neutral', 'href': L.url('admin/services/hybrid-failover') }, _('Открыть Hybrid Failover')) : ''
+			installed && !broken ? E('a', { 'class': 'cbi-button cbi-button-neutral', 'href': L.url('admin/services/hybrid-failover') }, _('Открыть Hybrid Failover')) : ''
 		]);
 
 		var notes = [];
-		if (!feed)
+		if (broken)
+			notes.push(_('Не хватает файлов панели Hybrid Failover. Повторная установка восстановит их с сохранением настроек.'));
+		if (!feed && !pending)
 			notes.push(_('Версию в фиде узнать не удалось. Проверьте интернет на роутере.'));
-		else if (!installed)
+		else if (!installed && feed)
 			notes.push(_('В фиде версия %s.').format(feed));
 		if (st.manual)
 			notes.push(_('Сейчас Hybrid Failover стоит не из фида, а своим скриптом установки. Установка отсюда заменит его пакетами из фида, настройки сохранятся. После этого обновления будут приходить вместе с остальными пакетами.'));
@@ -217,13 +193,19 @@ return view.extend({
 			rdInstalled ? _('установлен %s').format(rdInstalled) : _('не установлен')) ];
 		if (rdInstalled && rd.service)
 			rdBadges.push(E('span', { 'class': 'ba-badge' }, _('работает')));
-		var rdLabel = !rdFeed ? (rdInstalled ? _('Установлен') : _('Пока недоступен')) :
-			!rdInstalled ? _('Установить') : rdInstalled == rdFeed ? _('Переустановить') : _('Обновить до %s').format(rdFeed);
+		var rdBroken = rdInstalled && rd.panel === false;
+		if (rdBroken)
+			rdBadges.push(E('span', { 'class': 'ba-badge soft' }, _('панель LuCI неполная')));
+		var rdLabel = !rdFeed ? (pending ? _('Проверяем фид') : _('Фид недоступен')) :
+			rd.newer ? _('Установлена более новая версия') : !rdInstalled ? _('Установить') :
+			rdInstalled != rdFeed ? _('Обновить до %s').format(rdFeed) :
+			rdBroken ? _('Восстановить панель') : _('Переустановить');
 		var rdLog = E('pre', { 'class': 'ba-log', 'style': 'display:none' });
 
 		return E([], [
 			E('style', {}, CSS),
 			E('h2', {}, _('Дополнения')),
+			pending ? E('p', { 'role': 'status' }, _('Обновляем список пакетов в фоне…')) : '',
 			E('div', { 'class': 'cbi-map-descr' }, _('Программы, которые не входят в прошивку, но собраны для неё и ставятся из фида Beam WRT одной кнопкой. Новые версии появляются в фиде сами, после выхода каждого релиза.')),
 
 			E('div', { 'class': 'ba-card' }, [
@@ -243,7 +225,7 @@ return view.extend({
 				E('div', { 'class': 'ba-act' }, [
 					E('button', {
 						'class': 'cbi-button cbi-button-action important',
-					'disabled': zm.running || (!zmFeed && !zmBroken) ? true : null,
+					'disabled': pending || zm.running || (!zmFeed && !zmBroken) ? true : null,
 						'click': ui.createHandlerFn(this, 'installSimple', 'zapret-manager', zmLog)
 					}, zmLabel),
 					zm.panel ? E('a', { 'class': 'cbi-button cbi-button-neutral', 'href': L.url('admin/services/zapret-manager') }, _('Открыть Zapret Manager')) : ''
@@ -284,12 +266,13 @@ return view.extend({
 				E('div', { 'class': 'ba-act' }, [
 					E('button', {
 						'class': 'cbi-button cbi-button-action important',
-						'disabled': rd.running || !rdFeed ? true : null,
+						'disabled': pending || rd.running || !rdFeed || rd.newer ? true : null,
 						'click': ui.createHandlerFn(this, 'installSimple', 'roamd', rdLog)
 					}, rdLabel),
-					rdInstalled ? E('a', { 'class': 'cbi-button cbi-button-neutral', 'href': L.url('admin/network/roamd') }, _('Открыть roamd')) : ''
+					rdInstalled && !rdBroken ? E('a', { 'class': 'cbi-button cbi-button-neutral', 'href': L.url('admin/network/roamd') }, _('Открыть roamd')) : ''
 				]),
-				!rdFeed ? E('div', { 'class': 'ba-note' }, _('Пакет пока не найден в фиде. Сначала нужно опубликовать новую сборку фида.')) : '',
+				rdBroken ? E('div', { 'class': 'ba-note' }, _('Файлы панели roamd или перевода отсутствуют либо повреждены. Восстановите их из фида.')) : '',
+				!rdFeed && !pending ? E('div', { 'class': 'ba-note' }, _('Версию roamd в фиде узнать не удалось. Проверьте интернет на роутере.')) : '',
 				rdLog,
 				E('div', { 'class': 'ba-note' }, _('Это сборка roamd от Ground-Zerro под BE7000. Скрипт установки из его репозитория на этот роутер не подходит, ставьте кнопкой выше.'))
 			]),
@@ -329,8 +312,7 @@ return view.extend({
 					_('Исходники и подробная документация на GitHub'), ' ',
 					E('a', { 'href': 'https://github.com/timofey-maykov/openwrt-hybrid-failover', 'target': '_blank', 'rel': 'noopener' }, 'openwrt-hybrid-failover')
 				])
-			]),
-			this.packageCard()
+			])
 		]);
 	},
 

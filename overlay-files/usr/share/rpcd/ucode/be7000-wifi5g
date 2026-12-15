@@ -41,18 +41,42 @@ function eht_state() {
 	return { country5, no_eht };
 }
 
+// iwinfo on the MLD netdev has no single channel or transmit power.
+function mlo_state() {
+	let links = {}, expected = 0, up = true;
+	let c = cursor();
+	c.foreach('wireless', 'wifi-iface', function(v) {
+		if (v.be7000_mlo == '1' && v.disabled != '1') expected++;
+	});
+	if (expected) {
+		for (let line in split(sh(BIN + ' links'), '\n')) {
+			let row = split(line, ' ');
+			if (length(row) != 5 || !match(row[0], /^ap-mld[0-9]+$/) || !match(row[1], /^[01]$/)) continue;
+			let pair = links[row[0]] ??= {};
+			pair[row[1]] = { channel: +row[2], width: +row[3], power: row[4] == '-' ? null : +row[4] };
+		}
+	}
+	for (let name, pair in links) {
+		let lo = pair['0']?.channel, hi = pair['1']?.channel;
+		if (!(lo >= 36 && lo <= 64 && hi >= 149 && hi <= 177)) up = false;
+	}
+	return { links, mlo_up: up && expected > 0 && length(links) == expected };
+}
+
 return {
 	'be7000-wifi5g': {
+		links: { call: mlo_state },
 		status: {
 			call: function() {
 				let running = access(RUN) == true || sh('ps w | grep -q "[b]e7000-5g-split \\(o[nf]\\|mode [a-z]\\)" && echo 1') == '1';
 				let mode = sh(`${BIN} mode`);
 				return {
 					available: access(BIN) == true && access(PARAM) == true,
+					can_split: running || sh(`${BIN} available`) == 'yes',
 					mode,
 					split: mode != 'single',
 					saved: sh('uci -q get be7000.wifi.mode_5g') || (sh('uci -q get be7000.wifi.split_5g') == '1' ? 'split' : 'single'),
-					mlo_up: sh('iw dev 2>/dev/null | grep -c "MLD with links"') != '0',
+					...mlo_state(),
 					running,
 					log: trim(readfile(LOG) ?? ''),
 					...eht_state()
@@ -67,17 +91,20 @@ return {
 					return { ok: false, output: 'country is two letters' };
 				// only the 5 GHz radios of the QCN9274: that is where the
 				// radio firmware drops Wi-Fi 7 for some countries
-				let c = cursor(), n = 0;
+				if (access(RUN) || sh('uci -q changes wireless'))
+					return { ok: false, output: 'apply pending wireless changes or wait for the switch' };
+				let c = cursor(), n = 0, failed = false;
 				c.foreach('wireless', 'wifi-device', function(d) {
-					if (d.band == '5g' && index(d.path ?? '', 'pci') >= 0) {
-						c.set('wireless', d['.name'], 'country', cc);
+					if ((!d.band || d.band == '5g') && index(d.path ?? '', '0002:01:00.0') >= 0) {
+						if (!c.set('wireless', d['.name'], 'country', cc)) failed = true;
 						n++;
 					}
 				});
 				if (!n)
 					return { ok: false, output: 'no 5 GHz radio' };
-				c.commit('wireless');
-				sh('(sleep 1; wifi up) </dev/null >/dev/null 2>&1 &');
+				if (failed || !c.commit('wireless'))
+					return { ok: false, output: 'could not save country' };
+				sh(`(sleep 1; ${BIN} restart-5g) </dev/null >/dev/null 2>&1 &`);
 				return { ok: true, radios: n };
 			}
 		},
@@ -87,13 +114,16 @@ return {
 				if (access(BIN) != true)
 					return { ok: false, output: 'be7000-5g-split not found' };
 				let mode = req.args?.mode;
-				if (index([ 'single', 'split', 'mlo' ], mode) < 0)
+				if (mode && index([ 'single', 'split', 'mlo' ], mode) < 0)
+					return { ok: false, output: 'unknown 5 GHz mode' };
+				if (!mode)
 					mode = req.args?.split ? 'split' : 'single';
 				// takes 20-480 s (firmware reload, wifi reload, MLO check): run
 				// it detached and let the page poll status
 				// a switch that hangs somewhere must not leave the page waiting forever
-				sh(`touch ${RUN}`);
-				sh(`(timeout 480 ${BIN} mode ${mode}; rc=$?; [ "$rc" -eq 0 ] || echo "switch stopped or failed, rc $rc"; rm -f ${RUN}) >${LOG} 2>&1 </dev/null &`);
+				if (sh(`mkdir ${RUN} 2>/dev/null && echo ok`) != 'ok')
+					return { ok: false, output: '5 GHz mode switch already in progress' };
+				sh(`(timeout 480 ${BIN} mode ${mode}; rc=$?; [ "$rc" -eq 0 ] || echo "switch stopped or failed, rc $rc"; rmdir ${RUN}) >${LOG} 2>&1 </dev/null &`);
 				return { ok: true, mode };
 			}
 		}

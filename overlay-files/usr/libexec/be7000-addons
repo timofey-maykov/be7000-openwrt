@@ -24,42 +24,65 @@ running() {
 }
 
 ver_installed() {
-	apk info -e "$1" >/dev/null 2>&1 || return 1
-	apk info "$1" 2>/dev/null | sed -n "s/^$1-\([^ ]*\) description:.*/\1/p" | head -1
+	apk list --installed --manifest "$1" 2>/dev/null | awk -v name="$1" '$1 == name {print $2; exit}'
 }
 
-# /var is a tmpfs, so after a boot apk has no package index until something
-# runs apk update. Do it once here, at most every ten minutes.
-refresh_index() {
-	local stamp=/tmp/be7000-addons.indexed now
+# All three cards request status concurrently. Only the background worker
+# holds the lock during network I/O. Never inherit the pipe back to rpcd.
+indexing=false
+stamp=/tmp/be7000-addons.indexed
+index_fresh() {
+	local now until_ts
 	now=$(date +%s)
-	[ -e $stamp ] && [ $((now - $(cat $stamp 2>/dev/null || echo 0))) -lt 600 ] && return 0
-	echo $now > $stamp
-	timeout 25 apk update >/dev/null 2>&1
+	until_ts=$(cat "$stamp" 2>/dev/null || echo 0)
+	case "$until_ts" in ''|*[!0-9]*) until_ts=0 ;; esac
+	[ "$until_ts" -gt "$now" ] && [ "$until_ts" -le "$((now + 600))" ]
 }
+
+refresh_index() {
+	index_fresh && return 0
+	flock -n 9 || { indexing=true; return; }
+	index_fresh && return 0
+	running && return 0
+	indexing=true
+	(
+		ttl=60
+		if timeout 25 apk update; then
+			ttl=600
+			rm -f "$stamp.failed"
+		else
+			touch "$stamp.failed"
+		fi
+		echo $(( $(date +%s) + ttl )) > "$stamp"
+	) </dev/null >/dev/null 2>&1 &
+} 9>/tmp/be7000-addons.index.lock
 
 ver_feed() {
-	local v
-	v=$(apk search -x "$1" 2>/dev/null | sed -n "s/^$1-//p" | head -1)
-	if [ -z "$v" ]; then
-		refresh_index
-		v=$(apk search -x "$1" 2>/dev/null | sed -n "s/^$1-//p" | head -1)
-	fi
-	echo "$v"
+	apk search -x "$1" 2>/dev/null | sed -n "s/^$1-//p" | head -1
+}
+
+hf_panel() {
+	[ -s /www/luci-static/resources/view/hybrid-failover/dashboard.js ] &&
+	[ -s /usr/share/luci/menu.d/luci-app-hybrid-failover.json ] &&
+	[ -s /usr/share/rpcd/acl.d/luci-app-hybrid-failover.json ]
 }
 
 status_hf() {
-	local inst feed bot manual=false
+	local inst feed bot manual=false panel=false newer=false
 	inst=$(ver_installed hybrid-failover-core)
 	feed=$(ver_feed hybrid-failover-core)
 	bot=$(ver_installed hybrid-failover-bot)
+	hf_panel && panel=true
+	if [ -n "$inst" ] && [ -n "$feed" ] && [ "$(apk version -t "$inst" "$feed")" = ">" ]; then
+		newer=true
+	fi
 	# installed by its own script, outside apk
 	[ -z "$inst" ] && [ -x /usr/sbin/hybrid-failover ] && manual=true
-	printf '{"id":"hybrid-failover","installed":"%s","feed":"%s","bot":%s,"manual":%s,"running":%s,"service":%s}\n' \
+	printf '{"id":"hybrid-failover","installed":"%s","feed":"%s","bot":%s,"manual":%s,"panel":%s,"newer":%s,"indexing":%s,"running":%s,"service":%s}\n' \
 		"$inst" "$feed" \
 		$([ -n "$bot" ] && echo true || echo false) \
-		$manual \
-		$(running && echo true || echo false) \
+		$manual $panel $newer \
+		$indexing $(running && echo true || echo false) \
 		$(pgrep -x hybrid-failover >/dev/null 2>&1 && echo true || echo false)
 }
 
@@ -67,9 +90,12 @@ status_zm() {
 	local inst feed panel=false
 	inst=$(ver_installed zapret-manager-beam)
 	feed=$(ver_feed zapret-manager-beam)
+	if [ -n "$inst" ] && [ -n "$feed" ] && [ "$(apk version -t "$inst" "$feed")" = ">" ]; then
+		feed=""
+	fi
 	[ -x /opt/zapret-manager-luci/backend.sh ] && panel=true
-	printf '{"id":"zapret-manager","installed":"%s","feed":"%s","panel":%s,"running":%s}\n' \
-		"$inst" "$feed" "$panel" "$(running && echo true || echo false)"
+	printf '{"id":"zapret-manager","installed":"%s","feed":"%s","panel":%s,"indexing":%s,"running":%s}\n' \
+		"$inst" "$feed" "$panel" "$indexing" "$(running && echo true || echo false)"
 }
 
 install_hf() {
@@ -77,41 +103,69 @@ install_hf() {
 	[ "$1" = bot ] && pkgs="$pkgs hybrid-failover-bot"
 	running && { echo "an install is already running"; return 1; }
 	(
-		tmp=$(mktemp -d)
+		tmp=$(mktemp -d) || { echo "=== failed, no temporary directory"; exit 1; }
+		trap 'rm -rf "$tmp"; rm -f "$PID"' EXIT
 		echo "apk update"
 		apk update 2>&1 | tail -3
+		for pkg in $pkgs; do
+			cur=$(ver_installed "$pkg")
+			want=$(ver_feed "$pkg")
+			if [ -z "$want" ] || { [ -n "$cur" ] && [ "$(apk version -t "$cur" "$want")" = ">" ]; }; then
+				echo "=== failed, no suitable version of $pkg in feed"
+				exit 1
+			fi
+		done
 		echo "apk fetch $pkgs"
 		if ! apk fetch --output "$tmp" $pkgs; then
-			rm -rf "$tmp"
-			/etc/init.d/rpcd start >/dev/null 2>&1
 			echo "=== failed, package download or signature check failed"
 			exit 1
 		fi
-		echo "apk add $pkgs"
-		# a copy installed by the project's own script owns the same files
+		# Plain apk add silently skips damaged files at the same version.
+		set -- --force-reinstall
 		if [ -x /usr/sbin/hybrid-failover ] && ! apk info -e hybrid-failover-core >/dev/null 2>&1; then
-			apk add --force-overwrite "$tmp"/*.apk 2>&1
-		else
-			apk add "$tmp"/*.apk 2>&1
+			set -- "$@" --force-overwrite
 		fi
+		echo "apk add $pkgs"
+		apk add "$@" "$tmp"/*.apk 2>&1
 		rc=$?
-		rm -rf "$tmp"
+		if [ "$rc" = 0 ] && { ! hf_panel || [ ! -x /usr/sbin/hybrid-failover ]; }; then
+			echo "Hybrid Failover installation incomplete"
+			rc=1
+		fi
 		rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null
 		/etc/init.d/rpcd start >/dev/null 2>&1
 		[ $rc = 0 ] && echo "=== done" || echo "=== failed, apk exit code $rc"
-		rm -f $PID
 	) > $LOG 2>&1 < /dev/null &
 	echo $! > $PID
 	echo started
 }
 
+roamd_panel() {
+	local view=/www/luci-static/resources/view/roamd changed
+	[ -s "$view/roamd.js" ] && [ -s "$view/common.js" ] && [ -s "$view/mesh.js" ] &&
+	[ -s /usr/share/luci/menu.d/luci-app-roamd.json ] &&
+	[ -s /usr/share/luci/menu.d/luci-mod-network.roamd.json ] &&
+	[ -s /usr/share/rpcd/acl.d/luci-app-roamd.json ] &&
+	[ -s /usr/lib/lua/luci/i18n/roamd.ru.lmo ] || return 1
+	[ -n "$(ver_installed luci-app-roamd)" ] && [ -n "$(ver_installed luci-i18n-roamd-ru)" ] || return 1
+	# Limit the checksum audit to LuCI directories, ignoring unrelated packages.
+	changed=$(apk audit --system --packages "$view/" /usr/share/luci/menu.d/ \
+		/usr/share/rpcd/acl.d/ /usr/lib/lua/luci/i18n/ 2>/dev/null) || return 1
+	case "$changed" in *luci-app-roamd-*|*luci-i18n-roamd-ru-*) return 1 ;; esac
+	return 0
+}
+
 status_roamd() {
-	local inst feed
+	local inst feed panel=false newer=false
 	inst=$(ver_installed roamd)
 	feed=$(ver_feed roamd)
-	printf '{"id":"roamd","installed":"%s","feed":"%s","running":%s,"service":%s,"mlo":%s}\n' \
-		"$inst" "$feed" \
-		$(running && echo true || echo false) \
+	[ -n "$inst" ] && roamd_panel && panel=true
+	if [ -n "$inst" ] && [ -n "$feed" ] && [ "$(apk version -t "$inst" "$feed")" = ">" ]; then
+		newer=true
+	fi
+	printf '{"id":"roamd","installed":"%s","feed":"%s","panel":%s,"newer":%s,"indexing":%s,"running":%s,"service":%s,"mlo":%s}\n' \
+		"$inst" "$feed" "$panel" "$newer" \
+		$indexing $(running && echo true || echo false) \
 		$(pidof roamd >/dev/null 2>&1 && echo true || echo false) \
 		$(uci -q show wireless | grep -q "\.mlo='1'" && echo true || echo false)
 }
@@ -122,15 +176,35 @@ status_roamd() {
 install_roamd() {
 	running && { echo "an install is already running"; return 1; }
 	(
+		trap 'rm -f "$PID"' EXIT
 		echo "apk update"
 		apk update 2>&1 | tail -3
-		echo "apk add roamd luci-app-roamd luci-i18n-roamd-ru"
-		apk add roamd luci-app-roamd luci-i18n-roamd-ru 2>&1
+		repair_panel=0
+		set -- roamd luci-app-roamd luci-i18n-roamd-ru
+		for pkg in "$@"; do
+			cur=$(ver_installed "$pkg")
+			want=$(ver_feed "$pkg")
+			if [ -z "$want" ] || { [ -n "$cur" ] && [ "$(apk version -t "$cur" "$want")" = ">" ]; }; then
+				echo "=== failed, no suitable version of $pkg in feed"
+				exit 1
+			fi
+			# Repair LuCI alone when the daemon is already current.
+			if [ "$pkg" = roamd ] && [ "$cur" = "$want" ] &&
+			   [ -x /usr/sbin/roamd ] && ! roamd_panel; then
+				repair_panel=1
+			fi
+		done
+		[ "$repair_panel" = 1 ] && shift
+		echo "apk add --force-reinstall $*"
+		apk add --force-reinstall "$@" 2>&1
 		rc=$?
+		if [ "$rc" = 0 ] && { ! roamd_panel || [ ! -x /usr/sbin/roamd ]; }; then
+			echo "roamd installation incomplete"
+			rc=1
+		fi
 		rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null
 		/etc/init.d/rpcd reload >/dev/null 2>&1 || /etc/init.d/rpcd restart >/dev/null 2>&1
 		[ $rc = 0 ] && echo "=== done" || echo "=== failed, apk exit code $rc"
-		rm -f $PID
 	) > $LOG 2>&1 < /dev/null &
 	echo $! > $PID
 	echo started
@@ -178,59 +252,9 @@ install_zm() {
 	echo started
 }
 
-indexing=false
-stamp=/tmp/beam-request.indexed
-index_fresh() {
-	local now until_ts
-	now=$(date +%s)
-	until_ts=$(cat "$stamp" 2>/dev/null || echo 0)
-	case "$until_ts" in ''|*[!0-9]*) until_ts=0 ;; esac
-	[ "$until_ts" -gt "$now" ] && [ "$until_ts" -le "$((now + 600))" ]
-}
-
-request_index() {
-	index_fresh && return 0
-	flock -n 9 || { indexing=true; return; }
-	index_fresh && return 0
-	running && return 0
-	indexing=true
-	(
-		ttl=60
-		if timeout 25 apk update; then
-			ttl=600
-			rm -f "$stamp.failed"
-		else
-			touch "$stamp.failed"
-		fi
-		echo $(( $(date +%s) + ttl )) > "$stamp"
-	) </dev/null >/dev/null 2>&1 &
-} 9>/tmp/be7000-addons.index.lock
-
-package_request() {
-	local name="$1" mode="$2" host method=GET state
-	case "$name" in ''|[!a-z0-9]*|*[!a-z0-9+._-]*) echo invalid; return ;; esac
-	[ "${#name}" -le 64 ] || { echo invalid; return; }
-	if apk info -e "$name" >/dev/null 2>&1; then echo installed; return; fi
-	request_index
-	if [ "$indexing" = true ]; then echo indexing; return; fi
-	if [ -n "$(apk search -x "$name" 2>/dev/null)" ]; then
-		echo feed; return
-	fi
-	[ ! -e "$stamp.failed" ] || { echo offline; return; }
-	case "$name" in kmod-*) echo kernel; return ;; lz4|xxhash|pigz|dos2unix|unix2dos|sipcalc|dumb-init) ;; *) echo unsupported; return ;; esac
-	if ! grep -qx 'VERSION=1\.6\.5' /etc/be7000-release ||
-	   ! grep -qx 'FEED=main-d958caf' /etc/be7000-release ||
-	   [ "$(cat /etc/apk/arch)" != aarch64_cortex-a73 ]; then echo profile; return; fi
-	host=$(cat /etc/beam-package-host 2>/dev/null)
-	case "$host" in ''|*[!a-z0-9.-]*) echo disabled; return ;; esac
-	[ "$mode" != submit ] || method=POST
-	state=$(curl -fs --max-time 4 --max-filesize 128 -X "$method" "https://$host/v1/1.6.5/$name") || state=offline
-	case "$state" in queued|building|ready|failed|limited|missing|unsupported) echo "$state" ;; *) echo offline ;; esac
-}
-
 case "$1" in
-package_request) package_request "$2" "$3" ;;
 status)
+	refresh_index
 	case "$2" in
 	hybrid-failover) status_hf ;;
 	zapret-manager) status_zm ;;

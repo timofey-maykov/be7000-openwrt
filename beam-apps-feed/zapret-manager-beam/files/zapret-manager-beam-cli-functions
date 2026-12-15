@@ -1,4 +1,5 @@
 # Beam WRT package hooks for the Zapret Manager terminal interface.
+. /usr/libexec/zapret-manager-beam-common
 
 # Native packages come from the signed Beam WRT feed.
 [ "$PKG" = apk ] && INSTALL="apk add"
@@ -6,6 +7,7 @@
 install_Zapret() {
 	update_packages || return 1
 	$INSTALL zapret luci-app-zapret || return 1
+	_beam_manager_data zapret || return 1
 	/etc/init.d/zapret enable >/dev/null 2>&1
 	echo -e "${GREEN}Zapret установлен из фида Beam WRT${NC}\n"
 	PAUSE
@@ -14,6 +16,7 @@ install_Zapret() {
 install_zapret2() {
 	update_packages || return 1
 	$INSTALL zapret2 luci-app-zapret2 || return 1
+	_beam_manager_data zapret2 || return 1
 	/etc/init.d/zapret2 enable >/dev/null 2>&1 || true
 	/etc/init.d/zapret2 restart >/dev/null 2>&1 || true
 	echo -e "${GREEN}Zapret2 установлен из фида Beam WRT${NC}\n"
@@ -50,9 +53,21 @@ install_AWG() {
 	modprobe amneziawg >/dev/null 2>&1 || true
 }
 
+zm_luci_state() {
+	_beam_manager_versions
+	ZML_INST=$beam_current
+	ZML_LAST=$beam_latest
+	ZML_ACT=current
+	if [ ! -e "$LUCI_EDITION" ]; then ZML_ACT=install
+	elif [ "$beam_newer" = true ]; then ZML_ACT=update
+	fi
+}
+
 install_zapret_manager_luci() {
-	update_packages || return 1
-	$INSTALL zapret-manager-beam || return 1
-	echo -e "${GREEN}Zapret Manager обновлён из фида Beam WRT${NC}\n"
+	if [ -e "$LUCI_EDITION" ]; then
+		_beam_manager_upgrade || return 1
+	else
+		/usr/libexec/zapret-manager-beam-install || return 1
+	fi
 	PAUSE
 }

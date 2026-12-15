@@ -10,7 +10,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-[[ $VERSION == 1.6.5 || $VERSION == 1.6.5-test ]]
+[[ $VERSION == 1.6.6 || $VERSION == 1.6.6-test ]]
 [[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ && $(uname -m) == aarch64 ]]
 (cd "$INPUT"; sha256sum -c "$here/maintenance.sha256")
 export SYS_BASE="$INPUT/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-universal-sysupgrade.bin"

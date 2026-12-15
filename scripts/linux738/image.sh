@@ -17,11 +17,20 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
+    test -x "$tmp/check/usr/libexec/beam-store"
+    grep -Fx 'https://beam-package-ingress.pages.dev' "$tmp/check/etc/beam-store-url"
+    for f in lib/upgrade/platform.sh lib/functions/be7000-layout.sh usr/sbin/{fw_printsys,fw_setsys,be7000-update} usr/libexec/{be7000-backup-space,beam-store,be7000-addons}; do
+        chroot "$tmp/check" /bin/sh -n "/$f"
+    done
     cp "$here/../test-storage-upgrade.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-storage-upgrade.sh
     cp "$here/test-bql.sh" "$tmp/check/tmp/"
     touch "$tmp/check/tmp/beam-image-test"
     chroot "$tmp/check" /bin/sh /tmp/test-bql.sh
+    cp "$here/test-qwrt111.sh" "$tmp/check/tmp/"
+    chroot "$tmp/check" /bin/sh /tmp/test-qwrt111.sh
+    cp "$here/test-wifi5g.sh" "$tmp/check/tmp/"
+    chroot "$tmp/check" /bin/sh /tmp/test-wifi5g.sh
 )
 bash "$here/test-themes.sh"
 bash "$here/test-romsync.sh"

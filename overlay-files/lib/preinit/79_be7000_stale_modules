@@ -31,14 +31,18 @@ be7000_stale_modules_vol() {
 	mkdir -p "$mnt"
 	mount -t ubifs -o noatime "$dev" "$mnt" 2>/dev/null || return 0
 	dir="$mnt/upper/lib/modules/$kver"
-	if [ -d "$dir" ]; then
+	if [ -d "$dir" ] && [ ! -L "$dir" ] && [ ! -L "$mnt/upper" ] &&
+	   [ ! -L "$mnt/upper/lib" ] && [ ! -L "$mnt/upper/lib/modules" ]; then
 		rom_k=$(grep -oE 'kernel=[0-9.]+~[0-9a-f]{32}' /lib/apk/db/installed 2>/dev/null | head -1)
 		ov_k=$(grep -oE 'kernel=[0-9.]+~[0-9a-f]{32}' "$mnt/upper/lib/apk/db/installed" 2>/dev/null | head -1)
 		if [ -n "$rom_k" ] && [ -n "$ov_k" ] && [ "$rom_k" != "$ov_k" ]; then
 			echo "- be7000: modules in overlay ($dev) were built for kernel ${ov_k##*~}, this ROM has ${rom_k##*~}; setting them aside -"
-			rm -rf "$mnt"/upper/lib/modules.stale-*
 			stale="$mnt/upper/lib/modules.stale-${ov_k##*~}"
-			mkdir -p "$stale" && mv "$dir" "$stale/"
+			# Never erase unrelated or unrecovered modules on a later upgrade.
+			if [ -e "$stale" ] || [ -L "$stale" ]; then
+				stale=$(mktemp -d "$stale.XXXXXX")
+			fi
+			[ -n "$stale" ] && mkdir -p "$stale" && mv "$dir" "$stale/"
 			rmdir "$mnt/upper/lib/modules" 2>/dev/null
 			sync
 		fi
