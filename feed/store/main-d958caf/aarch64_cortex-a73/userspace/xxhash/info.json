@@ -1,0 +1,9 @@
+{
+  "package": "xxhash",
+  "state": "ready",
+  "dependencies": [
+    "libxxhash"
+  ],
+  "size": 57519,
+  "kernel": null
+}
