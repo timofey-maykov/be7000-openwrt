@@ -113,7 +113,7 @@ async function handle(req, env) {
   ) {
     const web = async (path) => {
       const r = await fetch(site + path, {
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(9000),
       });
       if (!r.ok) throw Error();
