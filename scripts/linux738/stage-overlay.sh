@@ -23,6 +23,7 @@ for path in lib/functions/be7000-layout.sh usr/sbin/be7000-5g-split usr/share/rp
     usr/share/rpcd/ucode/be7000-addons usr/share/rpcd/acl.d/luci-app-be7000-addons.json \
     usr/libexec/be7000-addons usr/libexec/be7000-ppe usr/share/rpcd/ucode/be7000-ppe \
     www/luci-static/resources/view/be7000-addons/addons.js www/luci-static/resources/view/be7000-ppe/offload.js \
+    etc/init.d/bigoverlay lib/functions/be7000-factory-reset-guard.sh \
     lib/preinit/79_be7000_extroot_seed lib/preinit/79_be7000_stale_modules usr/sbin/be7000-extroot usr/sbin/be7000-docker \
     www/luci-static/resources/view/be7000-docker/stacks.js \
     usr/lib/lua/luci/i18n/be7000.{en,zh-cn}.lmo; do

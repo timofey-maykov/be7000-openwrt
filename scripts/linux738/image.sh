@@ -24,6 +24,11 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     done
     cp "$here/../test-storage-upgrade.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-storage-upgrade.sh
+    if [[ $VERSION == 1.6.7* ]]; then
+        cp "$here/../test-overlay-pivot.sh" "$tmp/check/tmp/"
+        ln -s / "$tmp/check/overlay-files"
+        chroot "$tmp/check" /bin/sh /tmp/test-overlay-pivot.sh
+    fi
     cp "$here/test-bql.sh" "$tmp/check/tmp/"
     touch "$tmp/check/tmp/beam-image-test"
     chroot "$tmp/check" /bin/sh /tmp/test-bql.sh
