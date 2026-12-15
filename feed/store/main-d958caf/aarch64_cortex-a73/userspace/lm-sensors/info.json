@@ -1,0 +1,11 @@
+{
+  "package": "lm-sensors",
+  "state": "ready",
+  "dependencies": [
+    "libsensors5",
+    "libsysfs2",
+    "sysfsutils"
+  ],
+  "size": 183775,
+  "kernel": null
+}
