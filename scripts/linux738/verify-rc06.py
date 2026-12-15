@@ -59,7 +59,12 @@ def value(node, prop):
     return int(re.search(r'\b' + prop + r' = <(0x[0-9a-f]+)>;', node)[1], 16)
 
 
+# MP5496's upstream supply lookup must not match the S1 output itself.
+assert 'regulator-name = "mp5496-s1";' in s1, 'missing distinct MP5496 S1 name'
+assert tree.count('regulator-name = "mp5496-s1";') == 1
+assert 'regulator-name = "s1";' not in tree
 rail = value(s1, 'phandle')
+assert rail not in [int(ref, 16) for ref in re.findall(r'\bs1-supply = <(0x[0-9a-f]+)>;', tree)]
 for n in range(4):
     node = re.search(r'cpu@%d \{([^{}]+)\};' % n, tree)[1]
     assert value(node, 'cpu-supply') == rail
@@ -68,4 +73,4 @@ assert value(s1, 'regulator-max-microvolt') == 1075000
 opps = re.findall(r'opp-\d+ \{([^{}]+)\};', tree)
 assert [value(n, 'opp-microvolt') for n in opps] == [
     875000, 875000, 875000, 875000, 925000, 987500, 1062500]
-print('PASS RC06 ESMT c8:11:7f:7f, CPU0-3 S1 and seven OPP voltages')
+print('PASS RC06 ESMT c8:11:7f:7f, CPU0-3 mp5496-s1 and seven OPP voltages')

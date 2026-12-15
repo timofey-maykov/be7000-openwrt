@@ -32,6 +32,9 @@ if [[ ${VERSION:-} == 1.6.7* ]]; then
     grep -Fx CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y "$K/.config"
     grep -Fx CONFIG_SPI_QPIC_SNAND=y "$K/.config"
     sed -i 's/ cpufreq.default_governor=powersave / /' be7000.dts
+    # MP5496 calls its optional input "s1". Without a distinct output
+    # name the regulator core's fallback lookup returns this same rail.
+    echo '&ipq9574_s1 { regulator-name = "mp5496-s1"; };' >> be7000.dts
     for cpu in 0 1 2 3; do
         echo "&cpu$cpu { cpu-supply = <&ipq9574_s1>; };" >> be7000.dts
     done
