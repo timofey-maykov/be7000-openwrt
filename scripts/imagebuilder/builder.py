@@ -16,6 +16,11 @@ from pathlib import Path
 VERSION = "1.6.7"
 SHA = "c60f55192ba4b89a2278ac67072099e6ce5b85d3d27b870c431ce1c175567873"
 ABI = "633d07812d0a02b6c9911f82074f5e29"
+PROFILE = Path("/input/release.json")
+RELEASE = json.loads(PROFILE.read_text()) if PROFILE.is_file() else {}
+if RELEASE:
+    VERSION, SHA, ABI = RELEASE["version"], RELEASE["sha"], RELEASE["abi"]
+KERNEL = RELEASE.get("kernel", "7.3.8~" + ABI + "-r1")
 BOARD = "xiaomi_be7000"
 DIR = "sysupgrade-" + BOARD
 BASE = Path("base.bin")
@@ -35,7 +40,7 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def request(data):
+def request(data, version=VERSION):
     require(len(data) <= 32768, "request too large")
     obj = json.loads(data)
     require(
@@ -43,7 +48,7 @@ def request(data):
         and set(obj) == {"schema", "version", "device", "packages"}
         and obj["schema"] == "beam-packages-v1"
         and obj["device"] == "rc06"
-        and obj["version"] == VERSION,
+        and obj["version"] == version,
         "unsupported model, schema or release",
     )
     names = obj["packages"]
@@ -96,7 +101,7 @@ def check_modules(db, added):
                 continue
             deps = fields.get("D", "").split()
             found = fields.get("A") == "aarch64_cortex-a73" and (
-                "kernel=7.3.8~" + ABI + "-r1" in deps
+                "kernel=" + KERNEL in deps
             )
             break
         require(found, "missing or incompatible kernel dependency: " + item)
@@ -143,7 +148,9 @@ def unpack():
     unsquash("root.orig", ROOT)
     release = (ROOT / "etc/be7000-release").read_text().splitlines()
     require(
-        "KERNEL=" + ABI in release and "VERSION=" + VERSION in release,
+        "KERNEL=" + ABI in release
+        and "kernel=" + KERNEL in (ROOT / "etc/apk/world").read_text().splitlines()
+        and "VERSION=" + VERSION in release,
         "wrong release ABI",
     )
     with tarfile.open(ROOT / "lib/apk/db/scripts.tar.gz") as hooks:
@@ -160,9 +167,17 @@ def unpack():
     stage = ROOT / "tmp/beam"
     stage.mkdir()
     repos = []
-    for url in (
-        (ROOT / "etc/apk/repositories.d/customfeeds.list").read_text().splitlines()
-    ):
+    urls = (ROOT / "etc/apk/repositories.d/customfeeds.list").read_text().splitlines()
+    for name, path in RELEASE.get("store", {}).items():
+        slot = KERNEL if name.startswith("kmod-") else "userspace"
+        require(
+            name in json.loads(Path("selection.json").read_text())
+            and "FEED=" + RELEASE["feed"] in release
+            and path == f"store/{RELEASE['feed']}/aarch64_cortex-a73/{slot}/{name}",
+            "wrong store profile",
+        )
+        urls.append(PREFIX + path + "/packages.adb")
+    for url in urls:
         if not url.startswith("https://"):
             continue
         require(
@@ -191,7 +206,7 @@ def prepare():
     added = sorted(set(installed) - set(before))
     check_modules((ROOT / "lib/apk/db/installed").read_text(), added)
     require(added, "all requested packages are already included")
-    for name in json.loads(Path("selection.json").read_text()):
+    for name in json.loads(Path("install.json").read_text()):
         run(
             "chroot",
             ROOT,
@@ -362,6 +377,32 @@ def verify():
         run("chroot", check, "/bin/sh", "/tmp/test.sh")
 
 
+def install_names(names, feed, profile):
+    actual_names = []
+    for name in names:
+        path = profile.get("store", {}).get(name)
+        if path is None:
+            actual_names.append(name)
+            continue
+        slot = profile["kernel"] if name.startswith("kmod-") else "userspace"
+        require(
+            path == f"store/{profile['feed']}/aarch64_cortex-a73/{slot}/{name}"
+            and ".." not in Path(path).parts,
+            "wrong store directory",
+        )
+        info = json.loads((Path(feed) / path / "info.json").read_text())
+        actual = info["package"]
+        require(
+            info["state"] == "ready"
+            and re.fullmatch(re.escape(name) + r"(?:-?[0-9][a-zA-Z0-9._+-]*)?", actual),
+            "wrong store package",
+        )
+        if name.startswith("kmod-"):
+            require(info["kernel"] == profile["kernel"], "wrong store kernel")
+        actual_names.append(actual)
+    return actual_names
+
+
 def build(base, feed, kit, out):
     names = request(Path(kit).read_bytes())
     require(digest(base) == SHA, "wrong base image SHA256")
@@ -371,6 +412,8 @@ def build(base, feed, kit, out):
         shutil.copyfile(base, work / "base.bin")
         (work / "base.sha256").write_text(SHA + "  base.bin\n")
         (work / "selection.json").write_text(json.dumps(names))
+        resolved = install_names(names, feed, RELEASE)
+        (work / "install.json").write_text(json.dumps(resolved))
         for file in ("Makefile", "builder.py"):
             shutil.copyfile(HERE / file, work / file)
         env = {
@@ -384,7 +427,7 @@ def build(base, feed, kit, out):
             "image",
             "PROFILE=" + BOARD,
             "ROOTFS_FILESYSTEM=squashfs",
-            "PACKAGES=" + " ".join(names),
+            "PACKAGES=" + " ".join(resolved),
             cwd=work,
             env=env,
         )

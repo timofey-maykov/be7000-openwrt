@@ -3,10 +3,92 @@
 import json
 import unittest
 
-from builder import ABI, VERSION, check_modules, request
+from builder import ABI, PREFIX, VERSION, check_modules, request
+from resolve import ARCH, ASSET, asset, plan, profile, wait
 
 
 class Validation(unittest.TestCase):
+    def test_release(self):
+        sha = "a" * 64
+        rel = {
+            "tag_name": "v1.6.8",
+            "draft": False,
+            "prerelease": False,
+            "assets": [{"name": ASSET, "state": "uploaded", "digest": "sha256:" + sha}],
+        }
+        self.assertEqual(asset(rel, "1.6.8"), sha)
+        for changes in [
+            {"draft": True},
+            {"prerelease": True},
+            {"tag_name": "v1.6.7"},
+            {"assets": []},
+            {"assets": [dict(rel["assets"][0], digest=None)]},
+        ]:
+            with self.assertRaises(ValueError):
+                asset({**rel, **changes}, "1.6.8")
+        abi = "b" * 32
+        release = f"VERSION=1.6.8\nTAG=v1.6.8\nKERNEL={abi}\nFEED=new"
+        paths = [f"new/{ARCH}/base", f"targets/qualcommbe/ipq95xx/{abi}/packages"]
+        feeds = "\n".join(PREFIX + p + "/packages.adb" for p in paths)
+        world = f"kernel=7.4.0~{abi}-r2"
+        p = profile("1.6.8", sha, release, world, ARCH, feeds)
+        self.assertEqual(p["paths"], paths)
+        for w, a, f in [
+            (world, ARCH, feeds.replace("/base/", "/../")),
+            (world, "arm", feeds),
+            (world.replace(abi, ABI), ARCH, feeds),
+        ]:
+            with self.assertRaises(ValueError):
+                profile("1.6.8", sha, release, w, a, f)
+        cached = f"store/new/{ARCH}/userspace/cached/"
+        tree = {
+            "truncated": False,
+            "tree": [
+                {"path": "feed/" + x, "type": "blob", "size": 10}
+                for x in [
+                    paths[0] + "/packages.adb",
+                    paths[0] + "/base-1-r1.apk",
+                    cached + "info.json",
+                    cached + "packages.adb",
+                ]
+            ],
+        }
+        self.assertEqual(
+            plan(
+                p, ["base", "cached", "nload", "kmod-new"], tree, {"nload", "kmod-new"}
+            ),
+            [f"new/{ARCH}/userspace/nload", f"new/{ARCH}/7.4.0~{abi}-r2/kmod-new"],
+        )
+        with self.assertRaises(ValueError):
+            plan(p, ["blocked"], tree, set())
+        with self.assertRaises(ValueError):
+            plan(p, ["base"], dict(tree, truncated=True), set())
+
+    def test_queue(self):
+        calls = []
+        states = iter(
+            [
+                "busy",
+                "queued",
+                "preparing",
+                "building",
+                "signing",
+                "publishing",
+                "offline",
+                "ready",
+            ]
+        )
+
+        def query(key, method):
+            calls.append(method)
+            return next(states)
+
+        wait(["nload"], query, lambda _: None)
+        self.assertEqual(calls, ["POST"] * 2 + ["GET"] * 6)
+        for state in ["failed", "restricted", "profile"]:
+            with self.assertRaises(ValueError):
+                wait(["bad"], lambda *_, state=state: state)
+
     def test_kmod_abi(self):
         db = f"P:kmod-test\nV:7.3.8-r1\nA:aarch64_cortex-a73\nD:kernel=7.3.8~{ABI}-r1"
         added = ["kmod-test-7.3.8-r1"]

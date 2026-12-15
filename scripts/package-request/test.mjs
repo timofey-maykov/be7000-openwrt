@@ -126,15 +126,15 @@ try {
       method:'POST',headers:{Origin:host,'Content-Type':'application/json','Content-Length':String(body.length)},body
     }:{}),env);
   };
-  let dispatches=0;
+  let dispatches=0,stable='1.6.7';
   globalThis.fetch=async(url,opts)=>{
     if (url.startsWith(host+"/")) assert.equal(opts.redirect,"manual");
-    if(url===host+'/stable.json')return Response.json({rc06:'1.6.7'});
-    if(url===host+'/rc06.json')return Response.json(kit.packages.map(name=>({name,ready:true})));
+    if(url===host+'/stable.json')return Response.json({rc06:stable});
+    if(url===host+'/rc06.json')return Response.json([...kit.packages.map(name=>({name,ready:true})),{name:'nload',allowed:true},{name:'blocked',allowed:false}]);
     if(url.endsWith('/imagebuilder.yml/dispatches')){
       dispatches++;
       assert.equal(JSON.parse(opts.body).ref,'main');
-      return Response.json({workflow_run_id:88});
+      return Response.json({workflow_run_id:87+dispatches});
     }
     if(url.endsWith('/runs/88'))return Response.json({id:88,head_branch:'main',event:'workflow_dispatch',path:'.github/workflows/imagebuilder.yml',status:'completed',conclusion:'success'});
     if(url.endsWith('/runs/88/artifacts'))return Response.json({artifacts:[{id:32,name:'beam-rc06-1.6.7-custom-24bca91acbf9-sysupgrade.bin',digest:'sha256:'+'a'.repeat(64),expires_at:new Date(Date.now()+7200000).toISOString()}]});
@@ -143,7 +143,7 @@ try {
   };
   env.GH_DISPATCH_TOKEN='mock';
   env.LIMIT.limit=()=>({success:true});
-  for(const extra of [{version:'1.6.5'},{packages:['missing']},{packages:['bad name']},{packages:[]},{ref:'dev'}])
+  for(const extra of [{version:'1.6.8-rc1'},{packages:['blocked']},{packages:['missing']},{packages:['bad name']},{packages:[]},{ref:'dev'}])
     assert.equal((await image({...kit,...extra})).status,400);
   const job=await (await image(kit)).json();
   assert.equal(job.run,88);
@@ -156,5 +156,9 @@ try {
   assert.equal((await image('',path+'/download')).status,302);
   db.exec('UPDATE image_jobs SET expires=1');
   assert.equal((await image('',path+'/download')).status,409);
+  stable='1.6.8';
+  assert.equal((await image(kit)).status,409);
+  assert.equal((await (await image({...kit,version:stable,packages:['nload']})).json()).state,'queued');
+  assert.equal(dispatches,2);
   console.log('PASS image validation, dispatch deduplication, run and artifact binding, expiration');
 } finally { globalThis.fetch=savedFetch; }
