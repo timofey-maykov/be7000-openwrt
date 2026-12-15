@@ -2,6 +2,10 @@
 
 [English](building.en.md) · [中文](building.zh.md)
 
+## Beam WRT 1.6.7 · GitHub Actions · Linux 7.3.8
+
+Исправление утечки памяти в PPE из 1.6.4 сохранено. Ядро пересобрано, ABI и подписанные модули, включая AmneziaWG, остались прежними. [0924](../patches/linux738/0924-esmt-qpic-readid.patch) · [DTB / ABI](../scripts/linux738/verify-rc06.py)
+
 ## Beam WRT 1.6.6 · GitHub Actions · Linux 7.3.8
 
 Для 1.6.6 [сценарий сборки](../scripts/linux738/maintenance.sh) сверяет SHA-256 образа и исходников 1.6.4, сохраняет ядро и проверяет подписи исходного фида модулей. Обновляет Arrakis из подписанного пакета, добавляет настройку BQL, изменения extroot и Docker. Проверки запускаются на распакованной файловой системе нового образа.

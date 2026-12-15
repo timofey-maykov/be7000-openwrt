@@ -2,7 +2,7 @@
 
 # LuCI 主题
 
-Beam WRT 1.6.6 内置 Arrakis 和 Nimbus。全新安装或恢复出厂设置后默认使用 Arrakis，保留配置升级时继续使用已选主题。
+Beam WRT 1.6.7 内置 Arrakis 和 Nimbus。全新安装或恢复出厂设置后默认使用 Arrakis，保留配置升级时继续使用已选主题。
 
 Beam WRT 1.6.1 已内置 Nimbus，也可从软件源安装 Arrakis 并同时保留两款主题。LuCI 的主题选择对整台路由器生效，Nimbus 配色和 Arrakis 特效则由各浏览器单独保存。切换时无需刷机或重启。
 

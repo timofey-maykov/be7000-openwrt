@@ -2,7 +2,7 @@
 
 [Русский](store.md) · [English](store.en.md) · [中文](store.zh.md)
 
-Open **Services → Магазин пакетов Beam WRT** in 1.6.6 or follow the store link under Add-ons. Internet access is required. You can turn off your PC once a request is accepted.
+Open **Services → Магазин пакетов Beam WRT** in 1.6.7 or follow the store link under Add-ons. Internet access is required. You can turn off your PC once a request is accepted.
 
 ## Search
 

@@ -3,7 +3,7 @@ What the firmware can do
 Services → Beam WRT Package Store
 Search by name or description and check availability. If the feed lacks a package, select Build for a supported recipe. GitHub Actions builds dependencies too. Your PC can be off. Kernel modules require an exact ABI match. Review the plan and free space before confirming installation.
 
-Beam WRT 1.6.6 uses Linux 7.3.8 and Wi-Fi backports 7.2. Nimbus has an updated Overview, and OLED mode also applies to the login page. After a crash and reboot, run be7000-last-crash to see if a log was saved. Details at https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
+Beam WRT 1.6.7 uses Linux 7.3.8 and Wi-Fi backports 7.2. Nimbus has an updated Overview, and OLED mode also applies to the login page. After a crash and reboot, run be7000-last-crash to see if a log was saved. Details at https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
 
 Packages
 

@@ -1,6 +1,6 @@
 # Рецепты
 
-[1.6.6 · Поиск и сборка пакетов в LuCI](store.md)
+[1.6.7 · Поиск и сборка пакетов в LuCI](store.md)
 
 [English](cookbook.en.md) · [中文](cookbook.zh.md)
 

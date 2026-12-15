@@ -8,9 +8,9 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 ## How Beam WRT differs from other firmware
 
-**Kernel and Wi-Fi.** Beam WRT 1.6.6 uses Linux 7.3.8 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
+**Kernel and Wi-Fi.** Beam WRT 1.6.7 uses Linux 7.3.8 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
 
-**Sources.** The repository contains the OpenWrt overlays and patches. The release archive contains the prepared Linux 7.3.8 and Wi-Fi source trees. [Release 1.6.6](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.6)
+**Sources.** The repository contains the OpenWrt overlays and patches. The release archive contains the prepared Linux 7.3.8 and Wi-Fi source trees. [Release 1.6.7](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.7)
 
 **Its own package feed.** More than 600 packages install with apk right on the router. Among them are modem drivers, Docker, tcpdump, htop and much more. AmneziaWG is already built into the firmware. hybrid-failover lives in a separate feed and updates itself there as soon as a new version is out. It installs with one button on the Services, Add-ons page, which also explains what it is and why.
 
@@ -24,7 +24,7 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 <a id="store"></a>
 
-## 1.6.6 · Package store
+## 1.6.7 · Package store
 
 **[Services → Beam WRT Package Store](store.en.md)**
 

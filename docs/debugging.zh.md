@@ -2,7 +2,7 @@
 
 [Русский](debugging.md) · [English](debugging.en.md)
 
-使用 1.6.6 时，重启后先运行 `be7000-last-crash`。如果保存了本地崩溃日志，命令会输出日志。[获取和上传崩溃日志](crash-reports.md)
+使用 1.6.7 时，重启后先运行 `be7000-last-crash`。如果保存了本地崩溃日志，命令会输出日志。[获取和上传崩溃日志](crash-reports.md)
 
 运行 `dmesg | grep -E "Disabling unused clocks|scheduling while atomic"` 检查 QCA8084 启动日志。`clk: Disabling unused clocks` 属于正常信息。若随后出现 `scheduling while atomic`，请保存包含调用栈的完整 `dmesg` 输出。若早期启动日志已被覆盖，则无法根据空输出判断。
 

@@ -2,11 +2,17 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.6 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.6.md#english)
+Beam WRT 1.6.7 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.7.md#english)
 
-The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.6, use [beam-wrt-v1.6.6-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.6/beam-wrt-v1.6.6-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
+The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.7, use [beam-wrt-v1.6.7-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.7/beam-wrt-v1.6.7-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
 
-## 1.6.6 · RC06
+## 1.6.7 · RC06
+
+[0924](../patches/linux738/0924-esmt-qpic-readid.patch) · [DTB / ABI](../scripts/linux738/verify-rc06.py)
+
+- **Boot on ESMT.** Linux now matches the four bytes QPIC returns for F50D1G41LB, including the manufacturer ID. ECC4 and the partition layout are unchanged.
+- **CPU power.** Restored the S1 supply for all four cores and kept schedutil. The output now has a distinct name, `mp5496-s1`, so Linux cannot match it to its own input. The voltage table is unchanged.
+- **USB migration.** Copy settings from the active mount, including `/rom/overlay`. Check the copy before switching, preserve the old fstab on failure and limit reboot retries to two.
 
 [Wi-Fi 5 GHz](../scripts/linux738/beam-wifi5g.patch) · [QWRT 111 MiB](../scripts/linux738/qwrt111.patch) · [MTD / UBI](../overlay-files/lib/functions/be7000-layout.sh)
 

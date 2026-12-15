@@ -2,7 +2,7 @@
 
 [Русский](storage.md) · [English](storage.en.md)
 
-## 1.6.6 · USB
+## 1.6.7 · USB
 
 - **Extroot** 升级中断后重试恢复主题、文件系统模块及 Hybrid Failover 的 DNS 配置。
 

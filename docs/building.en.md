@@ -2,6 +2,10 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
+## Beam WRT 1.6.7 · GitHub Actions · Linux 7.3.8
+
+The PPE memory leak fix from 1.6.4 is included. The rebuilt kernel keeps the same ABI and signed modules, including AmneziaWG. [0924](../patches/linux738/0924-esmt-qpic-readid.patch) · [DTB / ABI](../scripts/linux738/verify-rc06.py)
+
 ## Beam WRT 1.6.6 · GitHub Actions · Linux 7.3.8
 
 The [1.6.6 build](../scripts/linux738/maintenance.sh) checks the 1.6.4 image and source hashes and reuses the kernel and verified signed modules. It updates Arrakis from its signed package, stages BQL controls and the extroot and Docker fixes, then tests the extracted filesystem.

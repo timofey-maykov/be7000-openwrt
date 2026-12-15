@@ -1,4 +1,4 @@
-Beam WRT 1.6.6 for the Xiaomi BE7000
+Beam WRT 1.6.7 for the Xiaomi BE7000
 
 For releases with a universal image, check your flash layout first.
 https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
@@ -21,7 +21,7 @@ openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-factory.ubi is for a first ins
 install-from-stock.sh is for Xiaomi firmware. install-from-openwrt.sh is for another OpenWrt with the factory bootloader.
 rollback-to-stock.sh switches slots when a stock firmware is still available in the other slot.
 repair-extroot.sh restores a prepared USB extroot without formatting it.
-openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin updates an existing Beam WRT installation. Download it separately from the same release if the ZIP does not include it. The 1.6.6 ZIP includes it.
+openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin updates an existing Beam WRT installation. Download it separately from the same release if the ZIP does not include it. The 1.6.7 ZIP includes it.
 sha256sums.txt contains the checksums.
 
 Leave APPSBL and APPSBL_1 alone during installation or updates. The board UART uses 1.8 V. Keep 3.3 V adapters away from the console.

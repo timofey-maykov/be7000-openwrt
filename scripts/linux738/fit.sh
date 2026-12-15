@@ -28,6 +28,19 @@ printf '\n&crypto { status = "disabled"; };\n' >> be7000.dts
 compile_board be7000.dts be7000
 sed '/crypto@73a000 {/,/};/ { /status = "disabled";/d; }' be7000.dump | cmp - baseline.dump
 sed -n '/crypto@73a000 {/,/};/p' be7000.dump | grep 'status = "disabled";'
+if [[ ${VERSION:-} == 1.6.7* ]]; then
+    grep -Fx CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y "$K/.config"
+    grep -Fx CONFIG_SPI_QPIC_SNAND=y "$K/.config"
+    sed -i 's/ cpufreq.default_governor=powersave / /' be7000.dts
+    # MP5496 calls its optional input "s1". Without a distinct output
+    # name the regulator core's fallback lookup returns this same rail.
+    echo '&ipq9574_s1 { regulator-name = "mp5496-s1"; };' >> be7000.dts
+    for cpu in 0 1 2 3; do
+        echo "&cpu$cpu { cpu-supply = <&ipq9574_s1>; };" >> be7000.dts
+    done
+    compile_board be7000.dts be7000
+    python3 "$(dirname "$0")/verify-rc06.py" "$K" be7000.dump
+fi
 gzip -n -9 -c "$K/arch/arm64/boot/Image" > Image.gz
 sed 's|/out/||g' src/replay/kernel.its > kernel.its
 mkimage -f kernel.its kernel.fit > fit.log

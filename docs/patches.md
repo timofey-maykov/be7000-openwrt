@@ -2,11 +2,17 @@
 
 [English](patches.en.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.6 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.6.md)
+Beam WRT 1.6.7 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.7.md)
 
-В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.6, откройте [beam-wrt-v1.6.6-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.6/beam-wrt-v1.6.6-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
+В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.7, откройте [beam-wrt-v1.6.7-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.7/beam-wrt-v1.6.7-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
 
-## 1.6.6 · RC06
+## 1.6.7 · RC06
+
+[0924](../patches/linux738/0924-esmt-qpic-readid.patch) · [DTB / ABI](../scripts/linux738/verify-rc06.py)
+
+- **Загрузка на ESMT.** Исправил определение NAND F50D1G41LB. Контроллер QPIC возвращает четыре байта вместе с кодом производителя, теперь ядро проверяет только их. Разметка и ECC4 остались прежними.
+- **Питание процессора.** Вернул связь всех четырёх ядер с регулятором S1 и оставил schedutil. Задал выходу имя `mp5496-s1`, чтобы Linux не принимал его за собственный источник питания. Таблицу напряжений не менял.
+- **Перенос на USB.** Если раздел смонтирован в `/rom/overlay`, настройки копируются оттуда. Перед переключением проверяется копия, при ошибке сохраняется прежний fstab. Число повторных перезагрузок ограничено двумя.
 
 [Wi-Fi 5 GHz](../scripts/linux738/beam-wifi5g.patch) · [QWRT 111 MiB](../scripts/linux738/qwrt111.patch) · [MTD / UBI](../overlay-files/lib/functions/be7000-layout.sh)
 
