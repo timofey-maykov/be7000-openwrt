@@ -114,3 +114,46 @@ try {
   assert.equal((await (await post('v2/'+base+'userspace/htop')).json()).state,'queued');
   console.log('PASS dispatch, duplicates, backlog and scheduled fallback');
 } finally {globalThis.fetch=realFetch;}
+
+db.exec(readFileSync(new URL('images.sql', import.meta.url),'utf8'));
+const savedFetch=globalThis.fetch;
+try {
+  const kit={schema:'beam-packages-v1',device:'rc06',version:'1.6.7',packages:['luci-app-p910nd','kmod-usb-printer']};
+  const host='https://beamwrt.cc';
+  const image=(value='',suffix='')=>{
+    const body=value?JSON.stringify(value):null;
+    return worker.fetch(new Request('https://api.beamwrt.cc/images'+suffix,body?{
+      method:'POST',headers:{Origin:host,'Content-Type':'application/json','Content-Length':String(body.length)},body
+    }:{}),env);
+  };
+  let dispatches=0;
+  globalThis.fetch=async(url,opts)=>{
+    if(url===host+'/stable.json')return Response.json({rc06:'1.6.7'});
+    if(url===host+'/rc06.json')return Response.json(kit.packages.map(name=>({name,ready:true})));
+    if(url.endsWith('/imagebuilder.yml/dispatches')){
+      dispatches++;
+      assert.equal(JSON.parse(opts.body).ref,'main');
+      return Response.json({workflow_run_id:88});
+    }
+    if(url.endsWith('/runs/88'))return Response.json({id:88,head_branch:'main',event:'workflow_dispatch',path:'.github/workflows/imagebuilder.yml',status:'completed',conclusion:'success'});
+    if(url.endsWith('/runs/88/artifacts'))return Response.json({artifacts:[{id:32,name:'beam-rc06-1.6.7-custom-24bca91acbf9-sysupgrade.bin',digest:'sha256:'+'a'.repeat(64),expires_at:new Date(Date.now()+7200000).toISOString()}]});
+    if(url.endsWith('/artifacts/32/zip'))return Response.redirect('https://example.blob.core.windows.net/test');
+    throw Error('unexpected endpoint');
+  };
+  env.GH_DISPATCH_TOKEN='mock';
+  env.LIMIT.limit=()=>({success:true});
+  for(const extra of [{version:'1.6.5'},{packages:['missing']},{packages:['bad name']},{packages:[]},{ref:'dev'}])
+    assert.equal((await image({...kit,...extra})).status,400);
+  const job=await (await image(kit)).json();
+  assert.equal(job.run,88);
+  assert.equal((await (await image({...kit,packages:kit.packages.slice().reverse()})).json()).id,job.id);
+  assert.equal(dispatches,1);
+  const path='/'+job.id;
+  assert.equal((await image('',path+'/download')).status,409);
+  db.exec('UPDATE image_jobs SET checked=0');
+  assert.equal((await (await image('',path)).json()).state,'ready');
+  assert.equal((await image('',path+'/download')).status,302);
+  db.exec('UPDATE image_jobs SET expires=1');
+  assert.equal((await image('',path+'/download')).status,409);
+  console.log('PASS image validation, dispatch deduplication, run and artifact binding, expiration');
+} finally { globalThis.fetch=savedFetch; }
