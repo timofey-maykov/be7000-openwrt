@@ -36,7 +36,7 @@ def catalogue(tree):
             elif k == 'Package' and source and NAME.fullmatch(v):
                 row = {'name':v, 'source':source, 'title':'', 'category':'Other', 'version':''}
                 data.setdefault(v, row)
-            elif source and row is not None and k in ('Title','Category','Version','Section','Repository','Depends','Conflicts'):
+            elif source and row is not None and k in ('Default','Title','Category','Version','Section','Repository','Depends','Conflicts'):
                 row[k.lower()] = v[:160]
             elif line == '@@':
                 row = None
@@ -55,6 +55,23 @@ def catalogue(tree):
             src = ''
         item['target'] = src
     return data
+
+
+def package_config(base, name, row):
+    # LuCI translations are hidden tristates. Their defaults refer to the
+    # language symbol (e.g. zh_Hans for zh-cn) and require the parent package.
+    symbols = {'PACKAGE_' + name: 'm'}
+    if name.startswith('luci-i18n-'):
+        lang = re.fullmatch(r'(LUCI_LANG_[A-Za-z0-9_]+)\|\|\(ALL&&m\)', row.get('default', ''))
+        parent = re.fullmatch(r'(?:\+libc )?(luci-[a-zA-Z0-9+_.-]+)', row.get('depends', ''))
+        if not lang or not parent:
+            raise RuntimeError('unsupported LuCI translation metadata')
+        for symbol in (lang[1], 'PACKAGE_' + parent[1]):
+            symbols[symbol] = 'y' if 'CONFIG_' + symbol + '=y' in base.splitlines() else 'm'
+    selected = re.compile(r'^(?:# )?CONFIG_(?:' + '|'.join(map(re.escape, symbols)) + r')[ =]')
+    lines = [line for line in base.splitlines() if not selected.match(line)]
+    lines.extend(f'CONFIG_{key}={value}' for key, value in symbols.items())
+    return '\n'.join(lines) + '\n'
 
 
 class Shop:
@@ -87,8 +104,11 @@ class Shop:
                     [],'--from','installed','kernel')] != [kmods.VERSION]:
                 raise ValueError('Wrong kernel ABI')
             self.modules = kmods.recipes(tree,kernel,self.rows,self.installed)
+        self.translations = {}
         for name,row in self.rows.items():
-            for key in ('source','depends','conflicts'):
+            if name.startswith('luci-i18n-'):
+                self.translations[name] = {key: row.get(key, '') for key in ('default', 'depends')}
+            for key in ('source','depends','conflicts','default'):
                 row.pop(key,None)
             if name in self.modules:
                 row.update(target='kernel',version=kmods.VERSION)
@@ -151,9 +171,7 @@ class Shop:
                         self.jobs[name] = self.publish(name,files)
                     return
                 cfg = self.tree/'.config'
-                lines = [s for s in self.base.splitlines() if not re.match(
-                    r'^(?:# )?CONFIG_PACKAGE_'+re.escape(name)+r'[ =]',s)]
-                cfg.write_text('\n'.join(lines)+f'\nCONFIG_PACKAGE_{name}=m\n')
+                cfg.write_text(package_config(self.base, name, self.translations.get(name, {})))
                 self.make(log,'defconfig')
                 if not re.search('^CONFIG_PACKAGE_'+re.escape(name)+'=[my]$',cfg.read_text(),re.M):
                     raise RuntimeError('incompatible')
