@@ -1,0 +1,7 @@
+{
+  "package": "luci-theme-openwrt",
+  "state": "ready",
+  "dependencies": [],
+  "size": 36998,
+  "kernel": null
+}
