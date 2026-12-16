@@ -1,0 +1,10 @@
+{
+  "package": "collectd-mod-thermal",
+  "state": "ready",
+  "dependencies": [
+    "collectd",
+    "libltdl7"
+  ],
+  "size": 297400,
+  "kernel": null
+}
