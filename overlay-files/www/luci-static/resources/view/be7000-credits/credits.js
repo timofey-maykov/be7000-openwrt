@@ -28,21 +28,21 @@ var TEXT = {
 		star: 'на этой плате нашлась причина',
 		more: 'исходники, релизы и обсуждение',
 		support: 'поддержать проект',
-		methods: 'CloudTips, криптовалюта и WeChat'
+		methods: ['Tribute в рублях', 'Tribute в евро', 'Криптовалюта', 'Поддержка Beam WRT']
 	},
 	en: {
 		hello: 'Thanks to everyone this build would not exist without.',
 		star: 'the cause was found on that board',
 		more: 'sources, releases and discussion',
 		support: 'support the project',
-		methods: 'CloudTips, crypto and WeChat'
+		methods: ['Tribute in RUB', 'Tribute in EUR', 'Crypto', 'Support Beam WRT']
 	},
 	zh: {
 		hello: '感谢所有人，没有你们就没有这个固件。',
 		star: '在这块主板上找到了原因',
 		more: '源代码、发布版本和讨论',
 		support: '支持本项目',
-		methods: 'CloudTips、加密货币和微信'
+		methods: ['Tribute 卢布', 'Tribute 欧元', '加密货币', '支持 Beam WRT']
 	}
 };
 
@@ -62,6 +62,13 @@ var CSS = `
 .bct a{color:#58a6ff!important;text-decoration:none!important}
 .bct a:hover{text-decoration:underline!important}
 .bct-site{color:#6e7681;font-size:12px}
+.bct-pay{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:10px;margin:10px 0 18px}
+.bct .bct-pay a{display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:46px;box-sizing:border-box;border-radius:9px;border:1px solid #303d50;background:#151e2b;color:#e4edf9!important;font:600 14px/1.3 system-ui,sans-serif}
+.bct .bct-pay a:hover,.bct .bct-pay a:focus-visible{background:#1a2b43;border-color:#58a6ff;text-decoration:none!important}
+.bct-pay b{display:grid;place-items:center;flex:0 0 28px;height:28px;border-radius:50%;background:#203858;color:#85c6ff;font-size:17px}
+.bct-pay a:nth-child(3) b{background:#3c321f;color:#ffd278}
+.bct-pay a:last-child b{background:#402531;color:#ff98b1}
+@media(max-width:520px){.bct .bct-in{padding:16px 12px}.bct .bct-logo{overflow-x:auto}}
 .bct-star{color:#f2cc60}
 .bct-d{color:#8b949e;padding-left:18px}
 .bct-cur{display:inline-block;width:8px;height:16px;background:#c9d1d9;vertical-align:-3px;animation:bct-b 1.1s steps(1) infinite}
@@ -110,13 +117,17 @@ return view.extend({
 		]));
 		if (d.support) {
 			body.push(E('div', { 'class': 'bct-gt' }, '# ' + tx.support));
-			body.push(E('div', { 'class': 'bct-p' }, [
-				E('span', { 'class': 'bct-pr' }, '$ '),
-				'open ',
-				E('a', { 'href': d.support.url, 'target': '_blank', 'rel': 'noopener' }, 'Beam WRT'),
-				' ',
-				E('span', { 'class': 'bct-site' }, '(' + tx.methods + ')')
-			]));
+			var links = [
+				['₽', 'https://web.tribute.tg/d/WDb'],
+				['€', 'https://web.tribute.tg/d/WhK'],
+				['₿', 'https://beamwrt.cc/support/#docs/support/crypto'],
+				['♥', 'https://beamwrt.cc/support/']
+			];
+			body.push(E('div', { 'class': 'bct-pay' }, links.map(function(link, i) {
+				return E('a', { 'href': link[1], 'target': '_blank', 'rel': 'noopener noreferrer' }, [
+					E('b', { 'aria-hidden': 'true' }, link[0]), tx.methods[i]
+				]);
+			})));
 		}
 
 		body.push(E('div', { 'class': 'bct-p' }, [ E('span', { 'class': 'bct-pr' }, '$ '), E('span', { 'class': 'bct-cur' }) ]));
