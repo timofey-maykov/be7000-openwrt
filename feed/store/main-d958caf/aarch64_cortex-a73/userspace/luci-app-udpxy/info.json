@@ -1,0 +1,9 @@
+{
+  "package": "luci-app-udpxy",
+  "state": "ready",
+  "dependencies": [
+    "udpxy"
+  ],
+  "size": 77246,
+  "kernel": null
+}
