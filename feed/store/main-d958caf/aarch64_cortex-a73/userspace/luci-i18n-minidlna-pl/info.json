@@ -1,0 +1,21 @@
+{
+  "package": "luci-i18n-minidlna-pl",
+  "state": "ready",
+  "dependencies": [
+    "lame-lib",
+    "libbz2-1.0",
+    "libexif",
+    "libffmpeg",
+    "libflac",
+    "libid3tag",
+    "libjpeg-turbo",
+    "libogg0",
+    "libopus",
+    "libsqlite3-0",
+    "libvorbis",
+    "luci-app-minidlna",
+    "minidlna"
+  ],
+  "size": 17495895,
+  "kernel": null
+}
