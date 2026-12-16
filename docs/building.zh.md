@@ -73,7 +73,9 @@ LuCI 的翻译放在 `i18n`，英文是 `be7000.en.po`，中文是 `be7000.zh-cn
 
 ## 验证已发布的软件源
 
-GitHub Pages 部署完成后，[检查任务](../.github/workflows/verify-pages-feed.yml) 会通过 apk 实际使用的网址下载 `feed/` 下的所有文件，并与此次部署的 `gh-pages` 提交逐一核对大小和内容，包括旧版软件包及其索引。正式版构建也会在向 GitHub Releases 发布固件之前执行这项检查。
+GitHub Pages 部署成功后，[软件源检查](../.github/workflows/verify-pages-feed.yml)会将整个 `feed/` 目录与上次验证成功的版本比较。仅通过 apk 实际使用的网址下载新增或修改的文件，并与 Git 核对大小和内容。之前跳过或失败的检查所涉及的更改也会包含在内。
+
+每天 01:37 UTC（北京时间 09:37）以及发布固件之前执行全量检查。手动运行默认检查全部文件。若上次验证记录不可用，也会执行全量检查。若只需检查变更，可在 Actions 中勾选 `incremental` 或在下方命令末尾添加 `--incremental`。
 
 可在 **Actions → Verify published package feed → Run workflow** 手动运行，或在装有 Python 3 且已登录 GitHub CLI 的电脑上执行以下命令。
 

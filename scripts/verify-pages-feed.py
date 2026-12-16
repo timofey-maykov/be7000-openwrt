@@ -51,6 +51,41 @@ def manifest(tree):
     return files
 
 
+def last_verified():
+    # Use the marker name only. Never unpack or execute data from an earlier run.
+    runs = github("actions/workflows/verify-pages-feed.yml/runs"
+                  "?branch=main&status=success&per_page=1")["workflow_runs"]
+    if not runs:
+        return None
+    run = runs[0]
+    if (run["conclusion"] != "success" or run["head_branch"] != "main"
+            or run["event"] not in ("workflow_run", "schedule", "workflow_dispatch")):
+        return None
+    artifacts = github(f"actions/runs/{run['id']}/artifacts")["artifacts"]
+    pattern = rf"verified-feed-{run['run_attempt']}-([a-f0-9]{{40}})"
+    matches = [m[1] for item in artifacts if not item["expired"]
+               and (m := re.fullmatch(pattern, item["name"]))]
+    return matches[0] if len(matches) == 1 else None
+
+
+def changed_files(commit, files):
+    try:
+        base = last_verified()
+        if not base:
+            print("No verified baseline; checking the full feed")
+            return files
+        if base == commit:
+            return {}
+        previous = manifest(github(f"git/trees/{base}?recursive=1"))
+    except (KeyError, TypeError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"Baseline unavailable ({exc}); checking the full feed")
+        return files
+    # Compare complete snapshots, not a capped GitHub compare response or
+    # the immediate parent, which might have failed or skipped verification.
+    print(f"Last verified gh-pages commit {base}")
+    return {p: value for p, value in files.items() if previous.get(p) != value}
+
+
 def download(path, expected):
     size, oid = expected
     conn = getattr(LOCAL, "conn", None)
@@ -126,6 +161,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--commit", help="expected gh-pages commit (default: current tip)")
     parser.add_argument("--wait", action="store_true", help="wait for this Pages build first")
+    parser.add_argument("--incremental", action="store_true",
+                        help="download only changes since the last successful feed check")
     args = parser.parse_args()
     commit = args.commit or github("git/ref/heads/gh-pages")["object"]["sha"]
     if not re.fullmatch("[0-9a-f]{40}", commit):
@@ -137,13 +174,19 @@ def main():
     tree = github(f"git/trees/{commit}?recursive=1")
     files = manifest(tree)
     print(f"gh-pages {commit}, {len(files)} files, {sum(x[0] for x in files.values())} bytes")
-    errors = verify(files)
+    selected = changed_files(commit, files) if args.incremental else files
+    print(f"Selected {len(selected)} of {len(files)} files, "
+          f"{sum(size for size, _ in selected.values())} bytes", flush=True)
+    errors = verify(selected) if selected else {}
     check_revision(commit)
     if errors:
         for path, reason in errors.items():
             print(f"FAILED {path}: {reason}", file=sys.stderr)
         return 1
-    print(f"Verified all {len(files)} published files for {commit}")
+    if len(selected) == len(files):
+        print(f"Verified all {len(files)} published files for {commit}")
+    else:
+        print(f"Verified {len(selected)} new or changed files for {commit}")
     return 0
 
 
