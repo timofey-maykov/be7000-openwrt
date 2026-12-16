@@ -322,7 +322,10 @@ def pack():
         "size.ubi",
         "ubi.cfg",
     )
-    require(Path("size.ubi").stat().st_size < LIMIT, "image exceeds RC06 UBI limit")
+    size = Path("size.ubi").stat().st_size
+    if size >= LIMIT:
+        Path("too-large").write_text(str(size))
+        raise ValueError(f"image exceeds RC06 UBI limit ({size} bytes, must be below {LIMIT})")
     image = OUT / (
         "beam-rc06-"
         + VERSION
@@ -429,15 +432,21 @@ def build(base, feed, kit, out):
             "FEED": str(Path(feed).resolve()),
             "TESTS": str(HERE.parent),
         }
-        run(
-            "make",
-            "image",
-            "PROFILE=" + BOARD,
-            "ROOTFS_FILESYSTEM=squashfs",
-            "PACKAGES=" + " ".join(resolved),
-            cwd=work,
-            env=env,
-        )
+        try:
+            run(
+                "make",
+                "image",
+                "PROFILE=" + BOARD,
+                "ROOTFS_FILESYSTEM=squashfs",
+                "PACKAGES=" + " ".join(resolved),
+                cwd=work,
+                env=env,
+            )
+        except subprocess.CalledProcessError:
+            # Distinguish a measured capacity rejection from a build failure.
+            if (work / "too-large").is_file():
+                raise SystemExit(42)
+            raise
         # Keep the directory writable by the host runner on Linux bind mounts.
         owner = Path(out).parent.stat()
         shutil.copytree(work / "out", out)
