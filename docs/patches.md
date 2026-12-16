@@ -12,6 +12,10 @@ Beam WRT 1.6.8 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi 
 
 **Extroot и USB.** При загрузке роутер дольше ждёт подключённый USB-диск. Если диск ещё не готов, сохраняется UUID настроенного раздела. Старые штатные копии магазина на extroot больше не перекрывают новую версию из образа. Скрипт сверяет контрольные суммы, оставляет файлы на диске и сохраняет пользовательские адреса.
 
+[collectd](../patches/feeds/packages/0004-collectd-conditional-iptables.patch) · [USB](../overlay-files/lib/preinit/79_be7000_extroot_seed) · [beam-store-sync](../overlay-files/etc/init.d/beam-store-sync) · [Dropbear](dropbear.md)
+
+## 1.6.7 · RC06
+
 [0924](../patches/linux738/0924-esmt-qpic-readid.patch) · [DTB / ABI](../scripts/linux738/verify-rc06.py)
 
 - **Загрузка на ESMT.** Исправил определение NAND F50D1G41LB. Контроллер QPIC возвращает четыре байта вместе с кодом производителя, теперь ядро проверяет только их. Разметка и ECC4 остались прежними.

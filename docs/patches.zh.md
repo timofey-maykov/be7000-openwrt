@@ -12,6 +12,10 @@
 
 **Extroot 和 USB。** 启动时延长已连接 USB 存储的等待时间，设备未就绪时保留原分区 UUID。启动脚本通过校验值识别 extroot 上的旧版商店文件，优先使用固件中的新版，保留磁盘文件及自定义地址。
 
+[collectd](../patches/feeds/packages/0004-collectd-conditional-iptables.patch) · [USB](../overlay-files/lib/preinit/79_be7000_extroot_seed) · [beam-store-sync](../overlay-files/etc/init.d/beam-store-sync) · [Dropbear](dropbear.md)
+
+## 1.6.7 · RC06
+
 [0924](../patches/linux738/0924-esmt-qpic-readid.patch) · [DTB / ABI](../scripts/linux738/verify-rc06.py)
 
 - **ESMT 启动。** 修复 F50D1G41LB 识别，内核只匹配 QPIC 返回的四个字节，其中包括厂商 ID。ECC4 和分区布局保持不变。

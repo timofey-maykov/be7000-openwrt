@@ -12,6 +12,10 @@ The [repository](../patches) tracks the port and OpenWrt patches. To inspect the
 
 **Extroot and USB.** Boot waits longer for connected USB storage and preserves the configured UUID if the drive is late. Known older stock store files on extroot no longer shadow the new image. The startup script checks hashes and preserves files on disk and custom endpoints.
 
+[collectd](../patches/feeds/packages/0004-collectd-conditional-iptables.patch) · [USB](../overlay-files/lib/preinit/79_be7000_extroot_seed) · [beam-store-sync](../overlay-files/etc/init.d/beam-store-sync) · [Dropbear](dropbear.md)
+
+## 1.6.7 · RC06
+
 [0924](../patches/linux738/0924-esmt-qpic-readid.patch) · [DTB / ABI](../scripts/linux738/verify-rc06.py)
 
 - **Boot on ESMT.** Linux now matches the four bytes QPIC returns for F50D1G41LB, including the manufacturer ID. ECC4 and the partition layout are unchanged.

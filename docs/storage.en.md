@@ -6,6 +6,14 @@
 
 **Extroot and USB.** Boot waits longer for connected USB storage and preserves the configured UUID if the drive is late. Known older stock store files on extroot no longer shadow the new image. The startup script checks hashes and preserves files on disk and custom endpoints.
 
+If the USB port detects a device but the disk is missing, boot waits up to 25 seconds. Check the active mount after startup.
+
+```sh
+awk '$2=="/overlay" || $2=="/rom/overlay"' /proc/mounts
+```
+
+## 1.6.7 · USB
+
 - **Extroot.** Retry theme, filesystem module and Hybrid Failover DNS recovery after interrupted upgrades.
 
 ## 1.6.5 · extroot
