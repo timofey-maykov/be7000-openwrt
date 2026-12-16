@@ -119,6 +119,7 @@ async function handle(req, env) {
     post &&
     (!row ||
       row.state === "expired" ||
+      (row.state === "too_large" && now - row.checked >= 86400) ||
       (row.state === "failed" && now - row.checked >= 120))
   ) {
     const allowed = new Set(
@@ -135,7 +136,8 @@ async function handle(req, env) {
  AND (SELECT count(*) FROM image_jobs WHERE state IN ('queued','building') AND created>?)<4
  ON CONFLICT(id) DO UPDATE SET created=excluded.created,checked=excluded.checked,state='queued',
  run=NULL,artifact=NULL,sha=NULL,filename=NULL,expires=NULL
- WHERE (image_jobs.state='failed' AND image_jobs.checked<=?) OR image_jobs.expires<=?`,
+ WHERE (image_jobs.state='failed' AND image_jobs.checked<=?) OR image_jobs.expires<=?
+ OR (image_jobs.state='too_large' AND image_jobs.checked<=?)`,
       id,
       now,
       now,
@@ -143,6 +145,7 @@ async function handle(req, env) {
       now - 6000,
       now - 120,
       now + 30,
+      now - 86400,
     ).run();
     if (!taken.meta.changes) {
       row = await get();
@@ -248,7 +251,16 @@ async function handle(req, env) {
   if (data.conclusion === "success") {
     const a = await github(env, "runs/" + row.run + "/artifacts");
     if (!a.ok) throw Error();
-    const file = (await a.json()).artifacts.find(
+    const { artifacts } = await a.json();
+    if (artifacts.some(f => f.name === `beam-too-large-${row.run}` && !f.expired)) {
+      await sql(
+        "UPDATE image_jobs SET state='too_large',filename=NULL WHERE id=? AND run=?",
+        id,
+        row.run,
+      ).run();
+      return show(await get());
+    }
+    const file = artifacts.find(
       (f) => f.name === row.filename && !f.expired,
     );
     if (
