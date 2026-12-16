@@ -4,17 +4,17 @@
 
 Спасибо за поддержку разработки и тестирования прошивки для Xiaomi BE7000!
 
-## CloudTips
+## Tribute · RUB
 
-[<img src="img/support/cloudtips.svg" height="28" alt="CloudTips">](https://pay.cloudtips.ru/p/aac5d03c)
+[<img src="img/support/tribute-rub.svg" height="28" alt="Tribute · RUB">](https://web.tribute.tg/d/WDb)
 
-[Поддержать в рублях](https://pay.cloudtips.ru/p/aac5d03c) · [Donate in RUB](https://pay.cloudtips.ru/p/aac5d03c) · [用卢布支持项目](https://pay.cloudtips.ru/p/aac5d03c)
+[Поддержать в рублях](https://web.tribute.tg/d/WDb) · [Donate in RUB](https://web.tribute.tg/d/WDb) · [用卢布支持项目](https://web.tribute.tg/d/WDb)
 
 Сумму выбираете сами, комментарий можно не заполнять.
 
-## Tribute
+## Tribute · EUR
 
-[<img src="img/support/tribute.svg" height="28" alt="Tribute">](https://web.tribute.tg/d/WhK)
+[<img src="img/support/tribute.svg" height="28" alt="Tribute · EUR">](https://web.tribute.tg/d/WhK)
 
 [Поддержать в евро](https://web.tribute.tg/d/WhK) · [Donate in EUR](https://web.tribute.tg/d/WhK) · [用欧元支持项目](https://web.tribute.tg/d/WhK)
 
