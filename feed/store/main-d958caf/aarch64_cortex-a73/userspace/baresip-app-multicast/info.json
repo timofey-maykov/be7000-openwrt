@@ -1,0 +1,10 @@
+{
+  "package": "baresip-app-multicast",
+  "state": "ready",
+  "dependencies": [
+    "baresip",
+    "libre2"
+  ],
+  "size": 2622307,
+  "kernel": null
+}
