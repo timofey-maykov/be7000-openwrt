@@ -2,7 +2,7 @@
 
 # LuCI themes
 
-Beam WRT 1.6.7 includes Arrakis and Nimbus. A fresh install or reset selects Arrakis. An upgrade that keeps settings preserves the selected theme.
+Beam WRT 1.6.8 includes Arrakis and Nimbus. A fresh install or reset selects Arrakis. An upgrade that keeps settings preserves the selected theme.
 
 Beam WRT 1.6.1 includes Nimbus. Install Arrakis alongside it from the package feed. The active LuCI theme is a router setting. Each browser remembers its own Nimbus color mode and Arrakis effects. No firmware flash or reboot is needed.
 

@@ -2,6 +2,17 @@
 
 [Русская версия](CHANGELOG.md) · [中文](CHANGELOG.zh.md)
 
+**[1.6.8 Universal](docs/release-notes/v1.6.8.md)**
+
+- **System → Beam WRT.** LuCI now groups device information, profile linking and installation statistics on one page. Overview links to the [project website](https://beamwrt.cc/).
+- **Package store.** The primary endpoint is now api.beamwrt.cc. The store retries on a backup endpoint if the connection fails and uses the corresponding package index for installation. No manual URL changes are needed.
+- **Extroot and USB.** Boot waits longer for connected USB storage and preserves the configured UUID if the drive is late. Known older stock store files on extroot no longer shadow the new image. The startup script checks hashes and preserves files on disk and custom endpoints.
+- **SSH and package builds.** The image includes signed Dropbear 2026.95-r2 with the SSH restart fix. Building the collectd temperature module only pulls iptables libraries when the iptables plugin is enabled. Build logs now include the first errors.
+
+**[1.6.7 Universal](docs/release-notes/v1.6.7.md)**
+
+- **Compatibility.** Retains the 1.6.7 fixes for ESMT F50D1G41LB NAND, CPU power and USB migration. Linux 7.3.8 and the module ABI are unchanged.
+
 **1.6.6 Universal**
 
 - [Services → Beam WRT Package Store](docs/store.en.md)

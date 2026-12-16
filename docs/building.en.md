@@ -2,6 +2,12 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
+## Beam WRT 1.6.8 · GitHub Actions · Linux 7.3.8
+
+**SSH and package builds.** The image includes signed Dropbear 2026.95-r2 with the SSH restart fix. Building the collectd temperature module only pulls iptables libraries when the iptables plugin is enabled. Build logs now include the first errors.
+
+For 1.6.8 GitHub Actions rebuilds the kernel with patch 0924 and verifies the signed feed of 185 modules against the kernel ABI. Publication follows verification of the public feed and sysupgrade mirror.
+
 ## Beam WRT 1.6.7 · GitHub Actions · Linux 7.3.8
 
 The PPE memory leak fix from 1.6.4 is included. The rebuilt kernel keeps the same ABI and signed modules, including AmneziaWG. [0924](../patches/linux738/0924-esmt-qpic-readid.patch) · [DTB / ABI](../scripts/linux738/verify-rc06.py)

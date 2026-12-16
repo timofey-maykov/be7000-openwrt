@@ -22,19 +22,32 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
     bash "$here/dropbear.sh" "$tmp/check"
     test -x "$tmp/check/usr/libexec/beam-store"
-    grep -Fx 'https://beam-package-ingress.pages.dev' "$tmp/check/etc/beam-store-url"
+    grep -Fx 'https://api.beamwrt.cc' "$tmp/check/etc/beam-store-url"
+    grep -F "https://beamwrt.cc/" "$tmp/check/www/luci-static/resources/view/status/include/05_be7000.js"
+    test -s "$tmp/check/www/luci-static/resources/view/beam-profile.js"
+    test -s "$tmp/check/www/luci-static/resources/beam-rc06.svg"
+    test ! -e "$tmp/check/www/luci-static/resources/view/beam-installs.js"
+    for feature in beam-profile beam-installs; do
+        test -x "$tmp/check/etc/rc.d/S95$feature"
+        test -s "$tmp/check/usr/share/rpcd/ucode/$feature"
+        chroot "$tmp/check" /bin/sh -n "/usr/sbin/$feature"
+    done
+    test "$(chroot "$tmp/check" /usr/sbin/beam-profile status)" = off
+    test "$(chroot "$tmp/check" /usr/sbin/beam-installs status)" = disabled
     for f in lib/upgrade/platform.sh lib/functions/be7000-layout.sh usr/sbin/{fw_printsys,fw_setsys,be7000-update} usr/libexec/{be7000-backup-space,beam-store,be7000-addons}; do
         chroot "$tmp/check" /bin/sh -n "/$f"
     done
     cp "$here/../test-storage-upgrade.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-storage-upgrade.sh
-    if [[ $VERSION == 1.6.7* ]]; then
+    if [[ $VERSION == 1.6.[78]* ]]; then
         cp "$here/../test-overlay-pivot.sh" "$tmp/check/tmp/"
         ln -s / "$tmp/check/overlay-files"
         chroot "$tmp/check" /bin/sh /tmp/test-overlay-pivot.sh
     fi
     cp "$here/test-bql.sh" "$tmp/check/tmp/"
     touch "$tmp/check/tmp/beam-image-test"
+    cp "$here/test-extroot-store.sh" "$here/trial-guard" "$tmp/check/tmp/"
+    chroot "$tmp/check" /bin/sh /tmp/test-extroot-store.sh
     chroot "$tmp/check" /bin/sh /tmp/test-bql.sh
     cp "$here/test-qwrt111.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-qwrt111.sh

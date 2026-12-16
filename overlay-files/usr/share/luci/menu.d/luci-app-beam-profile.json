@@ -1,0 +1,8 @@
+{
+	"admin/system/beam-profile": {
+		"title": "Beam WRT",
+		"order": 46,
+		"action": { "type": "view", "path": "beam-profile" },
+		"depends": { "acl": [ "luci-app-beam-profile" ] }
+	}
+}

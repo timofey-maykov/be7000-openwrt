@@ -14,7 +14,7 @@ from builder import DIR, PREFIX, digest, request, require
 
 REPO = "timofey-maykov/be7000-openwrt"
 ASSET = "openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-universal-sysupgrade.bin"
-STORE = "https://beam-package-ingress.pages.dev/v2/"
+STORE = "https://api.beamwrt.cc/v2/"
 ARCH = "aarch64_cortex-a73"
 CAT = Path(__file__).resolve().parents[1] / "package-request/catalogue.json"
 

@@ -2,9 +2,17 @@
 
 [English](patches.en.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.7 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.7.md)
+Beam WRT 1.6.8 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi backports 7.2. [Что изменилось в релизе](release-notes/v1.6.8.md)
 
-В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.7, откройте [beam-wrt-v1.6.7-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.7/beam-wrt-v1.6.7-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
+В [репозитории](../patches) лежат патчи порта и дерева OpenWrt. Чтобы проверить код конкретно в 1.6.8, откройте [beam-wrt-v1.6.8-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/beam-wrt-v1.6.8-linux7.3.8-source.tar.zst). В архиве уже подготовлены деревья `linux-7.3.8/` и `ath-backports/`. Повторно накладывать на них патчи из `replay/` не нужно. [Как устроена сборка](building.md)
+
+## 1.6.8 · RC06
+
+**SSH и сборка пакетов.** В образ включён подписанный Dropbear 2026.95-r2 с исправленным перезапуском по SSH. При сборке модуля температуры collectd библиотеки iptables нужны только с включённым плагином iptables. В журнале сборки теперь видны первые ошибки.
+
+**Extroot и USB.** При загрузке роутер дольше ждёт подключённый USB-диск. Если диск ещё не готов, сохраняется UUID настроенного раздела. Старые штатные копии магазина на extroot больше не перекрывают новую версию из образа. Скрипт сверяет контрольные суммы, оставляет файлы на диске и сохраняет пользовательские адреса.
+
+[collectd](../patches/feeds/packages/0004-collectd-conditional-iptables.patch) · [USB](../overlay-files/lib/preinit/79_be7000_extroot_seed) · [beam-store-sync](../overlay-files/etc/init.d/beam-store-sync) · [Dropbear](dropbear.md)
 
 ## 1.6.7 · RC06
 

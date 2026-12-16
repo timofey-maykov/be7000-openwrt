@@ -1,0 +1,6 @@
+{
+	"admin/system/beam-installs": {
+		"action": { "type": "alias", "path": "admin/system/beam-profile" },
+		"depends": { "acl": [ "luci-app-beam-installs" ] }
+	}
+}

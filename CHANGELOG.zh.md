@@ -2,6 +2,17 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
+**[1.6.8 Universal](docs/release-notes/v1.6.8.md)**
+
+- **系统 → Beam WRT。** LuCI 将设备信息、账户绑定和安装统计集中在同一页面。概览页可直接打开[项目网站](https://beamwrt.cc/)。
+- **软件包商店。** 主地址改为 api.beamwrt.cc。连接失败时自动尝试备用地址，安装时使用对应的软件包索引，无需手动修改地址。
+- **Extroot 和 USB。** 启动时延长已连接 USB 存储的等待时间，设备未就绪时保留原分区 UUID。启动脚本通过校验值识别 extroot 上的旧版商店文件，优先使用固件中的新版，保留磁盘文件及自定义地址。
+- **SSH 和软件包构建。** 内置已签名的 Dropbear 2026.95-r2，修复通过 SSH 重启服务的问题。构建 collectd 温度模块时，仅在启用 iptables 插件时引入相关库。构建日志显示最早的错误。
+
+**[1.6.7 Universal](docs/release-notes/v1.6.7.md)**
+
+- **兼容性。** 保留 1.6.7 对 ESMT F50D1G41LB NAND、CPU 供电及 USB 迁移的修复。Linux 7.3.8 和模块 ABI 不变。
+
 **1.6.6 Universal**
 
 - [服务 → Beam WRT 软件包商店](docs/store.zh.md)

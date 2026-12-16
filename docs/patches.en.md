@@ -2,9 +2,17 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
-Beam WRT 1.6.7 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.7.md#english)
+Beam WRT 1.6.8 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.8.md#english)
 
-The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.7, use [beam-wrt-v1.6.7-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.7/beam-wrt-v1.6.7-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
+The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.8, use [beam-wrt-v1.6.8-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/beam-wrt-v1.6.8-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
+
+## 1.6.8 · RC06
+
+**SSH and package builds.** The image includes signed Dropbear 2026.95-r2 with the SSH restart fix. Building the collectd temperature module only pulls iptables libraries when the iptables plugin is enabled. Build logs now include the first errors.
+
+**Extroot and USB.** Boot waits longer for connected USB storage and preserves the configured UUID if the drive is late. Known older stock store files on extroot no longer shadow the new image. The startup script checks hashes and preserves files on disk and custom endpoints.
+
+[collectd](../patches/feeds/packages/0004-collectd-conditional-iptables.patch) · [USB](../overlay-files/lib/preinit/79_be7000_extroot_seed) · [beam-store-sync](../overlay-files/etc/init.d/beam-store-sync) · [Dropbear](dropbear.md)
 
 ## 1.6.7 · RC06
 

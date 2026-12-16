@@ -8,9 +8,9 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 ## How Beam WRT differs from other firmware
 
-**Kernel and Wi-Fi.** Beam WRT 1.6.7 uses Linux 7.3.8 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
+**Kernel and Wi-Fi.** Beam WRT 1.6.8 uses Linux 7.3.8 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
 
-**Sources.** The repository contains the OpenWrt overlays and patches. The release archive contains the prepared Linux 7.3.8 and Wi-Fi source trees. [Release 1.6.7](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.7)
+**Sources.** The repository contains the OpenWrt overlays and patches. The release archive contains the prepared Linux 7.3.8 and Wi-Fi source trees. [Release 1.6.8](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.8)
 
 **Its own package feed.** More than 600 packages install with apk right on the router. Among them are modem drivers, Docker, tcpdump, htop and much more. AmneziaWG is already built into the firmware. hybrid-failover lives in a separate feed and updates itself there as soon as a new version is out. It installs with one button on the Services, Add-ons page, which also explains what it is and why.
 
@@ -24,7 +24,7 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 <a id="store"></a>
 
-## 1.6.7 · Package store
+## 1.6.8 · Package store
 
 **[Services → Beam WRT Package Store](store.en.md)**
 
@@ -132,3 +132,11 @@ One thing needs testing on live routers, and there is no way to run such a test 
 - **Settings import from the factory firmware** was tested on test data but has not run on a real factory firmware yet. You can safely see what the firmware finds with `be7000-stock-import preview`, it changes nothing.
 
 If you can help, post the results in the 4PDA topic or in issues. How to measure is described in [benchmarks.en.md](benchmarks.en.md).
+
+## Optional installation counts
+
+In builds with **System → Beam WRT**, you can opt in to [Beam WRT statistics](https://beamwrt.cc/). Reporting is off by default and independent of crash reports. A daily message contains the device model, version and a random installation ID. Upgrading with settings preserved keeps this ID. Opting out stops reporting and removes the local ID. Opting back in generates a new ID, so the previous entry may still count for up to 30 days. Only aggregate counts are public. The database stores the ID hash, model, version and last active day.
+
+### Link to Beam WRT
+
+Go to System → Beam WRT → Link to profile in LuCI. Sign in in the same tab if needed. Never share the single-use link, it expires in 10 minutes. My routers shows model, firmware and last sync. The router updates at boot and daily. No remote control, statistics or crash reporting is enabled. A settings-preserving upgrade keeps the key, downloaded backups exclude it. Unlink in LuCI or on the website. After a factory reset, remove the old entry on the site.

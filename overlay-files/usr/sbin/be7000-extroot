@@ -420,6 +420,12 @@ cmd_revert() {
 	if [ "$do_reboot" = 1 ]; then sync; reboot; fi
 }
 
+live_extroot_matches() {
+	case "$1" in /dev/sd*|/dev/mmcblk*) ;; *) return 1 ;; esac
+	[ "$3" = 1 ] && [ -n "$2" ] &&
+		block info "$1" 2>/dev/null | grep -Fq " UUID=\"$2\""
+}
+
 # Boot check, from /etc/init.d/be7000-extroot. A sysupgrade creates the
 # slot's rootfs_data anew, and with it goes the extroot entry fstools reads:
 # the router then comes up on the shared volume and the disk sits unused,
@@ -427,7 +433,7 @@ cmd_revert() {
 # settings, and reboot once onto the disk if it is plugged in. When the entry
 # is already there nothing changes, so this cannot loop.
 cmd_boot_sync() {
-	local rd cur mnt dir="" uuid en rd_uuid rd_en kver changed=0 marker bigdev bigen extuuid exten useful _w
+	local rd cur mnt="" dir="" uuid en rd_uuid rd_en kver changed=0 marker bigdev bigen extuuid exten useful _w
 	if be7000_factory_reset_pending; then
 		logger -t be7000-extroot "factory reset pending, leaving extroot quarantined"
 		return 0
@@ -491,6 +497,17 @@ cmd_boot_sync() {
 	fi
 	rd_uuid="$(uci -q -c "$dir/upper/etc/config" get fstab.extroot.uuid || true)"
 	rd_en="$(uci -q -c "$dir/upper/etc/config" get fstab.extroot.enabled || true)"
+
+	# A fallback boot can expose an older (or empty) fstab on NAND.
+	# Never replace an active slot mapping from this stale copy. Explicit
+	# use/revert already modify rootfs_data, independently of boot-sync.
+	if [ "$rd_en" = 1 ] && [ -n "$rd_uuid" ] &&
+	   { [ "$uuid" != "$rd_uuid" ] || [ "$en" != 1 ]; } &&
+	   ! live_extroot_matches "$cur" "$uuid" "$en"; then
+		logger -t be7000-extroot "fallback overlay, preserving USB extroot selection for next boot"
+		[ -z "$mnt" ] || { umount "$mnt" && rmdir "$mnt"; }
+		return 0
+	fi
 
 	# A uas driver copied into rootfs_data by hand on 1.3.x is not needed
 	# once the image carries it, and would shadow it after a kernel change.

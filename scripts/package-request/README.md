@@ -50,9 +50,10 @@ package-request.yml из main без аргументов. При отсутст
 истечении его срока или отказе API сработает проверка по расписанию.
 Для обеих очередей примените schema.sql и store.sql.
 
-В workflow укажите адрес Worker. Для устройств разверните из pages/
-отдельный проект Pages с привязкой PACKAGE_WORKER к Worker и укажите его
-домен в overlay-files/etc/beam-package-host. Прокси передаёт только
+В workflow укажите адрес Worker. Для устройств используйте api.beamwrt.cc
+в overlay-files/etc/beam-package-host и https://api.beamwrt.cc в overlay-files/etc/beam-store-url.
+Для резерва оставьте проект Pages из pages/ с привязкой PACKAGE_WORKER к тому же Worker.
+Прокси передаёт только
 публичные запросы, методы /ci/ доступны только через Worker.
 Публикацию Pages запускает push в gh-pages, повторный вызов API не нужен.
 Для подписания нужен APK_SIGNING_KEY, которому доверяет целевой образ.

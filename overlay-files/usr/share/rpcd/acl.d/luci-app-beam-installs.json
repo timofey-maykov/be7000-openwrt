@@ -1,0 +1,7 @@
+{
+	"luci-app-beam-installs": {
+		"description": "Manage optional Beam WRT installation statistics",
+		"read": { "ubus": { "beam-installs": [ "status" ] } },
+		"write": { "ubus": { "beam-installs": [ "enable", "disable" ] } }
+	}
+}
