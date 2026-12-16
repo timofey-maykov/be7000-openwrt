@@ -27,7 +27,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center">
   <a name="支持项目"></a><a href="docs/support.md"><strong>💙 支持项目</strong></a><br>
-  <a href="https://pay.cloudtips.ru/p/aac5d03c"><img src="docs/img/support/cloudtips.svg" height="28" alt="通过 CloudTips 捐赠卢布"></a>
+  <a href="https://web.tribute.tg/d/WDb"><img src="docs/img/support/tribute-rub.svg" height="28" alt="通过 Tribute 捐赠卢布"></a>
   <a href="https://web.tribute.tg/d/WhK"><img src="docs/img/support/tribute.svg" height="28" alt="通过 Tribute 用银行卡捐赠欧元"></a>
   <a href="docs/support.md#crypto"><img src="docs/img/support/crypto.svg" height="28" alt="加密货币 · USDT, ETH, SOL, BTC"></a>
 </p>
