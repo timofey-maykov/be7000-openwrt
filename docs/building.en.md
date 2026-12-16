@@ -73,7 +73,9 @@ LuCI translations live in `i18n`, English `be7000.en.po` and Chinese `be7000.zh-
 
 ## Checking the published feed
 
-After a GitHub Pages deployment, the [feed check](../.github/workflows/verify-pages-feed.yml) fetches every file under `feed/` using the URLs apk uses. It compares sizes and contents with the deployed `gh-pages` commit, including older packages and indexes. Release builds also run this check before publishing firmware on GitHub Releases.
+After a successful Pages deployment, the [feed check](../.github/workflows/verify-pages-feed.yml) compares the entire `feed/` tree with the last verified revision. It downloads only new or changed files from the URLs used by apk and checks their size and contents against Git. This includes changes from skipped or failed runs.
+
+Full verification runs daily at 01:37 UTC, before firmware publication and by default on manual runs. If the previous checkpoint is unavailable, all files are checked. Select `incremental` in Actions or append `--incremental` to the command below to check changes only.
 
 Run **Actions → Verify published package feed → Run workflow** or use Python 3 and an authenticated GitHub CLI on your computer.
 

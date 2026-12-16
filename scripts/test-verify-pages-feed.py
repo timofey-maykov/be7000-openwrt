@@ -44,6 +44,60 @@ class FeedCheck(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 check.manifest(invalid)
 
+    @patch.object(check, "github")
+    def test_last_success_marker(self, api):
+        run = dict(id=10, run_attempt=2, head_branch="main", conclusion="success",
+                   event="workflow_run")
+        marker = dict(name="verified-feed-2-" + COMMIT, expired=False)
+        for entries, expected in [
+            ([marker], COMMIT), ([], None), ([dict(marker, expired=True)], None),
+            ([dict(marker, name="verified-feed-1-" + COMMIT)], None),
+            ([dict(marker, name="verified-feed-2-HEAD")], None),
+            ([marker, marker], None)
+        ]:
+            api.side_effect = [{"workflow_runs": [run]}, {"artifacts": entries}]
+            self.assertEqual(check.last_verified(), expected)
+            self.assertIn("branch=main&status=success", api.call_args_list[-2].args[0])
+            self.assertEqual(api.call_args.args[0], "actions/runs/10/artifacts")
+        for runs in ([], [dict(run, conclusion="failure")], [dict(run, head_branch="other")]):
+            api.side_effect = [{"workflow_runs": runs}]
+            self.assertIsNone(check.last_verified())
+
+    @patch.object(check, "last_verified", return_value="b" * 40)
+    @patch.object(check, "github")
+    def test_changes_since_success(self, api, last):
+        old = tree(INDEX, PACKAGE, "feed/base/removed.apk")
+        new = tree(INDEX, PACKAGE, "feed/base/renamed.apk", "index.html")
+        new["tree"][0]["sha"] = "d" * 40  # Different bytes, same size.
+        api.return_value = old
+        selected = check.changed_files(COMMIT, check.manifest(new))
+        self.assertEqual(set(selected), {INDEX, "feed/base/renamed.apk"})
+        api.assert_called_once_with("git/trees/" + "b" * 40 + "?recursive=1")
+        self.assertEqual(check.changed_files(COMMIT, check.manifest(old)), {})
+        api.return_value = dict(old, truncated=True)
+        files = check.manifest(new)
+        self.assertEqual(check.changed_files(COMMIT, files), files)
+        api.side_effect = check.subprocess.CalledProcessError(1, "gh")
+        self.assertEqual(check.changed_files(COMMIT, files), files)
+        last.return_value = None
+        self.assertEqual(check.changed_files(COMMIT, files), files)
+
+    @patch.object(check.sys, "argv", ["verify-pages-feed.py", "--incremental", "--commit", COMMIT])
+    @patch.object(check, "last_verified", return_value=COMMIT)
+    @patch.object(check, "github")
+    def test_unchanged_still_checks_tip_and_manifest(self, api, last):
+        ref = {"object": {"sha": COMMIT}}
+        with patch.object(check, "verify") as verify:
+            api.side_effect = [ref, tree(INDEX), ref]
+            self.assertEqual(check.main(), 0)
+            api.side_effect = [ref, tree(INDEX), {"object": {"sha": "c" * 40}}]
+            with self.assertRaises(RuntimeError):
+                check.main()
+            api.side_effect = [ref, dict(tree(INDEX), truncated=True)]
+            with self.assertRaises(ValueError):
+                check.main()
+            verify.assert_not_called()
+
     def test_body(self):
         for status, data, message in [
             (200, DATA, None), (200, b"", "got 0 bytes"),

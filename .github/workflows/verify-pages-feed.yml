@@ -12,19 +12,29 @@ on:
     workflows: [pages-build-deployment, "pages build and deployment"]
     branches: [gh-pages]
     types: [completed]
+  schedule:
+    - cron: '37 1 * * *'
   workflow_dispatch:
+    inputs:
+      incremental:
+        type: boolean
+        description: Only verify changes since the last successful check
+        default: false
 
 permissions:
   contents: read
   pages: read
-
-concurrency:
-  group: verify-pages-feed
-  cancel-in-progress: true
+  actions: read
 
 jobs:
   verify:
-    if: github.repository == 'timofey-maykov/be7000-openwrt'
+    if: >-
+      github.repository == 'timofey-maykov/be7000-openwrt' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled')
+    concurrency:
+      group: verify-feed-${{ github.event_name == 'workflow_run' && 'deployment' || 'manual-scheduled' }}
+      cancel-in-progress: ${{ github.event_name == 'workflow_run' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -32,14 +42,32 @@ jobs:
         if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success'
         run: exit 1
       # Only execute the checker on the default branch, never code from gh-pages.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Test feed verification
         run: python3 -B scripts/test-verify-pages-feed.py
       - name: Check the files served to apk
+        id: check
         env:
           GH_TOKEN: ${{ github.token }}
           PAGES_COMMIT: ${{ github.event.workflow_run.head_sha }}
-        run: python3 scripts/verify-pages-feed.py --commit "$PAGES_COMMIT" --wait
+          INCREMENTAL: ${{ github.event_name == 'workflow_run' || inputs.incremental == true }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$PAGES_COMMIT" ]]; then
+            PAGES_COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/gh-pages" --jq .object.sha)
+          fi
+          args=()
+          if [[ "$INCREMENTAL" == true ]]; then args+=(--incremental); fi
+          python3 scripts/verify-pages-feed.py --commit "$PAGES_COMMIT" --wait "${args[@]}"
+          echo "commit=$PAGES_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "$PAGES_COMMIT" > verified-feed.txt
+      - name: Record verified Pages revision
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-feed-${{ github.run_attempt }}-${{ steps.check.outputs.commit }}
+          path: verified-feed.txt
+          if-no-files-found: error
+          retention-days: 7
