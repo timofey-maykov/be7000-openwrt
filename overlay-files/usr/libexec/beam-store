@@ -49,12 +49,32 @@ echo END_BEAM_PROFILE
 fi
 url=$(cat /etc/beam-store-url)
 case "$url" in http://127.0.0.1:9186|https://*) ;; *) state offline; exit ;; esac
+# Older overlays may still contain the original Pages endpoint.
+primary=https://api.beamwrt.cc
+backup=https://beam-package-ingress.pages.dev
+[ "$url" != "$backup" ] || url=$primary
 feed=$(sed -n 's/^FEED=//p' /etc/be7000-release)
 arch=$(cat /etc/apk/arch)
 abi=$(sed -n 's/^KERNEL=//p' /etc/be7000-release)
 valid "$feed" && valid "$arch" || { state profile; exit; }
 api=$url/v2/$feed/$arch
-remote() { curl -fsS --max-time 4 --max-filesize 32768 "$@"; }
+remote() {
+	local target body rc limit
+	target=$1
+	shift
+	limit=4
+	[ "$url" != "$primary" ] || limit=2
+	if body=$(curl -fsS --max-time "$limit" --max-filesize 32768 "$@" "$target"); then
+		printf '%s\n' "$body"
+		return 0
+	else
+		rc=$?
+	fi
+	# Respect server refusals and rate limits. Never mix partial responses.
+	[ "$url" = "$primary" ] || return "$rc"
+	case "$rc" in 6|7|18|28|35|52|55|56) ;; *) return "$rc" ;; esac
+	curl -fsS --max-time 2 --max-filesize 32768 "$@" "$backup${target#"$primary"}"
+}
 dir=/tmp/beam-store
 mkdir -p "$dir"
 # Keep only accepted requests. Polling never writes to the overlay.
@@ -108,7 +128,7 @@ refresh() {
 } 8>"$dir/index-lock"
 if [ "$1" = search ]; then
 	refresh
-	remote -G --data-urlencode "q=$2" --data-urlencode "feed=$3" --data-urlencode "page=$4" "$url/v2/search"
+	remote "$url/v2/search" -G --data-urlencode "q=$2" --data-urlencode "feed=$3" --data-urlencode "page=$4"
 	exit
 fi
 name=$2
@@ -141,7 +161,7 @@ plan() {
 		valid "$pkg" || return 1
 		case "$pkg" in "$name"|"$name"[0-9]*|"$name"-[0-9]*) ;; *) return 1 ;; esac
 		repo=$api/$name/packages.adb
-		if [ "$url" = https://beam-package-ingress.pages.dev ]; then
+		if [ "$url" = "$primary" ]; then
 			repo=https://timofey-maykov.github.io/be7000-openwrt/feed/store/${api#"$url/v2/"}/$name/packages.adb
 		fi
 		apk --repositories-file /dev/null -X "$repo" update >/dev/null || return 1
@@ -224,7 +244,7 @@ status|request)
 	elif infeed "$name"; then state feed
 	elif [ -f "$dir/index-failed" ]; then state offline
 	elif [ "$mode" = request ]; then
-		result=$(remote -X POST "$api/$name") || { state offline; exit; }
+		result=$(remote "$api/$name" -X POST) || { state offline; exit; }
 		case "$(jsonfilter -s "$result" -e @.state)" in
 			queued|preparing|building|signing|publishing|ready)
 				save_request add || { state unsaved; exit; } ;;

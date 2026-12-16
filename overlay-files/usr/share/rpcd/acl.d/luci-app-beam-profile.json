@@ -1,0 +1,7 @@
+{
+	"luci-app-beam-profile": {
+		"description": "Link Beam WRT to a profile",
+		"read": { "ubus": { "beam-profile": [ "status" ] } },
+		"write": { "ubus": { "beam-profile": [ "start", "forget" ] } }
+	}
+}

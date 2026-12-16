@@ -1,4 +1,4 @@
-Beam WRT 1.6.7，适用于小米 BE7000
+Beam WRT 1.6.8，适用于小米 BE7000
 
 使用通用镜像前，请先确认闪存分区。
 https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
@@ -21,7 +21,7 @@ openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-factory.ubi 用于原厂分区
 原厂固件使用 install-from-stock.sh。采用原厂引导程序的其他 OpenWrt 使用 install-from-openwrt.sh。
 另一个槽位保留原厂固件时，可使用 rollback-to-stock.sh 切换槽位。
 repair-extroot.sh 可恢复已准备好的 USB extroot，无需格式化。
-openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin 用于升级现有 Beam WRT。1.6.7 的 ZIP 包中包含该文件；其他版本如未包含，请从同一发布页单独下载。
+openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin 用于升级现有 Beam WRT。1.6.8 的 ZIP 包中包含该文件；其他版本如未包含，请从同一发布页单独下载。
 sha256sums.txt 提供校验和。
 
 安装和升级时请勿写入 APPSBL 或 APPSBL_1。主板 UART 使用 1.8 V。请勿接入 3.3 V 串口适配器。

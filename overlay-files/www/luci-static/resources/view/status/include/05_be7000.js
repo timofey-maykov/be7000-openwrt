@@ -13,6 +13,7 @@
 // Project card at the top of Status, Overview: build version and links to
 // the repository, releases, the 4PDA topic and the build's own pages.
 
+var SITE = 'https://beamwrt.cc/';
 var REPO = 'https://github.com/timofey-maykov/be7000-openwrt';
 var FORUM = 'https://4pda.to/forum/index.php?showtopic=1070166';
 
@@ -60,6 +61,7 @@ function lang() {
 }
 
 var ICONS = {
+	web: 'M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M2 12h20M12 2C6 8 6 16 12 22C18 16 18 8 12 2Z',
 	code: 'M8 6l-6 6 6 6M16 6l6 6-6 6',
 	tag: 'M3 12V4h8l10 10-8 8L3 12zM7.5 8.5h.01',
 	chat: 'M4 5h16v11H9l-5 4V5z',
@@ -110,7 +112,7 @@ function link(href, name, text, cls) {
 		'href': href,
 		'class': cls || '',
 		'target': '_blank',
-		'rel': 'noopener'
+		'rel': 'noopener noreferrer'
 	}, [ icon(name), text ]);
 }
 
@@ -135,12 +137,13 @@ return baseclass.extend({
 		var card = E('div', { 'class': 'be7k-card' }, [
 			E('div', { 'class': 'be7k-logo', 'aria-hidden': 'true' }),
 			E('div', { 'class': 'be7k-head' }, [
-				E('a', { 'class': 'be7k-name', 'href': REPO, 'target': '_blank', 'rel': 'noopener' }, 'Beam WRT'),
+				E('a', { 'class': 'be7k-name', 'href': SITE, 'target': '_blank', 'rel': 'noopener noreferrer' }, 'Beam WRT'),
 				E('div', { 'class': 'be7k-sub' }, tx.sub),
 				ver ? E('span', { 'class': 'be7k-ver' }, tx.version + ' ' + ver) : ''
 			]),
 			E('div', { 'class': 'be7k-links' }, [
-				link(REPO, 'code', tx.github, 'be7k-main'),
+				link(SITE, 'web', 'beamwrt.cc', 'be7k-main'),
+				link(REPO, 'code', tx.github),
 				link(REPO + '/releases', 'tag', tx.releases),
 				link(FORUM, 'chat', tx.forum),
 				link(REPO + '/issues', 'bug', tx.issues),

@@ -3,7 +3,7 @@ What the firmware can do
 Services → Beam WRT Package Store
 Search by name or description and check availability. If the feed lacks a package, select Build for a supported recipe. GitHub Actions builds dependencies too. Your PC can be off. Kernel modules require an exact ABI match. Review the plan and free space before confirming installation.
 
-Beam WRT 1.6.7 uses Linux 7.3.8 and Wi-Fi backports 7.2. Nimbus has an updated Overview, and OLED mode also applies to the login page. After a crash and reboot, run be7000-last-crash to see if a log was saved. Details at https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
+Beam WRT 1.6.8 uses Linux 7.3.8 and Wi-Fi backports 7.2. Nimbus has an updated Overview, and OLED mode also applies to the login page. After a crash and reboot, run be7000-last-crash to see if a log was saved. Details at https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
 
 Packages
 
@@ -96,3 +96,13 @@ What has been tested
 The gigabit port does about 940 Mbit/s both ways without errors. Wi-Fi 7 on 5 GHz with a laptop gave 945 Mbit/s. PPPoE was tested on a live line, and so was updating with sysupgrade. The 2.5 Gbit/s ports were tested by another owner, tens of gigabytes went through without errors.
 
 Measurements and how to repeat them on your own router are in docs/benchmarks.en.md in the repository.
+
+System → Beam WRT. LuCI now groups device information, profile linking and installation statistics on one page. Overview links to the project website (https://beamwrt.cc/).
+
+My routers. Select Link to profile and sign in using the new tab. If already signed in, the device appears in your profile (https://beamwrt.cc/#routers) automatically. It reports the model and firmware version. Passwords, MAC address and settings stay local. Keeping settings preserves the link across upgrades. Unlink from LuCI or the website.
+
+Installation statistics. Disabled by default. Opting in sends the model, version and a separate random installation ID once a day. Each installation counts once in 30 days, including after upgrades. Profile linking and crash reports are independent.
+
+Package store. The primary endpoint is now api.beamwrt.cc. The store retries on a backup endpoint if the connection fails and uses the corresponding package index for installation. No manual URL changes are needed.
+
+Extroot and USB. Boot waits longer for connected USB storage and preserves the configured UUID if the drive is late. Known older stock store files on extroot no longer shadow the new image. The startup script checks hashes and preserves files on disk and custom endpoints.

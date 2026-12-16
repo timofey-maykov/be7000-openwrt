@@ -2,15 +2,15 @@
 
 同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB 及 #10 中的 111 MiB Beam WRT 1.6.5 测试版。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。单槽无法自动回退。factory.ubi 仅用于原厂分区。
 
-升级到 1.6.7
+升级到 1.6.8
 
-先把配置备份到电脑。原厂双槽分区与受支持的 QWRT 单槽分区使用同一个 sysupgrade.bin，在 1.6.7 的 ZIP 包和发布页上均可下载。请按以下指南核对分区。https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
+先把配置备份到电脑。原厂双槽分区与受支持的 QWRT 单槽分区使用同一个 sysupgrade.bin，在 1.6.8 的 ZIP 包和发布页上均可下载。请按以下指南核对分区。https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
 
-1.6.7 版本中以 -squashfs-sysupgrade.bin 和 -squashfs-universal-sysupgrade.bin 结尾的文件内容相同。第二个文件名供 1.6.0 更新程序使用。手动升级时任选一个即可。升级请勿使用 factory.ubi。
+1.6.8 版本中以 -squashfs-sysupgrade.bin 和 -squashfs-universal-sysupgrade.bin 结尾的文件内容相同。第二个文件名供 1.6.0 更新程序使用。手动升级时任选一个即可。升级请勿使用 factory.ubi。
 
 手动升级前先核对 SHA-256。通过 SSH 升级时，先对所选文件运行 sysupgrade -T。若校验失败，请勿用 -F 强制升级。
 
-使用 extroot 时，升级后检查 /overlay 是否从 USB 挂载。如果磁盘不可用，1.6.7 会把备份留在内部存储。恢复 extroot 时请保留 USB 磁盘上的数据。
+使用 extroot 时，升级后检查 /overlay 是否从 USB 挂载。如果磁盘不可用，1.6.8 会把备份留在内部存储。恢复 extroot 时请保留 USB 磁盘上的数据。
 
 以下章节供较早版本升级时参考，包括升级到 1.4。
 

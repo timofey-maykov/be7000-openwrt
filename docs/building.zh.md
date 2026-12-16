@@ -2,7 +2,9 @@
 
 [Русский](building.md) · [English](building.en.md)
 
-## Beam WRT 1.6.7 · GitHub Actions · Linux 7.3.8
+## Beam WRT 1.6.8 · GitHub Actions · Linux 7.3.8
+
+**SSH 和软件包构建。** 内置已签名的 Dropbear 2026.95-r2，修复通过 SSH 重启服务的问题。构建 collectd 温度模块时，仅在启用 iptables 插件时引入相关库。构建日志显示最早的错误。
 
 保留 1.6.4 的 PPE 内存泄漏修复。重新构建内核后 ABI 不变，继续使用原有签名模块，包括 AmneziaWG。 [0924](../patches/linux738/0924-esmt-qpic-readid.patch) · [DTB / ABI](../scripts/linux738/verify-rc06.py)
 

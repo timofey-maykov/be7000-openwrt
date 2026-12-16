@@ -2,7 +2,9 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
-## 1.6.7 · USB
+## 1.6.8 · USB
+
+**Extroot and USB.** Boot waits longer for connected USB storage and preserves the configured UUID if the drive is late. Known older stock store files on extroot no longer shadow the new image. The startup script checks hashes and preserves files on disk and custom endpoints.
 
 - **Extroot.** Retry theme, filesystem module and Hybrid Failover DNS recovery after interrupted upgrades.
 

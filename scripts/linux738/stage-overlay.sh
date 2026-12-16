@@ -18,12 +18,12 @@ HASHES
 )
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/beam-wifi5g.patch"
 patch --batch --forward --fuzz=0 --no-backup-if-mismatch -d root -p1 < "$repo/scripts/linux738/qwrt111.patch"
-for path in lib/functions/be7000-layout.sh usr/sbin/be7000-5g-split usr/share/rpcd/ucode/be7000-wifi5g \
+for path in www/luci-static/resources/view/status/include/05_be7000.js lib/functions/be7000-layout.sh usr/sbin/be7000-5g-split usr/share/rpcd/ucode/be7000-wifi5g \
     usr/share/rpcd/acl.d/luci-app-be7000-wifi5g.json www/luci-static/resources/be7000-wifi5g/panel.js \
     usr/share/rpcd/ucode/be7000-addons usr/share/rpcd/acl.d/luci-app-be7000-addons.json \
     usr/libexec/be7000-addons usr/libexec/be7000-ppe usr/share/rpcd/ucode/be7000-ppe \
     www/luci-static/resources/view/be7000-addons/addons.js www/luci-static/resources/view/be7000-ppe/offload.js \
-    etc/init.d/bigoverlay lib/functions/be7000-factory-reset-guard.sh \
+    etc/init.d/beam-store-sync etc/init.d/bigoverlay lib/functions/be7000-factory-reset-guard.sh \
     lib/preinit/79_be7000_extroot_seed lib/preinit/79_be7000_stale_modules usr/sbin/be7000-extroot usr/sbin/be7000-docker \
     www/luci-static/resources/view/be7000-docker/stacks.js \
     usr/lib/lua/luci/i18n/be7000.{en,zh-cn}.lmo; do
@@ -31,6 +31,8 @@ for path in lib/functions/be7000-layout.sh usr/sbin/be7000-5g-split usr/share/rp
     install -m "$mode" "$repo/overlay-files/$path" "root/$path"
     cmp "$repo/overlay-files/$path" "root/$path"
 done
+
+ln -sfn ../init.d/beam-store-sync root/etc/rc.d/S11beam-store-sync
 
 # Optional public hostname only. Never stage Worker credentials.
 endpoint="$repo/overlay-files/etc/beam-package-host"
@@ -51,3 +53,34 @@ done
 if [[ -s "$repo/overlay-files/etc/beam-store-url" ]]; then
     install -m644 "$repo/overlay-files/etc/beam-store-url" root/etc/beam-store-url
 fi
+
+# Standalone opt-in. Never copy an identity or consent into a factory image.
+for path in etc/init.d/beam-installs usr/sbin/beam-installs lib/upgrade/beam-installs.sh \
+    usr/share/rpcd/ucode/beam-installs usr/share/rpcd/acl.d/luci-app-beam-installs.json \
+    usr/share/luci/menu.d/luci-app-beam-installs.json; do
+    case "$path" in etc/init.d/*|usr/sbin/*) mode=755 ;; *) mode=644 ;; esac
+    install -Dm "$mode" "$repo/overlay-files/$path" "root/$path"
+    cmp "$repo/overlay-files/$path" "root/$path"
+done
+for link in S95beam-installs K10beam-installs; do
+    cp -aT "$repo/overlay-files/etc/rc.d/$link" "root/etc/rc.d/$link"
+    test -x "root/etc/rc.d/$link"
+done
+test ! -e root/etc/beam-install-id
+test "$(chroot root /usr/sbin/beam-installs status)" = disabled
+
+# One LuCI page for both services. Remove the former page from incremental builds.
+rm -f root/www/luci-static/resources/view/beam-installs.js
+for path in etc/init.d/beam-profile usr/sbin/beam-profile lib/upgrade/beam-profile.sh \
+    usr/share/rpcd/ucode/beam-profile usr/share/rpcd/acl.d/luci-app-beam-profile.json \
+    usr/share/luci/menu.d/luci-app-beam-profile.json www/luci-static/resources/view/beam-profile.js www/luci-static/resources/beam-rc06.svg; do
+    case "$path" in etc/init.d/*|usr/sbin/*) mode=755 ;; *) mode=644 ;; esac
+    install -Dm "$mode" "$repo/overlay-files/$path" "root/$path"
+    cmp "$repo/overlay-files/$path" "root/$path"
+done
+for link in S95beam-profile K10beam-profile; do
+    cp -aT "$repo/overlay-files/etc/rc.d/$link" "root/etc/rc.d/$link"
+    test -x "root/etc/rc.d/$link"
+done
+test ! -e root/etc/beam-profile-key
+test "$(chroot root /usr/sbin/beam-profile status)" = off

@@ -95,6 +95,26 @@ be7000_cfg_prepare() (
 	echo "be7000: selected migrated cfg $dev for early /overlay" >/dev/kmsg
 )
 
+# A warm reboot can leave the single BE7000 USB port still enumerating.
+# On descriptor timeout Linux retries at ~25s, after fstools can already
+# have selected NAND. Give the kernel one more attempt, never reset a bus.
+be7000_wait_usb() {
+	local n=0
+	[ ! -e /tmp/be7000-usb-disabled ] || return 0
+	[ ! -e /sys/block/sda ] || return 0
+	[ -r /sys/bus/usb/devices/usb1/1-0:1.0/usb1-port1/state ] || return 0
+	while [ "$n" -lt 25 ]; do
+		[ ! -e /sys/block/sda ] || return 0
+		case "$(cat /sys/bus/usb/devices/usb1/1-0:1.0/usb1-port1/state 2>/dev/null)" in
+			attached|powered|default|addressed|configured) ;;
+			*) return 0 ;;
+		esac
+		sleep 1
+		n=$((n + 1))
+	done
+	echo "be7000: USB enumeration timeout, continuing with normal overlay selection" >/dev/kmsg
+}
+
 be7000_extroot_prepare_seed() (
 	umask 077
 	local seed=/tmp/overlay/etc/config/fstab
@@ -111,6 +131,14 @@ be7000_extroot_prepare_seed() (
 	trap 'rm -f "$scratch/fstab" "$scratch/seed" "$scratch/bigoverlay" "$scratch/mounts" "$scratch/entries"; rmdir "$scratch"; be7000_reset_close' EXIT
 	[ ! -e "$BR_DIR/.be7000_factory_reset" ] && [ ! -L "$BR_DIR/.be7000_factory_reset" ] || exit 0
 	if [ ! -e "$BR_DIR/sysupgrade.tgz" ] && [ ! -L "$BR_DIR/sysupgrade.tgz" ]; then
+		local cfg="$BR_DIR/upper/etc/config"
+		if [ -s "$cfg/fstab" ] && [ ! -L "$cfg/fstab" ] &&
+		   [ "$(uci -qc "$cfg" get fstab.extroot.enabled)" = 1 ] &&
+		   [ "$(uci -qc "$cfg" get fstab.extroot.target)" = /overlay ] &&
+		   [ -n "$(uci -qc "$cfg" get fstab.extroot.uuid)" ]; then
+			be7000_wait_usb
+			exit 0
+		fi
 		[ ! -e "$BR_DIR/upper/etc/bigoverlay.failed" ] || exit 0
 		be7000_cfg_prepare "$BR_DIR/upper/etc/config" "$scratch" "$seed" normal || :
 		exit 0
@@ -133,6 +161,7 @@ be7000_extroot_prepare_seed() (
 		be7000_cfg_prepare "$scratch" "$scratch" "$seed" upgrade || :
 		exit 0
 	fi
+	be7000_wait_usb
 	delay=$(uci -qc "$scratch" get 'fstab.@global[0].delay_root') || delay=15
 	case "$delay" in
 		''|*[!0-9]*) delay=15 ;;

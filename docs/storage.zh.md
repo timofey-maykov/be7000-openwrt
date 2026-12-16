@@ -2,7 +2,9 @@
 
 [Русский](storage.md) · [English](storage.en.md)
 
-## 1.6.7 · USB
+## 1.6.8 · USB
+
+**Extroot 和 USB。** 启动时延长已连接 USB 存储的等待时间，设备未就绪时保留原分区 UUID。启动脚本通过校验值识别 extroot 上的旧版商店文件，优先使用固件中的新版，保留磁盘文件及自定义地址。
 
 - **Extroot** 升级中断后重试恢复主题、文件系统模块及 Hybrid Failover 的 DNS 配置。
 

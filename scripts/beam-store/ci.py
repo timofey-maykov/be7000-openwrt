@@ -7,6 +7,8 @@
 
 """Single job entry point, with ephemeral APK key. Publication is a separate job."""
 from pathlib import Path
+from collections import deque
+import re
 import os
 import shutil
 from store import Shop, NAME
@@ -21,6 +23,20 @@ if shop.status(name, False)['state'] != 'missing':
     raise SystemExit('not a supported recipe')
 shop.build(name)
 if shop.status(name, False)['state'] != 'ready':
-    print((base/'shop'/f'{name}.log').read_text(errors='replace')[-4500:])
+    # Parallel make can finish unrelated jobs long after the first error.
+    context = deque(maxlen=6)
+    errors = 0
+    with (base/'shop'/f'{name}.log').open(errors='replace') as log:
+        for line in log:
+            context.append(line.rstrip()[-500:])
+            if errors < 6 and re.search(r'(?i)(?:fatal )?error:|\*\*\* |failed to build|hash mismatch|no rule to make|undefined reference', line):
+                if 'recursive dependency detected' in line:
+                    continue
+                for detail in context:
+                    print('  |', detail)
+                context.clear()
+                errors += 1
+    for detail in context:
+        print('  |', detail)
     raise SystemExit('build failed')
 shutil.copytree(base/'shop'/name, base/'out')

@@ -2,15 +2,15 @@ Updating an installed firmware
 
 One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB and the 111 MiB Beam WRT 1.6.5 test build from #10. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only.
 
-UPDATING TO 1.6.7
+UPDATING TO 1.6.8
 
-Save a configuration backup to your computer. Both the factory dual-slot layout and supported single-slot QWRT use the same sysupgrade.bin. It is available in the 1.6.7 ZIP and as a separate download. Check your layout at https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
+Save a configuration backup to your computer. Both the factory dual-slot layout and supported single-slot QWRT use the same sysupgrade.bin. It is available in the 1.6.8 ZIP and as a separate download. Check your layout at https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
 
-In 1.6.7 the files ending in -squashfs-sysupgrade.bin and -squashfs-universal-sysupgrade.bin are identical. The 1.6.0 updater looks for the second name. For a manual upgrade, use either file once. Never use factory.ubi for an upgrade.
+In 1.6.8 the files ending in -squashfs-sysupgrade.bin and -squashfs-universal-sysupgrade.bin are identical. The 1.6.0 updater looks for the second name. For a manual upgrade, use either file once. Never use factory.ubi for an upgrade.
 
 For a manual update, verify SHA-256 first. Over SSH, run sysupgrade -T with the selected file before flashing. If validation fails, do not use -F.
 
-After an extroot upgrade, check that /overlay is mounted from USB. If the drive is unavailable, 1.6.7 keeps the backup on internal storage. Keep the contents of the USB drive intact while recovering extroot.
+After an extroot upgrade, check that /overlay is mounted from USB. If the drive is unavailable, 1.6.8 keeps the backup on internal storage. Keep the contents of the USB drive intact while recovering extroot.
 
 The sections below cover older upgrades, including 1.4.
 

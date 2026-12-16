@@ -28,7 +28,7 @@ printf '\n&crypto { status = "disabled"; };\n' >> be7000.dts
 compile_board be7000.dts be7000
 sed '/crypto@73a000 {/,/};/ { /status = "disabled";/d; }' be7000.dump | cmp - baseline.dump
 sed -n '/crypto@73a000 {/,/};/p' be7000.dump | grep 'status = "disabled";'
-if [[ ${VERSION:-} == 1.6.7* ]]; then
+if [[ ${VERSION:-} == 1.6.[78]* ]]; then
     grep -Fx CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y "$K/.config"
     grep -Fx CONFIG_SPI_QPIC_SNAND=y "$K/.config"
     sed -i 's/ cpufreq.default_governor=powersave / /' be7000.dts

@@ -1,4 +1,4 @@
-Beam WRT 1.6.7 · Xiaomi BE7000 RC06
+Beam WRT 1.6.8 · Xiaomi BE7000 RC06
 
 RU
 Для штатного обновления уже установленной Beam WRT используй файл

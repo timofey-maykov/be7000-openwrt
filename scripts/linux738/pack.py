@@ -18,7 +18,7 @@ out = Path('out')
 archive = out / f'be7000-openwrt-v{version}.zip'
 with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
     for path in [*sorted((repo / 'docs/instruction').glob('*.txt')), here / 'UNIVERSAL-RC06.txt']:
-        z.writestr(path.name, path.read_text().replace('1.6.7', version))
+        z.writestr(path.name, path.read_text().replace('1.6.8', version))
     for name in ['install-from-stock.sh', 'install-from-openwrt.sh', 'rollback-to-stock.sh']:
         z.write(repo / 'scripts' / name, name)
     sums = ''
