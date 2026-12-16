@@ -51,9 +51,10 @@ def main():
     config = (kernel / '.config').read_text().splitlines()
     options = sorted(x for x in config if re.fullmatch(r'CONFIG_\w+=[ym]', x))
     # A source-only PPE fix must not overwrite the signed 1.6.2/3 feed.
-    # Bind the module set to the patched TX source as well as the config.
+    # Bind the module set to the patched TX and port sources as well as the config.
     tx = kernel / 'drivers/net/ethernet/qualcomm/ppe/edma_tx.c'
     identity = ''.join(x + '\n' for x in options).encode() + hashlib.sha256(tx.read_bytes()).digest()
+    identity += hashlib.sha256(tx.with_name('ppe_port.c').read_bytes()).digest()
     abi = hashlib.md5(identity).hexdigest()
     if abi == '784a864fd87cd379af11608e45a6fc6b':
         raise RuntimeError('Refusing to reuse the 1.6.2/3 module feed')
@@ -85,6 +86,8 @@ def main():
             raise RuntimeError(f'Missing ABI dependency in {name}')
         # The pinned 1.6.1 template was already bumped once for 1.6.2/3.
         revision = re.sub(r'-r(\d+)$', lambda m: '-r' + str(int(m[1]) + 2), meta['version'])
+        if name == 'kmod-qcom-ppe':
+            revision = '7.3.8-r4'
         info.update(version=version if name == 'kernel' else revision, depends=' '.join(deps))
         dest = feed / (name + '-' + info['version'] + '.apk')
         with TemporaryDirectory() as temp:

@@ -20,6 +20,10 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
+    if [[ $VERSION == 1.6.8* ]]; then
+        cmp ppe.check "$tmp/check/lib/modules/7.3.8/qcom-ppe.ko"
+        grep -Fx 'kmod-qcom-ppe-7.3.8-r4' firmware.manifest
+    fi
     bash "$here/dropbear.sh" "$tmp/check"
     test -x "$tmp/check/usr/libexec/beam-store"
     grep -Fx 'https://api.beamwrt.cc' "$tmp/check/etc/beam-store-url"
