@@ -4,3 +4,7 @@ CREATE TABLE IF NOT EXISTS image_jobs (
  sha TEXT, filename TEXT, expires INTEGER
 );
 CREATE INDEX IF NOT EXISTS image_age ON image_jobs(created);
+CREATE TABLE IF NOT EXISTS image_selections (
+ id TEXT PRIMARY KEY REFERENCES image_jobs(id) ON DELETE CASCADE,
+ version TEXT NOT NULL, selection TEXT NOT NULL
+);
