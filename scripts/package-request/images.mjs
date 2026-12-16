@@ -65,7 +65,7 @@ async function handle(req, env) {
     kit;
   if (post) {
     const size = Number(req.headers.get("content-length"));
-    if (!size || size > 8192) return json("invalid", 413);
+    if (!size || size > 16384) return json("invalid", 413);
     const data = await req.json().catch(() => null);
     if (
       !data ||
@@ -73,7 +73,7 @@ async function handle(req, env) {
       typeof data.version !== "string" ||
       !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(data.version) ||
       data.device !== "rc06" ||
-      Object.keys(data).length !== 4
+      Object.keys(data).length !== ("after" in data ? 5 : 4)
     )
       return json("profile", 400);
     const names = data.packages;
@@ -91,6 +91,16 @@ async function handle(req, env) {
       version: data.version,
       packages: names.sort(),
     };
+    if ("after" in data) {
+      const a = data.after;
+      if (!a || !["overlay", "extroot"].includes(a.target) ||
+          Object.keys(a).length !== 2 || !Array.isArray(a.packages) ||
+          !a.packages.length || a.packages.length > names.length ||
+          new Set(a.packages).size !== a.packages.length ||
+          !a.packages.every(n => names.includes(n) && !n.startsWith("kmod-")))
+        return json("invalid", 400);
+      kit.after = { target: a.target, packages: a.packages.sort() };
+    }
     id = await digest(JSON.stringify(kit));
   }
   const web = async (path) => {
@@ -175,7 +185,7 @@ async function handle(req, env) {
       "beam-rc06-" +
       kit.version +
       "-custom-" +
-      (await digest(JSON.stringify(kit.packages).replaceAll(",", ", "))).slice(
+      (await digest(JSON.stringify(kit.after ? [kit.packages, kit.after.target, kit.after.packages] : kit.packages).replaceAll(",", ", "))).slice(
         0,
         12,
       ) +
