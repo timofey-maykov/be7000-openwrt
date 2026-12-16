@@ -110,7 +110,7 @@ Beam WRT 1.6.8 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi 
 |---|---|
 | [0900](../patches/0900-net-qcom-ppe-fix-napi-disable-hang.patch) | qcom-ppe: не выключать NAPI второй раз при разборе колец, иначе insmod зависает навсегда с захваченным RTNL |
 | [0901](../patches/0901-net-phy-qca8084-baser-wait-non-fatal.patch) | QCA8084: отсутствие BaseR при подключении PHY больше не ошибка, а предупреждение |
-| [0902](../patches/0902-net-qcom-ppe-fix-port-unwind.patch) | qcom-ppe: индекс при откате настройки портов не уходит в минус |
+| [0902](../patches/0902-net-qcom-ppe-fix-port-unwind.patch) | При ошибке чтения параметров порта, запуска тактирования, MAC или EDMA драйвер освобождает уже созданные порты в обратном порядке. Проверка [test-ppe-unwind.py](../scripts/linux738/test-ppe-unwind.py) моделирует сбои и повторный запуск. |
 | [0903](../patches/0903-net-phy-qca8084-redo-xpcs-setup-after-baser-lock.patch) | QCA8084: если BaseR при подключении не захватился, повторить настройку XPCS на первом поднятии линка |
 | [0905](../patches/0905-net-qcom-ppe-edma-rx-no-stale-next-skb.patch) | qcom-ppe: приём EDMA берёт следующий буфер на каждом круге, иначе после отброшенного кадра цикл брал уже освобождённый |
 | [0906](../patches/0906-net-qcom-ppe-write-whole-table-rows.patch) | qcom-ppe: строки многословных таблиц PPE пишутся целиком, запись одного слова железо теряет |
