@@ -45,7 +45,7 @@ def request(data, version=VERSION):
     obj = json.loads(data)
     require(
         isinstance(obj, dict)
-        and set(obj) == {"schema", "version", "device", "packages"}
+        and set(obj) - {"after"} == {"schema", "version", "device", "packages"}
         and obj["schema"] == "beam-packages-v1"
         and obj["device"] == "rc06"
         and obj["version"] == version,
@@ -62,6 +62,13 @@ def request(data, version=VERSION):
         and len(set(names)) == len(names),
         "invalid package selection",
     )
+    if "after" in obj:
+        a = obj["after"]
+        require(isinstance(a, dict) and set(a) == {"target", "packages"}
+                and a["target"] in ("overlay", "extroot")
+                and isinstance(a["packages"], list) and a["packages"]
+                and all(n in names and not n.startswith("kmod-") for n in a["packages"])
+                and len(set(a["packages"])) == len(a["packages"]), "invalid deferred plan")
     return sorted(names)
 
 
@@ -211,7 +218,7 @@ def prepare():
     require(set(before) <= set(installed), "base package replaced or removed")
     added = sorted(set(installed) - set(before))
     check_modules((ROOT / "lib/apk/db/installed").read_text(), added)
-    require(added, "all requested packages are already included")
+    require(added or Path("after.json").exists(), "all requested packages are already included")
     for name in json.loads(Path("install.json").read_text()):
         run(
             "chroot",
@@ -224,6 +231,9 @@ def prepare():
             "-e",
             name,
         )
+    if Path("after.json").exists():
+        from deferred import embed
+        embed(ROOT, Path(os.environ["TESTS"]) / "imagebuilder", installed, packages, check_modules)
     shutil.rmtree(ROOT / "tmp/beam")
     (ROOT / "tmp/lock").mkdir(exist_ok=True)
     env = dict(os.environ, IPKG_INSTROOT="/")
@@ -271,6 +281,7 @@ def prepare():
                 "base_sha256": SHA,
                 "kernel_abi": ABI,
                 "added": added,
+                "after": json.loads(Path("after.json").read_text()) if Path("after.json").exists() else None,
                 "requested": json.loads(Path("selection.json").read_text()),
             },
             indent=2,
@@ -330,7 +341,7 @@ def pack():
         "beam-rc06-"
         + VERSION
         + "-custom-"
-        + digest("selection.json")[:12]
+        + digest("identity.json")[:12]
         + "-sysupgrade.bin"
     )
     run(
@@ -380,6 +391,12 @@ def verify():
         and (check / "etc/rc.d/S99be7000-bootconfirm").is_symlink(),
         "invalid boot state",
     )
+    if Path("after.json").exists():
+        for f in (ROOT / "usr/share/beam-after").rglob("*"):
+            if f.is_file():
+                require(digest(f) == digest(check / f.relative_to(ROOT)), "plan mismatch")
+        require((check / "etc/rc.d/S99beam-after").readlink() == Path("../init.d/beam-after")
+                and digest(check / "etc/init.d/beam-after") == digest(ROOT / "etc/init.d/beam-after"), "missing service")
     (check / "tmp/beam-image-test").touch()
     scripts = Path(os.environ["TESTS"])
     for name in ("linux738/test-qwrt111.sh", "linux738/test-bql.sh"):
@@ -414,7 +431,8 @@ def install_names(names, feed, profile):
 
 
 def build(base, feed, kit, out):
-    names = request(Path(kit).read_bytes())
+    raw = Path(kit).read_bytes()
+    names = request(raw)
     require(digest(base) == SHA, "wrong base image SHA256")
     require(not Path(out).exists(), "choose a new output directory")
     with tempfile.TemporaryDirectory() as tmp:
@@ -423,6 +441,17 @@ def build(base, feed, kit, out):
         (work / "base.sha256").write_text(SHA + "  base.bin\n")
         (work / "selection.json").write_text(json.dumps(names))
         resolved = install_names(names, feed, RELEASE)
+        after = json.loads(raw).get("after")
+        identity = names
+        if after:
+            after["packages"].sort()
+            identity = [names, after["target"], after["packages"]]
+            mapping = dict(zip(names, resolved))
+            resolved = [mapping[n] for n in names if n not in after["packages"]]
+            after["actual"] = [mapping[n] for n in after["packages"]]
+            (work / "after.json").write_text(json.dumps(after))
+            shutil.copyfile(HERE / "deferred.py", work / "deferred.py")
+        (work / "identity.json").write_text(json.dumps(identity))
         (work / "install.json").write_text(json.dumps(resolved))
         for file in ("Makefile", "builder.py"):
             shutil.copyfile(HERE / file, work / file)

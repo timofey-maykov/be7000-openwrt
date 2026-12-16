@@ -167,5 +167,17 @@ try {
   assert.equal((await image(kit)).status,409);
   assert.equal((await (await image({...kit,version:stable,packages:['nload']})).json()).state,'queued');
   assert.equal(dispatches,2);
+  const fresh = {...kit,version:stable};
+  const after = {target:'extroot',packages:['luci-app-p910nd']};
+  for (const bad of [null,{}, {...after,target:'usb'}, {...after,url:'untrusted'},
+      ...[[],['kmod-usb-printer'], ['nload'], [...after.packages,...after.packages]].map(packages=>({...after,packages}))])
+    assert.equal((await image({...fresh,after:bad})).status,400);
+  const deferred=await (await image({...fresh,after})).json();
+  assert.equal(deferred.state,'queued');
+  assert.equal((await (await image({...fresh,after})).json()).id,deferred.id);
+  const active=await (await image({...fresh,after:{...after,target:'overlay'}})).json();
+  assert.equal(active.state,'queued');
+  assert.notEqual(active.id,deferred.id);
+  assert.notEqual(active.filename,deferred.filename);
   console.log('PASS image validation, dispatch deduplication, run and artifact binding, expiration');
 } finally { globalThis.fetch=savedFetch; }

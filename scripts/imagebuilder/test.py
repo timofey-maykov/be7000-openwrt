@@ -110,7 +110,16 @@ class Validation(unittest.TestCase):
             "packages": ["luci-app-p910nd", "kmod-usb-printer"],
         }
         self.assertEqual(request(json.dumps(kit)), sorted(kit["packages"]))
+        for target in ["overlay", "extroot"]:
+            plan = {"target": target, "packages": ["luci-app-p910nd"]}
+            self.assertEqual(request(json.dumps(dict(kit, after=plan))), sorted(kit["packages"]))
         for change in [
+            {"after": a} for a in [
+                None, {}, dict(plan, target="other"), dict(plan, script="bad"),
+                dict(plan, packages=[]), dict(plan, packages=["missing"]),
+                dict(plan, packages=["kmod-usb-printer"]), dict(plan, packages=plan["packages"] * 2)
+            ]
+        ] + [
             {"version": "1.6.6"},
             {"device": "rc07"},
             {"schema": "x"},
