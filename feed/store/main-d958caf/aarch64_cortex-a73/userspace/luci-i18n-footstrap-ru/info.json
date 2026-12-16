@@ -1,0 +1,9 @@
+{
+  "package": "luci-i18n-footstrap-ru",
+  "state": "ready",
+  "dependencies": [
+    "luci-theme-footstrap"
+  ],
+  "size": 327231,
+  "kernel": null
+}
