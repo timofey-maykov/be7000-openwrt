@@ -43,3 +43,20 @@ const write = new Function('uci', 'return ({'+page.slice(page.lastIndexOf('write
  assert.equal(mod.linkFor(1,'ap-mld1'),undefined);
  console.log('PASS LuCI: independent MLO channels/power, empty selectors, valid form')
 })()
+
+// Validate the same report used in the modal and after a page reload.
+const reports = new Function('E','document','rpc',panel.slice(0, panel.indexOf('return baseclass.extend')) +
+  'return {T,switchReport}')((tag,attrs,children)=>children,{createTextNode:x=>x},rpc);
+for (const tx of Object.values(reports.T)) {
+ const lines = raw => reports.switchReport(tx, raw).flat(Infinity);
+ const log = 'MLO_RETRY_80\nMLO_PLAN 36 EHT80 149 EHT80\nMLO_LINKS 1 0 1\nMLO_RESTORED';
+ const view = lines(log);
+ assert(view.includes(tx.retry80) && view.includes(tx.missing) && view.includes(tx.restored));
+ assert(view.some(x=>x.includes(tx.high) && x.includes('149') && x.endsWith('0/1')));
+ assert(view.some(x=>x.includes(tx.low) && x.includes('36') && x.endsWith('1/1')));
+ assert(!view.includes(undefined));
+ assert.equal(lines('MLO_NO_EHT')[0], tx.noMlo);
+ const bad = lines('WIFI_START_FAILED\nMLO_RESTORE_FAILED');
+ assert(bad.includes(tx.startFail) && bad.includes(tx.restoreFail) && !bad.includes(tx.restored));
+}
+console.log('PASS LuCI MLO diagnostics in ru, en, zh');
