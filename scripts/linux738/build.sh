@@ -24,7 +24,7 @@ bp=$PWD/src/ath-backports
 sed -i '/kernelversion |/s/\[3-6\]/[3-7]/' "$bp/Makefile"
 git -C "$bp" apply --whitespace=error "$here/ath12k-aql.patch"
 git -C "$bp" apply --whitespace=error "$here/ath12k-ppdu.patch"
-git -C "$bp" apply --whitespace=error "$here/ath12k-regulatory.patch"
+git -C "$bp" apply --whitespace=error "$here/ath12k-regulatory.patch" "$here/ath12k-tpc.patch"
 # The 1.6.1 source archive excluded vmlinux* including these linker sources.
 tar -xJf "$INPUT/linux-7.3.8.tar.xz" -C src \
     linux-7.3.8/include/asm-generic/vmlinux.lds.h linux-7.3.8/arch/arm64/kernel/vmlinux.lds.S
