@@ -1,0 +1,12 @@
+{
+  "package": "luci-i18n-hd-idle-pl",
+  "state": "ready",
+  "dependencies": [
+    "hd-idle",
+    "libmount1",
+    "lsblk",
+    "luci-app-hd-idle"
+  ],
+  "size": 632897,
+  "kernel": null
+}
