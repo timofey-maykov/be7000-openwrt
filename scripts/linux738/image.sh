@@ -106,5 +106,11 @@ cmp -n "$(stat -c%s root.squashfs)" root.squashfs check-ubi/vol_1_ubi_rootfs.bin
 cp firmware.manifest "out/$device.manifest"
 cp "$here/../repair-extroot.sh" out/
 (cd out; sha256sum *.bin *.ubi *.manifest repair-extroot.sh > sha256sums.txt; sha256sum -c sha256sums.txt)
-(cd feed; sha256sum ./*.apk ./packages.adb > sha256sums.txt)
+if [[ ${BASE_VERSION:-} == 1.6.4 ]]; then
+    # Maintenance builds reuse a verified feed. Preserve even the path spelling.
+    (cd feed; sha256sum --quiet -c sha256sums.txt)
+    diff -qr feed "$PAGES/feed/targets/qualcommbe/ipq95xx/$(cat abi)/packages"
+else
+    (cd feed; sha256sum ./*.apk ./packages.adb > sha256sums.txt)
+fi
 python3 "$here/pack.py"
