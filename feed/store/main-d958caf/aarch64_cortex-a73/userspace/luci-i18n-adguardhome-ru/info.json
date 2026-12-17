@@ -1,0 +1,10 @@
+{
+  "package": "luci-i18n-adguardhome-ru",
+  "state": "ready",
+  "dependencies": [
+    "adguardhome",
+    "luci-app-adguardhome"
+  ],
+  "size": 34144918,
+  "kernel": null
+}
