@@ -430,3 +430,24 @@ if (select(plain, data) || plain.channel != 'auto' || plain.noscan) die('non-MLO
 print('PASS runtime MLO channel selection, non-MLO ACS unchanged\n');
 UC
 ucode /tmp/setup.uc
+
+# Exercise the actual RPC parser without requiring a Wi-Fi device or ubusd.
+sed '/^return {$/,$d' /usr/share/rpcd/ucode/be7000-wifi5g >/tmp/mlo-client.uc
+cat >>/tmp/mlo-client.uc <<'UC'
+let mac = hexdec('ff186b000109112233445566a00f000a31020811223344556601');
+let m = decode_assoc(mac);
+if (m.max_links !== 1 || m.eml !== null || join(',',m.nstr) != '0/1') die('NSTR Mac');
+let dual = decode_assoc(hexdec('ff176bf0010f11223344556600000100810001000003110001'));
+if (dual.max_links !== 2 || dual.eml !== 129 || length(dual.nstr)) die('EML offset');
+let wide = decode_assoc(hexdec('ff196b0001091122334455660100000b3006091122334455660002'));
+if (wide.nstr[0] != '0/9') die('wide NSTR');
+let frag = hexdec('ffff') + substr(mac,2,12) + hexdec('01ef') + hexdec(replace(sprintf('%0239d',0), '0', '00')) +
+           substr(mac,14,2) + hexdec('f20a') + substr(mac,16);
+if (decode_assoc(frag)?.max_links !== 1) die('fragment');
+if (decode_assoc(hexdec('01020203')).state != 'legacy') die('legacy');
+if (decode_assoc(hexdec('ff0a6b000007112233445566')).max_links !== null) die('missing limit');
+for (let bad in ['', 'ff', 'ff016b','ff0a6b000107112233445566','ff0f6b00010911223344556601000003300201'])
+	if (decode_assoc(hexdec(bad)) !== null) die('truncated '+bad);
+print('PASS MLO association IE capabilities, fragments and malformed inputs\n');
+UC
+ucode /tmp/mlo-client.uc

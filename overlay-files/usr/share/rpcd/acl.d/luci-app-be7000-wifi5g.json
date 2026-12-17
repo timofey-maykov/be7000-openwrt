@@ -3,7 +3,7 @@
 		"description": "5 GHz split into two radios",
 		"read": {
 			"ubus": {
-				"be7000-wifi5g": [ "status", "links" ]
+				"be7000-wifi5g": [ "status", "links", "clients" ]
 			}
 		},
 		"write": {

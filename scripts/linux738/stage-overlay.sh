@@ -17,9 +17,10 @@ d7c80e628945bec0fb7fc99a2011ffb0d2b30b6756e40c00f97250ce564d2653  www/luci-stati
 HASHES
 )
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/beam-wifi5g.patch"
+patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/mlo-clients.patch"
 patch --batch --forward --fuzz=0 --no-backup-if-mismatch -d root -p1 < "$repo/scripts/linux738/qwrt111.patch"
 for path in www/luci-static/resources/view/status/include/05_be7000.js lib/functions/be7000-layout.sh usr/sbin/be7000-5g-split usr/share/rpcd/ucode/be7000-wifi5g \
-    usr/share/rpcd/acl.d/luci-app-be7000-wifi5g.json www/luci-static/resources/be7000-wifi5g/panel.js \
+    usr/share/rpcd/acl.d/luci-app-be7000-wifi5g.json www/luci-static/resources/be7000-wifi5g/panel.js www/luci-static/resources/be7000-wifi5g/clients.js www/luci-static/resources/be7000-wifi5g/clients.css \
     usr/share/rpcd/ucode/be7000-addons usr/share/rpcd/acl.d/luci-app-be7000-addons.json \
     usr/libexec/be7000-addons usr/libexec/be7000-ppe usr/share/rpcd/ucode/be7000-ppe \
     www/luci-static/resources/view/be7000-addons/addons.js www/luci-static/resources/view/be7000-ppe/offload.js \
@@ -27,7 +28,7 @@ for path in www/luci-static/resources/view/status/include/05_be7000.js lib/funct
     lib/preinit/79_be7000_extroot_seed lib/preinit/79_be7000_stale_modules usr/sbin/be7000-extroot usr/sbin/be7000-docker \
     www/luci-static/resources/view/be7000-docker/stacks.js \
     usr/lib/lua/luci/i18n/be7000.{en,zh-cn}.lmo; do
-    case "$path" in *.js|*.json|*.lmo|usr/share/rpcd/ucode/*) mode=644 ;; *) mode=755 ;; esac
+    case "$path" in *.js|*.css|*.json|*.lmo|usr/share/rpcd/ucode/*) mode=644 ;; *) mode=755 ;; esac
     install -m "$mode" "$repo/overlay-files/$path" "root/$path"
     cmp "$repo/overlay-files/$path" "root/$path"
 done

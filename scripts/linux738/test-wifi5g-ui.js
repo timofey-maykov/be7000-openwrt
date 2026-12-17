@@ -60,3 +60,49 @@ for (const tx of Object.values(reports.T)) {
  assert(bad.includes(tx.startFail) && bad.includes(tx.restoreFail) && !bad.includes(tx.restored));
 }
 console.log('PASS LuCI MLO diagnostics in ru, en, zh');
+
+// Client capabilities are separate from live link membership and per-radio load.
+(async () => {
+ const clients = fs.readFileSync(root + 'be7000-wifi5g/clients.js', 'utf8');
+ for (const view of [page, fs.readFileSync(root + 'view/status/include/60_wifi.js', 'utf8')]) {
+  new Function(view);
+  for (const token of ['require be7000-wifi5g.clients as beamClients', 'beamClients.associations(', 'beamClients.badge(bss.beamMlo)'])
+   assert(view.includes(token), token);
+ }
+ const styles = [];
+ const doc = {documentElement:{lang:'ru'}, getElementById:id=>styles.find(s=>s.id===id),
+  head:{appendChild:s=>styles.push(s)}};
+ let calls = 0, fail = false;
+ const api = new Function('baseclass','rpc','L','document','E',clients)(
+  {extend:o=>o}, {declare:spec=>async name=>{
+   assert.equal(spec.method,'clients');
+   assert.equal(name,'ap-mld2');
+   calls++;
+   if (fail) throw Error('rpc unavailable');
+   return {'02:ab:00:00:00:01':{state:'mlo', links:[0,1], max_links:1, eml:null, nstr:['0/1']}};
+  }}, {resource:s=>root+s,resolveDefault:(p,d)=>p.catch(()=>d)},doc,
+  (tag,attrs,children)=>tag==='link'?attrs:children.join(''));
+ const rows = [{mac:'02:AB:00:00:00:01'}];
+ const net = name=>({getIfname:()=>name,getAssocList:async()=>rows});
+ assert.equal(await api.associations(net('phy0-ap0')), rows);
+ assert.equal(calls,0);
+ assert.equal(api.badge(undefined),null);
+ assert.equal(styles.length,0);
+ const [sta] = await api.associations(net('ap-mld2'));
+ const text = api.badge(sta.beamMlo);
+ assert.match(text,/Линков 2.*Одновременно до 1.*NSTR 0\/1.*EML не указан/);
+ assert.equal(rows[0].beamMlo,undefined);
+ fail = true;
+ assert.match(api.badge((await api.associations(net('ap-mld2')))[0].beamMlo),/Нет данных/);
+ assert.match(api.badge({state:'legacy', links:[1]}),/без MLO · Линков 1 · ID 1/);
+ for (const lang of ['en','zh-cn','ru']) {
+  doc.documentElement.lang=lang;
+  const result=api.badge({state:'mlo',links:null,max_links:2,eml:129,nstr:[]});
+  assert.match(result,/—.*2.*EMLSR.*EMLMR/);
+  assert(!result.includes('NSTR'));
+ }
+ assert.equal(styles.length,1);
+ assert.equal(styles[0].rel,'stylesheet');
+ assert(fs.readFileSync(styles[0].href,'utf8').includes('#wifi_assoclist_table:has(.beam-mlo)'));
+ console.log('PASS LuCI client limits, links, languages, legacy and RPC fallback');
+})().catch(err=>{console.error(err);process.exitCode=1;});
