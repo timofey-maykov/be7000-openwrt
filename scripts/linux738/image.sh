@@ -20,7 +20,7 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
-    if [[ $VERSION == 1.6.8* ]]; then
+    if [[ $VERSION == 1.6.[89]* ]]; then
         cmp ppe.check "$tmp/check/lib/modules/7.3.8/qcom-ppe.ko"
         grep -Fx 'kmod-qcom-ppe-7.3.8-r4' firmware.manifest
     fi
@@ -31,6 +31,13 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     test -s "$tmp/check/www/luci-static/resources/view/beam-profile.js"
     test -s "$tmp/check/www/luci-static/resources/beam-rc06.svg"
     test ! -e "$tmp/check/www/luci-static/resources/view/beam-installs.js"
+    if [[ $VERSION == 1.6.9* ]]; then
+        grep -Fx 'kmod-ath12k-7.3.8.7.2-r8' firmware.manifest
+        for view in be7000-addons/addons.js be7000-credits/credits.js; do
+            file=www/luci-static/resources/view/$view
+            cmp "$here/../../overlay-files/$file" "$tmp/check/$file"
+        done
+    fi
     test -s "$tmp/check/www/luci-static/resources/preload/beam-fixes.js"
     test -x "$tmp/check/etc/rc.d/S95beam-fixes"
     test -x "$tmp/check/etc/rc.d/K10beam-fixes"
@@ -50,7 +57,7 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     done
     cp "$here/../test-storage-upgrade.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-storage-upgrade.sh
-    if [[ $VERSION == 1.6.[78]* ]]; then
+    if [[ $VERSION == 1.6.[789]* ]]; then
         cp "$here/../test-overlay-pivot.sh" "$tmp/check/tmp/"
         ln -s / "$tmp/check/overlay-files"
         chroot "$tmp/check" /bin/sh /tmp/test-overlay-pivot.sh

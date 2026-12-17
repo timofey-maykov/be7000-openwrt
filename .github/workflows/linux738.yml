@@ -34,7 +34,7 @@ jobs:
         working-directory: repo
         run: |
           scripts/check-owner-only-policy.sh
-          version=1.6.8-rc1
+          version=1.6.9-rc1
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             [[ "$GITHUB_REF_NAME" =~ ^v1\.6\.([2-9]|[1-9][0-9]+)$ ]]
             test -s "docs/release-notes/$GITHUB_REF_NAME.md"
@@ -50,7 +50,7 @@ jobs:
         with:
           path: templates
           persist-credentials: false
-          ref: b902a7b256edc9d3c9d8fe42858b1650397cd7df
+          ref: f8fa9a3eb60576d9a3662897bbe767ff20f38597
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /feed/targets/qualcommbe/ipq95xx/633d07812d0a02b6c9911f82074f5e29/packages/
@@ -78,14 +78,14 @@ jobs:
           ln -s /usr/bin/cpp-14 "$TOOLS/cpp"
       - name: Build and verify firmware and ABI feed
         env:
-          RELEASE_KEY: ${{ github.event_name == 'push' && github.ref_name != 'v1.6.6' && github.ref_name != 'v1.6.7' && github.ref_name != 'v1.6.8' && secrets.APK_SIGNING_KEY || '' }}
+          RELEASE_KEY: ${{ github.event_name == 'push' && github.ref_name != 'v1.6.6' && github.ref_name != 'v1.6.7' && github.ref_name != 'v1.6.8' && github.ref_name != 'v1.6.9' && secrets.APK_SIGNING_KEY || '' }}
         run: |
           set -eu
           work="$RUNNER_TEMP/beam"
           mkdir "$work"
           cd "$work"
           key=
-          if [[ "$GITHUB_EVENT_NAME" == push && "$VERSION" != 1.6.6 && "$VERSION" != 1.6.7 && "$VERSION" != 1.6.8 ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push && "$VERSION" != 1.6.6 && "$VERSION" != 1.6.7 && "$VERSION" != 1.6.8 && "$VERSION" != 1.6.9 ]]; then
             test -n "$RELEASE_KEY"
             key="$RUNNER_TEMP/sign.pem"
             trap 'rm -f "$key"' EXIT

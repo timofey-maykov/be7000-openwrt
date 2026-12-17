@@ -30,10 +30,17 @@ function E(tag, attrs, children) {
 	};
 }
 String.prototype.format = function(value) { return this.replace('%s', value); };
-const page = new Function('view', 'rpc', 'ui', 'poll', 'L', '_', 'E', src)(
-	{extend: obj => obj}, {declare: () => () => {}}, {createHandlerFn: () => null},
+function schedule(fn, delay) {
+	assert.equal(delay, 2000);
+	assert(!tick);
+	tick = async function() { tick = null; await fn(); };
+}
+const page = new Function('setTimeout', 'view', 'rpc', 'ui', 'poll', 'L', '_', 'E', src)(
+	schedule, {extend: obj => obj}, {declare: () => () => {}}, {createHandlerFn: () => null},
 	poll, {url: url => url}, s => s, E);
-const hf = {installed: '1.8.2-r1', feed: '1.8.2-r1', panel: true, bot: true};
+const blank = {id: 'zapret-manager'};
+const idle = {id: 'roamd'};
+const hf = {id: 'hybrid-failover', installed: '1.8.2-r1', feed: '1.8.2-r1', panel: true, bot: true};
 function check(node, label, disabled, linked) {
 	const button = find(node.children[0], 'button').at(-1);
 	assert.equal(button.children, label);
@@ -43,7 +50,8 @@ function check(node, label, disabled, linked) {
 function testRoamd() {
 	const rd = {installed: '1.2.0_p1-r2', feed: '1.2.0_p1-r2', panel: true, mlo: true};
 	function checkRoamd(status, label, disabled, linked) {
-		const box = page.render([hf, {}, status]);
+		const box = page.render([hf, blank, {...idle, ...status}]);
+		if (status.running) { assert(tick); tick = null; }
 		const btn = find(box.children[0], 'button').at(-2);
 		assert.equal(btn.children, label);
 		assert.equal(!!btn.attrs.disabled, disabled);
@@ -61,7 +69,7 @@ function testRoamd() {
 }
 async function test() {
 	testRoamd();
-	const render = st => page.render([st, {}, {}]);
+	const render = st => page.render([{id: hf.id, ...st}, blank, idle]);
 	check(render({feed: hf.feed}), 'Установить', false, false);
 	check(render(hf), 'Переустановить', false, true);
 	check(render({...hf, panel: false}), 'Восстановить панель', false, false);
@@ -75,11 +83,23 @@ async function test() {
 	page.load = async () => [hf, {indexing: true}, {}];
 	await tick();
 	assert(tick);
-	page.load = async () => [hf, {}, {}];
+	page.load = async () => [hf, blank, idle];
 	await tick();
 	assert(!tick);
 	check(box, 'Переустановить', false, true);
 	assert.equal(box.querySelector().checked, false);
+	// The first timer must run after mount, even with LuCI polling paused.
+	const busy = page.render([hf, {...blank, running: true}, {...idle, feed: '2'}]);
+	check(busy, 'Переустановить', true, true);
+	page.load = async () => [{}, blank, idle];
+	await tick();
+	assert(tick);
+	page.load = async () => [hf, {...blank, feed: '3'}, {...idle, feed: '2'}];
+	await tick();
+	assert(!tick);
+	const buttons = find(busy, 'button');
+	assert.equal(buttons.length, 3);
+	assert(buttons.every(b => !b.attrs.disabled));
 	const detached = render({indexing: true});
 	detached.isConnected = false;
 	await tick();
