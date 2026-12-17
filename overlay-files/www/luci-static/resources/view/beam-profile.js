@@ -6,6 +6,7 @@
 'require view';
 'require rpc';
 'require poll';
+'require uci';
 
 const method = (object, method) => rpc.declare({ object, method, reject: true });
 const profile = method('beam-profile','status');
@@ -52,6 +53,18 @@ const css = `
 #view .bw .bw-main{background:var(--a);color:var(--nb-on-accent,#211509);border-color:transparent}
 #view .bw .bw-act:hover{filter:brightness(1.09);border-color:var(--a)}
 #view .bw button:disabled{opacity:.55;cursor:default}
+.bw .bw-fixes{margin-top:16px}
+#view .bw .bw-confirm{position:fixed;inset:0;margin:auto;width:min(460px,calc(100vw - 28px));max-height:90dvh;box-sizing:border-box;padding:22px;border-radius:18px;border:1px solid var(--line);background:var(--panel);color:inherit;box-shadow:0 24px 70px #0004;overflow:auto}
+.bw-confirm::backdrop{background:#040d20a6}
+#view .bw-confirm ul{padding:0;margin:14px 0;list-style:none}
+#view .bw-confirm li{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:9px 0}
+.bw-confirm .bw-cta{margin-top:18px;justify-content:flex-end}
+#view .bw .bw-confirm .bw-main{width:100%}
+#view .bw .bw-fixes>.bw-act{margin-bottom:14px}
+#view .bw .bw-progress:empty{display:none}
+.bw .bw-fix{padding:14px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.bw .bw-fix code{font-size:13px;background:var(--soft);padding:5px 10px;border-radius:8px;color:inherit}
+.bw .bw-fixes>p{margin:8px 0 16px!important}
 .bw .bw-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-top:16px}
 #view .bw .bw-note{margin:12px 0;font-size:13px}
 .bw .bw-icon{width:20px;height:20px;flex:none;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -191,7 +204,8 @@ return view.extend({
    const previous=current;
    try{
     const data=await profile();
-    if(!busy && previous===current && (data.state!==current?.state||data.lastSync!==current?.lastSync)){
+    if(!installing && (data.fixTime!==current?.fixTime || data.fixJob!==current?.fixJob || data.fixError!==current?.fixError))renderFixes(data);
+    if(!busy && previous===current && (data.fixTime!==current?.fixTime || data.fixJob!==current?.fixJob || data.fixError!==current?.fixError || data.state!==current?.state||data.lastSync!==current?.lastSync)){
      message.textContent='';
      draw(data);
     }
@@ -253,10 +267,111 @@ return view.extend({
    external(locale+'build/',[icon('build'),E('span',{},t('Конструктор прошивки','Firmware builder','固件构建器')),icon('open')],'bw-link'),
    external(locale+'docs/',[icon('guide'),E('span',{},t('Инструкции','Guides','使用指南')),icon('open')],'bw-link')
   ]);
+  const installFix=rpc.declare({object:'beam-profile',method:'installFix',params:['name','version'],reject:true});
+  const fixCard=div('card bw-fixes',[]);
+  const notice=E('p',{role:'status','class':'bw-progress'});
+  let installing=false;
+  const failed=t('Установка не подтверждена. Обновите страницу и проверьте журнал.','Installation not confirmed. Reload and check the log.','未确认安装，请刷新并查看日志。');
+  const reboot=rpc.declare({object:'system',method:'reboot',expect:{result:0},reject:true});
+  const allLabel=t('Установить всё','Install all','全部安装');
+  function confirmAll(data){
+   const fixes=data.fixes;
+   const needsRestart=data.fixReboot||fixes.some(f=>f.reboot);
+   const dialog=E('dialog',{'class':'bw-confirm','aria-labelledby':'bw-confirm-title'});
+   dialog.onclose=()=>dialog.remove();
+   const run=restart=>{
+    dialog.close();
+    const versions=fixes.map(f=>f.pkg+'@'+f.version+',').join('');
+    startFix({pkg:'all',version:versions},restart);
+   };
+   dialog.append(E('h3',{id:'bw-confirm-title'},allLabel+' · '+fixes.length),
+    E('ul',{},fixes.map(f=>E('li',{},[E('strong',{},f.pkg),E('span',{},f.version)]))),
+    E('p',{},needsRestart?t('Для запуска драйвера нужна перезагрузка. Если выберете её сейчас, оставьте вкладку открытой. Интернет и Wi-Fi ненадолго отключатся.','Restart to load the driver. Keep this tab open if restarting now. Internet and Wi-Fi will briefly disconnect.','启用驱动需要重启。若选择立即重启，请保持页面打开，网络将短暂中断。'):t('Перезагрузка не потребуется.','No restart required.','无需重启。')));
+   const controls=div('cta',[button(t('Отмена','Cancel','取消'),()=>dialog.close())]);
+   if(needsRestart)controls.append(button(t('Перезагрузить позже','Restart later','稍后重启'),()=>run(false)));
+   controls.append(button(needsRestart?t('Установить и перезагрузить','Install and restart','安装并重启'):t('Подтвердить установку','Confirm installation','确认安装'),()=>run(needsRestart),true));
+   dialog.append(controls);
+   fixCard.append(dialog);
+   dialog.showModal();
+  }
+  async function startFix(f,restart=false){
+   if(installing)return;
+   installing=true;
+   const batch=f.pkg==='all';
+   fixCard.querySelectorAll('button').forEach(b=>b.disabled=true);
+   notice.textContent=t('Проверяем подписи и устанавливаем…','Verifying signatures and installing…','正在验证签名并安装…');
+   try{
+    const job=await installFix(f.pkg,f.version);
+    if(!job?.ok || !job.id)throw Error();
+    for(let i=0;i<240;i++){
+     await new Promise(resolve=>setTimeout(resolve,1100));
+     if(!fixCard.isConnected)return;
+     const next=await profile();
+     if(next.fixId!==job.id)throw Error();
+     if(next.fixJob==='busy')continue;
+     renderFixes(next);
+     if(next.fixJob!=='ok'||next.fixError||!Array.isArray(next.fixes)||
+        next.fixes.some(row=>batch||row.pkg===f.pkg))throw Error();
+     notice.textContent=batch?t('Все исправления установлены','All fixes installed','已安装所有修复'):f.pkg+' · '+t('Установлено','Installed','已安装');
+     if(restart && next.fixReboot){
+      try{
+       const changes=await uci.changes();
+       if(!changes || Object.keys(changes).length){
+        notice.textContent=t('Обновления установлены. Сохраните изменения LuCI перед перезагрузкой.','Installed. Save pending LuCI changes before restarting.','已安装，请先保存 LuCI 更改再重启。');
+        return;
+       }
+       if(!fixCard.isConnected)return;
+       if(await reboot()!==0)throw Error();
+       notice.textContent=t('Роутер перезагружается…','Restarting router…','路由器正在重启…');
+       L.ui?.awaitReconnect?.();
+      }catch{
+       notice.textContent=t('Обновления установлены. Перезагрузка не подтверждена.','Installed. Restart not confirmed.','已安装，未确认重启。');
+      }
+     }
+     return;
+    }
+    throw Error();
+   }catch{
+    notice.textContent=failed;
+    fixCard.querySelectorAll('button').forEach(b=>b.disabled=false);
+   }finally{installing=false;}
+  }
+  function fixRow(f,data){
+   const actions=div('cta',[]);
+   function reset(){
+    actions.replaceChildren(external('#fixes/'+f.pkg,[t('Подробнее','Details','详情'),icon('open')]));
+    if(canWrite && !data.fixError && data.fixJob!=='busy')
+     actions.append(button(t('Установить','Install','安装'),()=>{
+      actions.replaceChildren(E('strong',{},t('Установить','Install','安装')+' '+f.pkg+' '+f.version+'?'),
+       button(t('Отмена','Cancel','取消'),reset),
+       button(t('Подтвердить','Confirm','确认'),()=>startFix(f),true));
+     },true));
+   }
+   reset();
+   return div('row bw-fix',[
+    E('div',{},[E('strong',{},f.pkg),E('p',{},(f.current||t('Не установлен','Not installed','未安装'))+' → '+f.version)]),
+    f.reboot?E('code',{},t('Нужна перезагрузка','Restart required','需要重启')):'',
+    actions
+   ]);
+  }
+  function renderFixes(data){
+   const fixes=data?.fixes||[];
+   fixCard.replaceChildren(
+    div('row',[E('h3',{},t('Исправления','Fixes','修复')),external('#fixes',[t('Все исправления','All fixes','全部修复'),icon('open')])]),
+    E('p',{},data?.fixError?t('Проверка недоступна. Показаны сохранённые данные.','Check failed. Showing cached results.','检查失败，显示缓存结果。'):
+     !data?.fixTime?t('Ожидаем проверки','Waiting for first check','等待检查'):
+     (fixes.length?t('Доступно обновлений','Updates available','可用更新')+' · '+fixes.length:t('Все исправления установлены','Up to date','已是最新'))+
+     ' · '+new Date(data.fixTime*1000).toLocaleString(lang)),
+    ...(canWrite && fixes.length && !data.fixError && data.fixJob!=='busy'?[button(allLabel,()=>confirmAll(data),true)]:[]),
+    notice,...fixes.map(f=>fixRow(f,data)));
+   if(data?.fixReboot)fixCard.append(E('a',{href:L.url('admin','system','reboot'),'class':'bw-link'},
+    t('Для запуска нового драйвера перезагрузите роутер →','Reboot to activate the new driver →','重启以启用新驱动 →')));
+  }
+  renderFixes(initial);
   return E('div',{'class':'bw'},[
    E('style',{},css),
    div('top',[E('h2',{},'Beam WRT'),external(locale,['beamwrt.cc ↗'])]),
-   hero,div('grid',[statistics,links]),
+   hero,fixCard,div('grid',[statistics,links]),
    E('p',{'class':'bw-note'},t('При привязке настройки и пароли остаются на роутере. Удалённого управления нет.',
     'Linking keeps settings and passwords on this router. No remote control.',
     '关联后设置和密码仍保留在路由器上，不支持远程管理。'))

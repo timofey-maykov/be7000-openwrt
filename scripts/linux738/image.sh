@@ -31,6 +31,13 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     test -s "$tmp/check/www/luci-static/resources/view/beam-profile.js"
     test -s "$tmp/check/www/luci-static/resources/beam-rc06.svg"
     test ! -e "$tmp/check/www/luci-static/resources/view/beam-installs.js"
+    test -s "$tmp/check/www/luci-static/resources/preload/beam-fixes.js"
+    test -x "$tmp/check/etc/rc.d/S95beam-fixes"
+    test -x "$tmp/check/etc/rc.d/K10beam-fixes"
+    test -x "$tmp/check/usr/sbin/beam-fixes"
+    chroot "$tmp/check" /bin/sh -n /usr/sbin/beam-fixes
+    grep -q installFix "$tmp/check/usr/share/rpcd/ucode/beam-profile"
+    grep -q installFix "$tmp/check/usr/share/rpcd/acl.d/luci-app-beam-profile.json"
     for feature in beam-profile beam-installs; do
         test -x "$tmp/check/etc/rc.d/S95$feature"
         test -s "$tmp/check/usr/share/rpcd/ucode/$feature"

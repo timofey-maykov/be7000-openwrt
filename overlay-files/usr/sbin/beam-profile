@@ -30,7 +30,14 @@ request() {
   [ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be7000 ] || return 1
   version=$(sed -n 's/^VERSION=v\{0,1\}//p' /etc/be7000-release | head -n1)
   printf '%s\n' "$version" | grep -Eq '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}(-[a-zA-Z0-9.-]{1,25})?$' || return 1
-  body=$(printf '{"action":"%s","token":"%s","model":"xiaomi,be7000","version":"%s","claim":"%s"}' "$1" "$token" "$version" "${2:-}")
+  extra=''
+  if [ "$1" = sync ] && [ -s /tmp/beam-fixes/applied ]; then
+   read -r checked ids </tmp/beam-fixes/applied
+   if [ "$checked" = "$version" ] && printf '%s\n' "$ids" | grep -Eq '^\[("([a-z0-9-]+)@[0-9.]+-r[0-9]+"(,"[a-z0-9-]+@[0-9.]+-r[0-9]+")*)?\]$'; then
+    extra=',"appliedFixes":'"$ids"
+   fi
+  fi
+  body=$(printf '{"action":"%s","token":"%s","model":"xiaomi,be7000","version":"%s","claim":"%s"%s}' "$1" "$token" "$version" "${2:-}" "$extra")
  fi
  result=$(mktemp /tmp/beam-pair.XXXXXX) || return 1
  rc=$(printf %s "$body" | curl -q -s --proto '=https' --connect-timeout 3 --max-time 6 --max-filesize 512 -H 'Content-Type: application/json' -H 'User-Agent:' --data-binary @- -o "$result" -w '%{http_code}' https://api.beamwrt.cc/site/devices) || rc=0

@@ -19,10 +19,34 @@ return {
     const state = run('status');
     const release = readfile('/etc/be7000-release') ?? '';
     const version = match(release, /(^|\n)VERSION=v?([0-9a-zA-Z.-]+)/);
+    const file = '/tmp/beam-fixes/status';
+    let fixes = [];
+    const cached = readfile(file);
+    if (cached) {
+      try { fixes = json(cached); } catch (e) { fixes = []; }
+    }
     return {
+      fixId: trim(readfile('/tmp/beam-fixes/job-id') ?? ''),
+      fixJob: trim(readfile('/tmp/beam-fixes/job') ?? ''),
+      fixReboot: !!stat('/tmp/beam-fixes/reboot'),
+      fixes, fixTime: stat(file)?.mtime, fixError: !!stat('/tmp/beam-fixes/error'),
       state, version: version ? version[2] : '',
       lastSync: state == 'linked' ? stat('/tmp/beam-profile-state')?.mtime : null
     };
+  } },
+  installFix: { args: { name:'', version:'' }, call: function(req) {
+    const n = req.args.name, v = req.args.version;
+    if (type(n) != 'string' || type(v) != 'string') return {ok:false};
+    if (n == 'all') {
+      if (!length(v) || length(v)>210 || match(v,/[^a-z0-9@.,-]/)) return {ok:false};
+    } else {
+    if (n != 'kmod-ath12k' && n != 'be7000-addons-fix' && n != 'be7000-mlo-fix') return {ok:false};
+    if (!v || length(v)>40 || match(v,/[^0-9.r-]/) || !match(v,/^[0-9]+(\.[0-9]+)*-r[0-9]+$/)) return {ok:false};
+    }
+    const fd = popen('/usr/sbin/beam-fixes start '+n+' '+v+' 2>/dev/null','r');
+    if (!fd) return {ok:false};
+    const result = trim(fd.read('all') ?? '');
+    return {ok:fd.close()==0 && length(result)==36, id:result};
   } },
   start: { call: function() { return { claim: run('start') }; } },
   forget: { call: function() { return { ok: run('forget') == 'ok' }; } }
