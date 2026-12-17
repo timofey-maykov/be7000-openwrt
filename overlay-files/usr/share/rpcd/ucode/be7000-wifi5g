@@ -1,6 +1,7 @@
 'use strict';
 
-import { popen, access, readfile } from 'fs';
+import { popen, access, readfile, glob, lsdir } from 'fs';
+import * as ubus from 'ubus';
 import { cursor } from 'uci';
 
 const BIN = '/usr/sbin/be7000-5g-split';
@@ -63,9 +64,114 @@ function mlo_state() {
 	return { links, mlo_up: up && expected > 0 && length(links) == expected };
 }
 
+// IEEE 802.11be Basic Multi-Link element in the station's (Re)Association
+// Request. Link IDs in STA profiles are requests, never a live link count.
+function le16(s, i) {
+	return ord(s, i) | (ord(s, i+1) << 8);
+}
+
+function basic_mle(b) {
+	if (length(b) < 9) return null;
+	let ctrl = le16(b, 0), end = 2 + ord(b, 2);
+	if ((ctrl & 7) || end > length(b) || end < 9) return null;
+	let pos = 9 + !!(ctrl & 16) + !!(ctrl & 32) + 2 * !!(ctrl & 64);
+	if (pos + 2 * !!(ctrl & 128) + 2 * !!(ctrl & 256) +
+	    !!(ctrl & 512) + 2 * !!(ctrl & 1024) > end) return null;
+
+	let eml = null, max_links = null, nstr = [];
+	if (ctrl & 128) {
+		eml = le16(b, pos);
+		pos += 2;
+	}
+	if (ctrl & 256)
+		max_links = 1 + (ord(b, pos) & 15); // N - 1
+
+	for (let i = end; i < length(b); ) {
+		if (i + 2 > length(b)) return null;
+		let id = ord(b, i), size = ord(b, i+1);
+		i += 2;
+		let p = i;
+		i += size;
+		if (i > length(b)) return null;
+		if (id != 0) continue;
+		if (size < 3) return null;
+		let sta = le16(b, p), stop = p + 2 + ord(b, p+2);
+		let k = p + 3 + 6 * !!(sta & 32) + 2 * !!(sta & 64) +
+		        8 * !!(sta & 128) + 2 * !!(sta & 256);
+		if (stop > i || k > stop) return null;
+		if (!(sta & 512)) continue;
+		if (!(sta & 16) || k + 1 + !!(sta & 1024) > stop) return null;
+		let mask = (sta & 1024) ? le16(b, k) : ord(b, k);
+		for (let bit = 0; bit < 16; bit++) {
+			let link = sta & 15;
+			if (!(mask & (1 << bit)) || link == bit) continue;
+			let pair = link < bit ? link + '/' + bit : bit + '/' + link;
+			if (index(nstr, pair) < 0) push(nstr, pair);
+		}
+	}
+	return { state: 'mlo', max_links, eml, nstr };
+}
+
+function decode_assoc(ies) {
+	if (!length(ies)) return null;
+	for (let i = 0; i < length(ies); ) {
+		if (i + 2 > length(ies)) return null;
+		let id = ord(ies, i), size = ord(ies, i+1);
+		i += 2;
+		let start = i;
+		i += size;
+		if (i > length(ies)) return null;
+		if (id != 255 || !size || ord(ies, start) != 107) continue;
+		let b = substr(ies, start+1, size-1);
+		// Fragment elements can split even the per-STA information.
+		while (size == 255 && i < length(ies) && ord(ies, i) == 242) {
+			if (i + 2 > length(ies)) return null;
+			size = ord(ies, i+1);
+			i += 2;
+			if (i + size > length(ies)) return null;
+			b += substr(ies, i, size);
+			i += size;
+		}
+		return basic_mle(b);
+	}
+	return { state: 'legacy' };
+}
+
+function client_info(req) {
+	let name = req.args?.ifname, clients = {};
+	if (!match(name ?? '', /^ap-mld[0-9]{1,3}$/)) return { clients };
+	let obj = 'hostapd.' + name;
+	let bus = ubus.connect();
+	if (!bus) return { clients };
+	let dirs = glob('/sys/kernel/debug/ieee80211/phy*/netdev:' + name + '/stations');
+	let stations = bus.call(obj, 'get_clients', {})?.clients ?? {};
+	for (let addr in stations) {
+		let mac = lc(addr);
+		if (!match(mac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) continue;
+		let info = null, links = [];
+		try {
+			let ies = bus.call(obj, 'get_sta_ies', { address: mac })?.assoc_ie;
+			if (ies) info = decode_assoc(b64dec(ies));
+		} catch (e) { /* A station can leave while polling. */ }
+		for (let dir in dirs) {
+			for (let entry in lsdir(dir + '/' + mac) ?? []) {
+				if (match(entry, /^link-[0-9]+$/)) {
+					let id = +substr(entry, 5);
+					if (index(links, id) < 0) push(links, id);
+				}
+			}
+		}
+		// Only derived capability fields leave rpcd, never frames or IEs.
+		clients[mac] = { ...(info ?? { state: 'unknown' }), links: length(links) ? sort(links) : null };
+	}
+	bus.disconnect();
+	return { clients };
+}
+
 return {
 	'be7000-wifi5g': {
 		links: { call: mlo_state },
+		clients: { args: { ifname: '' }, call: client_info },
 		status: {
 			call: function() {
 				let running = access(RUN) == true || sh('ps w | grep -q "[b]e7000-5g-split \\(o[nf]\\|mode [a-z]\\)" && echo 1') == '1';

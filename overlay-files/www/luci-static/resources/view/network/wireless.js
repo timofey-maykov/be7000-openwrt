@@ -13,6 +13,7 @@
 'require fs';
 'require ui';
 'require rpc';
+'require be7000-wifi5g.clients as beamClients';
 'require uci';
 'require form';
 'require network';
@@ -791,7 +792,8 @@ return view.extend({
 				E('span', {}, [
 					E('span', format_wifirate(bss.rx)),
 					E('br'),
-					E('span', format_wifirate(bss.tx))
+					E('span', format_wifirate(bss.tx)),
+					beamClients.badge(bss.beamMlo)
 				])
 			];
 
@@ -2669,7 +2671,7 @@ return view.extend({
 					.then(L.bind(function(hosts_radios_wifis) {
 						const tasks = [];
 
-						hosts_radios_wifis[2].forEach(hrw => tasks.push(hrw.getAssocList()) );
+						hosts_radios_wifis[2].forEach(hrw => tasks.push(beamClients.associations(hrw)) );
 
 						return Promise.all(tasks).then(function(data) {
 							hosts_radios_wifis[3] = [];
