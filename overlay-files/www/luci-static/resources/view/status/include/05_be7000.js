@@ -120,10 +120,11 @@ return baseclass.extend({
 	title: { ru: 'Проект', en: 'Project', zh: '项目' }[lang()],
 
 	load: function() {
-		return L.resolveDefault(callSystemBoard(), {});
+		return Promise.all([L.resolveDefault(callSystemBoard(), {}),
+         L.resolveDefault(rpc.declare({object:'beam-profile',method:'status'})(), {})]);
 	},
 
-	render: function(board) {
+	render: function([board, info]) {
 		var tx = TEXT[lang()];
 		// release.version is the OpenWrt release third-party scripts check,
 		// ours is in the description: "Beam WRT 1.5.0 r20260929-d958caf"
@@ -154,6 +155,10 @@ return baseclass.extend({
 
 		card.querySelector('.be7k-logo').innerHTML = LOGO;
 
-		return card;
+		if (info?.fixes?.length) {
+            const label = {ru:'Исправления',en:'Fixes',zh:'修复'}[lang()];
+            card.querySelector('.be7k-links').prepend(link(L.url('admin/system/beam-profile'), 'update', label+' · '+info.fixes.length, 'be7k-main'));
+        }
+        return card;
 	}
 });
