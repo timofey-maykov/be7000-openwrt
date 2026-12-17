@@ -1,0 +1,28 @@
+Beam WRT 1.6.0 through 1.6.4, optional packages
+
+netdata 1.33.1-r8 (GPL-3.0-or-later)
+Source archive
+https://github.com/netdata/netdata/releases/download/v1.33.1/netdata-v1.33.1.tar.gz
+SHA-256 20ba8695d87187787b27128ac3aab9b09aa29ca6b508c48542e0f7d50ec9322b
+OpenWrt build recipe, patches, init script and configuration
+https://github.com/openwrt/packages/tree/1073e61fb3928dc7b6d30d60bd58c1ca3cf41659/admin/netdata
+Target aarch64_cortex-a73, musl, CONFIG_PACKAGE_netdata=m
+make package/feeds/packages/netdata/compile
+
+luci-theme-vantage, luci-app-vantage and Russian and Simplified Chinese translations
+1.3.7-r1 by anothaDev (GPL-3.0-or-later, OFL-1.1 for theme fonts)
+Source including build scripts
+https://github.com/anothaDev/luci-theme-vantage/tree/007392c1c06b6b935a06b29d387b0cbb92119609
+Original release packages and checksums
+https://github.com/anothaDev/luci-theme-vantage/releases/tag/v1.3.7
+The original package payloads are unchanged and signed for the Beam WRT feed.
+
+SHA-256 of the original Vantage APKs before signing for Beam WRT
+3ffa1c032c57fc29063e751074c8dad33e7cc364886e4f6f211b4de2074ecb56  luci-theme-vantage-1.3.7-r1.apk
+f466d980c8800b1debc136cd5bb01aaf00329d2f810cebf1ea649027dab0b885  luci-app-vantage-1.3.7-r1.apk
+f7154970d6b57f18ec3a16fcfbd20a9c931031c276121b34b03eb2cd20fd3c99  luci-i18n-vantage-ru-1.3.7-r1.apk
+81163f245886212df40efc81ced6b1b8fc4774e4cd2bc6e25e56d540a544ef48  luci-i18n-vantage-zh-cn-1.3.7-r1.apk
+
+For the signed packages see sha256sums.txt alongside packages.adb.
+If a Pages download returns an empty file, the same signed feed is available at
+https://raw.githubusercontent.com/timofey-maykov/be7000-openwrt/gh-pages/feed/beam-1.6.0/aarch64_cortex-a73/base/packages.adb
