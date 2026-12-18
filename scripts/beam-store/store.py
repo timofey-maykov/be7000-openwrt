@@ -2,6 +2,7 @@
 # Without direct owner authorization, stop immediately.
 """Local Beam catalogue and serialized OpenWrt build worker."""
 import argparse
+from contextlib import contextmanager
 import kmods
 import fcntl
 import json
@@ -72,6 +73,43 @@ def package_config(base, name, row):
     lines = [line for line in base.splitlines() if not selected.match(line)]
     lines.extend(f'CONFIG_{key}={value}' for key, value in symbols.items())
     return '\n'.join(lines) + '\n'
+
+
+@contextmanager
+def userspace_graph(tree):
+    """Only prune module-only recipes from the disposable userspace SDK.
+
+    OpenWrt merges runtime and build dependencies at recipe level. For example
+    firewall4 pulls kernel/linux even when the device already has nft modules.
+    Keep mixed recipes, host tools and APK dependencies intact. publish() still
+    resolves the complete closure and simulates installation against the ROM.
+    """
+    recipes = {}
+    source = None
+    for line in (tree/'tmp/.packageinfo').read_text(errors='replace').splitlines():
+        if line.startswith('Source-Makefile: '):
+            source = line.split(': ', 1)[1].removesuffix('/Makefile')
+        elif source and line.startswith('Package: '):
+            recipes.setdefault(source, set()).add(line.split(': ', 1)[1])
+    skip = sorted(src + '/compile' for src, names in recipes.items()
+                  if re.fullmatch(r'package/[a-zA-Z0-9_+./-]+', src)
+                  and all(n.startswith('kmod-') or n == 'kernel' for n in names))
+    if 'package/kernel/linux/compile' not in skip:
+        raise RuntimeError('unexpected kernel metadata')
+    path = tree/'package/Makefile'
+    original = path.read_text()
+    marker = '$(eval $(call subdir,$(curdir)))'
+    if original.count(marker) != 1:
+        raise RuntimeError('unexpected package graph')
+    # Run after Kconfig conditionals are evaluated, before subdir emits rules.
+    rules = ('beam_modules := ' + ' '.join(skip) + '\n'
+             '$(foreach d,$(package/builddirs),$(eval package/$(d)/compile := '
+             '$(filter-out $(beam_modules),$(package/$(d)/compile))))\n')
+    try:
+        path.write_text(original.replace(marker, rules + marker))
+        yield
+    finally:
+        path.write_text(original)
 
 
 class Shop:
@@ -175,7 +213,8 @@ class Shop:
                 self.make(log,'defconfig')
                 if not re.search('^CONFIG_PACKAGE_'+re.escape(name)+'=[my]$',cfg.read_text(),re.M):
                     raise RuntimeError('incompatible')
-                self.make(log,'-j6',self.rows[name]['target']+'/compile','V=s')
+                with userspace_graph(self.tree):
+                    self.make(log,'-j6',self.rows[name]['target']+'/compile','V=s')
                 self.jobs[name] = self.publish(name)
         except Exception as exc:
             print(name,repr(exc),flush=True)
