@@ -156,16 +156,43 @@ class FeedCheck(unittest.TestCase):
     @patch.object(check, "github")
     def test_wait_for_exact_commit(self, api, sleep):
         ref = {"object": {"sha": COMMIT}}
-        api.side_effect = [ref, {"commit": "old", "status": "built"},
+        api.side_effect = [{"build_type": "legacy"}, ref, {"commit": "old", "status": "built"},
                            ref, {"commit": COMMIT, "status": "built"}]
         check.wait_for_pages(COMMIT, attempts=2)
         sleep.assert_called_once()
         for replies in ([ref, {"commit": COMMIT, "status": "errored"}],
                         [ref, {"commit": "old", "status": "built"}],
                         [{"object": {"sha": "new"}}]):
-            api.side_effect = replies
+            api.side_effect = [{"build_type": "legacy"}, *replies]
             with self.assertRaises(RuntimeError):
                 check.wait_for_pages(COMMIT, attempts=1)
+
+
+    @patch.object(check.time, "sleep")
+    @patch.object(check, "published_revision")
+    @patch.object(check, "github")
+    def test_batched_commit(self, api, marker, sleep):
+        ref = {"object": {"sha": COMMIT}}
+        api.side_effect = [{"build_type": "workflow"}, ref, ref, ref]
+        marker.side_effect = [None, "0" * 40, COMMIT]
+        check.wait_for_pages(COMMIT, attempts=3)
+        self.assertEqual(sleep.call_count, 2)
+        api.side_effect = [{"build_type": "workflow"}, ref]
+        marker.side_effect = ["0" * 40]
+        with self.assertRaises(RuntimeError):
+            check.wait_for_pages(COMMIT, attempts=1)
+
+    @patch.object(check, "HTTPSConnection")
+    def test_public_marker(self, connection):
+        response = connection.return_value.getresponse.return_value.__enter__.return_value
+        response.status = 200
+        for data in [b"", b"<!DOCTYPE html>", b"a" * 40 + b"\n!", b"x" * 40 + b"\n"]:
+            response.read.return_value = data
+            self.assertIsNone(check.published_revision())
+        response.read.return_value = (COMMIT + "\n").encode()
+        self.assertEqual(check.published_revision(), COMMIT)
+        response.status = 429
+        self.assertIsNone(check.published_revision())
 
 
 if __name__ == "__main__":
