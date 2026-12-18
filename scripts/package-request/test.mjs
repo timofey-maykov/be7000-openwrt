@@ -13,6 +13,7 @@ const env = {
     const stmt = db.prepare(sql);
     return { bind: (...args) => ({
       run: async () => ({meta:stmt.run(...args)}),
+      all: async () => ({results:stmt.all(...args)}),
       first: async () => stmt.get(...args)
     }) };
   }}
@@ -155,7 +156,11 @@ try {
   db.exec('UPDATE image_jobs SET checked=0');
   assert.equal((await (await image('',path)).json()).state,'ready');
   assert.equal((await image('',path+'/download')).status,302);
+  const ready = async version => (await (await image('', '?ready=' + version)).json()).images;
+  assert.deepEqual((await ready('1.6.7'))[0].packages, [...kit.packages].sort());
+  assert.deepEqual(await ready('1.6.6'), []);
   db.exec('UPDATE image_jobs SET expires=1');
+  assert.deepEqual(await ready('1.6.7'), []);
   assert.equal((await image('',path+'/download')).status,409);
   oversized=true;
   db.exec("UPDATE image_jobs SET state='building',checked=0,artifact=NULL,sha=NULL,expires=NULL");

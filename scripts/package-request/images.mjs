@@ -42,12 +42,13 @@ async function handle(req, env) {
   if (!route || url.hostname !== "api.beamwrt.cc") return json("missing", 404);
   if (req.method === "OPTIONS") return new Response(null, { headers });
   const post = req.method === "POST";
+  const listing = req.method === "GET" && !route[1] && url.searchParams.get("ready");
   if (
     post
       ? route[1] ||
         req.headers.get("origin") !== site ||
         req.headers.get("content-type") !== "application/json"
-      : req.method !== "GET" || !route[1]
+      : req.method !== "GET" || (!route[1] && !listing)
   )
     return json("invalid", 403);
   if (!env.GH_DISPATCH_TOKEN) return json("offline", 503);
@@ -61,6 +62,19 @@ async function handle(req, env) {
     return json("busy", 429);
   const sql = (q, ...args) => env.DB.prepare(q).bind(...args);
   const now = Math.floor(Date.now() / 1000);
+  if (listing) {
+    if (!/^\d+\.\d+\.\d+$/.test(listing)) return json("invalid", 400);
+    const { results } = await sql(
+      `SELECT j.id,j.sha,j.expires,s.selection FROM image_jobs j
+       JOIN image_selections s ON s.id=j.id
+       WHERE s.version=? AND j.state='ready' AND j.expires>? AND j.artifact IS NOT NULL
+       ORDER BY j.created DESC LIMIT 1500`, listing, now + 60,
+    ).all();
+    return json("ready", 200, { now, images: results.map(({id,sha,expires,selection}) => {
+      const {packages,after} = JSON.parse(selection);
+      return {id,sha,expires,packages,after};
+    }) });
+  }
   let id = route[1],
     kit;
   if (post) {
@@ -163,6 +177,8 @@ async function handle(req, env) {
         ? show(row)
         : json("busy", 429);
     }
+    await sql("INSERT OR REPLACE INTO image_selections(id,version,selection) VALUES(?,?,?)",
+      id, kit.version, JSON.stringify(kit)).run();
     let run = null;
     try {
       const response = await github(
