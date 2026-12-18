@@ -1,0 +1,12 @@
+'use strict';
+import { popen } from 'fs';
+return {
+ 'beam-recovery': {
+  issue: { call: function() {
+   const fd = popen('/usr/sbin/beam-recovery 2>/dev/null','r');
+   if (!fd) return {};
+   const code = trim(fd.read('all') ?? '');
+   return fd.close()==0 && match(code,/^[a-f0-9]{32}$/) ? {code:code} : {};
+  } }
+ }
+};

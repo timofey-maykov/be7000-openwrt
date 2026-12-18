@@ -45,6 +45,9 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     chroot "$tmp/check" /bin/sh -n /usr/sbin/beam-fixes
     grep -q installFix "$tmp/check/usr/share/rpcd/ucode/beam-profile"
     grep -q installFix "$tmp/check/usr/share/rpcd/acl.d/luci-app-beam-profile.json"
+    test -x "$tmp/check/usr/sbin/beam-recovery"
+    chroot "$tmp/check" /bin/sh -n /usr/sbin/beam-recovery
+    test -s "$tmp/check/usr/share/rpcd/ucode/beam-recovery"
     for feature in beam-profile beam-installs; do
         test -x "$tmp/check/etc/rc.d/S95$feature"
         test -s "$tmp/check/usr/share/rpcd/ucode/$feature"

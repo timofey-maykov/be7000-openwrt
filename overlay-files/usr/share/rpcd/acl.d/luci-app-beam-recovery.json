@@ -1,0 +1,7 @@
+{
+ "luci-app-beam-recovery":{
+  "description":"Recover a Beam WRT profile through this router",
+  "read":{"ubus":{"beam-profile":["status"]}},
+  "write":{"ubus":{"beam-recovery":["issue"]}}
+ }
+}

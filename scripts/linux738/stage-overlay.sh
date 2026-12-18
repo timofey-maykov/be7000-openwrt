@@ -74,7 +74,7 @@ test "$(chroot root /usr/sbin/beam-installs status)" = disabled
 
 # One LuCI page for both services. Remove the former page from incremental builds.
 rm -f root/www/luci-static/resources/view/beam-installs.js
-for path in www/luci-static/resources/preload/beam-fixes.js etc/init.d/beam-fixes usr/sbin/beam-fixes etc/init.d/beam-profile usr/sbin/beam-profile lib/upgrade/beam-profile.sh \
+for path in usr/sbin/beam-recovery usr/share/rpcd/ucode/beam-recovery usr/share/rpcd/acl.d/luci-app-beam-recovery.json usr/share/luci/menu.d/luci-app-beam-recovery.json www/luci-static/resources/view/beam-recovery.js www/luci-static/resources/preload/beam-fixes.js etc/init.d/beam-fixes usr/sbin/beam-fixes etc/init.d/beam-profile usr/sbin/beam-profile lib/upgrade/beam-profile.sh \
     usr/share/rpcd/ucode/beam-profile usr/share/rpcd/acl.d/luci-app-beam-profile.json \
     usr/share/luci/menu.d/luci-app-beam-profile.json www/luci-static/resources/view/beam-profile.js www/luci-static/resources/beam-rc06.svg; do
     case "$path" in etc/init.d/*|usr/sbin/*) mode=755 ;; *) mode=644 ;; esac

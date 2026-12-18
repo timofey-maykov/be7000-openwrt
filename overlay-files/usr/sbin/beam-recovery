@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+key=/etc/beam-profile-key
+[ -f "$key" ] && [ ! -L "$key" ] || exit 1
+token=$(cat "$key")
+case "$token" in *[!0-9a-f]*) exit 1;; esac
+[ "${#token}" = 64 ] || exit 1
+result=$(printf '{"action":"recovery-code","token":"%s"}' "$token" |
+  curl -q -fsS --proto '=https' --connect-timeout 3 --max-time 6 --max-filesize 128 \
+  -H 'Content-Type: application/json' -H 'User-Agent:' --data-binary @- https://api.beamwrt.cc/site/devices) || exit 1
+printf '%s\n' "$result" | sed -n 's/^{"code":"\([a-f0-9]\{32\}\)"}$/\1/p'
