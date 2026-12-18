@@ -4,7 +4,7 @@ import json
 import unittest
 
 from builder import ABI, PREFIX, VERSION, check_modules, request
-from resolve import ARCH, ASSET, asset, plan, profile, wait
+from resolve import ARCH, ASSET, asset, plan, profile, wait, shared_feed
 
 
 class Validation(unittest.TestCase):
@@ -63,6 +63,40 @@ class Validation(unittest.TestCase):
             plan(p, ["blocked"], tree, set())
         with self.assertRaises(ValueError):
             plan(p, ["base"], dict(tree, truncated=True), set())
+
+    def test_secondary_feed(self):
+        p = dict(feed="main-d958caf", kernel=shared_feed.kmods.VERSION, paths=[], store={})
+        other = "feed/store/" + shared_feed.PROFILE + "/userspace/another/"
+        tree = dict(truncated=False, tree=[
+            dict(path=other + file, type="blob", size=10)
+            for file in ("packages.adb", "sysfsutils-2.1.0-r4.apk")])
+        self.assertEqual(plan(p, ["sysfsutils"], tree, {"sysfsutils"}), [])
+        self.assertEqual(p["store"], {})
+        with self.assertRaises(ValueError):
+            plan(p, ["sysfsutils"], tree, set())
+        tree["tree"].pop(0)
+        self.assertEqual(len(plan(p, ["sysfsutils"], tree, {"sysfsutils"})), 1)
+
+    def test_shared_solver(self):
+        queries = []
+        def query(indexes, *args):
+            queries.append((list(indexes), args))
+            return [{"name": "tool"}] if len(indexes) == 2 else []
+        valid = "feed/store/" + shared_feed.PROFILE + "/userspace/another/packages.adb"
+        paths = [valid, valid, "feed/targets/qualcommbe/ipq95xx/bad/packages/packages.adb"]
+        indexes, rows = shared_feed.solve(query, ["tool"], ["base"], paths, str)
+        self.assertEqual(indexes, ["base", valid])
+        self.assertEqual(rows, [{"name": "tool"}])
+        self.assertEqual(queries[0], (["base"], ("--recursive", "tool")))
+        with self.assertRaises(RuntimeError):
+            shared_feed.solve(query, ["missing"], ["base"], [], str)
+        self.assertEqual(shared_feed.solve(query, [], [], paths, str), ([], []))
+
+    def test_index_digest(self):
+        item = dict(name="test", version="1-r0", arch="noarch", hashes="a" * 64)
+        shared_feed.match_archive(item, item, [item])
+        with self.assertRaises(RuntimeError):
+            shared_feed.match_archive(item, item, [dict(item, hashes="b" * 64)])
 
     def test_queue(self):
         calls = []

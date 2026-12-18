@@ -59,11 +59,6 @@ def verify(apk, path):
                    check=True,timeout=30,stdout=subprocess.DEVNULL)
 
 
-def metadata(apk, path):
-    return json.loads(subprocess.check_output(
-        [apk,'adbdump','--format','json',str(path)],timeout=30))
-
-
 def validate(row):
     name = row['name']
     if (name in PROTECTED or not re.fullmatch(SLUG,name)
@@ -74,6 +69,51 @@ def validate(row):
     if name.startswith('kmod-') or kernel:
         if row['arch']!=ARCH or kernel!=['kernel='+kmods.VERSION]:
             raise RuntimeError('wrong kernel ABI: '+name)
+
+
+def solve(query, roots, primary, paths, load):
+    """Resolve a whole transaction. Add compatible repositories only on demand."""
+    indexes = list(primary)
+    if not roots:
+        return indexes, []
+    plan = query(indexes, '--recursive', *roots) if indexes else []
+    if plan:
+        return indexes, plan
+
+    def category(p):
+        if p.startswith('feed/targets/'):
+            return 'targets'
+        return 'store' if p.startswith(('feed/store/', 'feed/request/')) else 'base'
+
+    for group in ('targets', 'base', 'store'):
+        batch = sorted({p for p in paths if compatible(p) and category(p) == group})
+        if not batch:
+            continue
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            indexes.extend(pool.map(load, batch))
+        plan = query(indexes, '--recursive', *roots)
+        if plan:
+            return indexes, plan
+    raise RuntimeError('unresolved Beam feed dependencies: ' + ', '.join(roots))
+
+
+def match_archive(row, info, entries):
+    validate(row)
+    validate(info)
+    if not any(all(r.get(k) == info.get(k) == row.get(k) for k in ('name','version','arch'))
+               and r.get('hashes') and r['hashes'] == info.get('hashes') for r in entries):
+        raise RuntimeError('APK does not match signed index: ' + row['name'])
+
+
+def verify_archive(command, path, index, row, rebuilt):
+    # APK's embedded package ID is not the digest stored by mkndx.
+    subprocess.run([*command,'mkndx','--keys-dir',str(KEYS),'-o',str(rebuilt),str(path)],
+                   check=True,timeout=30)
+    def read(file):
+        return json.loads(subprocess.check_output(
+            [*command,'adbdump','--format','json',str(file)],timeout=30))['packages']
+    info, = read(rebuilt)
+    match_archive(row, info, read(index))
 
 
 def resolve(shop, tmp, idx, actual, files):
@@ -95,21 +135,7 @@ def resolve(shop, tmp, idx, actual, files):
         verify(apk,path)
         return path
 
-    indexes = [idx]
-    # Try the release kernel feed first. Most missing dependencies are modules.
-    def category(p):
-        if p.startswith('feed/targets/'):
-            return 'targets'
-        return 'store' if p.startswith(('feed/store/','feed/request/')) else 'base'
-
-    for group in ('targets','base','store'):
-        with ThreadPoolExecutor(max_workers=5) as pool:
-            indexes.extend(pool.map(get_index,[p for p in paths if category(p)==group]))
-        plan = shop.query(indexes,'--recursive',root)
-        if plan:
-            break
-    if not plan:
-        raise RuntimeError('unresolved Beam feed dependencies: '+actual)
+    indexes, plan = solve(shop.query, [root], [idx], paths, get_index)
     approved = set()
     archives = {p.name for p in files}
     sources = {p.parent:p for p in indexes[1:]}
@@ -125,15 +151,6 @@ def resolve(shop, tmp, idx, actual, files):
             raise RuntimeError('unexpected feed source')
         download(base+path.relative_to(tmp).as_posix(),path)
         verify(apk,path)
-        # APK's embedded package ID is not the digest stored by mkndx.
-        rebuilt = tmp/'check.adb'
-        subprocess.run([apk,'mkndx','--keys-dir',str(KEYS),'-o',str(rebuilt),str(path)],
-                       check=True,timeout=30)
-        info, = metadata(apk,rebuilt)['packages']
-        validate(info)
-        entries = metadata(apk,sources[path.parent])['packages']
-        if not any(all(r.get(k)==info.get(k)==row.get(k) for k in ('name','version','arch'))
-                   and r.get('hashes') and r['hashes']==info.get('hashes') for r in entries):
-            raise RuntimeError('APK does not match signed index: '+filename)
+        verify_archive([apk], path, sources[path.parent], row, tmp/'check.adb')
         approved.add(path)
     return approved

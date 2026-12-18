@@ -8,9 +8,13 @@ import re
 import subprocess
 import tarfile
 import time
+import sys
 from pathlib import Path
 
 from builder import DIR, PREFIX, digest, request, require
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "beam-store"))
+import feed as shared_feed
 
 REPO = "timofey-maykov/be7000-openwrt"
 ASSET = "openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-universal-sysupgrade.bin"
@@ -102,12 +106,14 @@ def plan(p, names, tree, allowed):
         and x.get("size", 0) > 0
     }
     available = set()
+    secondary = set()
     for path in files:
         folder, _, file = path.rpartition("/")
-        if folder in p["paths"] and folder + "/packages.adb" in files:
+        index = folder + "/packages.adb"
+        if index in files and (folder in p["paths"] or shared_feed.compatible("feed/" + index)):
             m = re.fullmatch(r"(.+)-[0-9][a-zA-Z0-9._~+]*(?:-r[0-9]+)?\.apk", file)
             if m:
-                available.add(m[1])
+                (available if folder in p["paths"] else secondary).add(m[1])
     needed = []
     for n in names:
         if n in available:
@@ -117,6 +123,8 @@ def plan(p, names, tree, allowed):
         path = "store/" + key
         if not all(path + "/" + f in files for f in ("packages.adb", "info.json")):
             require(n in allowed, "unsupported recipe: " + n)
+            if n in secondary:
+                continue
             needed.append(key)
         p["store"][n] = path
     return needed
@@ -212,11 +220,19 @@ def main():
         {r[0] for r in json.loads(CAT.read_text()) if r[5]},
     )
     wait(needed)
+    # Re-read after queued builds publish. All indexes and APKs must come
+    # from this same revision, even if gh-pages advances during checkout.
+    tree = api("git/trees/gh-pages?recursive=1")
+    require(not tree["truncated"] and re.fullmatch("[a-f0-9]{40}", tree["sha"]), "invalid feed snapshot")
+    paths = {x["path"].rsplit("/", 1)[0] for x in tree["tree"]
+             if x["type"] == "blob" and shared_feed.compatible(x["path"])}
+    paths.update("feed/" + path for path in [*p["paths"], *p["store"].values()])
     Path("release.json").write_text(json.dumps(p))
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+        print("revision=" + tree["sha"], file=out)
         print("paths<<END", file=out)
-        for path in [*p["paths"], *p["store"].values()]:
-            print("feed/" + path, file=out)
+        for path in sorted(paths):
+            print(path, file=out)
         print("END", file=out)
 
 
