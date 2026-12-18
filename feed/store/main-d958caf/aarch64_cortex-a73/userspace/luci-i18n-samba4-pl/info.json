@@ -1,0 +1,26 @@
+{
+  "package": "luci-i18n-samba4-pl",
+  "state": "ready",
+  "dependencies": [
+    "attr",
+    "avahi-dbus-daemon",
+    "dbus",
+    "libattr",
+    "libavahi-client",
+    "libavahi-dbus-support",
+    "libcap",
+    "libdaemon",
+    "libdbus",
+    "libexpat",
+    "libgnutls",
+    "libreadline8",
+    "libtasn1",
+    "libtirpc",
+    "liburing",
+    "luci-app-samba4",
+    "samba4-libs",
+    "samba4-server"
+  ],
+  "size": 32510104,
+  "kernel": null
+}
