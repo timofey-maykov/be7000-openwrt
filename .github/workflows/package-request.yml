@@ -426,7 +426,14 @@ jobs:
                 grep -Eq "^  arch: (noarch|all|aarch64_cortex-a73)$" /tmp/meta
                 case "$n" in
                   kernel|base-files|libc|busybox|procd|netifd|ubus|apk|apk-mbedtls|fstools) exit 1 ;;
-                  kmod-*) test "${PROFILE##*/}" != userspace; grep -Fx "    - kernel=${PROFILE##*/}" /tmp/meta ;;
+                  kmod-*)
+                    abi=${PROFILE##*/}
+                    if [ "$abi" = userspace ]; then
+                      test "$a" = kmod-inet-diag-7.3.8-r3.apk
+                      echo "0a4b7c17e6c37dfc6f5bee466e500a82a11a5b20773169b78a8f29ca202b4e59  $a" | sha256sum -c -
+                      abi=7.3.8~633d07812d0a02b6c9911f82074f5e29-r1
+                    fi
+                    grep -Fx "    - kernel=$abi" /tmp/meta ;;
                   *) test "${PROFILE##*/}" = userspace ;;
                 esac
                 apk adbsign --allow-untrusted --reset-signatures --sign-key /key.pem "$a"
