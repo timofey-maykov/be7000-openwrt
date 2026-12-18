@@ -1,0 +1,11 @@
+{
+  "package": "6in4",
+  "state": "ready",
+  "dependencies": [
+    "kmod-iptunnel",
+    "kmod-iptunnel4",
+    "kmod-sit"
+  ],
+  "size": 88342,
+  "kernel": null
+}
