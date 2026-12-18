@@ -12,7 +12,8 @@ import tempfile
 import unittest
 
 from unittest.mock import patch
-from store import userspace_graph, release_module, RELEASE_MODULES, kmods
+from store import userspace_graph, kmods
+import feed
 
 
 class GraphTest(unittest.TestCase):
@@ -77,37 +78,46 @@ $(eval $(call subdir,$(curdir)))
 
 
 class ReleaseTest(unittest.TestCase):
-    def test_signer_matches_release_pins(self):
+    def test_compatible_indexes(self):
+        for path in (feed.PROFILE+'/luci', 'store/'+feed.PROFILE+'/userspace/new-tool',
+                     'store/'+feed.PROFILE+'/'+kmods.VERSION+'/kmod-new',
+                     'targets/qualcommbe/ipq95xx/'+kmods.ABI+'/packages'):
+            self.assertTrue(feed.compatible('feed/'+path+'/packages.adb'))
+        for path in ('store/'+feed.PROFILE+'/userspace/../escape',
+                     'store/'+feed.PROFILE+'/7.3.8~other-r1/kmod-new',
+                     'targets/qualcommbe/ipq95xx/other/packages',
+                     'main-d958caf/aarch64_cortex-a53/luci','legacy/base'):
+            self.assertFalse(feed.compatible('feed/'+path+'/packages.adb'))
+
+    def test_abi_and_arch(self):
+        valid = dict(name='kmod-new',version='7.3.8-r3',arch=feed.ARCH,
+                     depends=['kernel='+kmods.VERSION,'kmod-parent'])
+        feed.validate(valid)
+        feed.validate(dict(name='tree',version='1.0-r1',arch='noarch'))
+        for change in (dict(arch='noarch'), dict(arch='x86_64'), dict(depends=[]),
+                       dict(depends=['kernel=other']),dict(name='kernel'),
+                       dict(name='../escape'),dict(version='1/2')):
+            with self.subTest(change=change), self.assertRaises(RuntimeError):
+                feed.validate({**valid,**change})
+
+    def test_signer_checks_release_key_and_abi(self):
         workflow = (Path(__file__).resolve().parents[2]/'.github/workflows/package-request.yml').read_text()
-        for name, (version, digest) in RELEASE_MODULES.items():
-            self.assertIn(f'test "$a" = {name}-{version}.apk', workflow)
-            self.assertIn(f'echo "{digest}  $a" | sha256sum -c -', workflow)
-        self.assertIn('abi=' + kmods.VERSION, workflow)
+        self.assertIn('apk verify --keys-dir /release-keys "$a"',workflow)
+        self.assertIn('abi='+kmods.VERSION,workflow)
+        self.assertNotIn('kmod-inet-diag-',workflow)
 
-    def test_bad_digest(self):
-        def download(cmd, **kwargs):
-            self.assertEqual(cmd[0], 'curl')
-            Path(cmd[-2]).write_bytes(b'wrong file')
-        with tempfile.TemporaryDirectory() as tmp, patch('store.subprocess.run', download):
-            with self.assertRaisesRegex(RuntimeError, 'checksum'):
-                release_module(['apk'], 'kmod-inet-diag', Path(tmp))
-            with self.assertRaises(KeyError):
-                release_module(['apk'], 'kmod-unknown', Path(tmp))
+    def test_incomplete_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp, patch('feed.download'):
+            (Path(tmp)/'tree.json').write_text('{"truncated":true}')
+            with self.assertRaisesRegex(RuntimeError,'incomplete'):
+                feed.snapshot(Path(tmp))
 
-    def test_signature_required(self):
-        import hashlib
-        def download(cmd, **kwargs):
-            if cmd[0] == 'curl':
-                Path(cmd[-2]).write_bytes(b'unsigned')
-            else:
-                self.assertEqual(cmd[:2], ['apk', 'verify'])
-                self.assertTrue(kwargs['check'])
-                raise subprocess.CalledProcessError(1, cmd)
-        pin = ('test', hashlib.sha256(b'unsigned').hexdigest())
-        with tempfile.TemporaryDirectory() as tmp, patch('store.subprocess.run', download), \
-                patch.dict(RELEASE_MODULES, {'kmod-test': pin}):
+    def test_signatures_use_separate_keyring(self):
+        with patch('feed.subprocess.run',side_effect=subprocess.CalledProcessError(1,'apk')) as run:
             with self.assertRaises(subprocess.CalledProcessError):
-                release_module(['apk'], 'kmod-test', Path(tmp))
+                feed.verify('apk','bad.apk')
+            self.assertEqual(run.call_args.args[0],['apk','--keys-dir',str(feed.KEYS),'verify','bad.apk'])
+            self.assertTrue(run.call_args.kwargs['check'])
 
 
 if __name__ == '__main__':

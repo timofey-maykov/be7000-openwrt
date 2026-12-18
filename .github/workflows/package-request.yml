@@ -395,6 +395,14 @@ jobs:
         with:
           name: store-apks
           path: in
+      - name: Load trusted feed keys from the workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+          sparse-checkout: /scripts/beam-store/keys/*.pem
+          sparse-checkout-cone-mode: false
       - name: Check package set and sign offline
         env:
           KEY: ${{ secrets.APK_SIGNING_KEY }}
@@ -416,7 +424,7 @@ jobs:
           jq -e --arg n "$PKG" '.state=="ready" and (.package==$n or ((.package|startswith($n)) and (.package[($n|length):]|test("^-?[0-9]"))))' in/info.json
           jq '{package,state,dependencies,size,kernel}' in/info.json >out/info.json
           cp in/*.apk out/
-          docker run --rm --network none -v "$PWD/out:/out" -v "$key:/key.pem:ro" -v "$PWD/keys:/keys:ro" -e PROFILE alpine@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83 sh -ec '
+          docker run --rm --network none -v "$PWD/out:/out" -v "$key:/key.pem:ro" -v "$PWD/keys:/keys:ro" -v "$PWD/trusted/scripts/beam-store/keys:/release-keys:ro" -e PROFILE alpine@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83 sh -ec '
               cd /out
               for a in *.apk; do
                 apk adbdump "$a" >/tmp/meta
@@ -425,12 +433,12 @@ jobs:
                 test "$n-$v.apk" = "$a"
                 grep -Eq "^  arch: (noarch|all|aarch64_cortex-a73)$" /tmp/meta
                 case "$n" in
-                  kernel|base-files|libc|busybox|procd|netifd|ubus|apk|apk-mbedtls|fstools) exit 1 ;;
+                  kernel|base-files|libc|busybox|procd|netifd|ubus|ubusd|apk|apk-mbedtls|apk-openssl|fstools) exit 1 ;;
                   kmod-*)
                     abi=${PROFILE##*/}
                     if [ "$abi" = userspace ]; then
-                      test "$a" = kmod-inet-diag-7.3.8-r3.apk
-                      echo "0a4b7c17e6c37dfc6f5bee466e500a82a11a5b20773169b78a8f29ca202b4e59  $a" | sha256sum -c -
+                      apk verify --keys-dir /release-keys "$a"
+                      grep -Fx "  arch: aarch64_cortex-a73" /tmp/meta
                       abi=7.3.8~633d07812d0a02b6c9911f82074f5e29-r1
                     fi
                     grep -Fx "    - kernel=$abi" /tmp/meta ;;
