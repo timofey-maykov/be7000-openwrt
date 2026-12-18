@@ -38,18 +38,22 @@ apk --keys-dir "$PWD/root/etc/apk/keys" verify feed/packages.adb feed/*.apk >ver
 pkg=$repo/extra-packages/luci-theme-arrakis
 theme=$(sed -n 's/^version=//p' "$pkg/PKG")
 stage=root/tmp/beam-theme
-mkdir "$stage"
+nimbus=$(sed -n 's/^PKG_VERSION:=//p' "$repo/luci-theme-nimbus/Makefile")-r1
+mkdir -p "$stage/base"
+cp "$PAGES"/feed/beam-1.6.0/aarch64_cortex-a73/base/{packages.adb,luci-theme-nimbus-"$nimbus".apk} "$stage/base/"
+apk --keys-dir "$PWD/root/etc/apk/keys" verify "$stage/base/"{packages.adb,*.apk}
 cp "$PAGES"/feed/extra/aarch64_cortex-a73/{packages.adb,luci-theme-arrakis-"$theme".apk} "$stage/"
 apk --keys-dir "$PWD/root/etc/apk/keys" verify "$stage"/{packages.adb,*.apk}
-echo /tmp/beam-theme/packages.adb > "$stage/repos"
+printf '%s\n' /tmp/beam-theme/{,base/}packages.adb > "$stage/repos"
 ap() { chroot root /usr/bin/apk --no-network --repositories-file /tmp/beam-theme/repos "$@"; }
 cp root/etc/apk/world world.before
 ap list -I > installed.before
-ap add --no-scripts --upgrade luci-theme-arrakis
+ap add --no-scripts --upgrade luci-theme-arrakis luci-theme-nimbus
 ap list -I > installed.after
-diff -u <(grep -v '^luci-theme-arrakis-' installed.before | sort) \
-        <(grep -v '^luci-theme-arrakis-' installed.after | sort)
+diff -u <(grep -Ev '^luci-theme-(arrakis|nimbus)-' installed.before | sort) \
+        <(grep -Ev '^luci-theme-(arrakis|nimbus)-' installed.after | sort)
 grep -F "luci-theme-arrakis-$theme " installed.after
+grep -F "luci-theme-nimbus-$nimbus " installed.after
 cmp root/etc/apk/world world.before
 rm -rf "$stage"
 while IFS= read -r file; do

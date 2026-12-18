@@ -21,6 +21,8 @@ cp -a feed "$stage/"
 mkdir "$stage/themes"
 pkg=$repo/extra-packages/luci-theme-arrakis
 name=luci-theme-arrakis-$(sed -n 's/^version=//p' "$pkg/PKG").apk
+nimbus=$(sed -n 's/^PKG_VERSION:=//p' "$repo/luci-theme-nimbus/Makefile")-r1
+cp "$PAGES/feed/beam-1.6.0/aarch64_cortex-a73/base/luci-theme-nimbus-$nimbus.apk" "$stage/themes/"
 cp "$ARRAKIS_APK" "$stage/themes/$name"
 cp "${PRINTER_APK:?}" "$stage/themes/printer-support-1.apk"
 apk --keys-dir "$PWD/root/etc/apk/keys" verify "$stage/themes/"*.apk
@@ -36,8 +38,9 @@ mapfile -t km < kmods
 test "${#km[@]}" = "$(grep -c '^kmod-' installed.before)"
 test "${#km[@]}" -gt 50
 sed -i "s/$old/$abi/g" root/etc/{apk/world,be7000-release,apk/repositories.d/customfeeds.list}
-ap add --no-scripts --upgrade "kernel=7.3.8~$abi-r1" "${km[@]}" luci-theme-arrakis
+ap add --no-scripts --upgrade "kernel=7.3.8~$abi-r1" "${km[@]}" luci-theme-arrakis luci-theme-nimbus
 ap list -I > installed.after
+grep -F "luci-theme-nimbus-$nimbus " installed.after
 python3 - <<'PY'
 import json
 from pathlib import Path
@@ -48,8 +51,8 @@ meta = json.loads(Path('manifest.json').read_text())['packages']
 for name in ['kernel', *Path('kmods').read_text().splitlines()]:
     if name + '-' + meta[name]['version'] not in after:
         raise SystemExit('Wrong package version for ' + name)
-if {p for p in before if not p.startswith(('kmod-', 'kernel-'))} != {
-        p for p in after if not p.startswith(('kmod-', 'kernel-', 'luci-theme-arrakis-'))}:
+if {p for p in before if not p.startswith(('kmod-', 'kernel-', 'luci-theme-nimbus-'))} != {
+        p for p in after if not p.startswith(('kmod-', 'kernel-', 'luci-theme-nimbus-', 'luci-theme-arrakis-'))}:
     raise SystemExit('Unexpected userspace package change')
 Path('all-kmods').write_text('\n'.join(meta)+'\n')
 PY
