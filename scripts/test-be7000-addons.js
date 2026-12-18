@@ -67,8 +67,41 @@ function testRoamd() {
 	checkRoamd({...rd, installed: '1.2.0_p1-r1'}, 'Обновить до 1.2.0_p1-r2', false, true);
 	console.log('PASS roamd install, repair, update and offline actions');
 }
+async function testMenuRefresh() {
+	for (const outcome of ['done', 'failed']) {
+		const events = [];
+		const session = {setLocalData: (key, value) => events.push([key, value])};
+		const win = {setTimeout: fn => fn(), location: {reload: () => events.push('reload')}};
+		const rpc = {declare: ({method}) => async () => method === 'log'
+			? {log: '=== ' + outcome} : {ok: true}};
+		const instance = new Function('view', 'rpc', 'poll', 'L', 'session', 'window', src)(
+			{extend: obj => obj}, rpc, poll, {resolveDefault: p => p}, session, win);
+		await instance.installSimple('vantage', {style: {}});
+		await tick();
+		assert(!tick);
+		assert.deepEqual(events, outcome === 'done' ? [['menu', null], 'reload'] : []);
+	}
+	console.log('PASS refresh cached LuCI menu only on successful installation');
+}
 async function test() {
+	await testMenuRefresh();
 	testRoamd();
+	const vt = {id:'vantage', feed:'1.3.7-r2', installed:'1.3.7-r2', panel:true};
+	for (const [fields,label,disabled,link] of [
+		[{installed:'',panel:false}, 'Установить',false,false],
+		[{installed:'1.3.7-r1'}, 'Обновить до 1.3.7-r2',false,true],
+		[{},'Переустановить',false,true],
+		[{panel:false},'Восстановить панель',false,false],
+		[{feed:''},'Фид недоступен',true,true],
+		[{newer:true},'Установлена более новая версия',true,true]
+	]) {
+		const box = page.render([hf, blank, idle, {...vt,...fields}]);
+		const button = find(box,'button')[0];
+		assert.equal(button.children,label);
+		assert.equal(!!button.attrs.disabled,disabled);
+		assert.equal(find(box,'a').some(a=>a.attrs.href==='admin/dashboard'),link);
+	}
+	console.log('PASS Vantage install, update, repair and offline access');
 	const render = st => page.render([{id: hf.id, ...st}, blank, idle]);
 	check(render({feed: hf.feed}), 'Установить', false, false);
 	check(render(hf), 'Переустановить', false, true);
@@ -94,11 +127,11 @@ async function test() {
 	page.load = async () => [{}, blank, idle];
 	await tick();
 	assert(tick);
-	page.load = async () => [hf, {...blank, feed: '3'}, {...idle, feed: '2'}];
+	page.load = async () => [hf, {...blank, feed: '3'}, {...idle, feed: '2'}, {id:'vantage', feed:'1.3.7-r2'}];
 	await tick();
 	assert(!tick);
 	const buttons = find(busy, 'button');
-	assert.equal(buttons.length, 3);
+	assert.equal(buttons.length, 4);
 	assert(buttons.every(b => !b.attrs.disabled));
 	const detached = render({indexing: true});
 	detached.isConnected = false;

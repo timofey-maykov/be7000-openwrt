@@ -1403,3 +1403,42 @@ msgstr "BQL will turn off after reboot."
 
 msgid "По умолчанию включено. Изменения вступят в силу после перезагрузки роутера."
 msgstr "On by default. Changes take effect after a router reboot."
+
+msgid "Магазин пакетов Beam WRT"
+msgstr "Beam WRT package store"
+
+msgid "панель LuCI неполная"
+msgstr "LuCI panel incomplete"
+
+msgid "Фид недоступен"
+msgstr "Feed unavailable"
+
+msgid "Установлена более новая версия"
+msgstr "A newer version is installed"
+
+msgid "Восстановить панель"
+msgstr "Repair panel"
+
+msgid "Проверяем фид"
+msgstr "Checking feed"
+
+msgid "Не хватает файлов панели Hybrid Failover. Повторная установка восстановит их с сохранением настроек."
+msgstr "Some Hybrid Failover panel files are missing. Reinstall to restore them and keep your settings."
+
+msgid "Обновляем список пакетов в фоне…"
+msgstr "Refreshing the package list in the background…"
+
+msgid "Панель с графиками трафика, состоянием сети и списком подключённых устройств."
+msgstr "Dashboard with traffic graphs, network status and connected devices."
+
+msgid "Установятся панель и русский перевод. Выбранная тема LuCI останется прежней."
+msgstr "Installs the dashboard and Russian translations. Your LuCI theme will stay the same."
+
+msgid "Открыть Vantage"
+msgstr "Open Vantage"
+
+msgid "Файлы панели roamd или перевода отсутствуют либо повреждены. Восстановите их из фида."
+msgstr "The roamd panel or translation files are missing or damaged. Restore them from the feed."
+
+msgid "Версию roamd в фиде узнать не удалось. Проверьте интернет на роутере."
+msgstr "Could not check the roamd version in the feed. Check the router’s internet connection."

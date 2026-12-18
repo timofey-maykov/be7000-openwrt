@@ -19,6 +19,8 @@ HASHES
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/beam-wifi5g.patch"
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/mlo-clients.patch"
 patch --batch --forward --fuzz=0 --no-backup-if-mismatch -d root -p1 < "$repo/scripts/linux738/qwrt111.patch"
+# Verify the packaged menu, never overwrite files tracked by apk.
+cmp "$repo/luci-theme-nimbus/htdocs/luci-static/resources/menu-nimbus.js" root/www/luci-static/resources/menu-nimbus.js
 for path in www/luci-static/resources/view/status/include/05_be7000.js lib/functions/be7000-layout.sh usr/sbin/be7000-5g-split usr/share/rpcd/ucode/be7000-wifi5g \
     usr/share/rpcd/acl.d/luci-app-be7000-wifi5g.json www/luci-static/resources/be7000-wifi5g/panel.js www/luci-static/resources/be7000-wifi5g/clients.js www/luci-static/resources/be7000-wifi5g/clients.css \
     usr/share/rpcd/ucode/be7000-addons usr/share/rpcd/acl.d/luci-app-be7000-addons.json \
