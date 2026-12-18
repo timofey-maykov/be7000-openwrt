@@ -61,6 +61,16 @@ Run apk update and be7000-docker setup without --yes to preview the installation
 be7000-docker setup --yes
 ```
 
+### Watching videos on a TV
+
+In LuCI open Services → Docker: stacks → Ready-made. Choose Plex or Jellyfin, click Choose folder, enter an existing directory such as `/mnt/usb/Movies`, review the configuration and save and start the stack. The first image download requires internet access. Start with one server.
+
+On your LAN open [Plex](https://docs.linuxserver.io/images/docker-plex/) at `http://IP:32400/web` or [Jellyfin](https://docs.linuxserver.io/images/docker-jellyfin/) at `http://IP:8096`. Replace IP with the router address. Complete setup and add `/library` to your library. Both servers use host networking. Keep their ports closed on WAN.
+
+If the library is empty, check that the drive is mounted and UID/GID 1000 can read the files and traverse the directories. The mount is read-only. Settings and metadata persist in `/overlay/beam-media/plex` or `/overlay/beam-media/jellyfin` after stack removal. Monitor extroot space and prefer direct play to avoid transcoding on the router.
+
+For basic DLNA playback install `minidlna` and `luci-app-minidlna` without Docker. In Services → miniDLNA select the LAN interface, replace `/mnt` with the specific video directory, enable the server and apply. Once indexing finishes, select the server on your TV.
+
 ### Containers without internet
 
 If qBittorrent downloads nothing, another container cannot get online, or a container web interface does not open from the local network, the cause is the firewall. Docker creates a separate docker zone for its containers, but the router firewall forwards nothing between zones by default. Two forwardings are needed, docker to wan for the way out to the internet and lan to docker for access to published ports. The docker0 bridge also has to be named in the zone itself. Without that the firewall never sends container packets into the zone and drops them even though both forwardings exist. Bridges of user networks and stacks are added to the zone automatically.
