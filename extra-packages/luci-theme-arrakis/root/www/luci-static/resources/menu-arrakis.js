@@ -53,6 +53,7 @@ const seconds=n=>Number.isFinite(n)?Math.floor(n/86400)+' '+tr('д','d','天')+'
 const num=n=>Number.isFinite(n)?n.toLocaleString(lang,{maximumFractionDigits:1}):'—';
 const rate=tr('Мбит/с','Mbps','Mbps'),unknown=tr('Нет данных','Unavailable','无数据');
 Object.assign(art,{
+ dashboard:'M12 2 2 9l10 7 10-7ZM2 14l10 7 10-7M12 2v14M7 5.5l10 7',
  orbit:'M2 12 12 2l10 10-10 10Z M7 12l5-5 5 5-5 5Z',
  net:'M9 2h6v6H9ZM2 16h6v6H2Zm14 0h6v6h-6ZM12 8v4m-7 4v-4h14v4',
  tools:'m12 2 10 5-10 5L2 7Zm-10 10 10 5 10-5M2 17l10 5 10-5',
@@ -128,7 +129,7 @@ const nav=(tree)=>{
   for(const p of pages){
    if(term?!(p.group+' '+p.title).toLowerCase().includes(term):group&&p.key!==group)continue;
    if(head!==p.group){head=p.group;list.append(make('strong','',head))}
-   const a=ink(link([ico(symbols[landscape(p.path)]||'orbit'),span('ar-item',p.title),ico('open')],p.url,p.path===current?'ar-active':''),p.path);
+   const a=ink(link([ico(p.path==='admin/dashboard'?'dashboard':symbols[landscape(p.path)]||'orbit'),span('ar-item',p.title),ico('open')],p.url,p.path===current?'ar-active':''),p.path);
    if(p.path===current)a.setAttribute('aria-current','page');
    list.append(a);
   }
