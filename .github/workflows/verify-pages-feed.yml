@@ -8,8 +8,9 @@ name: Verify published package feed
 
 on:
   workflow_run:
-    # Pages exposes both a workflow name and a dynamic run name.
-    workflows: [pages-build-deployment, "pages build and deployment", "Beam Pages"]
+    # workflow_run resolves the workflow name on main even for the
+    # gh-pages caller. Filter on the branch to exclude main dispatchers.
+    workflows: [pages-build-deployment, "pages build and deployment", "Beam Pages", "Queue Beam Pages"]
     branches: [gh-pages]
     types: [completed]
   schedule:
@@ -55,7 +56,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           # A batch can include later pushes than the triggering revision.
-          PAGES_COMMIT: ${{ github.event.workflow_run.name != 'Beam Pages' && github.event.workflow_run.head_sha || '' }}
+          PAGES_COMMIT: ${{ github.event.workflow_run.event == 'dynamic' && github.event.workflow_run.head_sha || '' }}
           INCREMENTAL: ${{ github.event_name == 'workflow_run' || inputs.incremental == true }}
         run: |
           set -euo pipefail
