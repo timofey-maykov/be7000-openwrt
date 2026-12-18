@@ -1,0 +1,7 @@
+{
+ "luci-app-beam-profile":{
+  "description":"Check Beam WRT fixes manually",
+  "read":{"ubus":{"beam-check-now":["status"]}},
+  "write":{"ubus":{"beam-check-now":["start"]}}
+ }
+}
