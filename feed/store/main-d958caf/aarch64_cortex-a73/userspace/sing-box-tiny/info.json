@@ -1,0 +1,9 @@
+{
+  "package": "sing-box-tiny",
+  "state": "ready",
+  "dependencies": [
+    "kmod-inet-diag"
+  ],
+  "size": 41180161,
+  "kernel": null
+}
