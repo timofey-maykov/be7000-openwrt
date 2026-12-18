@@ -230,6 +230,11 @@ function loadOverview(refresh){
 function dashboard(wifiUrl,first){
  const host=q('#ar-home'),data=host.dataset;
  const state=span('ar-state','…'),uptime=span('','—'),access=span('','—');
+ function renderWan(up){
+  state.textContent=up==null?unknown:up?txt('WAN подключён','WAN connected','WAN 已连接'):txt('WAN отключён','WAN down','WAN 已断开');
+  state.classList.toggle('ar-off',!up);
+ }
+ if(data.wan==='up'||data.wan==='down')renderWan(data.wan==='up');
  const hero=div('ar-hero'),sky=div('ar-sky'),dust=div('ar-dust'),halo=div('ar-halo');
  for(let i=0;i<18;i++){
   const dot=make('i');
@@ -405,8 +410,8 @@ function dashboard(wifiUrl,first){
    const system=snapshot.sys.then(showSystem);
    const traffic=Promise.all([snapshot.v4,snapshot.v6]).then(async ([v4,v6])=>{
     const wan=[...(v4||[]),...(v6||[])].find(n=>n.isUp()),dev=wan?.getL3Device()?.getName(),proto=wan?.getProtocol?.()||'WAN';
-    state.textContent=wan?txt('WAN подключён','WAN connected','WAN 已连接'):v4&&v6?txt('WAN отключён','WAN down','WAN 已断开'):unknown;
-    state.classList.toggle('ar-off',!wan);access.textContent=wan?(proto==='pppoe'?'PPPoE':proto.toUpperCase()):'';
+    renderWan(wan?true:v4&&v6?false:null);
+    access.textContent=wan?(proto==='pppoe'?'PPPoE':proto.toUpperCase()):'';
     showTraffic(dev?await safe(()=>bandwidth('interface',dev)):null);
    });
    const wireless=snapshot.wifi.then(async wifi=>{
