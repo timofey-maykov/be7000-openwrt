@@ -4,6 +4,28 @@
 
 Start on your home network. Xiaomi BE7000 running Beam WRT 1.6.8 supports separate packages. No firmware flash or inbound ports required. Screenshots use test data and abbreviated keys and fingerprints. Open an image to enlarge it.
 
+## How remote access is protected
+
+**Who can connect**
+
+Linking a router alone does not enable remote access. It stays off after installation. Enable only the features you need in local LuCI and keep confirmation on for each new session.
+
+**What the server sees**
+
+SSH encrypts commands and responses between your browser and router. For protected LuCI the browser establishes a TLS 1.3 connection to the router. The Beam WRT server briefly buffers packets in memory and forwards them. It does not decrypt the contents of these sessions or write them to the database.
+
+**Keys and passwords**
+
+Your private SSH key stays on your device. Only the public key is added to the router. The router checks the LuCI password. Enter it only in LuCI after verifying the fingerprint.
+
+**What Beam WRT stores**
+
+The service checks the router link and permissions. It stores router status and connection history including the account, router ID, access method, times, result and reason for closing. Scheduled cleanup removes events and closed session records older than 90 days.
+
+**Protect yourself**
+
+Use a trusted device and open your profile on beamwrt.cc. Site code runs in your browser and handles data before encryption and after decryption. If a fingerprint changes, stop and check it on your home network. If you lose a device, end sessions and revoke its key in local LuCI.
+
 ## 1. Link your router
 
 In local LuCI open System → Beam WRT and link your profile. Open the provided link and confirm in your account within 10 minutes. Skip if already listed.
