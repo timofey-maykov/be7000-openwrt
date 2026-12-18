@@ -31,7 +31,7 @@ jobs:
           python3 -B scripts/imagebuilder/resolve.py
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: gh-pages
+          ref: ${{ steps.resolve.outputs.revision }}
           persist-credentials: false
           path: pages
           sparse-checkout: ${{ steps.resolve.outputs.paths }}

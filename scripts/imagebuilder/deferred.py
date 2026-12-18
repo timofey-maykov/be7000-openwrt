@@ -11,7 +11,11 @@ from pathlib import Path
 
 def embed(root, scripts, installed, packages, check_modules):
     plan = json.loads(Path("after.json").read_text())
+    from transaction import stage_plan
     stage = root / "tmp/beam"
+    shutil.rmtree(stage)
+    primary = [Path(p) for p in json.loads(Path("primary.json").read_text())]
+    expected = stage_plan(root, plan["actual"], primary)
     trial = Path("trial")
     def skip(directory, names):
         if Path(directory) == root:
@@ -26,6 +30,8 @@ def embed(root, scripts, installed, packages, check_modules):
     if not final.issuperset(installed):
         raise ValueError("deferred installation would replace base packages")
     added = final.difference(installed)
+    if added != expected:
+        raise ValueError("deferred package plan changed")
     db = (trial / "lib/apk/db/installed").read_text()
     check_modules(db, added)
     (trial / "tmp/beam").rename(stage)
@@ -53,6 +59,8 @@ def embed(root, scripts, installed, packages, check_modules):
             raise ValueError("missing archive for " + item)
     if added and not space:
         raise ValueError("missing size")
+    # Keep apk repository priority when the same version exists in multiple indexes.
+    files.sort(key=lambda line: int(line.split()[1]))
     (dest / "files").write_text("".join(files))
     (dest / "packages").write_text("\n".join(plan["actual"]) + "\n")
     (dest / "limits").write_text(f"{plan['target']} {space} {download}\n")
