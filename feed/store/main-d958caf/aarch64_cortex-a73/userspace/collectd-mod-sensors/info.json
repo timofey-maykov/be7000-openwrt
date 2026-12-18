@@ -1,0 +1,14 @@
+{
+  "package": "collectd-mod-sensors",
+  "state": "ready",
+  "dependencies": [
+    "collectd",
+    "libltdl7",
+    "libsensors5",
+    "libsysfs2",
+    "lm-sensors",
+    "sysfsutils"
+  ],
+  "size": 481183,
+  "kernel": null
+}
