@@ -1,0 +1,9 @@
+{
+  "package": "fdisk",
+  "state": "ready",
+  "dependencies": [
+    "libfdisk1"
+  ],
+  "size": 520332,
+  "kernel": null
+}
