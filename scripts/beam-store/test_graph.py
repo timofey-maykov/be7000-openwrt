@@ -11,7 +11,8 @@ import subprocess
 import tempfile
 import unittest
 
-from store import userspace_graph
+from unittest.mock import patch
+from store import userspace_graph, release_module, RELEASE_MODULES, kmods
 
 
 class GraphTest(unittest.TestCase):
@@ -73,6 +74,40 @@ $(eval $(call subdir,$(curdir)))
                         self.fail('incompatible SDK accepted')
                 self.assertEqual(path.read_text(), '')
                 path.write_text(original)
+
+
+class ReleaseTest(unittest.TestCase):
+    def test_signer_matches_release_pins(self):
+        workflow = (Path(__file__).resolve().parents[2]/'.github/workflows/package-request.yml').read_text()
+        for name, (version, digest) in RELEASE_MODULES.items():
+            self.assertIn(f'test "$a" = {name}-{version}.apk', workflow)
+            self.assertIn(f'echo "{digest}  $a" | sha256sum -c -', workflow)
+        self.assertIn('abi=' + kmods.VERSION, workflow)
+
+    def test_bad_digest(self):
+        def download(cmd, **kwargs):
+            self.assertEqual(cmd[0], 'curl')
+            Path(cmd[-2]).write_bytes(b'wrong file')
+        with tempfile.TemporaryDirectory() as tmp, patch('store.subprocess.run', download):
+            with self.assertRaisesRegex(RuntimeError, 'checksum'):
+                release_module(['apk'], 'kmod-inet-diag', Path(tmp))
+            with self.assertRaises(KeyError):
+                release_module(['apk'], 'kmod-unknown', Path(tmp))
+
+    def test_signature_required(self):
+        import hashlib
+        def download(cmd, **kwargs):
+            if cmd[0] == 'curl':
+                Path(cmd[-2]).write_bytes(b'unsigned')
+            else:
+                self.assertEqual(cmd[:2], ['apk', 'verify'])
+                self.assertTrue(kwargs['check'])
+                raise subprocess.CalledProcessError(1, cmd)
+        pin = ('test', hashlib.sha256(b'unsigned').hexdigest())
+        with tempfile.TemporaryDirectory() as tmp, patch('store.subprocess.run', download), \
+                patch.dict(RELEASE_MODULES, {'kmod-test': pin}):
+            with self.assertRaises(subprocess.CalledProcessError):
+                release_module(['apk'], 'kmod-test', Path(tmp))
 
 
 if __name__ == '__main__':
