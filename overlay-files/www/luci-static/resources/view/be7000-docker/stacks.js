@@ -27,7 +27,31 @@ var callRemove = rpc.declare({ object: 'be7000-docker', method: 'stack_remove', 
 
 // Ready-made stacks for the things people actually run on a router. Each one
 // is a plain compose file, so it stays editable after deployment.
+function mediaCompose(name, path) {
+	if (!/^\/mnt\/.+/.test(path) || /[\x00-\x1f\x7f$]/.test(path) ||
+	    path.split('/').slice(2).some(function(part) { return !part || part === '.' || part === '..'; }))
+		return null;
+
+	return 'services:\n  ' + name + ':\n' +
+		'    image: lscr.io/linuxserver/' + name + ':latest\n' +
+		'    network_mode: host\n    restart: unless-stopped\n' +
+		'    environment:\n      PUID: "1000"\n      PGID: "1000"\n' +
+		(name === 'plex' ? '      VERSION: docker\n' : '') +
+		'    volumes:\n      - /overlay/beam-media/' + name + ':/config\n' +
+		'      - type: bind\n        source: ' + JSON.stringify(path) + '\n' +
+		'        target: /library\n        read_only: true\n' +
+		'        bind:\n          create_host_path: false\n';
+}
+
 var TEMPLATES = [
+	{
+		name: 'plex', title: 'Plex Media Server', media: true,
+		hint: _('Медиасервер Plex. Откройте http://IP:32400/web и выберите /library.')
+	},
+	{
+		name: 'jellyfin', title: 'Jellyfin', media: true,
+		hint: _('Медиасервер Jellyfin. Откройте http://IP:8096 и выберите /library.')
+	},
 	{
 		name: 'portainer',
 		title: 'Portainer CE',
@@ -114,6 +138,31 @@ return view.extend({
 			var node = document.getElementById('be7000-docker');
 			if (node && fresh) node.parentNode.replaceChild(fresh, node);
 		});
+	},
+
+	mediaEditor: function(t) {
+		var self = this;
+		var folder = E('input', { 'type': 'text', 'placeholder': '/mnt/usb/Movies', 'style': 'width:100%' });
+		var error = E('p', { 'role': 'alert', 'class': 'error' });
+		ui.showModal(t.title, [
+			E('label', {}, [ _('Папка с видео на роутере'), folder ]),
+			error,
+			E('p', {}, _('Укажите существующую папку в /mnt. Контейнер читает её через /library с UID и GID 1000. Настройки хранятся в /overlay/beam-media.')),
+			E('p', {}, _('Сервер использует сеть роутера. Не открывайте его порты в интернет. Вместо IP укажите адрес роутера.')),
+			E('p', {}, t.hint),
+			E('div', { 'class': 'right' }, [
+				E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Отмена')), ' ',
+				E('button', { 'class': 'btn cbi-button-action', 'click': function() {
+					var body = mediaCompose(t.name, folder.value.trim().replace(/\/+$/, ''));
+					if (!body) {
+						error.textContent = _('Укажите полный путь внутри /mnt без .. и символа $.');
+						folder.focus();
+						return;
+					}
+					self.editor(t.name, body, false);
+				} }, _('Проверить конфигурацию'))
+			])
+		]);
 	},
 
 	editor: function(name, body, isNew) {
@@ -247,6 +296,9 @@ return view.extend({
 			tpl.appendChild(E('tr', { 'class': 'tr' }, [
 				E('td', { 'class': 'td' }, t.title),
 				E('td', { 'class': 'td' }, t.hint),
+				t.media ? E('td', { 'class': 'td' }, stacks.some(function(s) { return s.name === t.name; })
+					? _('Уже в разделе «Мои стеки»')
+					: E('button', { 'class': 'btn cbi-button-action', 'click': function() { self.mediaEditor(t); } }, _('Выбрать папку'))) :
 				E('td', { 'class': 'td', 'style': 'white-space:nowrap' }, [
 					E('button', { 'class': 'btn', 'click': function() { self.editor(t.name, t.compose, true); } }, _('Посмотреть и изменить')),
 					' ',
@@ -273,6 +325,7 @@ return view.extend({
 
 			E('h3', {}, _('Готовые')),
 			tpl,
+			E('p', {}, _('Для телевизора с DLNA можно обойтись без Docker. Установите minidlna и luci-app-minidlna, затем откройте «Сервисы → miniDLNA».')),
 
 			E('h3', {}, _('Обслуживание')),
 			E('p', {}, [

@@ -1442,3 +1442,33 @@ msgstr "The roamd panel or translation files are missing or damaged. Restore the
 
 msgid "Версию roamd в фиде узнать не удалось. Проверьте интернет на роутере."
 msgstr "Could not check the roamd version in the feed. Check the router’s internet connection."
+
+msgid "Медиасервер Plex. Откройте http://IP:32400/web и выберите /library."
+msgstr "Plex Media Server. Open http://IP:32400/web and select /library."
+
+msgid "Медиасервер Jellyfin. Откройте http://IP:8096 и выберите /library."
+msgstr "Jellyfin media server. Open http://IP:8096 and select /library."
+
+msgid "Папка с видео на роутере"
+msgstr "Video folder on the router"
+
+msgid "Укажите существующую папку в /mnt. Контейнер читает её через /library с UID и GID 1000. Настройки хранятся в /overlay/beam-media."
+msgstr "Choose an existing folder under /mnt. The container reads it at /library with UID and GID 1000. Settings are stored in /overlay/beam-media."
+
+msgid "Сервер использует сеть роутера. Не открывайте его порты в интернет. Вместо IP укажите адрес роутера."
+msgstr "The server uses the router’s network. Keep its ports closed to the internet. Replace IP with the router address."
+
+msgid "Укажите полный путь внутри /mnt без .. и символа $."
+msgstr "Enter a full path under /mnt without .. or $."
+
+msgid "Проверить конфигурацию"
+msgstr "Review configuration"
+
+msgid "Уже в разделе «Мои стеки»"
+msgstr "Already in My stacks"
+
+msgid "Выбрать папку"
+msgstr "Choose folder"
+
+msgid "Для телевизора с DLNA можно обойтись без Docker. Установите minidlna и luci-app-minidlna, затем откройте «Сервисы → miniDLNA»."
+msgstr "For a DLNA TV you can use minidlna and luci-app-minidlna without Docker. Install both packages and open Services → miniDLNA."
