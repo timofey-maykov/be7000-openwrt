@@ -9,7 +9,7 @@ name: Verify published package feed
 on:
   workflow_run:
     # Pages exposes both a workflow name and a dynamic run name.
-    workflows: [pages-build-deployment, "pages build and deployment"]
+    workflows: [pages-build-deployment, "pages build and deployment", "Beam Pages"]
     branches: [gh-pages]
     types: [completed]
   schedule:
@@ -34,7 +34,7 @@ jobs:
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled')
     concurrency:
       group: verify-feed-${{ github.event_name == 'workflow_run' && 'deployment' || 'manual-scheduled' }}
-      cancel-in-progress: ${{ github.event_name == 'workflow_run' }}
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -47,21 +47,30 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Test feed verification
-        run: python3 -B scripts/test-verify-pages-feed.py
+        run: |
+          python3 -B scripts/test-verify-pages-feed.py
+          python3 -B scripts/test-pages-batch.py
       - name: Check the files served to apk
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          PAGES_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          # A batch can include later pushes than the triggering revision.
+          PAGES_COMMIT: ${{ github.event.workflow_run.name != 'Beam Pages' && github.event.workflow_run.head_sha || '' }}
           INCREMENTAL: ${{ github.event_name == 'workflow_run' || inputs.incremental == true }}
         run: |
           set -euo pipefail
-          if [[ -z "$PAGES_COMMIT" ]]; then
-            PAGES_COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/gh-pages" --jq .object.sha)
-          fi
           args=()
           if [[ "$INCREMENTAL" == true ]]; then args+=(--incremental); fi
-          python3 scripts/verify-pages-feed.py --commit "$PAGES_COMMIT" --wait "${args[@]}"
+          tip() { gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/gh-pages" --jq .object.sha; }
+          PAGES_COMMIT=${PAGES_COMMIT:-$(tip)}
+          # If a new batch arrives during verification, check its full delta
+          # from the last successful baseline. Never record a stale revision.
+          for attempt in {1..5}; do
+            if python3 scripts/verify-pages-feed.py --commit "$PAGES_COMMIT" --wait "${args[@]}"; then break; fi
+            latest=$(tip)
+            if [[ "$latest" == "$PAGES_COMMIT" || "$attempt" == 5 ]]; then exit 1; fi
+            PAGES_COMMIT=$latest
+          done
           echo "commit=$PAGES_COMMIT" >> "$GITHUB_OUTPUT"
           echo "$PAGES_COMMIT" > verified-feed.txt
       - name: Record verified Pages revision

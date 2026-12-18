@@ -110,6 +110,8 @@ jobs:
           path: pages
           sparse-checkout: feed/request/1.6.5
       - name: Publish one directory and verify public bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           dir="feed/request/1.6.5/aarch64_cortex-a73/$PKG"
@@ -122,10 +124,17 @@ jobs:
           git add "$dir"
           if ! git diff --cached --quiet; then
             git commit -m "feed: requested $PKG for Beam 1.6.5"
-            git push origin HEAD:gh-pages
+            for attempt in {1..5}; do
+              if git push origin HEAD:gh-pages; then break; fi
+              if (( attempt == 5 )); then exit 1; fi
+              sleep $((attempt * 2))
+              git fetch --no-tags origin gh-pages
+              git rebase FETCH_HEAD
+            done
           fi
+          gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=beam-pages
           cd "$dir"
-          for _ in {1..25}; do
+          for _ in {1..40}; do
             ok=yes
             for file in *.apk packages.adb source.tar.gz build.sh pack.sh official.sh recipe.mk; do
               if ! curl -fsS --max-time 8 "https://timofey-maykov.github.io/be7000-openwrt/$dir/$file" -o "$RUNNER_TEMP/check" ||
@@ -432,6 +441,7 @@ jobs:
           sparse-checkout: feed/store
       - name: Publish and verify all files
         env:
+          GH_TOKEN: ${{ github.token }}
           KEY: ${{ secrets.BEAM_QUEUE_KEY }}
         run: |
           set -euo pipefail
@@ -445,11 +455,17 @@ jobs:
           git add "$dir"
           if ! git diff --cached --quiet; then
             git commit -m "feed: publish requested $PKG for $PROFILE"
-            git pull --rebase origin gh-pages
-            git push origin HEAD:gh-pages
+            for attempt in {1..5}; do
+              if git push origin HEAD:gh-pages; then break; fi
+              if (( attempt == 5 )); then exit 1; fi
+              sleep $((attempt * 2))
+              git fetch --no-tags origin gh-pages
+              git rebase FETCH_HEAD
+            done
           fi
+          gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=beam-pages
           cd "$dir"
-          for _ in {1..25}; do
+          for _ in {1..40}; do
             ok=yes
             for file in *.apk packages.adb info.json; do
               if ! curl -fsS --max-time 35 "https://timofey-maykov.github.io/be7000-openwrt/$dir/$file" -o "$RUNNER_TEMP/check" || ! cmp "$file" "$RUNNER_TEMP/check"; then

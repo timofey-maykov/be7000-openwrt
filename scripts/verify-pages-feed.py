@@ -143,9 +143,33 @@ def check_revision(commit):
         raise RuntimeError(f"gh-pages moved from {commit} to {head}, check the newer deployment")
 
 
+def published_revision():
+    # Deployments reference the event SHA, the site contains the batched SHA.
+    conn = HTTPSConnection(HOST, timeout=10)
+    try:
+        conn.request("GET", f"/be7000-openwrt/beam-pages-revision.txt?t={time.time_ns()}")
+        with conn.getresponse() as response:
+            if response.status == 200:
+                value = response.read(42)
+                if re.fullmatch(rb"[0-9a-f]{40}\n", value):
+                    return value.decode().strip()
+    except (OSError, HTTPException) as exc:
+        print(f"Pages marker unavailable: {exc}")
+    finally:
+        conn.close()
+    return None
+
+
 def wait_for_pages(commit, attempts=40):
+    custom = github("pages")["build_type"] == "workflow"
     for attempt in range(attempts):
         check_revision(commit)
+        if custom:
+            if published_revision() == commit:
+                return
+            if attempt + 1 < attempts:
+                time.sleep(15)
+            continue
         build = github("pages/builds/latest")
         if build["commit"] == commit:
             if build["status"] == "built":
