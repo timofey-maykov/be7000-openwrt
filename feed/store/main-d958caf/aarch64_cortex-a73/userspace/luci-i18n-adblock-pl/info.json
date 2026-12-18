@@ -1,0 +1,15 @@
+{
+  "package": "luci-i18n-adblock-pl",
+  "state": "ready",
+  "dependencies": [
+    "adblock",
+    "coreutils",
+    "coreutils-sort",
+    "gawk",
+    "libreadline8",
+    "luci-app-adblock",
+    "rpcd-mod-rpcsys"
+  ],
+  "size": 1855173,
+  "kernel": null
+}
