@@ -110,6 +110,8 @@ jobs:
       - name: Publish matching modules and mirror before making the release visible
         if: github.event_name == 'push'
         working-directory: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           work="$RUNNER_TEMP/beam"
           abi=$(cat "$work/abi")
@@ -135,6 +137,7 @@ jobs:
             git commit -m "firmware: $GITHUB_REF_NAME mirror and Linux 7.3.8 modules"
             git push origin HEAD:gh-pages
           fi
+          gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=beam-pages
       - name: Check the public module index and firmware mirror
         if: github.event_name == 'push'
         working-directory: pages

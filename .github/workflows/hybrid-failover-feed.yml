@@ -112,6 +112,8 @@ jobs:
 
       - name: Publish
         if: steps.ver.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git clone --filter=blob:none --no-checkout --depth 1 --branch gh-pages \
             "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pages
@@ -133,7 +135,10 @@ jobs:
               exit 0
             fi
             git commit -q -m "feed: hybrid-failover ${{ steps.ver.outputs.tag }} for $ARCH"
-            git push -q origin gh-pages && exit 0
+            if git push -q origin gh-pages; then
+              gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=beam-pages
+              exit 0
+            fi
             sleep $((i * 10))
           done
           exit 1
