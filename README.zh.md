@@ -13,6 +13,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 **系统 → Beam WRT。** LuCI 将设备信息、账户绑定和安装统计集中在同一页面。概览页可直接打开[项目网站](https://beamwrt.cc/)。
 
+**1.6.8** · [远程管理路由器 · SSH / LuCI](docs/remote-management.zh.md)
+
 **1.6.8** · [服务 → Beam WRT 软件包商店](docs/store.zh.md)
 
 <details><summary>在 LuCI 中搜索和构建软件包</summary>

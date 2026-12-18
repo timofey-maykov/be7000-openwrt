@@ -13,6 +13,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 **System → Beam WRT.** LuCI now groups device information, profile linking and installation statistics on one page. Overview links to the [project website](https://beamwrt.cc/).
 
+**1.6.8** · [Remote router management · SSH / LuCI](docs/remote-management.en.md)
+
 **1.6.8** · [Services → Beam WRT Package Store](docs/store.en.md)
 
 <details><summary>Find and build packages in LuCI</summary>
