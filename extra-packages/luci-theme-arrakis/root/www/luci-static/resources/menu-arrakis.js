@@ -83,7 +83,7 @@ function ink(el,path){
  el.dataset.land=landscape(path);
  return el;
 }
-const nav=(tree)=>{
+const nav=(tree,first)=>{
  const path=L.env.dispatchpath||[],current=path.join('/'),base=path[0]||'admin';
  const kids=n=>n?ui.menu.getChildren(n):[], groups=kids(tree.children?.[base]);
  const home='admin/status/overview',wifi='admin/network/wireless',menu=q('#topmenu'),tools=q('#ar-tools');
@@ -171,7 +171,7 @@ const nav=(tree)=>{
   for(const sub of kids(node))tabs.append(make('li',sub.name===path[i+1]?'active':'',link(_(sub.title),L.url(...path.slice(0,i+1),sub.name))));
   q('#tabmenu').append(tabs);
  });
- if(current===home&&q('#ar-home'))dashboard(wifiPage?.url);
+ if(current===home&&q('#ar-home'))dashboard(wifiPage?.url,first);
  else {
   const name=pages.find(p=>p.path===current)?.group||'LuCI';
   const chapter=div('ar-chapter',span('ar-brand',txt('Арракис','Arrakis','厄拉科斯')),span('',name),div('ar-options',window.arrakisMotion(),btn(ico('search'),()=>open(find,null,true),find)),weather(),terrain());
@@ -217,7 +217,17 @@ function weather(){
  layer.setAttribute('aria-hidden','true');
  return layer;
 }
-function dashboard(wifiUrl){
+const safe=fn=>Promise.resolve().then(fn).catch(()=>null);
+function loadOverview(refresh){
+ // Read the initial shared network snapshot once. Explicit and timed
+ // refreshes must finish updating it before any getter reads it.
+ const ready=refresh?safe(()=>network.flushCache()):Promise.resolve();
+ const read=fn=>ready.then(fn).catch(()=>null);
+ return {sys:safe(()=>systemInfo()),v4:read(()=>network.getWANNetworks()),
+  v6:read(()=>network.getWAN6Networks()),wifi:read(()=>network.getWifiNetworks()),
+  hosts:read(()=>network.getHostHints())};
+}
+function dashboard(wifiUrl,first){
  const host=q('#ar-home'),data=host.dataset;
  const state=span('ar-state','…'),uptime=span('','—'),access=span('','—');
  const hero=div('ar-hero'),sky=div('ar-sky'),dust=div('ar-dust'),halo=div('ar-halo');
@@ -350,24 +360,25 @@ function dashboard(wifiUrl){
   ring.style.setProperty('--segments',available&&segments.length?'conic-gradient(from 30deg,'+segments.join(',')+')':'#42382e');
   ring.replaceChildren(make('b','',available?String(n):'—'),span('',txt('Подключений','Connections','连接数')));
  }
- async function refresh(){
-  if(busy||!host.isConnected)return;
-  busy=true;reload.disabled=true;
-  const safe=fn=>Promise.resolve().then(fn).catch(()=>null);
-  try{
-   await safe(()=>network.flushCache());
-   const [v4,v6,wifi,hosts,sys]=await Promise.all([safe(()=>network.getWANNetworks()),safe(()=>network.getWAN6Networks()),safe(()=>network.getWifiNetworks()),safe(()=>network.getHostHints()),safe(()=>systemInfo())]);
-   const wan=[...(v4||[]),...(v6||[])].find(n=>n.isUp()),dev=wan?.getL3Device()?.getName(),proto=wan?.getProtocol?.()||'WAN';
-   state.textContent=wan?txt('WAN подключён','WAN connected','WAN 已连接'):v4&&v6?txt('WAN отключён','WAN down','WAN 已断开'):unknown;
-   state.classList.toggle('ar-off',!wan);access.textContent=wan?(proto==='pppoe'?'PPPoE':proto.toUpperCase()):'';
+ function showSystem(sys){
    uptime.textContent=seconds(sys?.uptime);
    const mem=sys?.memory,used=mem?.total&&Number.isFinite(mem.available)?100*(1-mem.available/mem.total):null;
    const fact=(a,b)=>div('ar-fact',span('',a),make('b','',b));
    const bar=div('ar-progress');bar.style.setProperty('--fill',Math.max(0,Math.min(100,used||0))+'%');
    details.replaceChildren(fact(txt('Память занята','RAM used','内存已用'),used==null?'—':num(used)+'%'),bar,
     fact(txt('Нагрузка за 1 мин','1 min load','1 分钟负载'),num(sys?.load?.[0]/65536)),fact(txt('Ядро','Kernel','内核'),data.kernel||'—'));
-   const nets=(wifi||[]).filter(a=>a.isUp()&&a.getMode()==='ap');
-   const [assoc,raw]=await Promise.all([Promise.all(nets.map(n=>safe(()=>n.getAssocList()))),dev?safe(()=>bandwidth('interface',dev)):null]);
+ }
+ function showTraffic(raw){
+   samples=[];
+   for(let i=1;i<(raw?.length||0);i++){
+    const a=raw[i-1],b=raw[i],dt=b[0]-a[0];
+    if(dt<=0)continue;
+    const pair=[1,3].map(k=>8*(b[k]-a[k])/dt/1e6);
+    if(pair.every(v=>Number.isFinite(v)&&v>=0)&&Number.isFinite(+b[0]))samples.push([+b[0],...pair]);else samples=[];
+   }
+   draw();
+ }
+ function showWifi(wifi,hosts,nets,assoc){
    stations=[];grouped=new Map();available=Array.isArray(wifi)&&assoc.every(Array.isArray);
    nets.forEach((a,i)=>{
     const f=Number(a.getFrequency()),band=f>0?num(f>=5.925?6:f>=4?5:2.4)+' '+txt('ГГц','GHz','GHz'):'Wi-Fi';
@@ -382,16 +393,35 @@ function dashboard(wifiUrl){
     }
    });
    if(!grouped.has(active))active='';
-   samples=[];
-   for(let i=1;i<(raw?.length||0);i++){
-    const a=raw[i-1],b=raw[i],dt=b[0]-a[0];
-    if(dt<=0)continue;
-    const pair=[1,3].map(k=>8*(b[k]-a[k])/dt/1e6);
-    if(pair.every(v=>Number.isFinite(v)&&v>=0)&&Number.isFinite(+b[0]))samples.push([+b[0],...pair]);else samples=[];
-   }
-   draw();drawBands();render();
+   drawBands();render();
+ }
+ let pendingSnapshot=first;
+ async function refresh(){
+  if(busy||!host.isConnected)return;
+  busy=true;reload.disabled=true;
+  try{
+   const snapshot=pendingSnapshot||loadOverview(true);
+   pendingSnapshot=null;
+   const system=snapshot.sys.then(showSystem);
+   const traffic=Promise.all([snapshot.v4,snapshot.v6]).then(async ([v4,v6])=>{
+    const wan=[...(v4||[]),...(v6||[])].find(n=>n.isUp()),dev=wan?.getL3Device()?.getName(),proto=wan?.getProtocol?.()||'WAN';
+    state.textContent=wan?txt('WAN подключён','WAN connected','WAN 已连接'):v4&&v6?txt('WAN отключён','WAN down','WAN 已断开'):unknown;
+    state.classList.toggle('ar-off',!wan);access.textContent=wan?(proto==='pppoe'?'PPPoE':proto.toUpperCase()):'';
+    showTraffic(dev?await safe(()=>bandwidth('interface',dev)):null);
+   });
+   const wireless=snapshot.wifi.then(async wifi=>{
+    const nets=(wifi||[]).filter(a=>a.isUp()&&a.getMode()==='ap');
+    const [hosts,assoc]=await Promise.all([snapshot.hosts,Promise.all(nets.map(n=>safe(()=>n.getAssocList())))]);
+    showWifi(wifi,hosts,nets,assoc);
+   });
+   const parts=await Promise.allSettled([system,traffic,wireless]);
+   for(const part of parts)if(part.status==='rejected')throw part.reason;
   }finally{busy=false;reload.disabled=false}
  }
  refresh();poll.add(refresh,8);
 }
-return baseclass.extend({__init__(){ui.menu.load().then(nav).then(()=>document.dispatchEvent(new Event('arrakis-ready')))}});
+return baseclass.extend({__init__(){
+ const menu=ui.menu.load();
+ const first=(L.env.dispatchpath||[]).join('/')==='admin/status/overview'&&q('#ar-home')?loadOverview(false):null;
+ menu.then(tree=>nav(tree,first)).then(()=>document.dispatchEvent(new Event('arrakis-ready')));
+}});
