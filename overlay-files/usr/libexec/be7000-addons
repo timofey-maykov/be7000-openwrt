@@ -27,7 +27,7 @@ ver_installed() {
 	apk list --installed --manifest "$1" 2>/dev/null | awk -v name="$1" '$1 == name {print $2; exit}'
 }
 
-# All three cards request status concurrently. Only the background worker
+# All cards request status concurrently. Only the background worker
 # holds the lock during network I/O. Never inherit the pipe back to rpcd.
 indexing=false
 stamp=/tmp/be7000-addons.indexed
@@ -210,6 +210,74 @@ install_roamd() {
 	echo started
 }
 
+# Only install the dashboard. Installing luci-theme-vantage would change
+# luci.main.mediaurlbase and replace the user's selected theme.
+vantage_panel() {
+	local res=/www/luci-static/resources changed
+	[ -s "$res/view/vantage/overview.js" ] && [ -s "$res/vantage/app.css" ] &&
+	[ -s /usr/share/luci/menu.d/zz-luci-app-vantage.json ] &&
+	[ -s /usr/share/rpcd/acl.d/luci-app-vantage.json ] &&
+	[ -s /usr/share/rpcd/ucode/luci.vantage ] &&
+	[ -s /usr/lib/lua/luci/i18n/vantage.ru.lmo ] &&
+	[ -n "$(ver_installed luci-i18n-vantage-ru)" ] || return 1
+	changed=$(apk audit --system --packages "$res/view/vantage/" "$res/vantage/" \
+		/usr/share/luci/menu.d/ /usr/share/rpcd/acl.d/ /usr/share/rpcd/ucode/ \
+		/usr/lib/lua/luci/i18n/ 2>/dev/null) || return 1
+	case "$changed" in *luci-app-vantage-*|*luci-i18n-vantage-ru-*) return 1;; esac
+	return 0
+}
+
+vantage_feed() {
+	local app lang
+	app=$(ver_feed luci-app-vantage)
+	lang=$(ver_feed luci-i18n-vantage-ru)
+	[ -n "$app" ] && [ -n "$lang" ] && [ "$(apk version -t "$app" 1.3.7-r2)" != '<' ] || return 1
+	echo "$app"
+}
+
+status_vantage() {
+	local inst feed panel=false newer=false cur want pkg
+	inst=$(ver_installed luci-app-vantage)
+	feed=$(vantage_feed)
+	[ -n "$inst" ] && [ "$(apk version -t "$inst" 1.3.7-r2)" != '<' ] && vantage_panel && panel=true
+	for pkg in luci-app-vantage luci-i18n-vantage-ru; do
+		cur=$(ver_installed "$pkg")
+		want=$(ver_feed "$pkg")
+		if [ -n "$cur" ] && [ -n "$want" ] && [ "$(apk version -t "$cur" "$want")" = '>' ]; then newer=true; fi
+	done
+	printf '{"id":"vantage","installed":"%s","feed":"%s","panel":%s,"newer":%s,"indexing":%s,"running":%s}\n' \
+		"$inst" "$feed" "$panel" "$newer" "$indexing" "$(running && echo true || echo false)"
+}
+
+install_vantage() {
+	running && { echo "an install is already running"; return 1; }
+	(
+		trap 'rm -f "$PID"' EXIT
+		apk update 2>&1 | tail -3
+		vantage_feed >/dev/null || { echo "=== failed, Vantage for Beam WRT unavailable"; exit 1; }
+		set -- luci-app-vantage luci-i18n-vantage-ru
+		for pkg in "$@"; do
+			cur=$(ver_installed "$pkg")
+			want=$(ver_feed "$pkg")
+			if [ -z "$want" ] || { [ -n "$cur" ] && [ "$(apk version -t "$cur" "$want")" = '>' ]; }; then
+				echo "=== failed, no suitable version of $pkg in feed"
+				exit 1
+			fi
+		done
+		app_version=$(ver_feed luci-app-vantage)
+		if ! apk add --upgrade --force-reinstall "$@" ||
+		   [ "$(ver_installed luci-app-vantage)" != "$app_version" ] || ! vantage_panel; then
+			echo "=== failed, Vantage installation incomplete"
+			exit 1
+		fi
+		rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
+		/etc/init.d/rpcd reload >/dev/null 2>&1 || :
+		echo "=== done"
+	) > "$LOG" 2>&1 < /dev/null &
+	echo $! > "$PID"
+	echo started
+}
+
 install_zm() {
 	running && { echo "an install is already running"; return 1; }
 	# package is there but the panel was never created: the installer step
@@ -259,6 +327,7 @@ status)
 	hybrid-failover) status_hf ;;
 	zapret-manager) status_zm ;;
 	roamd) status_roamd ;;
+	vantage) status_vantage ;;
 	*) echo '{"error":"unknown add-on"}' ;;
 	esac
 	;;
@@ -267,6 +336,7 @@ install)
 	hybrid-failover) install_hf "$3" ;;
 	zapret-manager) install_zm ;;
 	roamd) install_roamd ;;
+	vantage) install_vantage ;;
 	*) echo "unknown add-on"; exit 1 ;;
 	esac
 	;;

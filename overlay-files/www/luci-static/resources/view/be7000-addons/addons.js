@@ -11,6 +11,7 @@
 'require rpc';
 'require ui';
 'require poll';
+'require session';
 
 // Services, Add-ons: programs that are not part of the image but are built
 // for it and install from the Beam WRT feeds in one click. The work is
@@ -42,7 +43,8 @@ return view.extend({
 		return Promise.all([
 			L.resolveDefault(callStatus('hybrid-failover'), {}),
 			L.resolveDefault(callStatus('zapret-manager'), {}),
-			L.resolveDefault(callStatus('roamd'), {})
+			L.resolveDefault(callStatus('roamd'), {}),
+			L.resolveDefault(callStatus('vantage'), {})
 		]);
 	},
 
@@ -62,7 +64,7 @@ return view.extend({
 					if (/^=== (done|failed)/m.test(text)) {
 						poll.remove(tick);
 						if (/^=== done/m.test(text))
-							window.setTimeout(function() { window.location.reload(); }, 1500);
+							window.setTimeout(function() { session.setLocalData('menu', null); window.location.reload(); }, 1500);
 					}
 				});
 			};
@@ -85,7 +87,7 @@ return view.extend({
 					if (/^=== (done|failed)/m.test(text)) {
 						poll.remove(tick);
 						if (/^=== done/m.test(text))
-							window.setTimeout(function() { window.location.reload(); }, 1500);
+							window.setTimeout(function() { session.setLocalData('menu', null); window.location.reload(); }, 1500);
 					}
 				});
 			};
@@ -206,11 +208,34 @@ return view.extend({
 			rdBroken ? _('Восстановить панель') : _('Переустановить');
 		var rdLog = E('pre', { 'class': 'ba-log', 'style': 'display:none' });
 
+		var vt = data[3] || {};
+		var vtLog = E('pre', { 'class': 'ba-log', 'style': 'display:none' });
+		var vtLabel = pending ? _('Проверяем фид') : vt.newer ? _('Установлена более новая версия') :
+			!vt.feed ? _('Фид недоступен') : !vt.installed ? _('Установить') :
+			vt.installed != vt.feed ? _('Обновить до %s').format(vt.feed) :
+			!vt.panel ? _('Восстановить панель') : _('Переустановить');
+
 		return E([], [
 			E('style', {}, CSS),
 			E('h2', {}, _('Дополнения')),
 			pending ? E('p', { 'role': 'status' }, _('Обновляем список пакетов в фоне…')) : '',
 			E('div', { 'class': 'cbi-map-descr' }, _('Программы, которые не входят в прошивку, но собраны для неё и ставятся из фида Beam WRT одной кнопкой. Новые версии появляются в фиде сами, после выхода каждого релиза.')),
+
+			E('div', { 'class': 'ba-card' }, [
+				E('h3', {}, [ 'Vantage', E('span', { 'class': 'ba-badge' + (vt.installed ? '' : ' soft') },
+					vt.installed ? _('установлен %s').format(vt.installed) : _('не установлен')) ]),
+				E('p', { 'class': 'ba-lead' }, _('Панель с графиками трафика, состоянием сети и списком подключённых устройств.')),
+				E('p', {}, _('Установятся панель и русский перевод. Выбранная тема LuCI останется прежней.')),
+				E('div', { 'class': 'ba-act' }, [
+					E('button', {
+						'class': 'btn cbi-button cbi-button-apply', 'type': 'button',
+						'disabled': installing || pending || !vt.feed || vt.newer || null,
+						'click': ui.createHandlerFn(this, 'installSimple', 'vantage', vtLog)
+					}, vtLabel),
+					vt.panel ? E('a', { 'class': 'btn', href: L.url('admin/dashboard') }, _('Открыть Vantage')) : ''
+				]),
+				vtLog
+			]),
 
 			E('div', { 'class': 'ba-card' }, [
 				E('h3', {}, [ 'Zapret Manager' ].concat(zmBadges)),
