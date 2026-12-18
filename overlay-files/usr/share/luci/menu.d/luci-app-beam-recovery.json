@@ -1,7 +1,6 @@
 {
  "admin/system/beam-recovery":{
-  "title":"Beam Recovery","order":47,
-  "action":{"type":"view","path":"beam-recovery"},
+  "action":{"type":"alias","path":"admin/system/beam-profile"},
   "depends":{"acl":["luci-app-beam-recovery"]}
  }
 }

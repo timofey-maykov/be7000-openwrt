@@ -18,6 +18,7 @@ if(Array.isArray(cachedPreload) && !cachedPreload.includes('preload.beam-check-n
 }
 
 const method = (object, method) => rpc.declare({ object, method, reject: true });
+const issue = method('beam-recovery','issue');
 const profile = method('beam-profile','status');
 const start = method('beam-profile','start');
 const forget = method('beam-profile','forget');
@@ -154,9 +155,38 @@ return view.extend({
   ]);
   let current, busy=false, checking=false;
 
+  const recovery=E('div',{'class':'bw-card',id:'beam-recovery',style:'margin-top:16px'},[
+   E('h3',{},t('Восстановление доступа к профилю','Recover profile access','恢复账户访问')),
+   E('p',{},t('Восстановление работает, если вы заранее разрешили его для этого устройства в разделе Роутеры на beamwrt.cc.','Enable recovery in advance for this router on beamwrt.cc under Routers.','请先在 beamwrt.cc 的路由器页面为此设备启用恢复。')),
+   E('p',{},t('На beamwrt.cc нажмите Войти → Восстановить через роутер. Код открывает доступ к профилю. Никому его не сообщайте.','On beamwrt.cc choose Sign in → Recover via router. This code grants account access. Never share it.','在 beamwrt.cc 上选择登录 → 通过路由器恢复。验证码可访问账户，请勿分享。'))
+  ]);
+  const out=E('p',{role:'status',style:'overflow-wrap:anywhere'});
+  let timer;
+  const issueButton=E('button',{type:'button','class':'bw-act'},t('Получить одноразовый код','Get one-time code','获取一次性验证码'));
+  let issuing=false;
+  issueButton.onclick=async()=>{
+   if(issuing || !canWrite || current?.state!=='linked')return;
+   if(!confirm(t('Вы сами восстанавливаете доступ на beamwrt.cc? Старый код перестанет работать.','Are you recovering your own account on beamwrt.cc? The previous code will expire.','确认在 beamwrt.cc 恢复自己的账户？旧验证码将失效。')))return;
+   issuing=true;issueButton.disabled=true;clearTimeout(timer);out.textContent='';
+   try{
+    const result=await issue();
+    if(!recovery.isConnected || current?.state!=='linked')return;
+    if(!/^[a-f0-9]{32}$/.test(result.code))throw Error();
+    out.append(E('strong',{style:'user-select:all;font-family:monospace'},result.code), E('p',{},t('Срок действия 3 минуты','Valid for 3 minutes','有效期 3 分钟')));
+    timer=setTimeout(()=>out.textContent='',180000);
+   }catch{out.textContent=t('Проверьте доступ к сайту, привязку и разрешение на восстановление.','Check connectivity, router linking and recovery permission.','请检查网络、设备绑定和恢复权限。')}
+   finally{issuing=false;issueButton.disabled=!canWrite || current?.state!=='linked'}
+  };
+
+  const setup=external('#routers',[t('Настроить на сайте','Set up on site','在网站上设置'),icon('open')],'bw-act');
+  recovery.append(div('cta',[issueButton,setup]),out);
+
   function draw(data){
    const state=data?.state;
    current=data;
+   recovery.hidden=state!=='linked';
+   issueButton.disabled=!canWrite || issuing || recovery.hidden;
+   if(recovery.hidden){clearTimeout(timer);out.textContent='';}
    hero.dataset.state=state||'unknown';
    actions.replaceChildren();
    if(state==='linked'){
@@ -395,7 +425,7 @@ return view.extend({
   return E('div',{'class':'bw'},[
    E('style',{},css),
    div('top',[E('h2',{},'Beam WRT'),external(locale,['beamwrt.cc ↗'])]),
-   hero,...(initial && 'fixJob' in initial ? [fixCard] : []),div('grid',[statistics,links]),
+   hero,...(initial && 'fixJob' in initial ? [fixCard] : []),recovery,div('grid',[statistics,links]),
    E('p',{'class':'bw-note'},t('При привязке настройки и пароли остаются на роутере. Удалённого управления нет.',
     'Linking keeps settings and passwords on this router. No remote control.',
     '关联后设置和密码仍保留在路由器上，不支持远程管理。'))
