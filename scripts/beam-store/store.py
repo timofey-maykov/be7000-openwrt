@@ -5,7 +5,7 @@ import argparse
 from contextlib import contextmanager
 import kmods
 import fcntl
-import hashlib
+import feed
 import json
 import os
 import re
@@ -23,26 +23,7 @@ from urllib.parse import urlsplit, parse_qs
 NAME = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9+_.-]{0,95}')
 FEEDS = ('packages', 'luci', 'routing', 'telephony', 'video')
 PREFIX = '/v2/'
-ARCH = 'aarch64_cortex-a73'
-
-
-# Only re-use release APKs with exact pins, also enforced in the signing job.
-RELEASE_MODULES = {
-    'kmod-inet-diag': ('7.3.8-r3', '0a4b7c17e6c37dfc6f5bee466e500a82a11a5b20773169b78a8f29ca202b4e59'),
-}
-
-
-def release_module(apk, name, tmp):
-    version, digest = RELEASE_MODULES[name]
-    dest = tmp / f'{name}-{version}.apk'
-    url = ('https://timofey-maykov.github.io/be7000-openwrt/feed/targets/'
-           f'qualcommbe/ipq95xx/{kmods.ABI}/packages/{dest.name}')
-    subprocess.run(['curl', '-fsS', '--retry', '3', '--max-time', '30',
-                    '-o', str(dest), url], check=True, timeout=160)
-    if hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
-        raise RuntimeError('release module checksum')
-    subprocess.run(apk + ['verify', str(dest)], check=True, timeout=30)
-    return dest
+ARCH = feed.ARCH
 
 
 def catalogue(tree):
@@ -183,7 +164,7 @@ class Shop:
 
     def query(self, repos, *args):
         cmd = self.apk + [x for r in repos for x in ('-X',str(r))] + [
-            'query','--format','json','--fields','name,version,arch,installed-size,depends',*args]
+            'query','--format','json','--fields','name,version,arch,installed-size,depends,download-url',*args]
         return json.loads(subprocess.check_output(cmd,timeout=45))
 
     def search(self, q, feed, page):
@@ -266,27 +247,19 @@ class Shop:
             approved = set()
             deps = self.query([idx],'--recursive',actual)
             if not modules and not deps:
-                # apk 3 returns an empty plan for unresolved dependencies.
-                # Only consult the release feed if the ROM cannot solve it.
-                built = self.query([idx], '--from', 'repositories', '*')
-                needed = {d for pkg in built for d in pkg.get('depends', [])}
-                missing = (needed & RELEASE_MODULES.keys()) - self.installed
-                if missing:
-                    if [r['version'] for r in self.query([], '--from', 'installed', 'kernel')] != [kmods.VERSION]:
-                        raise RuntimeError('Wrong kernel ABI')
-                    shutil.copyfile(Path(__file__).with_name('beam-release.pem'),
-                                    self.db/'etc/apk/keys/beam-release.pem')
-                    for module in sorted(missing):
-                        approved.add(release_module(self.apk, module, tmp))
-                    files.extend(approved)
-                    index(idx, files)
-                    deps = self.query([idx],'--recursive',actual)
+                approved = feed.resolve(self, tmp, idx, actual, files)
+                files.extend(sorted(approved))
+                index(idx, files)
+                deps = self.query([idx],'--recursive',actual)
+                if not deps:
+                    raise RuntimeError('incomplete feed plan')
             records = [r for r in deps if r['name'] not in self.installed]
             if not any(r['name']==actual for r in records):
                 raise RuntimeError('no-apk')
             out = tmp/'publish'
             out.mkdir()
             for row in records:
+                feed.validate(row)
                 filename = row['name']+'-'+row['version']+'.apk'
                 candidates = [p for p in files if p.name==filename]
                 if len(candidates)!=1 or row['arch'] not in (ARCH,'noarch','all'):
@@ -297,8 +270,15 @@ class Shop:
                     raise RuntimeError('dependency')
                 shutil.copyfile(candidates[0],out/filename)
             index(out/'packages.adb',list(out.glob('*.apk')))
-            subprocess.run(self.apk+['-X',str(out/'packages.adb'),'add','--simulate',actual],
-                           check=True,timeout=45)
+            simulation = subprocess.check_output(
+                self.apk+['-X',str(out/'packages.adb'),'add','--simulate',actual],
+                stderr=subprocess.STDOUT, text=True, timeout=45)
+            print(simulation, end='', flush=True)
+            # Mirror the router's install-only policy: no removals or upgrades.
+            actions = [line.split() for line in simulation.splitlines() if line.startswith('(')]
+            if (any(len(a)<3 or a[1]!='Installing' for a in actions) or
+                    {a[2] for a in actions}!={r['name'] for r in records}):
+                raise RuntimeError('unsafe or incomplete install plan')
             result = {'state':'ready','package':actual,'dependencies':[r['name'] for r in records
                       if r['name']!=actual],'size':sum(r.get('installed-size',0) for r in records)}
             if modules:
