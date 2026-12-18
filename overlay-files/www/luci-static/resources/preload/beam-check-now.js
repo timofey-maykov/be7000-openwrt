@@ -76,5 +76,5 @@ function init(){
  mount();
 }
 return baseclass.extend({__init__(){
- if(L.loaded)init();else document.addEventListener('luci-loaded',init,{once:true});
+ if(L.loaded || window.L?.loaded)init();else document.addEventListener('luci-loaded',init,{once:true});
 }});

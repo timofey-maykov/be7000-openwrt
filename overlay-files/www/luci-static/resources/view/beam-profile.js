@@ -7,6 +7,15 @@
 'require rpc';
 'require poll';
 'require uci';
+'require session';
+'require preload.beam-check-now as manualCheck';
+
+// An already-open LuCI tab can have the previous package's preload list.
+const cachedPreload=session.getLocalData('preload');
+if(Array.isArray(cachedPreload) && !cachedPreload.includes('preload.beam-check-now')){
+ session.setLocalData('preload',null);
+ session.setLocalData('menu',null);
+}
 
 const method = (object, method) => rpc.declare({ object, method, reject: true });
 const profile = method('beam-profile','status');
@@ -298,6 +307,8 @@ return view.extend({
    if(installing)return;
    installing=true;
    const batch=f.pkg==='all';
+   const refreshUI=batch ? f.version.split(',').some(s=>s.startsWith('be7000-addons-fix@')) : f.pkg==='be7000-addons-fix';
+   const check=fixCard.querySelector("[data-beam-check] button");
    fixCard.querySelectorAll('button').forEach(b=>b.disabled=true);
    notice.textContent=t('Проверяем подписи и устанавливаем…','Verifying signatures and installing…','正在验证签名并安装…');
    try{
@@ -313,6 +324,19 @@ return view.extend({
      if(next.fixJob!=='ok'||next.fixError||!Array.isArray(next.fixes)||
         next.fixes.some(row=>batch||row.pkg===f.pkg))throw Error();
      notice.textContent=batch?t('Все исправления установлены','All fixes installed','已安装所有修复'):f.pkg+' · '+t('Установлено','Installed','已安装');
+     if(refreshUI){
+      session.setLocalData('preload',null);
+      session.setLocalData('menu',null);
+      if(!(restart && next.fixReboot)){
+       const changes=await safe(()=>uci.changes());
+       if(!changes || Object.keys(changes).length){
+        notice.textContent=t('Установлено. Завершите изменения в LuCI и обновите страницу.','Installed. Finish pending LuCI changes and reload.','已安装，请完成 LuCI 更改后再刷新。');
+        return;
+       }
+       if(fixCard.isConnected) location.reload();
+       return;
+      }
+     }
      if(restart && next.fixReboot){
       try{
        const changes=await uci.changes();
@@ -334,7 +358,7 @@ return view.extend({
    }catch{
     notice.textContent=failed;
     fixCard.querySelectorAll('button').forEach(b=>b.disabled=false);
-   }finally{installing=false;}
+   }finally{installing=false;if(check)check.disabled=false;}
   }
   function fixRow(f,data){
    const actions=div('cta',[]);
@@ -371,7 +395,7 @@ return view.extend({
   return E('div',{'class':'bw'},[
    E('style',{},css),
    div('top',[E('h2',{},'Beam WRT'),external(locale,['beamwrt.cc ↗'])]),
-   hero,fixCard,div('grid',[statistics,links]),
+   hero,...(initial && 'fixJob' in initial ? [fixCard] : []),div('grid',[statistics,links]),
    E('p',{'class':'bw-note'},t('При привязке настройки и пароли остаются на роутере. Удалённого управления нет.',
     'Linking keeps settings and passwords on this router. No remote control.',
     '关联后设置和密码仍保留在路由器上，不支持远程管理。'))
