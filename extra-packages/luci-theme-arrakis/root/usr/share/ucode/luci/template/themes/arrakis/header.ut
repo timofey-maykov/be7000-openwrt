@@ -11,6 +11,25 @@
  const signed_in = !!ctx.authsession && !blank_page;
  const sys = signed_in ? (ubus.call('system','board') ?? {}) : {};
  const route = join('-', length(ctx.request_path) ? ctx.request_path : ctx.path);
+ // Only send a boolean, and only if this LuCI session may read the
+ // same interface dump as the JS network module. Unknown stays pending.
+ function overview_wan() {
+  if (!signed_in || join('/', ctx.path ?? []) != 'admin/status/overview') return '';
+  try {
+   const permission = ubus.call('session', 'access', {
+    ubus_rpc_session: ctx.authsession, scope: 'ubus', object: 'network.interface', 'function': 'dump'
+   });
+   if (permission?.access !== true) return '';
+   const links = ubus.call('network.interface', 'dump', {})?.interface;
+   if (type(links) != 'array' || !length(links)) return '';
+   for (let link in links) {
+    if (!link.up || type(link.route) != 'array') continue;
+    for (let r in link.route)
+     if (!r.table && r.mask === 0 && (r.target == '0.0.0.0' || r.target == '::')) return 'up';
+   }
+   return 'down';
+  } catch (e) { return ''; }
+ }
  const device = entityencode(striptags(sys.model || sys.hostname || 'OpenWrt'),true);
  const title = entityencode(striptags(sys.hostname || 'LuCI'), true);
  http.prepare_content('text/html; charset=UTF-8');
@@ -115,7 +134,7 @@ try{document.documentElement.dataset.still=String(localStorage.getItem('arrakis-
  {% if(sys.rootfs_type=='initramfs'): %}<div class="alert-message warning">{{ _('System running in recovery (initramfs) mode.') }}</div>{% endif %}
  <noscript>{{ _('JavaScript required!') }}</noscript>
 {% if (signed_in): %}
-<section id="ar-home" data-device="{{ device }}" data-kernel="{{ entityencode(sys.kernel || '',true) }}" data-firmware="{{ entityencode(sys.release?.description || 'OpenWrt',true) }}" hidden></section>
+<section id="ar-home" data-wan="{{ overview_wan() }}" data-device="{{ device }}" data-kernel="{{ entityencode(sys.kernel || '',true) }}" data-firmware="{{ entityencode(sys.release?.description || 'OpenWrt',true) }}" hidden></section>
 {% endif %}
 <div id="tabmenu"></div>
 {% endif %}
