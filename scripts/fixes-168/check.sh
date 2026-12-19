@@ -10,6 +10,7 @@ cd /
 sha256sum /etc/config/luci /etc/config/network >/tmp/stock
 ap add /stage/next/beam-fixes-1.6.8-$1.apk
 if [ "$2" = upgrade ];then ap add /stage/next/be7000-addons-fix-1.6.8-r9.apk;fi
+if [ "$2" = existing ];then ap add /stage/next/be7000-addons-fix-1.6.8-r10.apk;fi
 cat >/tmp/bin/curl <<'CURL'
 #!/bin/sh
 set -eu
@@ -52,6 +53,12 @@ else
  grep -Fx be7000-addons-fix /etc/apk/world
 fi
 ap list -I be7000-addons-fix|grep '^be7000-addons-fix-1.6.8-r9 '
+if [ "$1" = r6 ];then
+ beam-fixes check
+ grep -q 'be7000-addons-fix@1.6.8-r9' /tmp/beam-fixes/applied
+ grep -q '"repairR9":true' /tmp/beam-fixes/status
+ if [ -e /vmtest ];then ubus call beam-profile status |grep '"repairR9": true';fi
+fi
 echo /stage/next/packages.adb >/tmp/repos
 if apk --no-network --repositories-file /tmp/repos add --simulate --upgrade be7000-addons-fix;then exit 1;fi
 mv /etc/apk/repositories.d /tmp/orig
@@ -61,41 +68,44 @@ pm(){ /usr/libexec/package-manager-call "$@" >/tmp/result;cat /tmp/result;test "
 pm update
 /usr/libexec/package-manager-call list-available |grep -q beam-repair-r9
 if [ "$2" = pinned ];then
- cp /stage/next/be7000-addons-fix-1.6.8-r10.apk /tmp/upload.apk
+ cp /stage/next/be7000-addons-fix-1.6.8-r11.apk /tmp/upload.apk
  pm install /tmp/upload.apk
 else
  pm install beam-repair-r9
  pm install beam-repair-r9
 fi
-ap list -I be7000-addons-fix|grep '^be7000-addons-fix-1.6.8-r10 '
+ap list -I be7000-addons-fix|grep '^be7000-addons-fix-1.6.8-r11 '
 ap fix --simulate
 sha256sum -c /tmp/stock
  ;;
-fresh|upgrade)
+fresh|upgrade|existing)
 if [ -e /vmtest ];then
- ubus call beam-profile installFix '{"name":"be7000-addons-fix","version":"1.6.8-r10"}' |tee /tmp/res
+ ubus call beam-profile installFix '{"name":"be7000-addons-fix","version":"1.6.8-r11"}' |tee /tmp/res
  grep -q 'true' /tmp/res
-else beam-fixes start be7000-addons-fix 1.6.8-r10;fi
+else beam-fixes start be7000-addons-fix 1.6.8-r11;fi
 waitjob
  ;;
 *) exit 2;;
 esac
 test -x /usr/libexec/beam-fixes-transition
-grep -q beam-profile-r10 /usr/share/luci/menu.d/luci-app-beam-profile.json
-if [ -e /vmtest ];then
+grep -q beam-profile-r11 /usr/share/luci/menu.d/luci-app-beam-profile.json
+case "$1" in
+r6) beam-fixes check ;;
+r5) beam-fixes start beam-fixes 1.6.8-r6 ;;
+*) if [ -e /vmtest ];then
  sleep 2
  ubus call beam-check-now manager |tee /tmp/res
  grep -q "1.6.8-$1" /tmp/res
  ubus call beam-check-now upgrade |tee /tmp/res
  grep -q true /tmp/res
-else /usr/libexec/beam-fixes-transition start beam-fixes 1.6.8-r5;fi
-waitjob
-cat /tmp/beam-fixes/install.log
-ap list -I beam-fixes|grep '^beam-fixes-1.6.8-r5 '
+else /usr/libexec/beam-fixes-transition start beam-fixes 1.6.8-r6;fi ;;
+esac
+if [ "$1" != r6 ];then waitjob;cat /tmp/beam-fixes/install.log;fi
+ap list -I beam-fixes|grep '^beam-fixes-1.6.8-r6 '
 beam-fixes check
 cat /tmp/beam-fixes/applied
-grep -q 'beam-fixes@1.6.8-r5' /tmp/beam-fixes/applied
-grep -q 'be7000-addons-fix@1.6.8-r10' /tmp/beam-fixes/applied
+grep -q 'beam-fixes@1.6.8-r6' /tmp/beam-fixes/applied
+grep -q 'be7000-addons-fix@1.6.8-r11' /tmp/beam-fixes/applied
 if grep -qE 'beam-fixes|be7000-addons-fix' /tmp/beam-fixes/status;then exit 1;fi
 test ! -e /tmp/beam-fixes/reboot
 if [ -e /vmtest ];then

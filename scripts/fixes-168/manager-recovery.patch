@@ -1,0 +1,121 @@
+--- a/usr/sbin/beam-fixes
++++ b/usr/sbin/beam-fixes
+@@ -27,6 +27,9 @@
+     [ "$(tail -1 "$dir/catalog.$$")" = end ]
+     apk --no-network --repositories-file /dev/null list -I >"$dir/installed.$$"
+     grep -Eq "^kernel-[^ ]+~$abi-r[0-9]+ " "$dir/installed.$$"
++    # Only trust the script failure flag on the exact affected package.
++    broken=$(awk '/^P:/ {pkg=$0; ver=""} /^V:/ {ver=$0}
++      /^f:.*s/ && pkg=="P:be7000-addons-fix" && ver=="V:1.6.8-r9" {print 1;exit}' /lib/apk/db/installed)
+     applied=''
+     seen=' '
+     printf '[' >"$dir/result.$$"
+@@ -58,7 +61,12 @@
+         elif [ "$pkg" = kmod-ath12k ]; then
+             continue
+         fi
+-        printf '%s{"pkg":"%s","current":"%s","version":"%s","reboot":%s}' "$comma" "$pkg" "$current" "$target" "$reboot" >>"$dir/result.$$"
++        repair=false
++        if [ "$pkg" = be7000-addons-fix ] && [ "$current" = 1.6.8-r9 ];then
++            applied="${applied}${applied:+,}\"${pkg}@${current}\""
++            [ "$broken" != 1 ] || repair=true
++        fi
++        printf '%s{"pkg":"%s","current":"%s","version":"%s","reboot":%s,"repairR9":%s}' "$comma" "$pkg" "$current" "$target" "$reboot" "$repair" >>"$dir/result.$$"
+         comma=,
+     done <"$dir/catalog.$$"
+     echo ']' >>"$dir/result.$$"
+--- a/usr/share/beam-fixes/new/www/luci-static/resources/view/beam-profile.js
++++ b/usr/share/beam-fixes/new/www/luci-static/resources/view/beam-profile.js
+@@ -271,7 +271,20 @@
+   const fixCard=div('card bw-fixes',[]);
+   const notice=E('p',{role:'status','class':'bw-progress'});
+   let installing=false;
+-  const failed=t('Установка не подтверждена. Обновите страницу и проверьте журнал.','Installation not confirmed. Reload and check the log.','未确认安装，请刷新并查看日志。');
++  const failed=t('Не удалось подтвердить установку. Проверьте список обновлений и системный журнал.','Could not verify installation. Check updates and the system log.','无法确认安装，请检查更新和系统日志。');
++  notice.setAttribute('data-r9-aware','1');
++  function renderRepairNotice(data){
++   const r9=data?.fixes?.find(row=>row.pkg==='be7000-addons-fix' && row.current==='1.6.8-r9');
++   if(!r9 || data.fixError || data.fixJob==='busy')return false;
++   if(!r9.repairR9 && data.fixJob!=='failed')return false;
++   notice.replaceChildren(E('strong',{},r9.repairR9?
++    t('Установка r9 прервалась.','The r9 installation failed.','r9 安装中断。'):
++    t('Обновление не удалось. Если r9 не обновляется, попробуйте восстановление.','Update failed. If r9 cannot be updated, try recovery.','更新失败。如果 r9 无法更新，请尝试修复。')),
++    E('p',{},t('Обновите списки пакетов, установите по имени beam-repair-r9 и обновите страницу Beam WRT.','Update package lists, install beam-repair-r9 by name, then reload Beam WRT.','更新软件包列表，按名称安装 beam-repair-r9，然后刷新 Beam WRT 页面。')));
++   if(canWrite)notice.append(E('a',{href:L.url('admin','system','package-manager'),'class':'bw-act bw-main'},
++    t('Восстановить через менеджер пакетов','Recover via package manager','通过软件包管理器修复')));
++   return true;
++  }
+   const reboot=rpc.declare({object:'system',method:'reboot',expect:{result:0},reject:true});
+   const allLabel=t('Установить всё','Install all','全部安装');
+   function confirmAll(data){
+@@ -297,6 +310,7 @@
+   async function startFix(f,restart=false){
+    if(installing)return;
+    installing=true;
++   let latest;
+    const batch=f.pkg==='all';
+    fixCard.querySelectorAll('button').forEach(b=>b.disabled=true);
+    notice.textContent=t('Проверяем подписи и устанавливаем…','Verifying signatures and installing…','正在验证签名并安装…');
+@@ -309,6 +323,7 @@
+      const next=await profile();
+      if(next.fixId!==job.id)throw Error();
+      if(next.fixJob==='busy')continue;
++     latest=next;
+      renderFixes(next);
+      if(next.fixJob!=='ok'||next.fixError||!Array.isArray(next.fixes)||
+         next.fixes.some(row=>batch||row.pkg===f.pkg))throw Error();
+@@ -332,7 +347,7 @@
+     }
+     throw Error();
+    }catch{
+-    notice.textContent=failed;
++    if(!renderRepairNotice(latest))notice.textContent=failed;
+     fixCard.querySelectorAll('button').forEach(b=>b.disabled=false);
+    }finally{installing=false;}
+   }
+@@ -355,6 +370,7 @@
+    ]);
+   }
+   function renderFixes(data){
++   if(!renderRepairNotice(data) && !installing)notice.textContent=data?.fixJob==='failed'?failed:'';
+    const fixes=data?.fixes||[];
+    fixCard.replaceChildren(
+     div('row',[E('h3',{},t('Исправления','Fixes','修复')),external('#fixes',[t('Все исправления','All fixes','全部修复'),icon('open')])]),
+--- a/www/luci-static/resources/preload/beam-fixes.js
++++ b/www/luci-static/resources/preload/beam-fixes.js
+@@ -152,0 +153,30 @@
++// Older add-ons supply their own view. Do not replace their package-owned files.
++function legacyRecovery(){
++ if(L.env.dispatchpath?.join('/')!=='admin/system/beam-profile')return;
++ const card=document.querySelector('#view .bw-fixes');
++ if(!card || card.querySelector('[data-r9-aware]'))return;
++ let timer;
++ const refresh=async()=>{
++  if(!card.isConnected)return;
++  const data=await readFixes().catch(()=>null);
++  const row=data?.fixes?.find(f=>f.pkg==='be7000-addons-fix' && f.current==='1.6.8-r9');
++  const old=card.querySelector('[data-repair-r9]');
++  if(!row?.repairR9 || data.fixError || data.fixJob==='busy'){old?.remove();return;}
++  if(old)return;
++  const box=document.createElement('div');
++  box.dataset.repairR9='1';
++  box.setAttribute('role','status');
++  box.textContent=t('Установка r9 прервалась. Обновите списки и установите по имени beam-repair-r9. ','The r9 installation failed. Update lists and install beam-repair-r9 by name. ','r9 安装中断。请更新列表并按名称安装 beam-repair-r9。');
++  if(L.hasViewPermission()){
++   const a=document.createElement('a');
++   a.href=L.url('admin','system','package-manager');
++   a.className='bw-act bw-main';
++   a.textContent=t('Восстановить через менеджер пакетов','Recover via package manager','通过软件包管理器修复');
++   box.append(a);
++  }
++  card.prepend(box);
++ };
++ const observer=new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(refresh,250);});
++ observer.observe(card,{childList:true});
++ refresh();
++}
+@@ -155,2 +185,2 @@
+-  if (L.loaded) {mountComponent();announce(8);}
+-  else document.addEventListener('luci-loaded',()=>{mountComponent();announce(8)},{once:true});
++  if (L.loaded) {mountComponent();legacyRecovery();announce(8);}
++  else document.addEventListener('luci-loaded',()=>{mountComponent();legacyRecovery();announce(8)},{once:true});
