@@ -1,0 +1,15 @@
+{
+  "admin/network/beam-bdf": {
+    "title": "Профили Wi-Fi",
+    "order": 64,
+    "action": {
+      "type": "view",
+      "path": "beam-bdf/profile"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-beam-bdf"
+      ]
+    }
+  }
+}

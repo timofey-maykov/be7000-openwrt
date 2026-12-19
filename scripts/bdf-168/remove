@@ -1,0 +1,5 @@
+#!/bin/sh
+[ ! -x /usr/libexec/beam-bdf24 ] || /usr/libexec/beam-bdf24 idle || { echo "Cancel the 2.4 GHz profile and boot Beam first" >&2; exit 1; }
+/usr/libexec/beam-bdf idle && { rm -f /etc/beam-bdf.profile; /etc/init.d/beam-bdf disable; exit 0; }
+echo 'Return to Beam WRT first' >&2
+exit 1
