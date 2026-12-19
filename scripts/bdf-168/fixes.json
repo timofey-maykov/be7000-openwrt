@@ -1,0 +1,99 @@
+[
+  {
+    "pkg": "beam-fixes",
+    "version": "1.6.8-r8",
+    "title": [
+      "Установщик исправлений",
+      "Fix manager",
+      "修复管理器"
+    ],
+    "text": [
+      "Добавляет установку профилей Wi-Fi. Если у вас r3 или r4, в LuCI откройте «Система → Beam WRT → Исправления», нажмите «Проверить сейчас» и установите be7000-addons-fix r12. Даже если уже предлагается r5, сначала установите r12. Обновите страницу и подтвердите установку «Установщика исправлений» r8. Дальше он будет показывать новые версии прямо в LuCI. Если раздела ещё нет, используйте команду ниже.",
+      "Adds Wi-Fi profile installation. On r3 or r4 open System → Beam WRT → Fixes in LuCI, check now and install be7000-addons-fix r12. Even if r5 is offered, install r12 first. Reload and confirm Fix manager r8. Future updates appear directly in LuCI. If Fixes is missing, use the command below.",
+      "新增 Wi-Fi 配置安装功能。使用 r3 或 r4 时，在 LuCI 的系统 → Beam WRT → 修复中检查更新，安装 be7000-addons-fix r12。即使提示安装 r5，也请先安装 r12。刷新后确认安装修复管理器 r8。后续版本可直接在 LuCI 中更新。如果没有修复页面，请使用下面的命令。"
+    ],
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29"
+  },
+  {
+    "pkg": "kmod-ath12k",
+    "version": "7.3.8.7.2-r8",
+    "reboot": true,
+    "title": [
+      "Драйвер Wi-Fi",
+      "Wi-Fi driver",
+      "无线驱动"
+    ],
+    "text": [
+      "Убирает лишнее ожидание ответа о регионе при переключении MLO. Включает исправление учёта восьми клиентов из r7.",
+      "Avoids a redundant wait for country replies when switching MLO modes. Includes the eight-user fix from r7.",
+      "切换 MLO 模式时避免重复等待地区响应，包含 r7 的八用户统计修复。"
+    ],
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29"
+  },
+  {
+    "pkg": "be7000-mlo-fix",
+    "version": "1.6.8-r3",
+    "title": [
+      "Режимы MLO",
+      "MLO modes",
+      "MLO 模式"
+    ],
+    "text": [
+      "Восстанавливает файлы после прерванной установки r2. Если «Исправления» не работают, обновите be7000-mlo-fix через «Система → Программное обеспечение». Исправляет переключение режимов 5 ГГц и восстановление настроек. Добавляет диагностику радиомодулей в LuCI.",
+      "Repairs an interrupted r2 installation. If Fixes fails, update be7000-mlo-fix in System → Software. Fixes 5 GHz mode switching and settings restoration. Adds radio diagnostics in LuCI.",
+      "修复中断的 r2 安装。如果修复页面不可用，请在系统 → 软件包中更新 be7000-mlo-fix。修复 5 GHz 模式切换与配置恢复，在 LuCI 中添加无线诊断。"
+    ],
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29"
+  },
+  {
+    "pkg": "be7000-addons-fix",
+    "version": "1.6.8-r12",
+    "title": [
+      "Обновление установщика через LuCI",
+      "Fix manager upgrade in LuCI",
+      "在 LuCI 中更新修复管理器"
+    ],
+    "text": [
+      "Если установка дополнений до r11 включительно прервалась и APK выдаёт 1 error, в «Система → Программное обеспечение» обновите списки и установите beam-repair-168 по имени. Обновите страницу. При сбое r9 подсказывает, как восстановить установку. Добавляет переход с r3 и r4 на r7 без SSH. Включает изменения r9. В Arrakis график трафика загружается независимо от Wi-Fi. На странице обзора сразу виден статус WAN, если разрешён доступ к данным сети. Тема не переключается. Включены исправления r8. В разделе «Сервисы → Docker: стеки» появились шаблоны Plex и Jellyfin. Выберите папку с видео, а в медиасервере добавьте /library. Видео доступны только для чтения. Docker и серверы автоматически не устанавливаются. Включены все изменения r7, в том числе восстановление доступа к профилю.",
+      "If an add-on update through r11 failed with 1 error, update lists in System → Software, install beam-repair-168 by name and reload. Shows recovery steps if r9 fails. Upgrade the r3 or r4 manager to r7 without SSH. Includes r9. Arrakis loads traffic independently of Wi-Fi and shows WAN status on the overview when network permissions allow. Your selected theme stays unchanged. Includes r8. Find Plex and Jellyfin templates in Services → Docker: stacks. Choose a video folder, then add /library in the media server. Videos are mounted read-only. Docker and the servers are not installed automatically. Includes all r7 changes, including profile recovery.",
+      "如果附加组件（截至 r11）安装中断且 APK 提示 1 error，请在系统 → 软件包中更新列表，按名称安装 beam-repair-168，然后刷新页面。r9 安装失败时显示修复步骤。无需 SSH 即可从 r3 或 r4 更新到 r7。包含 r9。Arrakis 流量图不再等待 Wi-Fi 数据。网络权限允许时，概览页会立即显示 WAN 状态。不会切换当前主题。包含 r8 的修复。在服务 → Docker 堆栈中选择 Plex 或 Jellyfin 模板。选择视频目录后，在媒体服务器中添加 /library。视频目录以只读方式挂载。不会自动安装 Docker 或媒体服务器。包含 r7 的全部更新及账户恢复功能。"
+    ],
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29"
+  },
+  {
+    "pkg": "luci-app-beam-bdf",
+    "version": "1.6.8-r6",
+    "title": [
+      "Профили Wi-Fi для 2,4 и 5 ГГц",
+      "Wi-Fi profiles for 2.4 and 5 GHz",
+      "2.4 和 5 GHz Wi-Fi 配置"
+    ],
+    "text": [
+      "Добавляет выбор между штатным профилем Beam WRT и заводскими данными платы Xiaomi. Установка сохраняет настройки и текущий профиль. Сначала обновите установщик исправлений до r8, обновите страницу LuCI и снова проверьте исправления.",
+      "Choose Beam WRT or Xiaomi factory board data. Installation preserves your settings and active profile. Update the fix manager to r8 first, reload LuCI and check again.",
+      "可在 Beam WRT 默认配置与小米原厂板级数据之间切换。安装保留设置和当前配置。请先将修复管理器更新至 r8，刷新 LuCI 并重新检查。"
+    ],
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29",
+    "reboot": false,
+    "usage": [
+      "В разделе «Сеть → Профили Wi-Fi» выберите «Попробовать Xiaomi» под нужным диапазоном. Для 2,4 ГГц нужна одна активная точка. Подтвердите перезагрузку, дождитесь восстановления связи и снова войдите в LuCI. Проверьте устройства и нажмите «Сохранить Xiaomi» в течение 5 минут после запуска точки. Для 5 ГГц в режиме одного радио действуют те же 200 секунд на запуск и 5 минут на подтверждение, перезапускается только радио.",
+      "Under Network → Wi-Fi profiles choose Try Xiaomi for the desired band. 2.4 GHz requires one active AP. Confirm the reboot and sign back into LuCI. Check your devices and select Save Xiaomi within 5 minutes of AP startup. Single-radio 5 GHz restarts just the radio and allows 200 seconds for startup and 5 minutes to confirm.",
+      "在网络 → Wi-Fi 配置中选择对应频段并试用小米配置。2.4 GHz 需要一个活动接入点。确认重启后重新登录 LuCI，检查设备并在接入点启动后 5 分钟内保存。5 GHz 单射频模式只重启无线电，启动时限为 200 秒，需在 5 分钟内确认。"
+    ],
+    "rollback": [
+      "Если точка 2,4 ГГц не запустится за 200 секунд или вы не подтвердите выбор, роутер перезагрузится и вернёт Beam WRT. Для ручного отката нажмите «Вернуть Beam WRT». Перед обновлением или удалением пакета верните оба диапазона на штатный профиль.",
+      "If the 2.4 GHz AP does not start within 200 seconds or you miss confirmation, the router reboots into Beam WRT. Choose Return to Beam WRT to undo the change manually. Restore both defaults before upgrading or removing the package.",
+      "如果 2.4 GHz 接入点未在 200 秒内启动或未及时确认，路由器将重启并恢复 Beam WRT。也可手动选择恢复 Beam WRT。更新或卸载软件包前请先恢复两个频段的默认配置。"
+    ]
+  }
+]
