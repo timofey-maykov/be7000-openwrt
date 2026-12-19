@@ -1,0 +1,69 @@
+#!/bin/sh
+set -eu
+# Test only in a disposable rootfs. Never replace curl on real hardware.
+[ -f /.dockerenv ] || { [ -f /vmtest ] && grep -q "qemu\|dummy-virt" /proc/device-tree/compatible; } || exit 1
+mkdir -p /tmp/sysinfo /tmp/bin /tmp/lock
+echo xiaomi,be7000 >/tmp/sysinfo/board_name
+ap(){ apk --no-network --repositories-file /dev/null "$@"; }
+cd /
+[ -e /etc/config/network ] || echo "config interface test" >/etc/config/network
+sha256sum /etc/config/luci /etc/config/network >/tmp/stock
+ap add /stage/next/beam-fixes-1.6.8-$1.apk
+if [ "$2" = upgrade ];then ap add /stage/next/be7000-addons-fix-1.6.8-r9.apk;fi
+cat >/tmp/bin/curl <<'CURL'
+#!/bin/sh
+set -eu
+while [ $# -gt 0 ]; do
+ case "$1" in -o) shift; out=$1;; https:*) src=${1##*/};; esac; shift
+done
+case "$src" in fixes-v1.txt) cp /stage/fixes-v1.txt "$out";; *) cp "/stage/next/$src" "$out";; esac
+CURL
+chmod +x /tmp/bin/curl
+export PATH=/tmp/bin:$PATH
+waitjob(){
+ for i in $(seq 1 90);do
+  case "$(cat /tmp/beam-fixes/job)" in
+   ok) return 0;;
+   busy) sleep 1;;
+   *) cat /tmp/beam-fixes/install.log;return 1;;
+  esac
+ done
+ return 1
+}
+if [ -e /vmtest ];then
+ cp /tmp/bin/curl /usr/bin/curl
+ /etc/init.d/rpcd restart;sleep 2
+fi
+beam-fixes check
+cat /tmp/beam-fixes/status
+if [ -e /vmtest ];then
+ ubus call beam-profile installFix '{"name":"be7000-addons-fix","version":"1.6.8-r10"}' |tee /tmp/res
+ grep -q 'true' /tmp/res
+else beam-fixes start be7000-addons-fix 1.6.8-r10;fi
+waitjob
+test -x /usr/libexec/beam-fixes-transition
+grep -q beam-profile-r10 /usr/share/luci/menu.d/luci-app-beam-profile.json
+if [ -e /vmtest ];then
+ sleep 2
+ ubus call beam-check-now manager |tee /tmp/res
+ grep -q "1.6.8-$1" /tmp/res
+ ubus call beam-check-now upgrade |tee /tmp/res
+ grep -q true /tmp/res
+else /usr/libexec/beam-fixes-transition start beam-fixes 1.6.8-r5;fi
+waitjob
+cat /tmp/beam-fixes/install.log
+ap list -I beam-fixes|grep '^beam-fixes-1.6.8-r5 '
+beam-fixes check
+cat /tmp/beam-fixes/applied
+grep -q 'beam-fixes@1.6.8-r5' /tmp/beam-fixes/applied
+grep -q 'be7000-addons-fix@1.6.8-r10' /tmp/beam-fixes/applied
+if grep -qE 'beam-fixes|be7000-addons-fix' /tmp/beam-fixes/status;then exit 1;fi
+test ! -e /tmp/beam-fixes/reboot
+if [ -e /vmtest ];then
+ sleep 2
+ ubus call beam-check-now manager
+ ubus call beam-check-now upgrade |grep false
+ ubus call beam-profile status |grep -E 'fixJob|fixError'
+fi
+sha256sum -c /tmp/stock
+echo PASS "$1" "$2"
