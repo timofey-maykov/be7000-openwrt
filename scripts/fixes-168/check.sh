@@ -36,11 +36,50 @@ if [ -e /vmtest ];then
 fi
 beam-fixes check
 cat /tmp/beam-fixes/status
+case "$2" in
+repair|pinned)
+ap add /stage/theme-r2.apk
+ap add /stage/next/be7000-addons-fix-1.6.8-r7.apk
+f=/usr/share/ucode/luci/template/themes/arrakis/header.ut
+if [ -f /stage/custom-header ];then cp /stage/custom-header "$f";else echo '<!-- local -->' >>"$f";fi
+sha256sum "$f" >>/tmp/stock
+mkdir -p /tmp/bin /tmp/lock /tmp/etc
+if [ "$2" = pinned ];then
+ if ap add /stage/next/be7000-addons-fix-1.6.8-r9.apk;then exit 1;fi
+else
+ echo /stage/before/packages.adb >/tmp/old
+ if apk --no-network --repositories-file /tmp/old add --upgrade be7000-addons-fix;then exit 1;fi
+ grep -Fx be7000-addons-fix /etc/apk/world
+fi
+ap list -I be7000-addons-fix|grep '^be7000-addons-fix-1.6.8-r9 '
+echo /stage/next/packages.adb >/tmp/repos
+if apk --no-network --repositories-file /tmp/repos add --simulate --upgrade be7000-addons-fix;then exit 1;fi
+mv /etc/apk/repositories.d /tmp/orig
+mkdir /etc/apk/repositories.d
+cp /tmp/repos /etc/apk/repositories.d/beam.list
+pm(){ /usr/libexec/package-manager-call "$@" >/tmp/result;cat /tmp/result;test "$(jsonfilter -i /tmp/result -e '@.code')" = 0; }
+pm update
+/usr/libexec/package-manager-call list-available |grep -q beam-repair-r9
+if [ "$2" = pinned ];then
+ cp /stage/next/be7000-addons-fix-1.6.8-r10.apk /tmp/upload.apk
+ pm install /tmp/upload.apk
+else
+ pm install beam-repair-r9
+ pm install beam-repair-r9
+fi
+ap list -I be7000-addons-fix|grep '^be7000-addons-fix-1.6.8-r10 '
+ap fix --simulate
+sha256sum -c /tmp/stock
+ ;;
+fresh|upgrade)
 if [ -e /vmtest ];then
  ubus call beam-profile installFix '{"name":"be7000-addons-fix","version":"1.6.8-r10"}' |tee /tmp/res
  grep -q 'true' /tmp/res
 else beam-fixes start be7000-addons-fix 1.6.8-r10;fi
 waitjob
+ ;;
+*) exit 2;;
+esac
 test -x /usr/libexec/beam-fixes-transition
 grep -q beam-profile-r10 /usr/share/luci/menu.d/luci-app-beam-profile.json
 if [ -e /vmtest ];then
