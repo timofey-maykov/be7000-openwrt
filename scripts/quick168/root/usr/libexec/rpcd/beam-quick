@@ -1,0 +1,192 @@
+#!/bin/sh
+# RPC methods accept only an explicit desired state. Never accept paths or service names.
+state=/etc/beam-quick
+conf=/proc/sys/net/ipv6/conf
+services="usbipd usbip p910nd hd-idle ksmbd samba4 minidlna"
+umask 077
+
+disable6() {
+ [ -f "$state/ipv6-off" ] || return 0
+ [ -d "$conf" ] || return 1
+ if [ ! -e /var/run/beam-quick-v6 ]; then
+  for f in "$conf"/*/disable_ipv6; do
+   [ -f "$f" ] || continue
+   printf '%s %s\n' "$f" "$(cat "$f")"
+  done > /var/run/beam-quick-v6 || return 1
+ fi
+ for f in "$conf/default/disable_ipv6" "$conf/all/disable_ipv6" "$conf"/*/disable_ipv6; do
+  [ -f "$f" ] || continue
+  current=$(cat "$f") || continue
+  [ "$current" = 1 ] || echo 1 >"$f" || return 1
+ done
+}
+
+case "$1" in
+ list) echo '{"status":{},"watch_wifi":{"ubus_rpc_session":""},"usb":{"enabled":true},"ipv6":{"enabled":true}}'; exit 0;;
+ enforce) disable6; exit $?;;
+ call) read -r payload;;
+ *) exit 1;;
+esac
+
+. /lib/functions.sh
+. /usr/share/libubox/jshn.sh
+fail() { printf '{"error":"%s"}\n' "$1"; exit 0; }
+
+mount_check() {
+ local target enabled
+ config_get target "$1" target
+ config_get_bool enabled "$1" enabled 1
+ [ "$enabled" = 1 ] || return 0
+ case "$target" in /|/overlay|/overlay/|/rom/overlay) blocked=extroot;; esac
+ [ "$1" != extroot ] || blocked=extroot
+}
+wan_check() {
+ local device proto
+ config_get device "$1" device
+ config_get proto "$1" proto
+ case "$device:$proto" in usb*:*|wwan*:*|*:qmi|*:mbim|*:ncm|*:3g|*:modemmanager) blocked=modem;; esac
+}
+guard() {
+ blocked=
+ if [ -f /etc/config/network ]; then
+  config_load network && config_foreach wan_check interface || blocked=config
+ fi
+ if [ -f /etc/config/fstab ]; then
+  config_load fstab && config_foreach mount_check mount || blocked=config
+ fi
+ if awk '($2=="/overlay" || $2=="/" || $2=="/rom/overlay") && ($1 ~ /^\/dev\/(sd|nvme|mapper|dm-|mmcblk)/ || $3=="ext4" && $2=="/overlay"){found=1} END {exit !found}' /proc/mounts; then
+  blocked=extroot
+ fi
+}
+status() {
+ guard
+ json_init
+ json_add_string blocked "$blocked"
+ json_add_boolean usb "$([ -f "$state/usb-off" ] && echo 0 || echo 1)"
+ json_add_boolean ipv6 "$([ -f "$state/ipv6-off" ] && echo 0 || echo 1)"
+ json_add_boolean supported "$([ -w "$conf/all/disable_ipv6" ] && echo 1 || echo 0)"
+ json_add_array services
+ for s in $services; do [ ! -x "/etc/init.d/$s" ] || json_add_string "" "$s"; done
+ json_close_array
+ json_dump
+}
+restore_usb() {
+ while read -r s enabled running; do
+  case " $services " in *" $s "*) ;; *) return 1;; esac
+  svc=/etc/init.d/$s
+  [ -x "$svc" ] || continue
+  if [ "$enabled" = 1 ]; then "$svc" enable || return 1; fi
+  if [ "$running" = 1 ]; then "$svc" start || return 1; fi
+ done <"$state/usb-off"
+ rm -f "$state/usb-off"
+}
+stop_usb() {
+ : >"$state/new" || return 1
+ for s in $services; do
+  svc=/etc/init.d/$s
+  [ -x "$svc" ] || continue
+  enabled=0; running=0
+  "$svc" enabled && enabled=1
+  "$svc" running && running=1
+  echo "$s $enabled $running" >>"$state/new" || return 1
+ done
+ mv "$state/new" "$state/usb-off" || return 1
+ while read -r s enabled running; do
+  svc=/etc/init.d/$s
+  if [ "$enabled" = 1 ]; then "$svc" disable || return 1; fi
+  if [ "$running" = 1 ]; then "$svc" stop || return 1; fi
+ done <"$state/usb-off"
+}
+# rpcd restores the pre-apply delta to the initiating session on timeout.
+# Compare both files before dropping that exact draft. No password is copied.
+fingerprint() {
+ [ -s "$1" ] && [ ! -L "$1" ] || return 1
+ local sum
+ sum=$(sha256sum "$1") || return 1
+ printf '%s' "${sum%% *}"
+}
+watch_wifi() {
+ local i=0
+ # Wait for this transaction, never adopt an unrelated snapshot.
+ while [ "$i" -lt 12 ]; do
+  if [ -s "$snapshot" ]; then
+   [ "$(fingerprint "$snapshot")" = "$delta" ] || return
+   break
+  fi
+  i=$((i+1))
+  sleep 1
+ done
+ [ "$i" -lt 12 ] || return
+ # A confirmed apply removes the snapshot without restoring the old file.
+ sleep 115
+ i=0
+ while [ "$i" -lt 20 ]; do
+  if [ ! -e "$snapshot" ]; then
+   [ "$(fingerprint /etc/config/wireless)" = "$base" ] || return
+   [ "$(fingerprint "$draft")" = "$delta" ] || return
+   uci -t "$dir" revert wireless
+   return
+  fi
+  i=$((i+1))
+  sleep 1
+ done
+}
+arm_wifi() {
+ json_load "$payload" || fail invalid
+ json_get_var sid ubus_rpc_session
+ case "$sid" in ''|*[!a-f0-9]*|00000000000000000000000000000000) fail session;; esac
+ [ "${#sid}" = 32 ] || fail session
+ dir="/var/run/rpcd/uci-$sid"
+ draft="$dir/wireless"
+ snapshot=/var/run/rpcd/snapshot-delta/wireless
+ [ ! -e "$snapshot" ] || fail busy
+ delta=$(fingerprint "$draft") || fail draft
+ base=$(fingerprint /etc/config/wireless) || fail config
+ watch_wifi </dev/null >/dev/null 2>&1 &
+ echo '{"armed":true}'
+}
+
+case "$2" in
+ watch_wifi) arm_wifi; exit 0;;
+ status) status; exit 0;;
+ usb|ipv6) ;;
+ *) exit 1;;
+esac
+json_load "$payload" || fail invalid
+json_get_type kind enabled
+json_get_var want enabled
+[ "$kind" = boolean ] || fail invalid
+mkdir /tmp/beam-quick.lock 2>/dev/null || fail busy
+trap 'rmdir /tmp/beam-quick.lock' EXIT
+mkdir -p "$state" || fail io
+case "$2:$want" in
+ usb:0)
+  guard
+  [ -z "$blocked" ] || fail "$blocked"
+  if [ ! -f "$state/usb-off" ]; then
+   stop_usb >/dev/null || {
+    if [ -f "$state/usb-off" ]; then restore_usb >/dev/null || fail restore; fi
+    fail service
+   }
+  fi;;
+ usb:1)
+  if [ -f "$state/usb-off" ]; then restore_usb >/dev/null || fail restore; fi;;
+ ipv6:0)
+  [ -w "$conf/all/disable_ipv6" ] || fail unsupported
+  touch "$state/ipv6-off" && disable6 || fail io;;
+ ipv6:1)
+  [ -f "$state/ipv6-off" ] || { status; exit 0; }
+  [ -f /var/run/beam-quick-v6 ] || fail restore
+  # Rebuild interface addresses, delegated prefixes and services from original UCI.
+  {
+   echo 0 >"$conf/all/disable_ipv6" || fail io
+   while read -r path value; do
+    case "$path" in "$conf"/*/disable_ipv6) ;; *) continue;; esac
+    [ ! -f "$path" ] || echo "$value" >"$path" || fail io
+   done </var/run/beam-quick-v6
+   rm -f "$state/ipv6-off" /var/run/beam-quick-v6 || fail io
+   (sleep 1; /etc/init.d/network reload; /etc/init.d/odhcpd reload) </dev/null >/dev/null 2>&1 &
+  };;
+ *) fail invalid;;
+esac
+status

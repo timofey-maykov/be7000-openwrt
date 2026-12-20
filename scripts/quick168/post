@@ -1,0 +1,4 @@
+#!/bin/sh
+/etc/init.d/beam-quick enable
+rm -f /tmp/luci-indexcache*
+/etc/init.d/rpcd reload

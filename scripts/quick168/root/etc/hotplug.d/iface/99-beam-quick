@@ -1,0 +1,3 @@
+case "$ACTION" in
+ add|ifup|ifupdate) [ ! -e /etc/beam-quick/ipv6-off ] || /usr/libexec/rpcd/beam-quick enforce ;;
+esac

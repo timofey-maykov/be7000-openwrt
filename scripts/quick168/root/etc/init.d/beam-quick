@@ -1,0 +1,5 @@
+#!/bin/sh /etc/rc.common
+START=12
+boot() {
+ /usr/libexec/rpcd/beam-quick enforce
+}
