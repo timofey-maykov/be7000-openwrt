@@ -82,7 +82,7 @@ Rollback removes the init script, the boot link, /root/data, and the sysupgrade 
 
 ## Going back to stock
 
-The data volume is foreign to stock: on a stock boot, foreign volumes on the overlay partition are deleted. If the router ever goes back to stock firmware, expect the data volume and its contents to be gone; copy anything valuable off `/root/data` first. `scripts/rollback-to-stock.sh` enforces that: it detects the data volume and stops before switching slots, and only proceeds when it is rerun with `--allow-data-loss`.
+The data volume is foreign to stock: on a stock boot, foreign volumes on the overlay partition are deleted. If the router ever goes back to stock firmware, expect the data volume and its contents to be gone; copy anything valuable off `/root/data` first. `scripts/rollback-to-stock.sh` now refuses to run on these single-slot layouts at all, since it can only verify two 40 MiB stock slots: going back to stock here means bootloader recovery with a compatible image, which erases the partition anyway.
 
 ## If you need more overlay space instead
 
