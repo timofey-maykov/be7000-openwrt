@@ -35,9 +35,13 @@ if [ "$#" = 0 ]; then
 		setup-wrong-size setup-not-root setup-short-read setup-unreadable \
 		setup-refuses-dual-slot setup-refuses-concat setup-refuses-bigoverlay \
 		setup-refuses-fstab-bigoverlay setup-refuses-fstab-bigoverlay-no-enabled \
+		setup-accepts-fstab-bigoverlay-other-device \
+		setup-refuses-fstab-bigoverlay-nonoverlay-target \
 		setup-accepts-disabled-fstab-bigoverlay setup-refuses-foreign-mount \
 		install-apply install-check-after install-rollback install-lock \
 		install-apply-fail-preserves install-apply-fail-keeps-init \
+		install-refuses-rootdata-dir install-refuses-rootdata-link \
+		install-rollback-on-ubi1 \
 		install-rollback-busy install-rollback-foreign \
 		install-refuses-cfg install-usage; do
 		/bin/sh "$0" "$scenario" "$TMP/$scenario" >/dev/null || fail "$scenario failed"
@@ -429,6 +433,31 @@ setup-refuses-fstab-bigoverlay-no-enabled)
 	expect_out "$F/log" 'fstab.bigoverlay is active' "$scenario"
 	untouched "$LOG" "$scenario"
 	;;
+setup-refuses-fstab-bigoverlay-nonoverlay-target)
+	# the exemption is by device, not by target: an entry for this partition
+	# counts even when its target is not /overlay
+	default_system
+	mkdir -p "$F/uci"
+	printf '/dev/ubi1_0\n' > "$F/uci/fstab.bigoverlay.device"
+	printf '/mnt/data\n' > "$F/uci/fstab.bigoverlay.target"
+	if run_init setup > "$F/log" 2>&1; then
+		fail "$scenario: setup ran with an fstab.bigoverlay entry for the partition"
+	fi
+	expect_out "$F/log" 'fstab.bigoverlay is active' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+setup-accepts-fstab-bigoverlay-other-device)
+	# an enabled entry for some other device, a USB disk here, has nothing to
+	# do with the overlay partition and must not block setup
+	default_system
+	blank_dev
+	mkdir -p "$F/uci"
+	printf '/dev/sda1\n' > "$F/uci/fstab.bigoverlay.device"
+	printf '/mnt/usb\n' > "$F/uci/fstab.bigoverlay.target"
+	printf '1\n' > "$F/uci/fstab.bigoverlay.enabled"
+	run_init setup > "$F/log" 2>&1 || fail "$scenario: setup refused an entry for another device"
+	expect_out "$F/log" 'creating the data volume' "$scenario"
+	;;
 setup-accepts-disabled-fstab-bigoverlay)
 	default_system
 	blank_dev
@@ -547,6 +576,48 @@ install-apply-fail-preserves)
 	[ -e "$F/root/etc/rc.d/S14be7000-spacedata" ] || fail "$scenario: the failed retry removed the boot link"
 	grep -qxF '/etc/init.d/be7000-spacedata' "$F/root/etc/sysupgrade.conf" ||
 		fail "$scenario: the failed retry stripped the sysupgrade keeps"
+	;;
+install-refuses-rootdata-dir)
+	# ln -s into an existing directory would create /root/data/data and still
+	# report success, leaving writes off the volume
+	default_system
+	blank_dev
+	mkdir -p "$F/root/root/data"
+	if run_inst apply > "$F/log" 2>&1; then
+		fail "$scenario: apply adopted an existing directory at /root/data"
+	fi
+	expect_out "$F/log" 'is not a symlink to /mnt/data' "$scenario"
+	[ -d "$F/root/root/data" ] && [ ! -e "$F/root/root/data/data" ] ||
+		fail "$scenario: apply created a nested symlink inside the directory"
+	;;
+install-refuses-rootdata-link)
+	# a symlink somewhere else must not be accepted as the data link
+	default_system
+	blank_dev
+	mkdir -p "$F/root/root"
+	ln -s /tmp "$F/root/root/data"
+	if run_inst apply > "$F/log" 2>&1; then
+		fail "$scenario: apply accepted a /root/data symlink to /tmp"
+	fi
+	expect_out "$F/log" 'is not a symlink to /mnt/data' "$scenario"
+	[ "$(readlink "$F/root/root/data")" = /tmp ] ||
+		fail "$scenario: apply rewrote the foreign symlink"
+	;;
+install-rollback-on-ubi1)
+	# the kernel may give the overlay partition ubi1 instead of ubi2; rollback
+	# must still recognise its own data volume there
+	default_system
+	blank_dev
+	printf 'ubi1 mtd27\n' > "$F/ubi-devices"
+	printf 'data ubi1_0\n' > "$F/ubi-ubi1-volumes"
+	printf '/dev/ubi1_0 %s/root/mnt/data ubifs rw 0 0\n' "$F" >> "$F/mounts"
+	mkdir -p "$F/root/root" "$F/root/mnt/data" "$F/root/etc/init.d" "$F/root/etc/rc.d"
+	printf '/etc/init.d/be7000-spacedata\n/root/data\n' > "$F/root/etc/sysupgrade.conf"
+	ln -s /mnt/data "$F/root/root/data"
+	cp "$TOOL" "$F/root/etc/init.d/be7000-spacedata"
+	ln -s ../init.d/be7000-spacedata "$F/root/etc/rc.d/S14be7000-spacedata"
+	run_inst rollback > "$F/log" 2>&1 || fail "$scenario: rollback rejected a ubi1 data volume"
+	expect_out "$F/log" 'stay in flash' "$scenario"
 	;;
 install-rollback-busy)
 	default_system

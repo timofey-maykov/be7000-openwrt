@@ -118,6 +118,30 @@ append_keep() { # file, line: append once, create the file when missing
 	printf '%s\n' "$1" >> "$2"
 }
 
+# /root/data is either absent or a symlink to /mnt/data. Anything else is
+# somebody's file or a link to somewhere else, and setup must not adopt it.
+symlink_ok() { # path
+	[ ! -e "$1" ] && [ ! -L "$1" ] && return 0
+	[ -L "$1" ] || return 1
+	[ "$(readlink "$1")" = /mnt/data ]
+}
+
+# The device node of the data volume, discovered the way the init script finds
+# it: the UBI device attached to the overlay partition, whose number depends on
+# what the kernel attached before it. Prints nothing when there is none.
+data_volume_dev() {
+	(
+		# shellcheck disable=SC2329  # extra_command runs when rc.common sources this file
+		command -v extra_command >/dev/null 2>&1 || extra_command() { :; }
+		# shellcheck disable=SC1090,SC1091  # the sourced file is the deliverable under test
+		. "$BASE/be7000-spacedata"
+		mtd=$(overlay_mtd) || exit 1
+		[ -n "$mtd" ] || exit 1
+		ubi=$(ubi_on "$mtd") || exit 1
+		vol_dev "$ubi" data
+	) 2>/dev/null
+}
+
 install_init() {
 	local staged="$INIT.new"
 	mkdir -p "$(dirname "$INIT")"
@@ -174,7 +198,13 @@ apply() {
 	# the volume content persists by itself; keeping /mnt/data would make
 	# sysupgrade archive it and restore a copy under the mount, so do not
 	# keep it: only the service and the symlink need preserving
-	drop_mnt_keep "$ROOT/etc/sysupgrade.conf" || true
+	drop_mnt_keep "$ROOT/etc/sysupgrade.conf" ||
+		fail 'cannot remove the /mnt/data keep line from /etc/sysupgrade.conf'
+	# /root/data must be our symlink or nothing: ln -s into an existing
+	# directory would create /root/data/data and still report success, and a
+	# symlink elsewhere would keep writes off the volume
+	symlink_ok "$ROOT/root/data" ||
+		fail "$ROOT/root/data exists and is not a symlink to /mnt/data: move it away first"
 	[ -L "$ROOT/root/data" ] || ln -s /mnt/data "$ROOT/root/data" || fail 'cannot create /root/data'
 	install_init
 	append_keep '/etc/init.d/be7000-spacedata' "$ROOT/etc/sysupgrade.conf"
@@ -187,12 +217,14 @@ apply() {
 
 rollback() {
 	compatible
-	local owner rc
+	local owner rc expected
 	# Only roll back what belongs to this feature. A foreign mount at
 	# /mnt/data is left alone, and a busy mount is reported, not ignored.
-	# /dev/ubi2_0 is the data volume both on the router and in the fixtures.
+	# The data volume is discovered the way setup finds it: the overlay
+	# partition's UBI device, whatever number the kernel gave it.
+	expected=$(data_volume_dev) || expected=
 	owner=$(grep " $ROOT/mnt/data " "$MTAB" 2>/dev/null | head -1 | cut -d' ' -f1)
-	if [ -n "$owner" ] && [ "$owner" != /dev/ubi2_0 ]; then
+	if [ -n "$owner" ] && { [ -z "$expected" ] || [ "$owner" != "$expected" ]; }; then
 		fail "/mnt/data is mounted from $owner, not the data volume; unmount it by hand first"
 	fi
 	if [ -n "$owner" ]; then

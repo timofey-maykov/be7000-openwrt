@@ -161,8 +161,15 @@ sd_require_no_bigoverlay() {
 Set it off first: uci set bigoverlay.main.enabled='0'; uci commit bigoverlay"
 	dev=$(uci_get fstab.bigoverlay.device)
 	[ -n "$dev" ] || return 0
+	# Only an entry that points at the overlay partition can mount it. A USB
+	# disk at /mnt/usb has nothing to do with this partition, whatever its
+	# target says, while any entry for this partition counts even if its target
+	# is not /overlay.
+	case "$dev" in
+	/dev/ubi*_* | /dev/mtdblock* | /dev/mtd*) ;;
+	*) return 0 ;;
+	esac
 	target=$(uci_get fstab.bigoverlay.target)
-	case "$target" in '' | /overlay) ;; *) return 0 ;; esac
 	enabled=$(uci_get fstab.bigoverlay.enabled)
 	[ "$enabled" = "0" ] && return 0
 	die "fstab.bigoverlay is active on $dev (target ${target:-/overlay}):

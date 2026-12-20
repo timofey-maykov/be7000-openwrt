@@ -51,7 +51,8 @@ if [ "$#" = 0 ]; then
 	FIX=$TMP
 	for scenario in check-live check-blank check-single check-short-read check-unreadable \
 		check-dual-slot wrong-size backup backup-short-read backup-exists usage \
-		erase-no-backup erase-backup-tmp erase-backup-wrong-size erase-backup-stale \
+		erase-no-backup erase-backup-tmp erase-backup-tmp-relative \
+		erase-backup-tmp-symlink erase-backup-wrong-size erase-backup-stale \
 		erase-raw-mount-no-ubi erase-mtdblock-mount erase-bigoverlay-on \
 		erase-fstab-bigoverlay erase-partial-fail erase-concat-uses-overlay \
 		erase-ubi-name-mount erase-success; do
@@ -304,6 +305,31 @@ erase-backup-tmp)
 		fail "$scenario: erase accepted a backup under /tmp"
 	fi
 	expect_out "$F/log" 'lives under /tmp' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+erase-backup-tmp-relative)
+	# a relative path from a directory on tmpfs is still RAM: the literal
+	# guard passes it, so the path has to be resolved first
+	TD=$(mktemp -d /tmp/ro-rel.XXXXXX)
+	cp "$LIVE" "$TD/o.bin"
+	if ( cd "$TD" && run_tool erase --backup ./o.bin ) > "$F/log" 2>&1; then
+		rm -rf "$TD"
+		fail "$scenario: erase accepted ./o.bin from a tmp directory"
+	fi
+	rm -rf "$TD"
+	untouched "$LOG" "$scenario"
+	;;
+erase-backup-tmp-symlink)
+	# a symlink pointing at a file on tmpfs must be refused as well
+	TD=$(mktemp -d /tmp/ro-link.XXXXXX)
+	cp "$LIVE" "$TD/o.bin"
+	ln -s "$TD/o.bin" "$F/out/o.bin"
+	if run_tool erase --backup "$F/out/o.bin" > "$F/log" 2>&1; then
+		rm -rf "$TD"
+		fail "$scenario: erase accepted a symlink to a tmp file"
+	fi
+	expect_out "$F/log" 'lives under /tmp' "$scenario"
+	rm -rf "$TD"
 	untouched "$LOG" "$scenario"
 	;;
 erase-backup-wrong-size)

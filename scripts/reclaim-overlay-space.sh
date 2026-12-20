@@ -361,7 +361,7 @@ $RO_MTD_RO hash differently, keeping $out"
 }
 
 do_erase() { # --backup file
-	local bfile tmp sha rc
+	local bfile tmp sha rc resolved rtmp
 	require_root
 	require_layout
 	require_partition
@@ -370,9 +370,21 @@ do_erase() { # --backup file
 	[ "${1:-}" = "--backup" ] || usage
 	[ -n "${2:-}" ] || die "erase needs the backup file: erase --backup FILE"
 	bfile=$2
-	case "$bfile" in
-	/tmp | /tmp/*)
-		die "$bfile lives under /tmp, which is RAM: a reboot or power loss
+	# Resolve first: a relative path from /tmp, or a symlink into it, keeps the
+	# only copy in RAM just as much as the literal path does. /tmp itself may
+	# be a symlink on the host the script was tested on.
+	case "$bfile" in */*) ;; *) bfile=./$bfile ;; esac
+	if [ -e "$bfile" ] || [ -L "$bfile" ]; then
+		resolved=$(readlink -f "$bfile" 2>/dev/null) || resolved=
+		[ -n "$resolved" ] || resolved=$bfile
+	else
+		resolved=$bfile
+	fi
+	rtmp=$(readlink -f /tmp 2>/dev/null) || rtmp=
+	[ -n "$rtmp" ] || rtmp=/tmp
+	case "$resolved" in
+	/tmp | /tmp/* | "$rtmp" | "$rtmp"/*)
+		die "$resolved lives under /tmp, which is RAM: a reboot or power loss
 would take the only backup with it. Copy it to a real filesystem first."
 		;;
 	esac
