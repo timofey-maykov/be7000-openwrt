@@ -7,6 +7,7 @@ test -f /.dockerenv
 test "$(uname -m)" = aarch64
 cd /src
 sh scripts/test-rollback-layout.sh
+sh scripts/test-slot-storage-preinit.sh
 for suite in setup-mnt-data reclaim-overlay-space; do
     if [[ -e scripts/$suite.sh || -e scripts/test-$suite.sh ]]; then
         sh "scripts/test-$suite.sh"
@@ -26,6 +27,20 @@ for path in lib/functions/{be7000-layout,be7000-factory-reset-guard}.sh \
     cp "/src/overlay-files/$path" "root/$path"
 done
 mkdir -p root/tmp
+touch root/dev/null
+simulate() {
+    chroot root /usr/bin/apk --no-network --repositories-file /dev/null add --simulate \
+        "kernel=7.3.8~$1-r1" kmod-ath12k kmod-mac80211 kmod-qcom-ppe
+}
+abi=$(sed -n 's/^KERNEL=//p' root/etc/be7000-release)
+[[ $abi =~ ^[0-9a-f]{32}$ ]]
+simulate "$abi"
+if simulate 00000000000000000000000000000000 > mismatch.log 2>&1; then
+    echo "APK accepted an incompatible kernel" >&2
+    exit 1
+fi
+grep -F 'breaks: world[kernel=' mismatch.log
+echo "PASS offline APK solver accepts matching modules and rejects ABI mismatch"
 touch root/tmp/beam-image-test
 ln -s / root/overlay-files
 cp /src/scripts/linux738/trial-guard root/tmp/

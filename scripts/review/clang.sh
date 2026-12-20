@@ -23,8 +23,8 @@ for file in "$@"; do
         *.c)
             [[ "$PWD" == */candidate || "$file" == */candidate/* ]] || continue
             echo "Analyzing $file"
-            clang --analyze -Xanalyzer -analyzer-output=text "$@" -o /dev/null 2> "$file.report" || { cat "$file.report"; exit 1; }
-            cat "$file.report"
+            clang --analyze -Xanalyzer -analyzer-output=text "$@" -o /dev/null 2> "$file.report" || { cat "$file.report" >&2; exit 1; }
+            cat "$file.report" >&2
             if grep -q 'warning: .*\[.*\]' "$file.report"; then exit 1; fi
             ;;
     esac
