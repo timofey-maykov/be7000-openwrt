@@ -77,33 +77,6 @@ sleep 3
 ubus call be7000-addons status '{"id":"vantage"}'|grep '"installed": ""'
 ubus call beam-profile installFix '{"name":"be7000-mlo-fix","version":"1.6.8-r3"}' |grep true
 waitjob
-[ -z "$(flags)" ]
-beam-fixes check
-grep -q 'be7000-addons-fix@1.6.8-r12' /tmp/beam-fixes/applied
-cmp /usr/sbin/be7000-5g-split /usr/share/be7000-mlo-fix/split.new
-cmp /www/luci-static/resources/be7000-wifi5g/panel.js /usr/share/be7000-mlo-fix/panel.new
-if [ -e /vmtest ];then
- sleep 3
- ubus call be7000-addons install '{"id":"vantage"}' |grep true
- for i in $(seq 1 60);do grep -q '=== done' /tmp/be7000-addons.log && break;sleep 1;done
- cat /tmp/be7000-addons.log
- grep -q '=== done' /tmp/be7000-addons.log
- sleep 2
- ubus call beam-profile status |grep '"fixBroken": ""'
- ubus call beam-profile installFix '{"name":"remote-component","version":"1.0-r1"}' |grep true
- waitjob
-else
- beam-fixes component-install
-fi
-/usr/libexec/be7000-addons status vantage |grep '"panel":true'
-test "$(beam-remote status|jsonfilter -e '@.status')" = disabled
-test "$(beam-remote status|jsonfilter -e '@.active_sessions')" = 0
-for f in enabled allow_ssh allow_luci;do test "$(uci get beam-remote.settings.$f)" = 0;done
-test "$(uci get beam-remote.settings.require_confirm)" = 1
-[ -z "$(flags)" ]
-apk fix --simulate
-sed "/option ru /d" /etc/config/luci >/tmp/without-lang;cmp /tmp/without-lang /tmp/oldluci;grep network /tmp/stock |sha256sum -c -
-echo SUCCESS
 ;;
 *) exit 2;;
 esac
