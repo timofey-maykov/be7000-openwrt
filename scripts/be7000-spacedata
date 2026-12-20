@@ -145,15 +145,27 @@ sd_require_single_slot() {
 
 overlay_mtd_rootfs_1() { awk '$4 ~ /^"rootfs_1"$/ { print $1 }' "$(mtd_table_path)" | tr -d ':'; }
 
-# bigoverlay also claims the overlay partition at boot (S11): with it enabled
-# a reboot would adopt or reformat this partition and clobber the data volume.
+# bigoverlay claims the overlay partition at boot through two separate paths:
+# its own service when bigoverlay.main.enabled=1, and fstools for any enabled
+# fstab.bigoverlay entry. fstools treats a missing enabled option as enabled,
+# so the section 40_bigoverlay writes counts until it is disabled or deleted.
+# With the kernel attaching the partition itself it comes up as ubi1 and that
+# entry would mount it as /overlay instead of /mnt/data.
 sd_require_no_bigoverlay() {
+	local dev target enabled
 	[ "$(uci_get bigoverlay.main.enabled)" = "1" ] &&
 		die "bigoverlay is enabled: it would take the partition back on the next boot.
 Set it off first: uci set bigoverlay.main.enabled='0'; uci commit bigoverlay"
-	[ "$(uci_get fstab.bigoverlay.enabled)" = "1" ] &&
-		die "fstab.bigoverlay is enabled on $(uci_get fstab.bigoverlay.device):
-remove that entry before giving the partition to /mnt/data"
+	dev=$(uci_get fstab.bigoverlay.device)
+	[ -n "$dev" ] || return 0
+	target=$(uci_get fstab.bigoverlay.target)
+	case "$target" in '' | /overlay) ;; *) return 0 ;; esac
+	enabled=$(uci_get fstab.bigoverlay.enabled)
+	[ "$enabled" = "0" ] && return 0
+	die "fstab.bigoverlay is active on $dev (target ${target:-/overlay}):
+fstools mounts an entry unless enabled=0, whatever bigoverlay.main says, and
+with the kernel attaching this partition it would mount it as /overlay instead
+of /mnt/data. Remove the entry first: uci delete fstab.bigoverlay; uci commit fstab"
 }
 
 # Who owns the /mnt/data mount target right now: the expected volume, another
@@ -215,6 +227,12 @@ report_sizes() { # $1: the ubi device attached to the overlay partition
 		bytes=$(sysfs_ubi_dev_attr "$dev" data_bytes)
 		[ -n "$bytes" ] && info "  data volume ($dev): $bytes bytes usable"
 	}
+	# free erase blocks on the device that serves /overlay: a volume can be
+	# large and still be full, and growing it is a separate job
+	local avail ebsize
+	avail=$(sysfs_ubi_dev_attr ubi0 avail_eraseblocks)
+	ebsize=$(sysfs_ubi_dev_attr ubi0 eraseblock_size)
+	[ -n "$avail" ] && info "  ubi0: $avail free erase blocks${ebsize:+ of $ebsize bytes}"
 	return 0
 }
 

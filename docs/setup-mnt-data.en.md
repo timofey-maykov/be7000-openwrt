@@ -32,7 +32,8 @@ uci get bigoverlay.main.enabled
 Setup refuses to run in several situations, each with its reason printed:
 
 - a dual-slot partition table, or any trace of the concatenated slot storage (`be7000_concat` in /proc/mtd): that layout also assigns overlay flash to slot storage
-- bigoverlay enabled (`bigoverlay.main.enabled=1`), or an fstab.bigoverlay entry with enabled=1 pointing at this partition: its boot path would take the partition back on the next reboot and clobber the data volume. Turn it off first (`uci set bigoverlay.main.enabled='0'; uci commit bigoverlay`) and reboot before running apply
+- bigoverlay enabled (`bigoverlay.main.enabled=1`): its boot path would take the partition back on the next reboot and clobber the data volume. Turn it off first (`uci set bigoverlay.main.enabled='0'; uci commit bigoverlay`) and reboot before running apply
+- an `fstab.bigoverlay` entry that is not disabled: fstools mounts an fstab entry unless its `enabled` option is `0`, so the entry `40_bigoverlay` writes counts even without that option and whatever `bigoverlay.main` says. With the kernel attaching the partition itself, that entry would mount it as /overlay instead of /mnt/data. Remove it (`uci delete fstab.bigoverlay; uci commit fstab`) or set `enabled=0`
 - a partition that still carries the stock settings volume cfg: erasing stock data is the reclaim script's job, run [reclaim-overlay-space](reclaim-overlay-space.en.md) first
 - a partition holding anything else that is not a mountable UBI image: the same way, reclaim it first
 - a partition already mounted raw (/dev/mtdN, /dev/mtdblockN): it is in use
@@ -69,7 +70,7 @@ service be7000-spacedata check
 service be7000-spacedata start
 ```
 
-`check` prints the partition, the volumes found on it, the usable sizes of the data volume and of rootfs_data, and the mount state, exiting nonzero with a reason whenever something is missing. `start` mounts the volume if it is not mounted yet, stays a no-op when it is mounted, and leaves a foreign mount at /mnt/data alone.
+`check` prints the partition, the volumes found on it, the usable sizes of the data volume and of rootfs_data, the free erase blocks on `ubi0`, and the mount state, exiting nonzero with a reason whenever something is missing. `start` mounts the volume if it is not mounted yet, stays a no-op when it is mounted, and leaves a foreign mount at /mnt/data alone.
 
 ## Undoing it
 
@@ -81,12 +82,12 @@ Rollback removes the init script, the boot link, /root/data, and the sysupgrade 
 
 ## Going back to stock
 
-The data volume is foreign to stock: on a stock boot, foreign volumes on the overlay partition are deleted. If the router ever goes back to stock firmware, expect the data volume and its contents to be gone; copy anything valuable off `/root/data` first.
+The data volume is foreign to stock: on a stock boot, foreign volumes on the overlay partition are deleted. If the router ever goes back to stock firmware, expect the data volume and its contents to be gone; copy anything valuable off `/root/data` first. `scripts/rollback-to-stock.sh` enforces that: it detects the data volume and stops before switching slots, and only proceeds when it is rerun with `--allow-data-loss`.
 
 ## If you need more overlay space instead
 
 `/overlay` in this layout already lives on rootfs_data, so moving it to this partition gains nothing. If /overlay runs out of space, the honest options are the data disk above (28 MiB on its own partition), the external-disk extroot (`be7000-extroot`), or a follow-up that grows rootfs_data itself.
 
 ```sh
-service be7000-spacedata check   # reports both usable sizes before you decide
+service be7000-spacedata check   # reports both usable sizes and the free erase blocks before you decide
 ```
