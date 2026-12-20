@@ -41,11 +41,18 @@ Setup refuses to run in several situations, each with its reason printed:
 
 ## Running the installer
 
-Both files must sit in the same directory, the installer calls the init script next to itself. From the repo root:
+Both tools are in the image: `/usr/sbin/be7000-spacedata` and `/usr/sbin/setup-mnt-data.sh`. The installer reads the init script from its own directory, so the two stay together:
+
+```sh
+ssh root@192.168.31.1
+setup-mnt-data.sh check
+setup-mnt-data.sh apply
+```
+
+On an older firmware without them, copy the pair and run the copy:
 
 ```sh
 scp scripts/be7000-spacedata scripts/setup-mnt-data.sh root@192.168.31.1:/tmp/
-ssh root@192.168.31.1
 sh /tmp/setup-mnt-data.sh check
 sh /tmp/setup-mnt-data.sh apply
 ```
@@ -75,7 +82,7 @@ service be7000-spacedata start
 ## Undoing it
 
 ```sh
-sh /tmp/setup-mnt-data.sh rollback
+setup-mnt-data.sh rollback
 ```
 
 Rollback removes the init script, the boot link, /root/data, and the sysupgrade entries, and unmounts /mnt/data. It refuses when /mnt/data is busy (the install stays in place, fix the busy mount and rerun) and refuses to touch a foreign mount it did not create. The volume itself and its contents stay in flash, so the space can be reclaimed later by hand or reused by running apply again.

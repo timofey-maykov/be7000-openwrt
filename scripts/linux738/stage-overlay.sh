@@ -88,3 +88,11 @@ for link in S95beam-fixes K10beam-fixes S95beam-profile K10beam-profile; do
 done
 test ! -e root/etc/beam-profile-key
 test "$(chroot root /usr/sbin/beam-profile status)" = off
+
+# The single-slot data partition tools ship with the image. The installer
+# copies be7000-spacedata from its own directory into /etc/init.d, so all
+# three live in /usr/sbin.
+for path in usr/sbin/be7000-spacedata usr/sbin/setup-mnt-data.sh usr/sbin/reclaim-overlay-space.sh; do
+    install -Dm755 "$repo/scripts/${path##*/}" "root/$path"
+    cmp "$repo/scripts/${path##*/}" "root/$path"
+done

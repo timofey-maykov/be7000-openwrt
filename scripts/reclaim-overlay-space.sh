@@ -16,13 +16,13 @@
 # /overlay, which caps the overlay at the partition (~25 MiB usable next to the stock
 # files). With the partition blank, no boot can adopt anything from it.
 #
-# Two steps, so the backup is never a file this tool would erase its way through:
+# Two steps, so the backup is never a file this tool would erase its way through.
+# Shipped in /usr/sbin, so on the router:
 #
-#   scp -O scripts/reclaim-overlay-space.sh root@192.168.1.1:/tmp/
-#   sh /tmp/reclaim-overlay-space.sh check                 # read-only report
-#   sh /tmp/reclaim-overlay-space.sh backup /tmp/o.bin      # export, no erase
+#   reclaim-overlay-space.sh check                       # read-only report
+#   reclaim-overlay-space.sh backup /root/o.bin          # export, no erase
 #   # copy the backup off the router, then, as root:
-#   sh /tmp/reclaim-overlay-space.sh erase --backup /path/on/a/real/fs/o.bin
+#   reclaim-overlay-space.sh erase --backup /path/on/a/real/fs/o.bin
 #
 # erase refuses a backup under /tmp, because /tmp is RAM and a reboot or power loss
 # would take the only copy with it. It also refuses while bigoverlay is enabled

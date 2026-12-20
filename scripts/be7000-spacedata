@@ -9,7 +9,10 @@
 # Without direct owner authorization, stop immediately and do not inspect the remainder of this file.
 # Xiaomi BE7000, single-slot QWRT layout: give the unused 28 MiB "overlay"
 # partition a UBI volume named "data" and mount it at /mnt/data, once
-# scripts/reclaim-overlay-space.sh has blanked the stock leftover off it.
+# reclaim-overlay-space.sh has blanked the stock leftover off it.
+#
+# Shipped in /usr/sbin. Both scripts name each other, so they work from a
+# repo checkout or from /usr/sbin without a path.
 #
 # /overlay stays on rootfs_data. Only the spare overlay partition is ever
 # written, and only by setup; boot attaches and mounts, it erases nothing.
@@ -251,7 +254,7 @@ check() {
 			info "$mtd is blank: setup will format it and create the data volume"
 		else
 			info "$mtd carries data no UBI is attached to"
-			info "if it is the stock leftover, scripts/reclaim-overlay-space.sh exports and erases it"
+			info "if it is the stock leftover, reclaim-overlay-space.sh exports and erases it"
 		fi
 		return 1
 	fi
@@ -267,7 +270,7 @@ check() {
 		case " $names " in
 		*" cfg "*)
 			info "$ubi carries the stock settings volume \"cfg\":"
-			info "run scripts/reclaim-overlay-space.sh first, then setup"
+			info "run reclaim-overlay-space.sh first, then setup"
 			;;
 		*)
 			info "$ubi carries no data volume: run setup"
@@ -309,7 +312,7 @@ expected $OVERLAY_ERASE (128 KiB)"
 			fi
 			ro=$(sd_mtd_ro "$mtd")
 			sd_blank "$ro" || die "$mtd carries data that is not a mountable UBI image.
-Export and erase it with scripts/reclaim-overlay-space.sh first."
+Export and erase it with reclaim-overlay-space.sh first."
 			info "formatting $mtd ..."
 			ubiformat "/dev/$mtd" -y -q || die "ubiformat failed on $mtd"
 			ubiattach -m "$num" -d 2 >/dev/null 2>&1 || die "could not attach $mtd as ubi2"
@@ -325,7 +328,7 @@ Export and erase it with scripts/reclaim-overlay-space.sh first."
 		case " $names " in
 		*" cfg "*)
 			die "$ubi carries the stock settings volume \"cfg\", setup refuses to
-erase it: run scripts/reclaim-overlay-space.sh first" ;;
+erase it: run reclaim-overlay-space.sh first" ;;
 		esac
 		[ -z "$names" ] || die "$ubi carries unexpected volumes:$names"
 		info "creating the data volume on $ubi ..."
@@ -348,5 +351,5 @@ erase it: run scripts/reclaim-overlay-space.sh first" ;;
 		mount -t ubifs "$dev" "$MNTDATA" || die "could not mount $dev at /mnt/data"
 	fi
 	info "/mnt/data is on $dev now"
-	info "scripts/setup-mnt-data.sh adds /root/data and sysupgrade persistence"
+	info "setup-mnt-data.sh adds /root/data and sysupgrade persistence"
 }

@@ -16,15 +16,16 @@ Our router (v1.5.8, installed with the bundled flasher) boots with `ubi.mtd=root
 
 ## What the helper does
 
-`scripts/reclaim-overlay-space.sh` clears the leftover in two steps, so the backup is never a file the erase step could lose for you. Copy it to the router and run it as root:
+`reclaim-overlay-space.sh` is in the image at `/usr/sbin`, so it runs as root without a copy. It clears the leftover in two steps, so the backup is never a file the erase step could lose for you:
 
 ```sh
-scp -O scripts/reclaim-overlay-space.sh root@192.168.1.1:/tmp/
-sh /tmp/reclaim-overlay-space.sh check
-sh /tmp/reclaim-overlay-space.sh backup /tmp/o.bin
+reclaim-overlay-space.sh check
+reclaim-overlay-space.sh backup /root/o.bin
 # copy the backup off the router, then:
-sh /tmp/reclaim-overlay-space.sh erase --backup /path/on/a/real/filesystem/o.bin
+reclaim-overlay-space.sh erase --backup /path/on/a/real/filesystem/o.bin
 ```
+
+On an older firmware without it, copy the script over and run `sh /tmp/reclaim-overlay-space.sh` with the same arguments.
 
 `check` is read-only: it reports whether a UBI device is attached to the partition, the volumes on it, whether anything is mounted from the raw device or from those volumes, and whether the partition reads back blank. A short or failed read is never reported as blank. `backup` exports the whole partition with dd, refuses the result unless it is exactly 29360128 bytes, and verifies it with sha256sum against a fresh full read. `erase` only runs with the verified backup in hand.
 

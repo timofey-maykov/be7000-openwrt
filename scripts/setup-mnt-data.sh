@@ -12,6 +12,10 @@
 # to /etc/init.d, enables it at S14, creates /root/data, and appends the init
 # script and the symlinks to /etc/sysupgrade.conf so a sysupgrade keeps them.
 #
+# Shipped in /usr/sbin next to be7000-spacedata, so it runs as setup-mnt-data.sh
+# from the image or as sh scripts/setup-mnt-data.sh from a repo checkout: the
+# init script is always read from this script's own directory.
+#
 # The data volume itself lives in the spare 28 MiB "overlay" partition, so its
 # content survives every sysupgrade by itself. What sysupgrade must keep on
 # the overlay is the init script and the /root/data symlink: with those, every
@@ -105,7 +109,7 @@ trap 'exit 143' HUP TERM
 compatible() {
 	[ "$(id -u)" = 0 ] || fail 'Run as root.'
 	[ -f "$BASE/be7000-spacedata" ] ||
-		fail 'be7000-spacedata is missing next to this script, copy the complete scripts/ directory.'
+		fail 'be7000-spacedata is missing next to this script, reinstall the image or copy both files.'
 }
 
 append_keep() { # file, line: append once, create the file when missing

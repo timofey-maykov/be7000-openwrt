@@ -60,6 +60,20 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     for f in lib/upgrade/platform.sh lib/functions/be7000-layout.sh usr/sbin/{fw_printsys,fw_setsys,be7000-update} usr/libexec/{be7000-backup-space,beam-store,be7000-addons}; do
         chroot "$tmp/check" /bin/sh -n "/$f"
     done
+    for f in usr/sbin/be7000-spacedata usr/sbin/setup-mnt-data.sh usr/sbin/reclaim-overlay-space.sh; do
+        test -x "$tmp/check/$f"
+        chroot "$tmp/check" /bin/sh -n "/$f"
+    done
+    # The suites read the repo layout from their own location, so stage the
+    # two scripts they expect as scripts/ next to them.
+    mkdir "$tmp/check/tmp/scripts"
+    cp "$here/../../scripts/be7000-spacedata" "$here/../../scripts/setup-mnt-data.sh" \
+        "$here/../../scripts/reclaim-overlay-space.sh" \
+        "$here/../test-setup-mnt-data.sh" "$here/../test-reclaim-overlay-space.sh" \
+        "$tmp/check/tmp/scripts/"
+    chroot "$tmp/check" /bin/sh /tmp/scripts/test-setup-mnt-data.sh
+    chroot "$tmp/check" /bin/sh /tmp/scripts/test-reclaim-overlay-space.sh
+    rm -rf "$tmp/check/tmp/scripts"
     cp "$here/../test-storage-upgrade.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-storage-upgrade.sh
     if [[ $VERSION == 1.6.[789]* ]]; then
