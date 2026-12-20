@@ -1,0 +1,7 @@
+{
+ "luci-app-beam-quick": {
+  "description":"Beam WRT quick settings",
+  "read":{"ubus":{"beam-quick":["status"]},"uci":["wireless"]},
+  "write":{"ubus":{"beam-quick":["usb","ipv6","watch_wifi"]},"uci":["wireless"]}
+ }
+}

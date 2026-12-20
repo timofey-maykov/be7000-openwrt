@@ -1,0 +1,7 @@
+{
+ "admin/system/beam-quick": {
+  "title": "Быстрые настройки", "order": 47,
+  "action": {"type":"view","path":"beam-quick"},
+  "depends":{"acl":["luci-app-beam-quick"]}
+ }
+}

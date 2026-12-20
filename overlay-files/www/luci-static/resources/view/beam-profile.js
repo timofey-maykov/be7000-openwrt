@@ -30,12 +30,24 @@ const site = 'https://beamwrt.cc/';
 
 const css = `
 #view .bw {
- --a:var(--nb-accent,var(--amber,#485dd8));--soft:var(--nb-accent-soft,#ffb15d14);
- --panel:var(--nb-surface,var(--background-color-high,#fff));--line:var(--nb-border,var(--edge,#ddd));
- --weak:var(--nb-text-2,var(--mute,#555));--r:var(--nb-radius,12px);
+ /* beam-palette-start */
+ --panel:var(--v-surface,var(--nb-surface,var(--background-color-high,Canvas)));
+ --line:var(--v-line-2,var(--nb-border,var(--edge,color-mix(in srgb,currentColor 22%,transparent))));
+ --weak:var(--v-text-2,var(--nb-text-2,var(--mute,color-mix(in srgb,currentColor 82%,var(--panel)))));
+ --a:var(--v-accent,var(--nb-accent,var(--amber,#394ecc)));
+ --soft:var(--v-accent-soft,var(--nb-accent-soft,color-mix(in srgb,var(--a) 10%,transparent)));
+ --bw-on:var(--v-accent-ink,var(--nb-on-accent,#fff));
+ --r:var(--nb-radius,12px);
+ color:var(--v-text,var(--text-color-highest,CanvasText));
+
  max-width:1120px;margin:18px auto 32px;font-size:14px;line-height:1.55;overflow-wrap:anywhere
 }
 .bw *{box-sizing:border-box}
+html[data-darkmode="true"] #view .bw {
+ --a:var(--v-accent,var(--nb-accent,var(--amber,#a6baff)));
+ --bw-on:var(--v-accent-ink,var(--nb-on-accent,#11151f));
+}
+/* beam-palette-end */
 #view .bw button[hidden]{display:none!important}
 #view .bw > p.bw-note{max-width:none}
 #view .bw :is(h2,h3,p){margin:0;padding:0;border:0;background:none;color:inherit}
@@ -59,7 +71,7 @@ const css = `
 .bw .bw-cta{flex-wrap:wrap;margin-top:4px}
 #view .bw a,#view .bw button{color:var(--a);font:inherit;font-weight:600;text-decoration:none;cursor:pointer;margin:0}
 #view .bw .bw-act{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--line);border-radius:9px;padding:9px 16px;min-height:42px;background:var(--panel);color:inherit;box-shadow:none;text-transform:none}
-#view .bw .bw-main{background:var(--a);color:var(--nb-on-accent,#211509);border-color:transparent}
+#view .bw .bw-main{background:var(--a);color:var(--bw-on);border-color:transparent}
 #view .bw .bw-act:hover{filter:brightness(1.09);border-color:var(--a)}
 #view .bw button:disabled{opacity:.55;cursor:default}
 .bw .bw-fixes{margin-top:16px}
@@ -82,12 +94,12 @@ const css = `
 #view .bw .bw-toggle{appearance:none;width:46px;flex:none;min-width:0;min-height:0;height:26px;background:var(--weak);border-radius:20px;border:0;padding:4px;display:flex;box-shadow:none}
 .bw .bw-toggle:before{content:"";width:18px;height:18px;background:white;border-radius:50%}
 #view .bw .bw-toggle[aria-checked=true]{background:var(--a);justify-content:flex-end}
-#view .bw .bw-toggle[aria-checked=true]:before{background:var(--nb-on-accent,#211509)}
+#view .bw .bw-toggle[aria-checked=true]:before{background:var(--bw-on)}
 #view .bw .bw-link{padding:9px 0;color:inherit;border-bottom:1px solid var(--line)}
 #view .bw .bw-link:last-child{border:none;padding-bottom:0}
 #view .bw .bw-link:hover,.bw .bw-link .bw-icon{color:var(--a)}
 .bw .bw-link span{flex:1}
-#view .bw .bw-alert{color:var(--nb-danger,#ff997a)}
+#view .bw .bw-alert{color:var(--v-text,var(--text-color-highest,inherit))}
 .bw [role=alert]:empty,.bw [role=status]:empty{display:none}
 .bw :is(button,a):focus-visible{outline:3px solid var(--a);outline-offset:3px}
 @media(max-width:900px){
