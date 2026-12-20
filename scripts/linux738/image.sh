@@ -71,9 +71,14 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
         "$here/../../scripts/reclaim-overlay-space.sh" \
         "$here/../test-setup-mnt-data.sh" "$here/../test-reclaim-overlay-space.sh" \
         "$tmp/check/tmp/scripts/"
+    # The unpacked rootfs has an empty /dev; the fixtures are dd'd from zero.
+    if [ ! -e "$tmp/check/dev/zero" ]; then
+        mknod "$tmp/check/dev/zero" c 1 5 2>/dev/null ||
+            truncate -s 29360128 "$tmp/check/dev/zero"
+    fi
     chroot "$tmp/check" /bin/sh /tmp/scripts/test-setup-mnt-data.sh
     chroot "$tmp/check" /bin/sh /tmp/scripts/test-reclaim-overlay-space.sh
-    rm -rf "$tmp/check/tmp/scripts"
+    rm -rf "$tmp/check/tmp/scripts" "$tmp/check/root/be7000-reclaim-tests"
     cp "$here/../test-storage-upgrade.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-storage-upgrade.sh
     if [[ $VERSION == 1.6.[789]* ]]; then
