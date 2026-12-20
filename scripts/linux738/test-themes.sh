@@ -11,6 +11,12 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
 cd "$tmp/check"
+for pending in etc/uci-defaults/*.apk-new; do
+    if [[ -e "$pending" || -L "$pending" ]]; then
+        echo "Unexpected first-boot script: $pending" >&2
+        exit 1
+    fi
+done
 for theme in arrakis nimbus; do
     chroot . /usr/bin/apk --no-network info -e "luci-theme-$theme"
     test -s "www/luci-static/$theme/cascade.css"
