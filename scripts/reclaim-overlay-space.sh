@@ -27,7 +27,9 @@
 #   reclaim-overlay-space.sh erase --backup /path/on/a/real/fs/o.bin
 #
 # erase refuses a backup under /tmp, because /tmp is RAM and a reboot or power loss
-# would take the only copy with it. It also refuses while bigoverlay is enabled
+# would take the only copy with it. Any other RAM-backed mount is refused too: the
+# path is resolved and the mount table says which filesystem holds it, and an
+# answer it cannot give counts as unsafe. It also refuses while bigoverlay is enabled
 # (bigoverlay.main.enabled=1 or an active fstab.bigoverlay entry on this partition):
 # its boot path would recreate a cfg volume on the blank partition and move /overlay
 # there, so the erase alone would not decide where /overlay mounts after the reboot.
@@ -62,6 +64,27 @@ mtd_table_path() {
 mounts_table_path() {
 	if [ -n "${RO_TESTDIR:-}" ]; then printf '%s\n' "$RO_TESTDIR/mounts"
 	else printf '%s\n' /proc/mounts; fi
+}
+
+# The filesystem type backing an absolute path: the longest mount point in the
+# mount table that is a prefix of it. Prints nothing when nothing matches, which
+# the caller must treat as unknown rather than as safe.
+fs_type_of() { # absolute path
+	awk -v p="$1" '
+		{
+			mp = $2
+			n = length(mp)
+			if (mp == "/") {
+				hit = 1
+			} else if (substr(p, 1, n) == mp && (length(p) == n || substr(p, n + 1, 1) == "/")) {
+				hit = 1
+			} else {
+				hit = 0
+			}
+			if (hit && (best == "" || n >= bestlen)) { best = $3; bestlen = n }
+		}
+		END { if (best != "") print best }
+	' "$(mounts_table_path)"
 }
 sys_attr() { # attr, mtdX
 	if [ -n "${RO_TESTDIR:-}" ]; then cat "$RO_TESTDIR/sys-$2-$1"
@@ -361,7 +384,7 @@ $RO_MTD_RO hash differently, keeping $out"
 }
 
 do_erase() { # --backup file
-	local bfile tmp sha rc resolved rtmp
+	local bfile tmp sha rc resolved rtmp fstype
 	require_root
 	require_layout
 	require_partition
@@ -386,6 +409,21 @@ do_erase() { # --backup file
 	/tmp | /tmp/* | "$rtmp" | "$rtmp"/*)
 		die "$resolved lives under /tmp, which is RAM: a reboot or power loss
 would take the only backup with it. Copy it to a real filesystem first."
+		;;
+	esac
+	# $resolved not being under /tmp says nothing about the storage behind it:
+	# another tmpfs can be mounted anywhere, and sync cannot make a RAM copy
+	# survive a power cut. Ask the mount table which filesystem holds it, and
+	# treat an unknown answer as unsafe.
+	fstype=$(fs_type_of "$resolved") || fstype=
+	case "$fstype" in
+	tmpfs | ramfs | devtmpfs)
+		die "$resolved is on $fstype, which is RAM: a reboot or power loss would
+take the only backup with it. Copy it to a real filesystem first."
+		;;
+	'')
+		die "cannot tell which filesystem $resolved is on, so it may be RAM.
+Copy the backup to a known persistent filesystem first."
 		;;
 	esac
 	[ -f "$bfile" ] || die "backup $bfile not found"

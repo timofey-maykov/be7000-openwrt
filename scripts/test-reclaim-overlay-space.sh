@@ -52,7 +52,8 @@ if [ "$#" = 0 ]; then
 	for scenario in check-live check-blank check-single check-short-read check-unreadable \
 		check-dual-slot wrong-size backup backup-short-read backup-exists usage \
 		erase-no-backup erase-backup-tmp erase-backup-tmp-relative \
-		erase-backup-tmp-symlink erase-backup-wrong-size erase-backup-stale \
+		erase-backup-tmp-symlink erase-backup-tmpfs-elsewhere \
+		erase-backup-unknown-fs erase-backup-wrong-size erase-backup-stale \
 		erase-raw-mount-no-ubi erase-mtdblock-mount erase-bigoverlay-on \
 		erase-fstab-bigoverlay erase-partial-fail erase-concat-uses-overlay \
 		erase-ubi-name-mount erase-success; do
@@ -185,6 +186,10 @@ cat > "$F/mounts" <<'EOF'
 /dev/ubi0_0 /overlay ubifs rw 0 0
 tmpfs /tmp tmpfs rw 0 0
 EOF
+# The backup path resolves to a file under the fixture directory, so the
+# fixture directory itself is what carries a backing filesystem. Without an
+# entry for it the filesystem is unknown and erase refuses, so state one.
+printf '/dev/fakefs %s ext4 rw 0 0\n' "$F" >> "$F/mounts"
 printf 'ubi1 mtd27\n' > "$F/ubi-devices"
 printf 'cfg ubi1_0\n' > "$F/ubi-ubi1-volumes"
 cp "$LIVE" "$DEV"
@@ -330,6 +335,29 @@ erase-backup-tmp-symlink)
 	fi
 	expect_out "$F/log" 'lives under /tmp' "$scenario"
 	rm -rf "$TD"
+	untouched "$LOG" "$scenario"
+	;;
+erase-backup-tmpfs-elsewhere)
+	# /tmp is not the only tmpfs: another one can be mounted anywhere, and a
+	# verified copy on it still dies with the power. The mount table decides.
+	mkdir -p "$F/mnt/backup"
+	cp "$LIVE" "$F/mnt/backup/o.bin"
+	printf 'tmpfs %s/mnt/backup tmpfs rw 0 0\n' "$F" >> "$F/mounts"
+	if run_tool erase --backup "$F/mnt/backup/o.bin" > "$F/log" 2>&1; then
+		fail "$scenario: erase accepted a backup on a tmpfs outside /tmp"
+	fi
+	expect_out "$F/log" 'is on tmpfs, which is RAM' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+erase-backup-unknown-fs)
+	# no mount entry for the path: refusing is the only safe answer
+	cp "$LIVE" "$F/out/o.bin"
+	mkdir -p "$F/nowhere"
+	printf '/dev/fakefs %s/mnt ext4 rw 0 0\n' "$F" > "$F/mounts"
+	if run_tool erase --backup "$F/out/o.bin" > "$F/log" 2>&1; then
+		fail "$scenario: erase accepted a backup on an unidentified filesystem"
+	fi
+	expect_out "$F/log" 'cannot tell which filesystem' "$scenario"
 	untouched "$LOG" "$scenario"
 	;;
 erase-backup-wrong-size)

@@ -31,7 +31,7 @@ On an older firmware without it, copy the script over and run `sh /tmp/reclaim-o
 
 The tool refuses to run on the dual-slot layout, on any partition whose size is not 28 MiB with 128 KiB erase blocks, and on a partition that is mounted through /dev/mtdN, /dev/mtdblockN or any UBI volume on it, whether or not a UBI device is attached. It never writes anything outside the overlay partition: ART, MIBIB, APPSBL, APPSBLENV, bdata and the firmware slots are not opened.
 
-The erase step requires the backup because there is no undo. The file must exist, be exactly 29360128 bytes, hash identically to a fresh full read of the partition, and live outside /tmp: /tmp is RAM, and a reboot or power loss would take the only copy with it.
+The erase step requires the backup because there is no undo. The file must exist, be exactly 29360128 bytes and hash identically to a fresh full read of the partition. It must also be on storage that survives a power cut: the tool resolves the path, refuses anything under /tmp, and asks the mount table which filesystem holds the file, refusing tmpfs, ramfs and devtmpfs wherever they are mounted and refusing when the filesystem cannot be identified. A verified copy on a filesystem that dies with the power is not a backup, and `sync` cannot make it one.
 
 ## The bigoverlay precondition
 
