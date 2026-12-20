@@ -1,0 +1,28 @@
+if ! grep -qx 'VERSION=1\.6\.8' /etc/be7000-release; then
+ [ "$action" = pre-deinstall ] && exit 0
+ exit 1
+fi
+[ ! -d /tmp/be7000-5g-split.running ] || exit 1
+file() {
+ dest=$1; name=$2; perm=$3; old=$4; new=$5
+ [ ! -L "$dest" ] && [ -f "$dest" ] || exit 1
+ h=$(sha256sum "$dest"); h=${h%% *}
+ if [ "$action" = pre-deinstall ]; then
+  [ "$h" = "$new" ] || return 0
+  target=$old; suffix=old
+ else
+  [ "$h" != "$new" ] || return 0
+  [ "$h" = "$old" ] || { echo "Local changes in $dest" >&2; exit 1; }
+  [ "$action" != pre-install ] || return 0
+  target=$new; suffix=new
+ fi
+ tmp=$(mktemp "$dest.XXXXXX")
+ trap 'rm -f "$tmp"' EXIT
+ cp "/usr/share/be7000-mlo-fix/$name.$suffix" "$tmp"
+ chmod "$perm" "$tmp"
+ [ "$(sha256sum "$tmp")" = "$target  $tmp" ]
+ mv -f "$tmp" "$dest"
+ trap - EXIT
+}
+file /usr/sbin/be7000-5g-split split 755 "$split_old" "$split_new"
+file /www/luci-static/resources/be7000-wifi5g/panel.js panel 644 "$panel_old" "$panel_new"

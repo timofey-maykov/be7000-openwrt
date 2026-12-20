@@ -1,0 +1,33 @@
+--- a/usr/sbin/beam-fixes
++++ b/usr/sbin/beam-fixes
+@@ -36 +35,0 @@
+-        # The manager is part of the image. Never install its standalone backport.
+@@ -44,3 +43,5 @@
+-            case "$target" in 1.6.8-r3|1.6.8-r4) ;; *) continue;; esac
+-            applied="${applied}${applied:+,}\"${pkg}@${target}\""
+-            continue
++            # An image-integrated manager must never pull in a standalone backport.
++            [ "$release" = 1.6.8 ] || continue
++            echo "$target" | grep -Eq '^1[.]6[.]8-r[1-9][0-9]*$'
++            grep -q '^beam-fixes-1[.]6[.]8-r[0-9]* ' "$dir/installed.$$" || continue
++            [ "$restart" = 0 ]
+@@ -91 +92 @@
+-        case "$name" in kmod-ath12k|be7000-mlo-fix|be7000-addons-fix) ;; *) exit 1;; esac
++        case "$name" in beam-fixes|kmod-ath12k|be7000-mlo-fix|be7000-addons-fix) ;; *) exit 1;; esac
+@@ -134,0 +136,7 @@
++    if grep -q '^beam-fixes ' targets; then
++        # Abort before apk replaces any files if another package or the user edited LuCI.
++        src=/usr/share/beam-fixes
++        while read -r f; do
++            [ ! -L "/$f" ] && cmp -s "$src/new/$f" "/$f" || { echo "Modified: /$f" >&2; exit 1; }
++        done < "$src/list"
++    fi
+--- a/usr/share/beam-fixes/new/usr/share/rpcd/ucode/beam-profile
++++ b/usr/share/beam-fixes/new/usr/share/rpcd/ucode/beam-profile
+@@ -52 +52 @@
+-    if (n != 'kmod-ath12k' && n != 'be7000-addons-fix' && n != 'be7000-mlo-fix') return {ok:false};
++    if (n != 'beam-fixes' && n != 'kmod-ath12k' && n != 'be7000-addons-fix' && n != 'be7000-mlo-fix') return {ok:false};
+--- a/www/luci-static/resources/preload/beam-fixes.js
++++ b/www/luci-static/resources/preload/beam-fixes.js
+@@ -59,0 +60 @@
++  'beam-fixes':t('Установщик исправлений','Fix manager','修复管理器'),

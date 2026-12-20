@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+mode=pre-install
+if ! grep -qx 'VERSION=1\.6\.8' /etc/be7000-release;then
+ [ "$mode" = pre-deinstall ] && exit 0
+ echo "Requires Beam WRT 1.6.8" >&2; exit 1
+fi
+apply(){
+ local dest="$1" id="$2" perm="$3" orig="$4" r1="$5" new="$6" cur source tmp
+ if [ -L "$dest" ] || [ ! -f "$dest" ];then
+  [ "$mode" = pre-deinstall ] && return 0
+  echo "Unexpected file $dest" >&2;exit 1
+ fi
+ cur=$(sha256sum "$dest");cur=${cur%% *}
+ if [ "$mode" = pre-deinstall ];then
+  [ "$cur" = "$new" ] || return 0
+  case "$id" in 3|4|6) if apk --no-network info -e luci-app-beam-media-stacks >/dev/null 2>&1;then return 0;fi;; esac
+  source=orig$id
+ else
+  [ "$cur" != "$new" ] || return 0
+  [ "$cur" = "$orig" ] || { [ "$id" = 5 ] && { [ "$cur" = 0a189e6e6da52ae3d9dd7ed83b71c0b12e82db7609f57e4cadb00b4f886a183c ] || [ "$cur" = d8af17fe965389501d0598931badf29721e46321d27886c9a4f94b9b49562f58 ]; }; } || { [ "$id" = 8 ] && return 0; } || [ "$cur" = "$r1" ] || { [ "$id" = 0 ] && [ "$cur" = "$r2js" ]; } || { [ "$id" = 0 ] && [ "$cur" = 67e5faa9d53da020a9c404d1eb2657b5f586d291b7da767805d68989dee9ba3b ]; } || { [ "$id" = 1 ] && [ "$cur" = 83769e6452d617dcb7416871f1132ec209fd076921ce9f880bbb6e8d06247d62 ]; } || { [ "$id" = 2 ] && [ "$cur" = 321911e0f03dbbcd62e621575654d0ef7da87a90fde1a6960dac2c4956723a96 ]; } || { [ "$id" = 5 ] && [ "$cur" = b2509eef3c5d455aee62444604adbf9e74ec60130c2cf5f8bef22b4ddc165695 ]; } || { echo "Local changes to $dest" >&2;exit 1; }
+  [ "$mode" != pre-install ] || return 0
+  source=new$id
+ fi
+ tmp=$(mktemp "$dest.XXXXXX")
+ cp "/usr/share/be7000-addons-fix/$source" "$tmp" && chmod "$perm" "$tmp" && mv -f "$tmp" "$dest" || { rm -f "$tmp"; exit 1; }
+}
+r2js=ccf8b2f63c71ade9770aac822e0ff6e45a6d0de4d0e91a67201252aef6ca85de
+apply /usr/share/luci/menu.d/luci-app-beam-profile.json 5 644 0f139595efda633a76ce7a5640e110a37dfe89bf380ba3b7fc39edfcfecb37f7 b19cee14b45bfab95e5ed144df59648d766c66a8af6952c2b557fcdae91e6dae b6a87bc1f674f17f9199700b50e43bf0783b860bb8b99f5ed0fcfed5bbb75a6a
+apply /www/luci-static/resources/view/be7000-addons/addons.js 0 644 70344eae5c8ab3752a53076bd0d3551361df42e8ca378ae02bd1e6e74ec07e64 c5b4c2c5c71661e4d0172b2fb74bbd02f8aa1950ad21025537697cc6a5308ef7 b5910d802233426ae3252ec960156d59987dac1ce8997f9dc1349741aab4d73c
+apply /usr/libexec/be7000-addons 1 755 cdc2484dcded3ae27730eaabf7fee14115571860ce0d0122d19501d771694939 cdc2484dcded3ae27730eaabf7fee14115571860ce0d0122d19501d771694939 a91c064d368ad8c11ae96aba98d79e3af83542ccd7c6c8c0c85640f8380b3bdb
+apply /usr/share/rpcd/ucode/be7000-addons 2 644 7bb89b4ca248e76b22e1623f6dc3e619593d7b614271146a055c90861630abbd 7bb89b4ca248e76b22e1623f6dc3e619593d7b614271146a055c90861630abbd 4969d90a9c2aee2333c522d2ef4500ea54cbfc7e29d17037adad555009e3832a
+apply /usr/lib/lua/luci/i18n/be7000.en.lmo 3 644 1190fdbd70200f396d35cd785906efdcb371b90c619a65eb19c6df468f57fa06 b07b054a3c87b8c1d8eba5dc006a867ec83f3641dbb6fd120b774bf5e96d0edb 530deb099f700bde456b1574550a7c1b63862e52862573489a1f95a8dabd29f4
+apply /usr/lib/lua/luci/i18n/be7000.zh-cn.lmo 4 644 4b42b761cee51c4b895f6e2e55ce76d7628dca53fb62fbb2da93ae1ab8e32320 c28c50741ea3d5e85fd31b6471f9061ebf1d977a327f3629a4e4c7fc56634e88 bbba518b8be59f3d4e04edd43834b5223f637ff61e0b8329f63bf154e69d80b9
+apply /www/luci-static/resources/view/be7000-docker/stacks.js 6 644 33a384745b4859c82381d3738411d7e4dfff03ec5a8302d05058f3007bc84efb 33a384745b4859c82381d3738411d7e4dfff03ec5a8302d05058f3007bc84efb af2a464f658ec89788a9095748d1274873bf57e62800a74285077979d25a8486
+
+# Only patch stock Arrakis builds shipped before r3. Leave later themes alone.
+case "$(apk --no-network --repositories-file /dev/null list -I luci-theme-arrakis 2>/dev/null | cut -d ' ' -f1)" in
+ luci-theme-arrakis-0.261214.3-r1)
+  apply /www/luci-static/resources/menu-arrakis.js 7 644 e4e3cde437e9062f3a585b7bde26fb64ed3d36787a4c157a83e2819d14b424d6 e4e3cde437e9062f3a585b7bde26fb64ed3d36787a4c157a83e2819d14b424d6 1356a927b5ba9280f276a4387eb0dcaa794b0f663fc3ec18da128a96ef4b9007
+  apply /usr/share/ucode/luci/template/themes/arrakis/header.ut 8 644 694000088a2d2b5a1b779ced5ca538a9b57fd060cff0cbca91fec88b18202148 694000088a2d2b5a1b779ced5ca538a9b57fd060cff0cbca91fec88b18202148 2ab281a65856e9531eec48c00d97b8c60c591ad3d45ecc0d013da006a083f437 ;;
+ luci-theme-arrakis-0.261214.3-r2)
+  apply /www/luci-static/resources/menu-arrakis.js 9 644 7ce5d29473f5c3b62503a0689ad503d0992d5e023bd76baacec1d1c4741ca903 7ce5d29473f5c3b62503a0689ad503d0992d5e023bd76baacec1d1c4741ca903 1356a927b5ba9280f276a4387eb0dcaa794b0f663fc3ec18da128a96ef4b9007
+  apply /usr/share/ucode/luci/template/themes/arrakis/header.ut 8 644 694000088a2d2b5a1b779ced5ca538a9b57fd060cff0cbca91fec88b18202148 694000088a2d2b5a1b779ced5ca538a9b57fd060cff0cbca91fec88b18202148 2ab281a65856e9531eec48c00d97b8c60c591ad3d45ecc0d013da006a083f437 ;;
+esac
+if [ "$mode" != pre-install ]; then
+ rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
+ /etc/init.d/rpcd reload >/dev/null 2>&1 || :
+fi
