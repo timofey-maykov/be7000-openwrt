@@ -20,7 +20,8 @@ tar -xOf /base.bin sysupgrade-xiaomi_be7000/root > base.sq
 unsquashfs -no-progress -d root -excludes base.sq dev/console
 grep -Fx VERSION=1.6.8 root/etc/be7000-release
 # Use the real BusyBox, uci, ucode and apk with the candidate scripts.
-for path in lib/functions/{be7000-layout,be7000-factory-reset-guard}.sh \
+for path in etc/init.d/{bigoverlay,beam-store-sync} etc/{beam-store-url,beam-package-host} \
+    lib/functions/{be7000-layout,be7000-factory-reset-guard}.sh \
     lib/preinit/{79_be7000_extroot_seed,79_be7000_stale_modules} \
     usr/sbin/{be7000-5g-split,be7000-extroot,be7000-docker} \
     usr/share/rpcd/ucode/be7000-wifi5g; do

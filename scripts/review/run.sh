@@ -21,7 +21,7 @@ case "$1" in
             line=$(head -c 128 "$file" | tr -d '\000' | head -n1)
             case "$line" in
                 '#!'*bash*) bash_files+=("./$file") ;;
-                '#!'*/sh|'#!'*/sh\ *|'#!'*/ash|'#!'*/ash\ *) sh_files+=("./$file") ;;
+                '#!'*/env\ sh|'#!'*/env\ ash|'#!'*/sh|'#!'*/sh\ *|'#!'*/ash|'#!'*/ash\ *) sh_files+=("./$file") ;;
                 *) if [[ $file == *.sh ]]; then bash_files+=("./$file"); fi ;;
             esac
         done < "$list"
@@ -72,11 +72,12 @@ case "$1" in
         tmp=$(mktemp -d)
         trap 'rm -rf "$tmp"' EXIT
         curl --retry 4 -fsSL "https://github.com/timofey-maykov/be7000-openwrt/releases/download/v$version/$file" -o "$tmp/input"
-        docker build -q -t beam-review - <<DOCKER
+        image=$(docker build -q - <<DOCKER
 FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
 DOCKER
-        "${sandbox[@]}" -v "$tmp/input:$mount:ro" beam-review bash "/checks/${1,,}.sh"
+        )
+        "${sandbox[@]}" -v "$tmp/input:$mount:ro" "$image" bash "/checks/${1,,}.sh"
         ;;
     *) exit 2 ;;
 esac
