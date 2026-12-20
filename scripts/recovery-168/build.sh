@@ -76,7 +76,7 @@ cd /
 EOF
 if [ "$mode" = pre-install ];then
  echo "sha256sum -c - <<'HASH'" >>"$mode"
- (cd /w/manager/usr/share/beam-fixes/old && sha256sum $(cat ../list)) >>"$mode"
+ (cd /w/manager/usr/share/beam-fixes/old && while IFS= read -r path; do sha256sum "$path" || exit 1; done < ../list) >>"$mode"
  echo HASH >>"$mode"
 else
 cat >>"$mode" <<'EOF'

@@ -135,6 +135,7 @@ watch_wifi() {
 }
 arm_wifi() {
  json_load "$payload" || fail invalid
+ sid=
  json_get_var sid ubus_rpc_session
  case "$sid" in ''|*[!a-f0-9]*|00000000000000000000000000000000) fail session;; esac
  [ "${#sid}" = 32 ] || fail session
@@ -155,6 +156,7 @@ case "$2" in
  *) exit 1;;
 esac
 json_load "$payload" || fail invalid
+kind= want=
 json_get_type kind enabled
 json_get_var want enabled
 [ "$kind" = boolean ] || fail invalid
