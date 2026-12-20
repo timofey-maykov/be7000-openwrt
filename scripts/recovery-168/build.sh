@@ -2,6 +2,12 @@
 # Offline build in an empty disposable container. /in and /keys are read-only.
 set -eu
 key=${SIGN_KEY:?}
+mode_build=${1:-recovery}
+case "$mode_build" in
+ recovery) version=1.6.8-r9; addon_version=1.6.8-r13 ;;
+ manager) version=1.6.8-r10; addon_version=1.6.8-r14 ;;
+ *) exit 2 ;;
+esac
 src=/src/recovery-168
 cd /in
 sha256sum -c - <<'HASH'
@@ -20,6 +26,15 @@ for js in /w/manager/www/luci-static/resources/preload/beam-fixes.js /w/addon/ww
 done
 view=usr/share/beam-fixes/new/www/luci-static/resources/view/beam-profile.js
 sed -i "/return div('row bw-fix',/a\    f.pkg==='kmod-ath12k' ? E('p',{},t('Это системный драйвер Wi-Fi, при его удалении после перезагрузки может пропасть сеть','System Wi-Fi driver, removing it can disable Wi-Fi on reboot','系统无线驱动，删除后重启可能导致无线网络不可用')) : ''," "$view"
+# Preserve the original signed r9 inputs for recovery tests and rollback.
+if [ "$mode_build" = manager ]; then
+ sed -i 's/r13/r14/g' usr/sbin/beam-fixes
+ for js in "$view" www/luci-static/resources/preload/beam-fixes.js; do
+  grep -Fq 'Система → Программное обеспечение' "$js"
+  sed -i 's/Система → Программное обеспечение/Система → Пакеты → Установлено/g' "$js"
+  grep -Fq 'Система → Пакеты → Установлено' "$js"
+ done
+fi
 # Reuse the exact r8 installation and rollback hooks.
 mkdir /tmp/hooks
 cd /tmp/hooks
@@ -74,12 +89,12 @@ HOOK
 done
 
 cp -R /w/manager /tmp/manager; chown -R 0:0 /tmp/manager
-apk mkpkg --sign-key "$key" -F /tmp/manager -o /out/beam-fixes-1.6.8-r9.apk -I name:beam-fixes -I version:1.6.8-r9 -I arch:aarch64_cortex-a73 -I 'description:Beam WRT 1.6.8 fix manager with signed self updates from LuCI' -s pre-install:pre-install -s post-install:post-install -s pre-upgrade:pre-upgrade -s post-upgrade:post-upgrade -s pre-deinstall:pre-deinstall
+apk mkpkg --sign-key "$key" -F /tmp/manager -o "/out/beam-fixes-$version.apk" -I name:beam-fixes -I "version:$version" -I arch:aarch64_cortex-a73 -I 'description:Beam WRT 1.6.8 fix manager with signed self updates from LuCI' -s pre-install:pre-install -s post-install:post-install -s pre-upgrade:pre-upgrade -s post-upgrade:post-upgrade -s pre-deinstall:pre-deinstall
 cd /w
 # The r3/r4 bridge must request the version offered by the new catalog.
 for bridge in addon/usr/share/rpcd/ucode/beam-check-now addon/www/luci-static/resources/view/beam-profile-r12.js; do
  grep -Fq '1.6.8-r7' "$bridge"
- sed -i 's/1[.]6[.]8-r7/1.6.8-r9/g' "$bridge"
+ sed -i "s/1[.]6[.]8-r7/$version/g" "$bridge"
 done
 data=addon/usr/share/be7000-addons-fix
 chmod 755 "$data/new1"
@@ -90,7 +105,8 @@ for mode in pre-install post-install pre-deinstall; do
  sed "s/^mode=pre-install$/mode=$mode/;s/@RPC_HASH@/$hash/" "$src/addon-hook" >"$mode"
 done
 chown -R 0:0 addon
-apk mkpkg --sign-key "$key" -F addon -o /out/be7000-addons-fix-1.6.8-r13.apk -I name:be7000-addons-fix -I version:1.6.8-r13 -I arch:aarch64_cortex-a73 -I 'description:Beam WRT add-ons with isolated installer and LuCI cache refresh' -s pre-install:pre-install -s post-install:post-install -s pre-upgrade:pre-install -s post-upgrade:post-install -s pre-deinstall:pre-deinstall
+apk mkpkg --sign-key "$key" -F addon -o "/out/be7000-addons-fix-$addon_version.apk" -I name:be7000-addons-fix -I "version:$addon_version" -I arch:aarch64_cortex-a73 -I 'description:Beam WRT add-ons with isolated installer and LuCI cache refresh' -s pre-install:pre-install -s post-install:post-install -s pre-upgrade:pre-install -s post-upgrade:post-install -s pre-deinstall:pre-deinstall
+[ "$mode_build" != manager ] || exit 0
 for pkg in beam-repair-168 beam-repair-r9; do
  apk mkpkg --sign-key "$key" -F empty -o "/out/$pkg-1.6.8-r2.apk" -I name:"$pkg" -I version:1.6.8-r2 -I arch:aarch64_cortex-a73 -I 'description:Repair Beam WRT 1.6.8 add-ons. Install missing Wi-Fi driver separately in LuCI and reboot.' -I 'depends:be7000-addons-fix>=1.6.8-r13 beam-fixes>=1.6.8-r9'
 done

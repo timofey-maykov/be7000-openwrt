@@ -53,7 +53,7 @@
       "MLO 模式"
     ],
     "text": [
-      "Восстанавливает файлы после прерванной установки r2. Если «Исправления» не работают, обновите be7000-mlo-fix через «Система → Программное обеспечение». Исправляет переключение режимов 5 ГГц и восстановление настроек. Добавляет диагностику радиомодулей в LuCI.",
+      "Восстанавливает файлы после прерванной установки r2. Если «Исправления» не работают, обновите be7000-mlo-fix через «Система → Пакеты». Исправляет переключение режимов 5 ГГц и восстановление настроек. Добавляет диагностику радиомодулей в LuCI.",
       "Repairs an interrupted r2 installation. If Fixes fails, update be7000-mlo-fix in System → Software. Fixes 5 GHz mode switching and settings restoration. Adds radio diagnostics in LuCI.",
       "修复中断的 r2 安装。如果修复页面不可用，请在系统 → 软件包中更新 be7000-mlo-fix。修复 5 GHz 模式切换与配置恢复，在 LuCI 中添加无线诊断。"
     ],
@@ -75,7 +75,7 @@
       "LuCI 扩展"
     ],
     "text": [
-      "Если установка дополнений до r11 включительно прервалась с ошибкой 1 error, откройте «Система → Программное обеспечение», обновите списки и установите beam-repair-168 по имени. Обновите страницу LuCI, для сбоя r9 ниже есть отдельная инструкция. С r3 и r4 теперь можно обновить установщик без SSH. В Arrakis график трафика загружается независимо от Wi-Fi, статус WAN виден сразу при наличии прав, текущая тема сохраняется. В разделе «Сервисы → Docker: стеки» выберите Plex или Jellyfin, укажите папку с видео, в медиасервере добавьте /library. Видео открываются только для чтения, Docker и медиасерверы сами не устанавливаются. В пакет также входят предыдущие исправления, включая восстановление доступа к профилю",
+      "Если установка дополнений до r11 включительно прервалась с ошибкой 1 error, откройте «Система → Пакеты», обновите списки и установите beam-repair-168 по имени. Обновите страницу LuCI, для сбоя r9 ниже есть отдельная инструкция. С r3 и r4 теперь можно обновить установщик без SSH. В Arrakis график трафика загружается независимо от Wi-Fi, статус WAN виден сразу при наличии прав, текущая тема сохраняется. В разделе «Сервисы → Docker: стеки» выберите Plex или Jellyfin, укажите папку с видео, в медиасервере добавьте /library. Видео открываются только для чтения, Docker и медиасерверы сами не устанавливаются. В пакет также входят предыдущие исправления, включая восстановление доступа к профилю",
       "If an add-on update through r11 failed with 1 error, update lists in System → Software, install beam-repair-168 by name and reload. Shows recovery steps if r9 fails. Upgrade the r3 or r4 manager to r8 without SSH. Includes r9. Arrakis loads traffic independently of Wi-Fi and shows WAN status on the overview when network permissions allow. Your selected theme stays unchanged. Includes r8. Find Plex and Jellyfin templates in Services → Docker: stacks. Choose a video folder, then add /library in the media server. Videos are mounted read-only. Docker and the servers are not installed automatically. Includes all r7 changes, including profile recovery.",
       "如果附加组件（截至 r11）安装中断且 APK 提示 1 error，请在系统 → 软件包中更新列表，按名称安装 beam-repair-168，然后刷新页面。r9 安装失败时显示修复步骤。无需 SSH 即可从 r3 或 r4 更新到 r8。包含 r9。Arrakis 流量图不再等待 Wi-Fi 数据。网络权限允许时，概览页会立即显示 WAN 状态。不会切换当前主题。包含 r8 的修复。在服务 → Docker 堆栈中选择 Plex 或 Jellyfin 模板。选择视频目录后，在媒体服务器中添加 /library。视频目录以只读方式挂载。不会自动安装 Docker 或媒体服务器。包含 r7 的全部更新及账户恢复功能。"
     ],

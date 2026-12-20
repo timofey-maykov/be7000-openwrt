@@ -12,7 +12,7 @@ sed -e 's/r12 /r13 /' -e 's/beam-fixes 1.6.8-r8/beam-fixes 1.6.8-r9/' fixes-v1.t
 run_test() {
  docker run --rm --network none -v "$lab:/stage:ro" --entrypoint /bin/sh local/beam168-rootfs:unified-xoyErz /stage/"$1"
 }
-for test in broken-remove stock negative reinstall edge;do run_test "$test";done
+for test in broken-remove stock negative reinstall edge docker-167;do run_test "$test";done
 run_test dump >modules
 docker run --rm --network none --entrypoint cat local/beam168-rootfs:unified-xoyErz /www/luci-static/resources/luci.js >luci.js
 node cache.cjs
