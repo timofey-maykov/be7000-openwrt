@@ -53,7 +53,7 @@ if [ "$#" = 0 ]; then
 		check-dual-slot wrong-size backup backup-short-read backup-exists usage \
 		erase-no-backup erase-backup-tmp erase-backup-tmp-relative \
 		erase-backup-tmp-symlink erase-backup-tmpfs-elsewhere \
-		erase-backup-unknown-fs erase-backup-wrong-size erase-backup-stale \
+		erase-backup-tmpfs-escaped-space erase-backup-unknown-fs erase-backup-wrong-size erase-backup-stale \
 		erase-raw-mount-no-ubi erase-mtdblock-mount erase-bigoverlay-on \
 		erase-fstab-bigoverlay erase-partial-fail erase-concat-uses-overlay \
 		erase-ubi-name-mount erase-success; do
@@ -345,6 +345,19 @@ erase-backup-tmpfs-elsewhere)
 	printf 'tmpfs %s/mnt/backup tmpfs rw 0 0\n' "$F" >> "$F/mounts"
 	if run_tool erase --backup "$F/mnt/backup/o.bin" > "$F/log" 2>&1; then
 		fail "$scenario: erase accepted a backup on a tmpfs outside /tmp"
+	fi
+	expect_out "$F/log" 'is on tmpfs, which is RAM' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+erase-backup-tmpfs-escaped-space)
+	# /proc/mounts escapes a space in a mount point as \040, while the resolved
+	# path carries the literal character: the comparison has to decode first
+	mkdir -p "$F/mnt/ram disk"
+	cp "$LIVE" "$F/mnt/ram disk/o.bin"
+	esc=$(printf '%s' "$F/mnt/ram disk" | sed 's/ /\\040/g')
+	printf 'tmpfs %s tmpfs rw 0 0\n' "$esc" >> "$F/mounts"
+	if run_tool erase --backup "$F/mnt/ram disk/o.bin" > "$F/log" 2>&1; then
+		fail "$scenario: erase accepted a backup on a tmpfs whose mount point has a space"
 	fi
 	expect_out "$F/log" 'is on tmpfs, which is RAM' "$scenario"
 	untouched "$LOG" "$scenario"

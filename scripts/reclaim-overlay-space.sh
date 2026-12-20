@@ -69,10 +69,29 @@ mounts_table_path() {
 # The filesystem type backing an absolute path: the longest mount point in the
 # mount table that is a prefix of it. Prints nothing when nothing matches, which
 # the caller must treat as unknown rather than as safe.
+# /proc/mounts escapes space, tab, newline and backslash in the mount point as
+# octal (\040 and friends), while a real pathname carries the literal character,
+# so the field has to be decoded before it is compared against the path.
 fs_type_of() { # absolute path
 	awk -v p="$1" '
+		function unescape(s,   out, i, c, oct) {
+			out = ""
+			i = 1
+			while (i <= length(s)) {
+				c = substr(s, i, 1)
+				if (c == "\\" && substr(s, i + 1, 3) ~ /^[0-7][0-7][0-7]$/) {
+					oct = (substr(s, i + 1, 1) + 0) * 64 + (substr(s, i + 2, 1) + 0) * 8 + (substr(s, i + 3, 1) + 0)
+					out = out sprintf("%c", oct)
+					i += 4
+				} else {
+					out = out c
+					i += 1
+				}
+			}
+			return out
+		}
 		{
-			mp = $2
+			mp = unescape($2)
 			n = length(mp)
 			if (mp == "/") {
 				hit = 1
