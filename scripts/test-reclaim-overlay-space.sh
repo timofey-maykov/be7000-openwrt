@@ -53,7 +53,8 @@ if [ "$#" = 0 ]; then
 		check-dual-slot wrong-size backup backup-short-read backup-exists usage \
 		erase-no-backup erase-backup-tmp erase-backup-wrong-size erase-backup-stale \
 		erase-raw-mount-no-ubi erase-mtdblock-mount erase-bigoverlay-on \
-		erase-fstab-bigoverlay erase-partial-fail erase-success; do
+		erase-fstab-bigoverlay erase-partial-fail erase-concat-uses-overlay \
+		erase-ubi-name-mount erase-success; do
 		/bin/sh "$0" "$scenario" "$TMP/$scenario" "$FIX" >/dev/null || fail "$scenario failed"
 		echo "  ok $scenario"
 	done
@@ -374,6 +375,32 @@ erase-partial-fail)
 	# the stub wrote bytes before failing, exactly like a real erase can
 	[ "$(file_sum "$DEV")" != "$before" ] ||
 		fail "$scenario: expected the partition to be partially modified, it did not change"
+	;;
+erase-concat-uses-overlay)
+	# a be7000_concat device takes the overlay partition as a part, so the UBI
+	# on it hangs off the concat, not off mtd27: the mount check cannot see it
+	cat >> "$F/proc-mtd" <<'EOF'
+mtd28: 07800000 00020000 "be7000_concat"
+EOF
+	printf 'ubi1 mtd28\n' > "$F/ubi-devices"
+	printf 'cfg ubi1_0\n' > "$F/ubi-ubi1-volumes"
+	cp "$LIVE" "$F/out/o.bin"
+	if run_tool erase --backup "$F/out/o.bin" > "$F/log" 2>&1; then
+		fail "$scenario: erase ran while be7000_concat used the overlay partition"
+	fi
+	expect_out "$F/log" 'be7000_concat' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+erase-ubi-name-mount)
+	# a volume mounted by name (ubi1:cfg) rather than by node is still a mount
+	echo '/dev/root / squashfs ro 0 0' > "$F/mounts"
+	echo 'ubi1:cfg /mnt/cfg ubifs rw 0 0' >> "$F/mounts"
+	cp "$LIVE" "$F/out/o.bin"
+	if run_tool erase --backup "$F/out/o.bin" > "$F/log" 2>&1; then
+		fail "$scenario: erase accepted a name-mounted volume on the partition"
+	fi
+	expect_out "$F/log" 'is in use' "$scenario"
+	untouched "$LOG" "$scenario"
 	;;
 erase-success)
 	run_tool backup "$F/out/o.bin" > "$F/backup-log" 2>&1 || fail "$scenario: backup step failed"

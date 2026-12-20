@@ -16,11 +16,11 @@ Our router (v1.5.8, installed with the bundled flasher) boots with `ubi.mtd=root
 
 ## What the helper does
 
-`reclaim-overlay-space.sh` is in the image at `/usr/sbin`, so it runs as root without a copy. It clears the leftover in two steps, so the backup is never a file the erase step could lose for you:
+`reclaim-overlay-space.sh` is in the image at `/usr/sbin`, so it runs as root without a copy. It clears the leftover in two steps, so the backup is never a file the erase step could lose for you. The backup is 29360128 bytes, so it needs a mount with that much free: rootfs_data on an in-place upgraded router can be as small as 10 MiB, which is not enough for `/root`.
 
 ```sh
 reclaim-overlay-space.sh check
-reclaim-overlay-space.sh backup /root/o.bin
+reclaim-overlay-space.sh backup /mnt/usb/o.bin
 # copy the backup off the router, then:
 reclaim-overlay-space.sh erase --backup /path/on/a/real/filesystem/o.bin
 ```

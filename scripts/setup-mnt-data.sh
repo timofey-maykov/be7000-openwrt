@@ -119,13 +119,24 @@ append_keep() { # file, line: append once, create the file when missing
 }
 
 install_init() {
+	local staged="$INIT.new"
 	mkdir -p "$(dirname "$INIT")"
-	cp "$BASE/be7000-spacedata" "$INIT" || fail "cannot write $INIT"
-	cmp -s "$BASE/be7000-spacedata" "$INIT" || {
-		rm -f "$INIT"
-		fail "the installed copy differs from $BASE/be7000-spacedata"
+	# Stage and verify before replacing: a failed cp must not truncate a
+	# working script that is already enabled. mv is the only step that
+	# touches $INIT, and it is a rename inside the same directory.
+	cp "$BASE/be7000-spacedata" "$staged" || {
+		rm -f "$staged"
+		fail "cannot write $staged"
 	}
-	chmod 755 "$INIT"
+	cmp -s "$BASE/be7000-spacedata" "$staged" || {
+		rm -f "$staged"
+		fail "the staged copy differs from $BASE/be7000-spacedata"
+	}
+	chmod 755 "$staged"
+	mv -f "$staged" "$INIT" || {
+		rm -f "$staged"
+		fail "cannot replace $INIT"
+	}
 	mkdir -p "$(dirname "$RCLINK")"
 	# same link rc.common enable() makes, S14 is free on this image
 	ln -sf ../init.d/be7000-spacedata "$RCLINK"

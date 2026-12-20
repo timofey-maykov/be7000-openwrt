@@ -37,7 +37,8 @@ if [ "$#" = 0 ]; then
 		setup-refuses-fstab-bigoverlay setup-refuses-fstab-bigoverlay-no-enabled \
 		setup-accepts-disabled-fstab-bigoverlay setup-refuses-foreign-mount \
 		install-apply install-check-after install-rollback install-lock \
-		install-apply-fail-preserves install-rollback-busy install-rollback-foreign \
+		install-apply-fail-preserves install-apply-fail-keeps-init \
+		install-rollback-busy install-rollback-foreign \
 		install-refuses-cfg install-usage; do
 		/bin/sh "$0" "$scenario" "$TMP/$scenario" >/dev/null || fail "$scenario failed"
 		echo "  ok $scenario"
@@ -102,6 +103,23 @@ EOF
 cat > "$F/stub/sync" <<'EOF'
 #!/bin/sh
 exit 0
+EOF
+cat > "$F/stub/cp" <<'EOF'
+#!/bin/sh
+# Real cp truncates the destination before writing, so a failed copy onto the
+# installed init script would leave it empty. Fail and truncate for both the
+# installed path and the staging path, so only staging can pass this test.
+# No logging: callers assert on the exact stub call sequence.
+case "$2" in
+*/etc/init.d/be7000-spacedata|*/etc/init.d/be7000-spacedata.new)
+	if [ -e "$RO_TESTDIR/fail-cp" ]; then
+		: > "$2"
+		echo "cp: write error" >&2
+		exit 1
+	fi
+	;;
+esac
+exec /bin/cp "$@"
 EOF
 chmod +x "$F/stub/"*
 
@@ -491,6 +509,26 @@ install-rollback)
 	done
 	[ ! -e "$F/root/tmp/be7000-spacedata-install.lock" ] || fail "$scenario: the lock dir survived"
 	expect_out "$F/log" 'stay in flash' "$scenario"
+	;;
+install-apply-fail-keeps-init)
+	default_system
+	blank_dev
+	run_inst apply > "$F/log" 2>&1 || fail "$scenario: the first apply exited nonzero"
+	cat "$F/root/etc/init.d/be7000-spacedata" > "$F/installed.ref"
+	# a repeated apply whose staged copy fails must leave the working script
+	# byte-identical: real cp truncates before it writes
+	: > "$F/fail-cp"
+	if run_inst apply > "$F/log" 2>&1; then fail "$scenario: a failed retry exited 0"; fi
+	expect_out "$F/log" 'cannot write' "$scenario"
+	[ -f "$F/root/etc/init.d/be7000-spacedata" ] ||
+		fail "$scenario: the failed retry removed the init script"
+	cmp -s "$F/installed.ref" "$F/root/etc/init.d/be7000-spacedata" ||
+		fail "$scenario: the failed retry changed the installed init script"
+	[ ! -e "$F/root/etc/init.d/be7000-spacedata.new" ] ||
+		fail "$scenario: the staged copy was left behind"
+	[ -L "$F/root/root/data" ] || fail "$scenario: the failed retry removed /root/data"
+	[ -e "$F/root/etc/rc.d/S14be7000-spacedata" ] ||
+		fail "$scenario: the failed retry removed the boot link"
 	;;
 install-apply-fail-preserves)
 	default_system

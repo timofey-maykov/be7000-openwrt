@@ -49,12 +49,12 @@ setup-mnt-data.sh check
 setup-mnt-data.sh apply
 ```
 
-On an older firmware without them, copy the pair and run the copy:
+On an older firmware without them, copy the pair, then run them over SSH:
 
 ```sh
 scp scripts/be7000-spacedata scripts/setup-mnt-data.sh root@192.168.31.1:/tmp/
-sh /tmp/setup-mnt-data.sh check
-sh /tmp/setup-mnt-data.sh apply
+ssh root@192.168.31.1 'sh /tmp/setup-mnt-data.sh check'
+ssh root@192.168.31.1 'sh /tmp/setup-mnt-data.sh apply'
 ```
 
 `check` reports the partition and what apply would do, and exits nonzero when nothing is installed yet. `apply` requires root, takes a lock in /tmp so two runs cannot interleave, formats and mounts the volume, installs the init script, enables it as `S14be7000-spacedata`, creates the /root/data symlink, and appends two keep lines to `/etc/sysupgrade.conf`:
@@ -66,7 +66,7 @@ sh /tmp/setup-mnt-data.sh apply
 
 Those two lines are the only persistence mechanism. The volume's contents live in the overlay partition's flash, which no firmware reinstall formats, so the data directory itself needs no backup in sysupgrade.conf. In fact keeping `/mnt/data` there would be wrong: sysupgrade would archive the volume's files and restore them underneath the mount, wasting space on rootfs_data. An apply on a system where an older install left a `/mnt/data` keep line removes it.
 
-An interrupted apply rolls back on exit, and only what this run created: an apply that fails on a system with a working install leaves that install alone.
+An interrupted apply rolls back on exit, and only what this run created: an apply that fails on a system with a working install leaves that install alone. The init script is written to a staging file and compared against the source before it replaces the installed copy, so a failed or interrupted write leaves the working script in place.
 
 ## After a reboot
 
@@ -83,6 +83,14 @@ service be7000-spacedata start
 
 ```sh
 setup-mnt-data.sh rollback
+```
+
+Copy anything you need from `/mnt/data` before rolling back. Once the mount is gone the directory shows whatever the underlying rootfs has at that path, which is not the volume's contents.
+
+On an older firmware, run the copy from /tmp and keep both files together, since rollback reads the init script from its own directory:
+
+```sh
+ssh root@192.168.31.1 'sh /tmp/setup-mnt-data.sh rollback'
 ```
 
 Rollback removes the init script, the boot link, /root/data, and the sysupgrade entries, and unmounts /mnt/data. It refuses when /mnt/data is busy (the install stays in place, fix the busy mount and rerun) and refuses to touch a foreign mount it did not create. The volume itself and its contents stay in flash, so the space can be reclaimed later by hand or reused by running apply again.

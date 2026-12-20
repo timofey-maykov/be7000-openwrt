@@ -17,10 +17,12 @@
 # files). With the partition blank, no boot can adopt anything from it.
 #
 # Two steps, so the backup is never a file this tool would erase its way through.
-# Shipped in /usr/sbin, so on the router:
+# Shipped in /usr/sbin, so on the router. The backup is 28 MiB, so it needs a
+# mount with that much free: rootfs_data on an in-place upgraded router can be
+# as small as 10 MiB, which is not enough for /root.
 #
 #   reclaim-overlay-space.sh check                       # read-only report
-#   reclaim-overlay-space.sh backup /root/o.bin          # export, no erase
+#   reclaim-overlay-space.sh backup /mnt/usb/o.bin       # export, no erase
 #   # copy the backup off the router, then, as root:
 #   reclaim-overlay-space.sh erase --backup /path/on/a/real/fs/o.bin
 #
@@ -178,6 +180,12 @@ require_partition() {
 	RO_MTD=$(overlay_mtd)
 	[ -n "$RO_MTD" ] || die "no partition named \"overlay\" in the partition table"
 	case "$RO_MTD" in mtd[0-9]*) ;; *) die "unexpected partition name $RO_MTD" ;; esac
+	# Concatenated slot storage takes the overlay partition as one of its
+	# parts. The UBI on it then hangs off the concat device, not off $RO_MTD,
+	# so neither the mount check nor the detach step sees anything there.
+	grep -q '"be7000_concat"' "$(mtd_table_path)" &&
+		die "concatenated slot storage is using the overlay partition
+(be7000_concat), refusing to touch anything"
 	if [ -n "${RO_TESTDIR:-}" ]; then
 		RO_MTD_RO="$RO_TESTDIR/dev/$RO_MTD-ro"
 	else
@@ -199,7 +207,8 @@ mounted_on_partition() { # prints the matching mounts table lines
 	grep -E "^/dev/(mtd${num}(ro)?|mtdblock${num}) " "$(mounts_table_path)" || true
 	ubi=$(ubi_on "$RO_MTD" || true)
 	if [ -n "$ubi" ]; then
-		grep "^/dev/${ubi}_" "$(mounts_table_path)" || true
+		# the volume shows up either by node or by name (ubiattach -d style)
+		grep -E "^(/dev/${ubi}_|${ubi}:)" "$(mounts_table_path)" || true
 	fi
 }
 
@@ -384,6 +393,9 @@ $RO_MTD's state is unknown, erase refuses to run"
 	[ "$(sha_file "$bfile")" = "$sha" ] ||
 		die "$bfile does not hash like a fresh full read of $RO_MTD;
 the partition changed since the backup (or the backup is not of this partition)"
+	# The backup may sit in page cache: get it onto storage before the flash
+	# changes, or a power loss during the erase takes the only copy with it.
+	sync
 	detach_if_attached
 	info "erasing $RO_MTD ..."
 	if ! mtd erase overlay; then
