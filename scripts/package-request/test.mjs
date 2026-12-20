@@ -13,6 +13,7 @@ const env = {
     const stmt = db.prepare(sql);
     return { bind: (...args) => ({
       run: async () => ({meta:stmt.run(...args)}),
+      all: async () => ({results:stmt.all(...args)}),
       first: async () => stmt.get(...args)
     }) };
   }}
@@ -155,7 +156,27 @@ try {
   db.exec('UPDATE image_jobs SET checked=0');
   assert.equal((await (await image('',path)).json()).state,'ready');
   assert.equal((await image('',path+'/download')).status,302);
+  const ready = async version => (await (await image('', '?ready=' + version)).json()).images;
+  assert.equal((await image('', '?ready=bad')).status,400);
+  const expires = db.prepare('SELECT expires FROM image_jobs WHERE id=?').get(job.id).expires;
+  const expected = [{id:job.id,sha:'a'.repeat(64),expires,packages:[...kit.packages].sort()}];
+  assert.deepEqual(await ready('1.6.7'), expected);
+  db.exec('SAVEPOINT catalog');
+  const badId = 'b'.repeat(64);
+  db.prepare("INSERT INTO image_jobs(id,created,checked,state,artifact,sha,expires) VALUES(?,1,1,'ready',1,?,?)")
+    .run(badId,'c'.repeat(64),expires);
+  db.prepare("INSERT INTO image_selections VALUES(?,?,?)").run(badId,kit.version,'{');
+  assert.deepEqual(await ready(kit.version), expected);
+  for (const change of ["state='building'", "artifact=NULL", "sha='invalid'", "expires=unixepoch()+60"]) {
+    db.exec('SAVEPOINT invalid');
+    db.exec('UPDATE image_jobs SET '+change);
+    assert.deepEqual(await ready(kit.version), []);
+    db.exec('ROLLBACK TO invalid; RELEASE invalid');
+  }
+  db.exec('ROLLBACK TO catalog; RELEASE catalog');
+  assert.deepEqual(await ready('1.6.6'), []);
   db.exec('UPDATE image_jobs SET expires=1');
+  assert.deepEqual(await ready('1.6.7'), []);
   assert.equal((await image('',path+'/download')).status,409);
   oversized=true;
   db.exec("UPDATE image_jobs SET state='building',checked=0,artifact=NULL,sha=NULL,expires=NULL");
@@ -179,5 +200,17 @@ try {
   assert.equal(active.state,'queued');
   assert.notEqual(active.id,deferred.id);
   assert.notEqual(active.filename,deferred.filename);
+  assert.deepEqual(await ready(stable), []);
+  db.prepare("UPDATE image_jobs SET state='ready', artifact=33, sha=?, expires=? WHERE id=?")
+    .run('d'.repeat(64),expires,deferred.id);
+  assert.deepEqual(await ready(stable), [{id:deferred.id,sha:'d'.repeat(64),expires,packages:[...fresh.packages].sort(),after}]);
+  db.prepare('DELETE FROM image_jobs WHERE id=?').run(deferred.id);
+  assert.equal(db.prepare('SELECT id FROM image_selections WHERE id=?').get(deferred.id),undefined);
+  const beforeFailure = dispatches;
+  db.exec("CREATE TRIGGER fail_selection BEFORE INSERT ON image_selections BEGIN SELECT RAISE(ABORT,'test failure'); END");
+  assert.equal((await image({...fresh,packages:['luci-app-p910nd']})).status,503);
+  assert.equal(dispatches,beforeFailure);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM image_jobs WHERE state='failed'").get().n,1);
+  console.log('PASS ready image catalog, deferred selection, filtering and cleanup');
   console.log('PASS image validation, dispatch deduplication, run and artifact binding, expiration');
 } finally { globalThis.fetch=savedFetch; }

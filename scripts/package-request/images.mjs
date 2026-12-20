@@ -34,6 +34,44 @@ const github = (env, path, body) =>
   });
 const valid = (n) =>
   typeof n === "string" && /^[a-zA-Z0-9][a-zA-Z0-9+_.-]{0,95}$/.test(n);
+function parseKit(data) {
+  if (
+    !data ||
+    data.schema !== "beam-packages-v1" ||
+    typeof data.version !== "string" ||
+    !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(data.version) ||
+    data.device !== "rc06" ||
+    Object.keys(data).length !== ("after" in data ? 5 : 4)
+  )
+    return { error: "profile" };
+  const names = data.packages;
+  if (
+    !Array.isArray(names) ||
+    !names.length ||
+    names.length > 64 ||
+    !names.every(valid) ||
+    new Set(names).size !== names.length
+  )
+    return { error: "invalid" };
+  const kit = {
+    schema: data.schema,
+    device: "rc06",
+    version: data.version,
+    packages: names.sort(),
+  };
+  if ("after" in data) {
+    const a = data.after;
+    if (!a || !["overlay", "extroot"].includes(a.target) ||
+        Object.keys(a).length !== 2 || !Array.isArray(a.packages) ||
+        !a.packages.length || a.packages.length > names.length ||
+        new Set(a.packages).size !== a.packages.length ||
+        !a.packages.every(n => names.includes(n) && !n.startsWith("kmod-")))
+      return { error: "invalid" };
+    kit.after = { target: a.target, packages: a.packages.sort() };
+  }
+  return { kit };
+}
+
 async function handle(req, env) {
   const url = new URL(req.url);
   const route = /^\/images(?:\/([a-f0-9]{64})(\/download)?)?$/.exec(
@@ -42,12 +80,13 @@ async function handle(req, env) {
   if (!route || url.hostname !== "api.beamwrt.cc") return json("missing", 404);
   if (req.method === "OPTIONS") return new Response(null, { headers });
   const post = req.method === "POST";
+  const listing = req.method === "GET" && !route[1] && url.searchParams.get("ready");
   if (
     post
       ? route[1] ||
         req.headers.get("origin") !== site ||
         req.headers.get("content-type") !== "application/json"
-      : req.method !== "GET" || !route[1]
+      : req.method !== "GET" || (!route[1] && !listing)
   )
     return json("invalid", 403);
   if (!env.GH_DISPATCH_TOKEN) return json("offline", 503);
@@ -61,46 +100,38 @@ async function handle(req, env) {
     return json("busy", 429);
   const sql = (q, ...args) => env.DB.prepare(q).bind(...args);
   const now = Math.floor(Date.now() / 1000);
+  if (listing) {
+    if (!/^\d+\.\d+\.\d+$/.test(listing)) return json("invalid", 400);
+    const { results } = await sql(
+      `SELECT j.id,j.sha,j.expires,s.selection FROM image_jobs j
+       JOIN image_selections s ON s.id=j.id
+       WHERE s.version=? AND j.state='ready' AND j.expires>? AND j.artifact>0 AND j.sha IS NOT NULL
+       ORDER BY j.created DESC LIMIT 1500`, listing, now + 60,
+    ).all();
+    const images = [];
+    for (const { id, sha, expires, selection } of results) {
+      if (!/^[a-f0-9]{64}$/.test(id) || !/^[a-f0-9]{64}$/.test(sha)) continue;
+      let data;
+      try {
+        data = JSON.parse(selection);
+      } catch {
+        continue;
+      }
+      const { kit } = parseKit(data);
+      if (!kit || kit.version !== listing) continue;
+      images.push({ id, sha, expires, packages: kit.packages, after: kit.after });
+    }
+    return json("ready", 200, { now, images });
+  }
   let id = route[1],
     kit;
   if (post) {
     const size = Number(req.headers.get("content-length"));
     if (!size || size > 16384) return json("invalid", 413);
     const data = await req.json().catch(() => null);
-    if (
-      !data ||
-      data.schema !== "beam-packages-v1" ||
-      typeof data.version !== "string" ||
-      !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(data.version) ||
-      data.device !== "rc06" ||
-      Object.keys(data).length !== ("after" in data ? 5 : 4)
-    )
-      return json("profile", 400);
-    const names = data.packages;
-    if (
-      !Array.isArray(names) ||
-      !names.length ||
-      names.length > 64 ||
-      !names.every(valid) ||
-      new Set(names).size !== names.length
-    )
-      return json("invalid", 400);
-    kit = {
-      schema: data.schema,
-      device: "rc06",
-      version: data.version,
-      packages: names.sort(),
-    };
-    if ("after" in data) {
-      const a = data.after;
-      if (!a || !["overlay", "extroot"].includes(a.target) ||
-          Object.keys(a).length !== 2 || !Array.isArray(a.packages) ||
-          !a.packages.length || a.packages.length > names.length ||
-          new Set(a.packages).size !== a.packages.length ||
-          !a.packages.every(n => names.includes(n) && !n.startsWith("kmod-")))
-        return json("invalid", 400);
-      kit.after = { target: a.target, packages: a.packages.sort() };
-    }
+    const parsed = parseKit(data);
+    if (parsed.error) return json(parsed.error, 400);
+    kit = parsed.kit;
     id = await digest(JSON.stringify(kit));
   }
   const web = async (path) => {
@@ -165,6 +196,10 @@ async function handle(req, env) {
     }
     let run = null;
     try {
+      await sql(
+        "INSERT OR REPLACE INTO image_selections(id,version,selection) VALUES(?,?,?)",
+        id, kit.version, JSON.stringify(kit),
+      ).run();
       const response = await github(
         env,
         "workflows/imagebuilder.yml/dispatches",
