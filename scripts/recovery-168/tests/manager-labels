@@ -1,13 +1,13 @@
 . /stage/base
 cp /stage/lab.pub.pem /etc/apk/keys/
-apk add beam-fixes
+apk add /stage/next/beam-fixes-1.6.8-r9.apk
 apk list -I beam-fixes |grep '1.6.8-r9 '
 v=/www/luci-static/resources/view/beam-profile.js
 p=/www/luci-static/resources/preload/beam-fixes.js
 for js in "$v" "$p"; do grep -Fq 'Система → Программное обеспечение' "$js"; done
 touch /tmp/new
-beam-fixes install beam-fixes 1.6.8-r10
-apk list -I beam-fixes |grep '1.6.8-r10 '
+beam-fixes install beam-fixes 1.6.8-r11
+apk list -I beam-fixes |grep '1.6.8-r11 '
 for js in "$v" "$p"; do
  grep -Fq 'Система → Пакеты → Установлено' "$js"
  if grep -Fq 'Программное обеспечение' "$js";then exit 1;fi
@@ -15,7 +15,7 @@ done
 sha256sum -c /tmp/stock
 [ -z "$(beam-fixes broken)" ]
 echo LABELS_OK
-beam-fixes install be7000-addons-fix 1.6.8-r14
-grep -Fq 'start beam-fixes 1.6.8-r10' /usr/share/rpcd/ucode/beam-check-now
-grep -Fq "version:'1.6.8-r10'" /www/luci-static/resources/view/beam-profile-r12.js
+beam-fixes install be7000-addons-fix 1.6.8-r15
+grep -Fq 'start beam-fixes 1.6.8-r11' /usr/share/rpcd/ucode/beam-check-now
+grep -Fq "version:'1.6.8-r11'" /www/luci-static/resources/view/beam-profile-r12.js
 echo BRIDGE_TARGET_OK

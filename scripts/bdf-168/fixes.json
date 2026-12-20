@@ -1,24 +1,24 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r8",
+    "version": "1.6.8-r11",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "Откройте «Система → Beam WRT → Исправления», нажмите «Проверить сейчас». Если установлен r3 или r4, сначала установите be7000-addons-fix r12, даже если уже предлагается r5. Обновите страницу LuCI, подтвердите установку r8. Если раздела нет, используйте команду SSH ниже",
-      "Adds Wi-Fi profile installation. On r3 or r4 open System → Beam WRT → Fixes in LuCI, check now and install be7000-addons-fix r12. Even if r5 is offered, install r12 first. Reload and confirm Fix manager r8. Future updates appear directly in LuCI. If Fixes is missing, use the command below.",
-      "新增 Wi-Fi 配置安装功能。使用 r3 或 r4 时，在 LuCI 的系统 → Beam WRT → 修复中检查更新，安装 be7000-addons-fix r12。即使提示安装 r5，也请先安装 r12。刷新后确认安装修复管理器 r8。后续版本可直接在 LuCI 中更新。如果没有修复页面，请使用下面的命令。"
+      "После обновления установщика нажмите «Проверить сейчас» ещё раз и установите «Удалённое управление · LuCI» r2, галочки покажут реальные разрешения, при ошибке сохранения появится предупреждение. Для новой установки сразу используется r2, доступ по умолчанию выключен. При ошибке APK откройте «Система → Пакеты → Установлено» и найдите пакет по имени из уведомления. Откройте «Система → Beam WRT → Исправления», нажмите «Проверить сейчас», на r3 и r4 сначала установите be7000-addons-fix r15, обновите страницу и подтвердите установку r11. Если драйвер удалён, подключитесь по кабелю, повторите проверку, установите kmod-ath12k и перезагрузите роутер",
+      "After updating the installer, check again and install Remote access · LuCI r2 to see actual permissions and save errors. New installations use r2 with access off by default. Open System → Beam WRT → Fixes and check for updates. On r3 or r4 install be7000-addons-fix r15 first, reload LuCI and confirm r11. If the driver was removed, connect by Ethernet, check again, install kmod-ath12k and reboot",
+      "更新安装器后重新检查并安装远程管理 · LuCI r2，界面会显示实际权限并提示保存失败。新安装使用 r2，默认关闭远程访问. 打开系统 → Beam WRT → 修复并检查更新。使用 r3 或 r4 时，先安装 be7000-addons-fix r15，刷新页面并确认安装 r11。若无线驱动已删除，请通过网线连接，重新检查，安装 kmod-ath12k 并重启路由器"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Позволяет установить профили Wi-Fi прямо из LuCI",
-      "Install Wi-Fi profiles directly in LuCI",
-      "直接通过 LuCI 安装 Wi-Fi 配置"
+      "Обновляет интерфейс удалённого управления, если он установлен",
+      "Updates the remote access interface when installed",
+      "更新已安装的远程管理界面"
     ]
   },
   {
@@ -31,9 +31,9 @@
       "无线驱动"
     ],
     "text": [
-      "Убирает лишнее ожидание ответа о регионе при переключении MLO. Включает исправление учёта восьми клиентов из r7.",
-      "Avoids a redundant wait for country replies when switching MLO modes. Includes the eight-user fix from r7.",
-      "切换 MLO 模式时避免重复等待地区响应，包含 r7 的八用户统计修复。"
+      "Убирает лишнее ожидание ответа о регионе при переключении MLO. Включает исправление учёта восьми клиентов из r7. Не удаляйте этот пакет, без него после перезагрузки может пропасть Wi-Fi",
+      "Avoids a redundant wait for country replies when switching MLO modes. Includes the eight-user fix from r7. Keep this package installed, removing it can disable Wi-Fi after reboot",
+      "切换 MLO 模式时避免重复等待地区响应，包含 r7 的八用户统计修复。 请勿删除此软件包，否则重启后无线网络可能不可用"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
@@ -68,24 +68,24 @@
   },
   {
     "pkg": "be7000-addons-fix",
-    "version": "1.6.8-r12",
+    "version": "1.6.8-r15",
     "title": [
       "Дополнения LuCI",
       "LuCI add-ons",
       "LuCI 扩展"
     ],
     "text": [
-      "Если установка дополнений до r11 включительно прервалась с ошибкой 1 error, откройте «Система → Пакеты», обновите списки и установите beam-repair-168 по имени. Обновите страницу LuCI, для сбоя r9 ниже есть отдельная инструкция. С r3 и r4 теперь можно обновить установщик без SSH. В Arrakis график трафика загружается независимо от Wi-Fi, статус WAN виден сразу при наличии прав, текущая тема сохраняется. В разделе «Сервисы → Docker: стеки» выберите Plex или Jellyfin, укажите папку с видео, в медиасервере добавьте /library. Видео открываются только для чтения, Docker и медиасерверы сами не устанавливаются. В пакет также входят предыдущие исправления, включая восстановление доступа к профилю",
-      "If an add-on update through r11 failed with 1 error, update lists in System → Software, install beam-repair-168 by name and reload. Shows recovery steps if r9 fails. Upgrade the r3 or r4 manager to r8 without SSH. Includes r9. Arrakis loads traffic independently of Wi-Fi and shows WAN status on the overview when network permissions allow. Your selected theme stays unchanged. Includes r8. Find Plex and Jellyfin templates in Services → Docker: stacks. Choose a video folder, then add /library in the media server. Videos are mounted read-only. Docker and the servers are not installed automatically. Includes all r7 changes, including profile recovery.",
-      "如果附加组件（截至 r11）安装中断且 APK 提示 1 error，请在系统 → 软件包中更新列表，按名称安装 beam-repair-168，然后刷新页面。r9 安装失败时显示修复步骤。无需 SSH 即可从 r3 或 r4 更新到 r8。包含 r9。Arrakis 流量图不再等待 Wi-Fi 数据。网络权限允许时，概览页会立即显示 WAN 状态。不会切换当前主题。包含 r8 的修复。在服务 → Docker 堆栈中选择 Plex 或 Jellyfin 模板。选择视频目录后，在媒体服务器中添加 /library。视频目录以只读方式挂载。不会自动安装 Docker 或媒体服务器。包含 r7 的全部更新及账户恢复功能。"
+      "Если APK сообщает об ошибке be7000-addons-fix до r12 включительно, в разделе «Система → Пакеты» обновите списки, установите или обновите beam-repair-168 до r2 и откройте LuCI в новой вкладке. Локальный файл be7000-addons сохраняется, LuCI использует копию из пакета. Включены предыдущие исправления Arrakis, шаблоны Plex и Jellyfin",
+      "For a failed be7000-addons-fix installation through r12, refresh the lists in System → Software, install or upgrade beam-repair-168 to r2 and open LuCI in a new tab. The locally edited be7000-addons file is preserved, LuCI uses the packaged copy. Includes earlier Arrakis fixes and Plex and Jellyfin templates",
+      "若 be7000-addons-fix r12 或更早版本安装失败，请在系统 → 软件包中更新列表，安装或升级 beam-repair-168 到 r2，并在新标签页打开 LuCI。保留本地修改的 be7000-addons 文件，LuCI 使用软件包中的副本。包含之前的 Arrakis 修复及 Plex 和 Jellyfin 模板"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Восстанавливает установку дополнений, обновляет Arrakis и добавляет Plex и Jellyfin",
-      "Repairs add-on installation, updates Arrakis and adds Plex and Jellyfin",
-      "修复扩展安装，更新 Arrakis 并添加 Plex 和 Jellyfin"
+      "Обновляет установщик с r3 и r4 до r11 через LuCI",
+      "Enables LuCI upgrades from manager r3 or r4 to r11",
+      "支持通过 LuCI 从修复管理器 r3 或 r4 升级至 r11"
     ]
   },
   {
@@ -97,9 +97,9 @@
       "Wi-Fi 配置"
     ],
     "text": [
-      "Установка пакета сохраняет настройки, перезагружать роутер не нужно. Сначала обновите установщик до r8, обновите страницу LuCI и снова проверьте исправления",
-      "Choose Beam WRT or Xiaomi factory board data. Installation preserves your settings and active profile. Update the fix manager to r8 first, reload LuCI and check again.",
-      "可在 Beam WRT 默认配置与小米原厂板级数据之间切换。安装保留设置和当前配置。请先将修复管理器更新至 r8，刷新 LuCI 并重新检查。"
+      "Установка пакета сохраняет настройки, перезагружать роутер не нужно. Сначала обновите установщик до r11, обновите страницу LuCI и снова проверьте исправления",
+      "Choose Beam WRT or Xiaomi factory board data. Installation preserves your settings and active profile. Update the fix manager to r11 first, reload LuCI and check again.",
+      "可在 Beam WRT 默认配置与小米原厂板级数据之间切换。安装保留设置和当前配置。请先将修复管理器更新至 r11，刷新 LuCI 并重新检查。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",

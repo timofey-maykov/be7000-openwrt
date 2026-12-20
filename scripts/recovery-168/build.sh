@@ -5,7 +5,7 @@ key=${SIGN_KEY:?}
 mode_build=${1:-recovery}
 case "$mode_build" in
  recovery) version=1.6.8-r9; addon_version=1.6.8-r13 ;;
- manager) version=1.6.8-r10; addon_version=1.6.8-r14 ;;
+ manager) version=1.6.8-r11; addon_version=1.6.8-r15 ;;
  *) exit 2 ;;
 esac
 src=/src/recovery-168
@@ -28,7 +28,12 @@ view=usr/share/beam-fixes/new/www/luci-static/resources/view/beam-profile.js
 sed -i "/return div('row bw-fix',/a\    f.pkg==='kmod-ath12k' ? E('p',{},t('Это системный драйвер Wi-Fi, при его удалении после перезагрузки может пропасть сеть','System Wi-Fi driver, removing it can disable Wi-Fi on reboot','系统无线驱动，删除后重启可能导致无线网络不可用')) : ''," "$view"
 # Preserve the original signed r9 inputs for recovery tests and rollback.
 if [ "$mode_build" = manager ]; then
- sed -i 's/r13/r14/g' usr/sbin/beam-fixes
+ sed -i 's/r13/r15/g;s/r(9|10|11|12)/r(9|10|11|12|13|14)/g' usr/sbin/beam-fixes
+ patch -p0 <"$src/remote.patch"
+ rpc=usr/share/beam-fixes/new/usr/share/rpcd/ucode/beam-profile
+ sed -i "s/n != 'luci-app-beam-bdf'/n != 'luci-app-beam-bdf' \&\& n != 'luci-app-beam-remote'/" "$rpc"
+ grep -q "n != 'luci-app-beam-remote'" "$rpc"
+ sed -i "/'luci-app-beam-bdf':t/i\  'luci-app-beam-remote':t('Удалённое управление · LuCI','Remote access · LuCI','远程管理 · LuCI')," "$view"
  for js in "$view" www/luci-static/resources/preload/beam-fixes.js; do
   grep -Fq 'Система → Программное обеспечение' "$js"
   sed -i 's/Система → Программное обеспечение/Система → Пакеты → Установлено/g' "$js"
@@ -106,7 +111,7 @@ for mode in pre-install post-install pre-deinstall; do
 done
 chown -R 0:0 addon
 apk mkpkg --sign-key "$key" -F addon -o "/out/be7000-addons-fix-$addon_version.apk" -I name:be7000-addons-fix -I "version:$addon_version" -I arch:aarch64_cortex-a73 -I 'description:Beam WRT add-ons with isolated installer and LuCI cache refresh' -s pre-install:pre-install -s post-install:post-install -s pre-upgrade:pre-install -s post-upgrade:post-install -s pre-deinstall:pre-deinstall
-[ "$mode_build" != manager ] || exit 0
+if [ "$mode_build" = manager ]; then exec sh "$src/remote-ui/build.sh"; fi
 for pkg in beam-repair-168 beam-repair-r9; do
  apk mkpkg --sign-key "$key" -F empty -o "/out/$pkg-1.6.8-r2.apk" -I name:"$pkg" -I version:1.6.8-r2 -I arch:aarch64_cortex-a73 -I 'description:Repair Beam WRT 1.6.8 add-ons. Install missing Wi-Fi driver separately in LuCI and reboot.' -I 'depends:be7000-addons-fix>=1.6.8-r13 beam-fixes>=1.6.8-r9'
 done
