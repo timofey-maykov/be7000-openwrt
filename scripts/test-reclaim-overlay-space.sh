@@ -26,11 +26,17 @@ is_blank_file() { # file must be exactly SIZE bytes, all 0xFF
 
 if [ "$#" = 0 ]; then
 	# The runner directory must not be under /tmp: the success scenario needs a
-	# backup path outside /tmp, and erase refuses anything under it.
-	case "${JCODE_SCRATCH_DIR:-}" in
-	"" | /tmp | /tmp/*) BASE=${TMPDIR:-/var/tmp}/jcode-reclaim-tests ;;
-	*) BASE=$JCODE_SCRATCH_DIR/jcode-reclaim-tests ;;
-	esac
+	# backup path outside /tmp, and erase refuses anything under it. On OpenWrt
+	# /var is a symlink to /tmp, so the resolved path decides.
+	BASE=
+	for candidate in /root /home /mnt /var/tmp /usr/tmp; do
+		[ -d "$candidate" ] && [ -w "$candidate" ] || continue
+		real=$(readlink -f "$candidate" 2>/dev/null) || real=$candidate
+		case "$real" in /tmp | /tmp/*) continue ;; esac
+		BASE=$real/be7000-reclaim-tests
+		break
+	done
+	[ -n "$BASE" ] || fail 'no writable directory outside /tmp for the fixtures'
 	mkdir -p "$BASE"
 	TMP=$(mktemp -d "$BASE/XXXXXX")
 	trap 'rm -rf "$TMP"' EXIT
@@ -94,12 +100,35 @@ cat > "$F/stub/id" <<'EOF'
 #!/bin/sh
 echo 0
 EOF
-# macOS has no sha256sum; this is a real SHA-256, not a constant, because the
-# backup-verification logic must not be able to pass on a fake digest.
-cat > "$F/stub/sha256sum" <<'EOF'
-#!/bin/sh
-exec shasum -a 256 "$@"
-EOF
+# A real sha256sum, not a constant: the backup-verification logic must not be
+# able to pass on a fake digest. Look it up in PATH with the stub directory
+# removed so the stub cannot shadow it, and fall back to shasum on macOS.
+real_sha=
+search=$(printf '%s' "$PATH" | tr ':' '\n' | grep -Fxv "$F/stub" | tr '\n' ':')
+for candidate in /usr/bin/sha256sum /bin/sha256sum /usr/local/bin/sha256sum; do
+	[ -x "$candidate" ] || continue
+	real_sha=$candidate
+	break
+done
+if [ -z "$real_sha" ]; then
+	for dir in $(printf '%s' "$search" | tr ':' ' '); do
+		[ -x "$dir/sha256sum" ] || continue
+		real_sha=$dir/sha256sum
+		break
+	done
+fi
+if [ -z "$real_sha" ]; then
+	shasum=$(PATH=$search command -v shasum 2>/dev/null) || shasum=
+	[ -n "$shasum" ] || fail 'no sha256sum or shasum on this system, cannot verify backups'
+	printf '#!/bin/sh\nexec %s -a 256 "$@"\n' "$shasum" > "$F/stub/sha256sum"
+else
+	printf '#!/bin/sh\nexec %s "$@"\n' "$real_sha" > "$F/stub/sha256sum"
+fi
+# The digest this test computes for itself, without the stub in the way.
+file_sha256() {
+	if [ -n "$real_sha" ]; then "$real_sha" "$1" | cut -d' ' -f1
+	else "$shasum" -a 256 "$1" | cut -d' ' -f1; fi
+}
 # A tiny real-shaped uci over flat files under $RO_TESTDIR/uci/. get exits 1 on
 # a missing key, set/delete/commit write and remove the flat files. The tool
 # only ever reads; the tests prime the store with set.
@@ -231,7 +260,7 @@ backup)
 		fail "$scenario: export differs from the partition"
 	[ "$(cksum "$DEV" | cut -d' ' -f1)" = "$before" ] || fail "$scenario: backup modified the partition"
 	[ -f "$F/out/o.bin.sha256" ] || fail "$scenario: sha256 sidecar missing"
-	grep -F "$(shasum -a 256 "$F/out/o.bin" | cut -d' ' -f1)" "$F/out/o.bin.sha256" >/dev/null ||
+	grep -F "$(file_sha256 "$F/out/o.bin")" "$F/out/o.bin.sha256" >/dev/null ||
 		fail "$scenario: sidecar digest is not the real sha256"
 	untouched "$LOG" "$scenario"
 	;;
