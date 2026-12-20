@@ -8,7 +8,7 @@ name: Refresh Beam WRT site
 on:
   # The publisher uses GITHUB_TOKEN, so listen for its completed run.
   workflow_run:
-    workflows: ["Beam WRT Linux 7.3.8"]
+    workflows: ["Beam WRT Linux 7.3.8", "Beam Pages", "Queue Beam Pages"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: site-refresh
+  group: site-refresh-${{ github.event.workflow_run.head_branch == 'gh-pages' && 'fixes' || 'release' }}
   cancel-in-progress: false
 
 jobs:
@@ -79,3 +79,30 @@ jobs:
           set -euo pipefail
           gh api --silent --method POST repos/timofey-maykov/beamwrt-site/actions/workflows/site.yml/dispatches -f ref=main
           echo "Website build requested for $TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  fixes:
+    if: >-
+      github.repository == 'timofey-maykov/be7000-openwrt' &&
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'gh-pages' &&
+      github.event.workflow_run.path == '.github/workflows/pages.yml' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: site-refresh
+    steps:
+      - name: Compare the published catalog with the website snapshot
+        id: catalog
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 3 --max-time 20 "https://timofey-maykov.github.io/be7000-openwrt/feed/beam-1.6.0/aarch64_cortex-a73/base/fixes.json?run=$GITHUB_RUN_ID" -o catalog
+          jq -e 'type=="array" and length>0' catalog >/dev/null
+          digest=$(sha256sum catalog | cut -d' ' -f1)
+          current=$(curl -fsS --retry 2 --max-time 15 "https://beamwrt.cc/fixes-sha256.txt?run=$GITHUB_RUN_ID" || true)
+          if [[ "$digest" != "$current" ]]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Refresh the site for changed fixes
+        if: steps.catalog.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.SITE_ACTIONS_TOKEN }}
+        run: gh api --silent --method POST repos/timofey-maykov/beamwrt-site/actions/workflows/site.yml/dispatches -f ref=main
