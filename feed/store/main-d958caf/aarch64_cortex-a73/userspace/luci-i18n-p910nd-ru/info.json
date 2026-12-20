@@ -1,0 +1,10 @@
+{
+  "package": "luci-i18n-p910nd-ru",
+  "state": "ready",
+  "dependencies": [
+    "luci-app-p910nd",
+    "p910nd"
+  ],
+  "size": 42703,
+  "kernel": null
+}
