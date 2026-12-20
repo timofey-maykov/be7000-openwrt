@@ -1,0 +1,37 @@
+. /stage/base
+cp /stage/lab.pub.pem /etc/apk/keys/
+cat >/etc/config/wireless <<'W'
+config wifi-device 'radio0'
+ option type 'mac80211'
+ option band '2g'
+ option disabled '0'
+config wifi-device 'radio1'
+ option type 'mac80211'
+ option band '5g'
+ option disabled '0'
+ option channel '36'
+config wifi-iface 'default_radio1'
+ option device 'radio1'
+ option mode 'ap'
+ option ssid 'Alex-5G'
+ option disabled '0'
+W
+f=/usr/libexec/be7000-addons
+p=/www/luci-static/resources/preload/beam-check-now.js
+apk add /stage/kmod*.apk
+apk add /stage/out/beam-fixes-1.6.8-r9.apk luci-app-vantage luci-i18n-vantage-ru
+echo '# local alex' >>"$f"
+sha256sum /etc/config/wireless /etc/config/network "$f" >/root/settings
+sha256sum /lib/modules/*/ath12k*.ko /etc/modules.d/ath12k >/root/drivers
+sha256sum /usr/sbin/be7000-5g-split >/root/split
+if apk add be7000-addons-fix;then exit 1;fi
+apk add be7000-mlo-fix || :
+apk add --force-overwrite beam-repair-168 || :
+flags |grep be7000-addons-fix
+touch /tmp/new
+beam-fixes check
+cat /tmp/beam-fixes/status
+beam-fixes install be7000-addons-fix 1.6.8-r13
+[ -z "$(flags)" ]
+sha256sum -c /root/settings
+echo MANAGER_OK

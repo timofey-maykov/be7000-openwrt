@@ -1,0 +1,10 @@
+. /stage/base
+cp /stage/lab.pub.pem /etc/apk/keys/
+f=/usr/libexec/be7000-addons
+mv "$f" "$f.real"
+ln -s "$f.real" "$f"
+sha256sum "$f.real" >/tmp/protected
+if apk add /stage/out/be7000-addons-fix*.apk; then exit 1;fi
+sha256sum -c /tmp/protected
+test -L "$f"
+echo SYMLINK_OK
