@@ -129,6 +129,12 @@ file_sha256() {
 	if [ -n "$real_sha" ]; then "$real_sha" "$1" | cut -d' ' -f1
 	else "$shasum" -a 256 "$1" | cut -d' ' -f1; fi
 }
+# A cheap content fingerprint for change detection. OpenWrt's busybox has no
+# cksum applet, so fall back to the resolved sha256sum there.
+file_sum() {
+	if command -v cksum >/dev/null 2>&1; then cksum "$1" | cut -d' ' -f1
+	else file_sha256 "$1"; fi
+}
 # A tiny real-shaped uci over flat files under $RO_TESTDIR/uci/. get exits 1 on
 # a missing key, set/delete/commit write and remove the flat files. The tool
 # only ever reads; the tests prime the store with set.
@@ -252,13 +258,13 @@ wrong-size)
 	untouched "$LOG" "$scenario"
 	;;
 backup)
-	before=$(cksum "$DEV" | cut -d' ' -f1)
+	before=$(file_sum "$DEV")
 	run_tool backup "$F/out/o.bin" > "$F/log" 2>&1 || fail "backup exited nonzero"
 	expect_out "$F/log" 'backup written' "$scenario"
 	expect_out "$F/log" 'copy it off the router' "$scenario"
-	[ "$(cksum "$F/out/o.bin" | cut -d' ' -f1)" = "$before" ] ||
+	[ "$(file_sum "$F/out/o.bin")" = "$before" ] ||
 		fail "$scenario: export differs from the partition"
-	[ "$(cksum "$DEV" | cut -d' ' -f1)" = "$before" ] || fail "$scenario: backup modified the partition"
+	[ "$(file_sum "$DEV")" = "$before" ] || fail "$scenario: backup modified the partition"
 	[ -f "$F/out/o.bin.sha256" ] || fail "$scenario: sha256 sidecar missing"
 	grep -F "$(file_sha256 "$F/out/o.bin")" "$F/out/o.bin.sha256" >/dev/null ||
 		fail "$scenario: sidecar digest is not the real sha256"
@@ -358,7 +364,7 @@ erase-fstab-bigoverlay)
 	;;
 erase-partial-fail)
 	touch "$F/partial-erase"
-	before=$(cksum "$DEV" | cut -d' ' -f1)
+	before=$(file_sum "$DEV")
 	cp "$LIVE" "$F/out/o.bin"
 	if run_tool erase --backup "$F/out/o.bin" > "$F/log" 2>&1; then
 		fail "$scenario: erase survived a partial erase failure"
@@ -366,13 +372,13 @@ erase-partial-fail)
 	expect_out "$F/log" 'may be partially modified' "$scenario"
 	erased_once "$scenario"
 	# the stub wrote bytes before failing, exactly like a real erase can
-	[ "$(cksum "$DEV" | cut -d' ' -f1)" != "$before" ] ||
+	[ "$(file_sum "$DEV")" != "$before" ] ||
 		fail "$scenario: expected the partition to be partially modified, it did not change"
 	;;
 erase-success)
 	run_tool backup "$F/out/o.bin" > "$F/backup-log" 2>&1 || fail "$scenario: backup step failed"
 	[ -f "$F/out/o.bin" ] || fail "$scenario: backup file missing"
-	before=$(cksum "$F/out/o.bin" | cut -d' ' -f1)
+	before=$(file_sum "$F/out/o.bin")
 	run_tool erase --backup "$F/out/o.bin" > "$F/log" 2>&1 || fail "erase exited nonzero"
 	expect_out "$F/log" 'blank now' "$scenario"
 	expect_out "$F/log" 'verified by a full read-back' "$scenario"
@@ -380,7 +386,7 @@ erase-success)
 	grep -Fq 'ubidetach -m 27' "$LOG" || fail "$scenario: ubidetach not called"
 	erased_once "$scenario"
 	is_blank_file "$DEV" || fail "$scenario: partition is not fully blank after erase"
-	[ "$(cksum "$F/out/o.bin" | cut -d' ' -f1)" = "$before" ] ||
+	[ "$(file_sum "$F/out/o.bin")" = "$before" ] ||
 		fail "$scenario: erase modified the backup file"
 	;;
 *) fail "unknown scenario: $scenario" ;;
