@@ -1,0 +1,46 @@
+--- usr/sbin/beam-fixes
++++ usr/sbin/beam-fixes
+@@ -68,7 +68,9 @@
+                 *) exit 1 ;;
+             esac
+         elif [ "$pkg" = kmod-ath12k ]; then
+-            continue
++            # A deleted driver is a missing system package, not an optional add-on.
++            [ "$release" = 1.6.8 ] && [ "$abi" = 633d07812d0a02b6c9911f82074f5e29 ] || continue
++            [ "$restart" = 1 ] || exit 1
+         fi
+         repair=false
+         if [ "$pkg" = be7000-addons-fix ] && [ "$current" = 1.6.8-r9 ];then
+@@ -162,7 +164,17 @@
+             [ ! -x "$ctl" ] || "$ctl" idle || { echo "Return to Beam WRT profiles first" >&2; exit 1; }
+         done
+     fi
+-    ap add --simulate --upgrade "$@" >plan
++    if [ "$(broken_packages)" = be7000-addons-fix ] &&
++       grep -qx 'be7000-addons-fix 1.6.8-r13' targets; then
++        # Accept only the existing script failure on a known earlier add-on.
++        rc=0
++        ap add --simulate --upgrade "$@" >plan 2>errors || rc=$?
++        [ ! -s errors ] && [ "$rc" -le 1 ] || exit 1
++        grep -Eq '^[(][0-9]+/[0-9]+[)] Upgrading be7000-addons-fix [(]1[.]6[.]8-r(9|10|11|12) -> 1[.]6[.]8-r13[)]$' plan
++        if [ "$rc" = 1 ]; then grep -q '^1 error; ' plan; fi
++    else
++        ap add --simulate --upgrade "$@" >plan
++    fi
+     awk '
+       NR==FNR {want[$1]=$2; left++; next}
+       /^\([0-9]+\/[0-9]+\)/ {
+@@ -184,7 +196,12 @@
+     ap list -I >installed
+     while read -r name version; do
+         grep -Fq "$name-$version " installed
+-        if [ "$name" = kmod-ath12k ]; then touch "$dir/reboot"; fi
++        if [ "$name" = kmod-ath12k ]; then
++            for mod in ath12k ath12k_wifi7; do
++                [ -s "/lib/modules/7.3.8/$mod.ko" ] && grep -qx "$mod" /etc/modules.d/ath12k || exit 1
++            done
++            touch "$dir/reboot"
++        fi
+     done <targets
+     "$0" check
+ }

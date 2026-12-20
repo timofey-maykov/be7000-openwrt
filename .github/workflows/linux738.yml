@@ -34,7 +34,7 @@ jobs:
         working-directory: repo
         run: |
           scripts/check-owner-only-policy.sh
-          version=1.6.8-rc1
+          version=1.6.9-rc1
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             [[ "$GITHUB_REF_NAME" =~ ^v1\.6\.([2-9]|[1-9][0-9]+)$ ]]
             test -s "docs/release-notes/$GITHUB_REF_NAME.md"
@@ -50,12 +50,14 @@ jobs:
         with:
           path: templates
           persist-credentials: false
-          ref: b902a7b256edc9d3c9d8fe42858b1650397cd7df
+          ref: db2acdcd064a17d7c27f2fc8862678e758ad1e46
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /feed/targets/qualcommbe/ipq95xx/633d07812d0a02b6c9911f82074f5e29/packages/
             /feed/extra/aarch64_cortex-a73/packages.adb
             /feed/extra/aarch64_cortex-a73/luci-theme-arrakis-*.apk
+            /feed/beam-1.6.0/aarch64_cortex-a73/base/packages.adb
+            /feed/beam-1.6.0/aarch64_cortex-a73/base/luci-theme-nimbus-*.apk
             /feed/beam-1.6.0/aarch64_cortex-a73/base/printer-support-1.apk
             /feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/
       - name: Fetch signed Dropbear update separately from frozen kernel templates
@@ -78,14 +80,14 @@ jobs:
           ln -s /usr/bin/cpp-14 "$TOOLS/cpp"
       - name: Build and verify firmware and ABI feed
         env:
-          RELEASE_KEY: ${{ github.event_name == 'push' && github.ref_name != 'v1.6.6' && github.ref_name != 'v1.6.7' && github.ref_name != 'v1.6.8' && secrets.APK_SIGNING_KEY || '' }}
+          RELEASE_KEY: ${{ github.event_name == 'push' && github.ref_name != 'v1.6.6' && github.ref_name != 'v1.6.7' && github.ref_name != 'v1.6.8' && github.ref_name != 'v1.6.9' && secrets.APK_SIGNING_KEY || '' }}
         run: |
           set -eu
           work="$RUNNER_TEMP/beam"
           mkdir "$work"
           cd "$work"
           key=
-          if [[ "$GITHUB_EVENT_NAME" == push && "$VERSION" != 1.6.6 && "$VERSION" != 1.6.7 && "$VERSION" != 1.6.8 ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == push && "$VERSION" != 1.6.6 && "$VERSION" != 1.6.7 && "$VERSION" != 1.6.8 && "$VERSION" != 1.6.9 ]]; then
             test -n "$RELEASE_KEY"
             key="$RUNNER_TEMP/sign.pem"
             trap 'rm -f "$key"' EXIT
@@ -108,6 +110,8 @@ jobs:
       - name: Publish matching modules and mirror before making the release visible
         if: github.event_name == 'push'
         working-directory: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           work="$RUNNER_TEMP/beam"
           abi=$(cat "$work/abi")
@@ -133,6 +137,7 @@ jobs:
             git commit -m "firmware: $GITHUB_REF_NAME mirror and Linux 7.3.8 modules"
             git push origin HEAD:gh-pages
           fi
+          gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=beam-pages
       - name: Check the public module index and firmware mirror
         if: github.event_name == 'push'
         working-directory: pages

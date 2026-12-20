@@ -13,6 +13,7 @@
 'require uci';
 'require fs';
 'require rpc';
+'require be7000-wifi5g.clients as beamClients';
 'require firewall';
 
 return baseclass.extend({
@@ -227,7 +228,7 @@ return baseclass.extend({
 			const hasWPS = L.hasSystemFeature('hostapd', 'wps');
 
 			for (let i = 0; i < radios_networks_hints.length; i++) {
-				tasks.push(L.resolveDefault(radios_networks_hints[i].getAssocList(), []).then(L.bind((net, list) => {
+				tasks.push(L.resolveDefault(beamClients.associations(radios_networks_hints[i]), []).then(L.bind((net, list) => {
 					net.assoclist = list.sort((a, b) => a.mac.localeCompare(b.mac));
 				}, this, radios_networks_hints[i])));
 
@@ -358,7 +359,8 @@ return baseclass.extend({
 					E('span', {}, [
 						E('span', this.wifirate(bss.rx)),
 						E('br'),
-						E('span', this.wifirate(bss.tx))
+						E('span', this.wifirate(bss.tx)),
+						beamClients.badge(bss.beamMlo)
 					])
 				];
 

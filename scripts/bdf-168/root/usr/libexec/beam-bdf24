@@ -1,0 +1,176 @@
+#!/bin/sh
+set -eu
+umask 077
+dir=/tmp/beam-bdf24
+mkdir -m 700 "$dir" 2>/dev/null || :
+[ -d "$dir" ] && [ ! -L "$dir" ] && ls -nd "$dir" | grep -Eq '^drwx------ +[0-9]+ +0 ' || exit 1
+cd "$dir"
+profile=/etc/beam-bdf24.profile
+b=/lib/firmware/ath11k/IPQ9574/hw1.0/board-2.bin
+x=/usr/share/beam-bdf/bdwlan.b20
+old=f6cede99c23457e870dd44a57e3e835751b9458fa8999799caabea4ca4fc09f1
+new=a4a52254624957f0c0bb3cb21428bec30798fb80f18b84dcb2b5fe9c47d3d125
+hash(){ sha256sum "$1" | cut -d' ' -f1; }
+mounted(){ grep -Fq " $b " /proc/mounts; }
+active(){ mounted && [ "$(hash "$b")" = "$new" ]; }
+valid(){
+ grep -qx VERSION=1.6.8 /etc/be7000-release &&
+ grep -qx xiaomi,be7000 /tmp/sysinfo/board_name &&
+ [ "$(hash "$x")" = b64d5a29cfb12809f909f47edf825cd29f7ad028c3eb7b2930ab7ada465bf2b6 ] &&
+ [ "$(uci -q get wireless.radio0.band)" = 2g ] &&
+ [ "$(uci -q get wireless.radio0.disabled)" != 1 ]
+}
+base(){ ! mounted && [ "$(hash "$b")" = "$old" ] && valid; }
+ready(){
+ for iface in $(ubus -t 3 call network.wireless status | jsonfilter -e '@.radio0.interfaces[*].ifname'); do
+  iw dev "$iface" info | grep -Eq 'channel [0-9]+ \(24[0-9]+ MHz' &&
+  ubus -t 3 call "hostapd.$iface" get_status | grep -q ENABLED && return 0
+ done
+ return 1
+}
+save(){ echo "$1 $new" >"$profile.tmp" && mv -f "$profile.tmp" "$profile" && sync; }
+clear_choice(){ rm -f "$profile" "$profile.tmp" && sync; }
+dev=c000000.wifi
+drv=/sys/bus/platform/drivers/ath11k
+wifi=/sys/bus/platform/devices/$dev
+run=/tmp/be7000-5g-split.running
+self=/usr/libexec/beam-bdf24
+recovery=$dir/recovery
+now(){ cut -d. -f1 /proc/uptime; }
+state(){ cat state 2>/dev/null || echo beam; }
+put(){ echo "$1" >next && mv next state; }
+lock(){ exec 9>lock; flock 9; }
+unlock(){ exec 9>&-; }
+claim(){ mkdir "$run" && mkdir "$run/bdf24"; }
+release(){ rmdir "$run/bdf24" && rmdir "$run"; }
+q6(){
+ for r in /sys/class/remoteproc/remoteproc*; do
+  [ "$(readlink -f "$r/device" 2>/dev/null | sed 's|.*/||')" = cd00000.remoteproc ] || continue
+  cat "$r/state"; return
+ done
+ echo unknown
+}
+bound(){ [ -e "$drv/$dev" ]; }
+healthy(){ bound && [ "$(q6)" = running ] && ready; }
+allowed(){
+ healthy &&
+ [ -z "$(uci changes wireless)" ] && [ "$(ls "$wifi/net")" = "$iface" ] &&
+ [ "$(uci -q get wireless.radio0.path | sed 's|.*/||')" = "$dev" ]
+}
+prepare(){
+ base &&
+ (cd "${b%/*}" && sha256sum q6_fw.* m3_fw.* | sha256sum) | grep -q '^2c06b90601aedcf248bf5428d655e159e7538593d58ceb3587ee87b8fd67cbef ' &&
+ cp "$b" board || return 1
+ for off in 21 32805; do
+  dd if="$x" of=board bs=4 seek="$off" conv=notrunc 2>/dev/null || return 1
+ done
+ [ "$(hash board)" = "$new" ]
+}
+# One boot only. A missing choice always means the unmodified ROM BDF.
+choice(){ cat "$profile" 2>/dev/null || :; }
+trial_seconds=300
+startup_seconds=200
+restart(){
+ sync
+ sleep 3
+ /sbin/reboot || { put error; logger -t beam-bdf24 'Reboot failed'; }
+}
+queue_restart(){
+ setsid sh "$self" restart 9>&- </dev/null >>guard.log 2>&1 &
+}
+rollback(){
+ clear_choice || return 1
+ put returning
+ logger -t beam-bdf24 "Restoring Beam WRT ($1)"
+ unlock
+ restart
+}
+case "${1:-}" in
+ status)
+  s=$(state)
+  case "$s" in
+   beam|reverted)
+    if [ -d "$run" ]; then s=busy
+    elif ! base || ! allowed; then s=unsupported; fi;;
+   trial)
+    left=$(($(cat deadline || echo 0) - $(now)))
+    if [ "$left" -gt 0 ]; then echo "trial $left"; exit 0; fi
+    s=returning;;
+  esac
+  echo "$s";;
+ try)
+  lock
+  case "$(state)" in beam|reverted) ;; *) exit 1;; esac
+  [ ! -e "$profile" ] && [ -x /etc/rc.d/S09beam-bdf ] &&
+   [ -z "$(uci changes)" ] && allowed && prepare && claim || exit 1
+  trap 'clear_choice; put beam; release' EXIT
+  save trial
+  put starting
+  queue_restart
+  trap - EXIT;;
+ boot)
+  lock
+  [ -f "$profile" ] || exit 0
+  mode=$(choice)
+  clear_choice
+  case "$mode" in
+   "saved $new") mode=saved;;
+   "trial $new") mode=trial;;
+   *) put reverted; exit 1;;
+  esac
+  if [ -e /sys/module/ath11k_ahb ] || ! prepare ||
+     ! mount -o bind "$dir/board" "$b"; then
+   put reverted
+   exit 1
+  fi
+  if ! active; then umount "$b"; put reverted; exit 1; fi
+  put booting
+  cp "$self" "$recovery"
+  setsid sh "$recovery" watch "$mode" 9>&- </dev/null >guard.log 2>&1 &;;
+ watch)
+  trap '' HUP
+  limit=$(( $(now) + startup_seconds ))
+  while [ "$(now)" -lt "$limit" ]; do
+   if healthy 2>/dev/null && sleep 3 && healthy 2>/dev/null; then break; fi
+   sleep 2
+  done
+  lock
+  [ "$(state)" = booting ] || exit 0
+  if ! active || ! healthy; then rollback startup; exit; fi
+  if [ "$2" = saved ]; then
+   save saved && put saved || rollback persistence
+   exit
+  fi
+  echo $(( $(now) + trial_seconds )) >deadline
+  put trial
+  unlock
+  while [ "$(state)" = trial ]; do
+   if [ "$(now)" -ge "$(cat deadline)" ] || [ "$(q6)" != running ]; then
+    lock
+    [ "$(state)" = trial ] || exit 0
+    rollback unconfirmed
+    exit
+   fi
+   sleep 1
+  done;;
+ confirm)
+  lock
+  [ "$(state)" = trial ] && active && healthy &&
+   [ "$(now)" -lt "$(cat deadline)" ] || exit 1
+  save saved
+  put saved;;
+ return)
+  lock
+  case "$(state)" in trial|saved|error|booting) ;; *) exit 1;; esac
+  [ -z "$(uci changes)" ] && claim || exit 1
+  clear_choice || { release; exit 1; }
+  put returning
+  queue_restart;;
+ restart)
+  case "$(state)" in starting|returning) restart;; *) exit 1;; esac;;
+ idle)
+  lock
+  [ ! -f "$profile" ] && ! mounted && [ ! -d "$run/bdf24" ] &&
+   case "$(state)" in beam|reverted) true;; *) false;; esac;;
+ *) exit 1;;
+esac

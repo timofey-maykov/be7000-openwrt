@@ -1,0 +1,259 @@
+#!/bin/sh
+set -u
+umask 077
+dir=/tmp/beam-bdf
+self=$0
+mkdir -m 700 "$dir" 2>/dev/null || :
+[ -d "$dir" ] && [ ! -L "$dir" ] && ls -nd "$dir" | grep -Eq '^drwx------ +[0-9]+ +0 ' && cd "$dir" || exit 1
+dev=0002:01:00.0
+drv=/sys/bus/pci/drivers/ath12k_wifi7_pci
+pci=/sys/bus/pci/devices/$dev
+b=/lib/firmware/ath12k/QCN9274/hw2.0/board-2.bin
+old=dd555916722b633c22b1a458e8f2ba3010c5db658f7be55551a2df2206a4ff18
+new=c9933659757fc8dde0a4140377b33361202b4d51b1a07afc8c76083c997ac591
+hash(){ sha256sum "$1" | cut -d' ' -f1; }
+mounted(){ grep -Fq " $b " /proc/mounts; }
+now(){ cut -d. -f1 /proc/uptime; }
+state(){ cat state 2>/dev/null || echo beam; }
+put(){ echo "$1" >next && mv next state; }
+lock(){ exec 9>lock; flock -n 9 || exit 1; }
+getif(){
+ iface=$(ls "$pci/net" 2>/dev/null|grep -E '^phy[0-9]+-ap0$'|head -1)
+ [ -n "$iface" ]
+}
+ready(){
+ getif && iw dev "$iface" info |grep -q 'channel .* MHz' &&
+ ubus -t 3 call "hostapd.$iface" get_status |grep -q ENABLED
+}
+profile=/etc/beam-bdf.profile
+save(){
+ printf '%s\n' "$new" >"$profile.tmp" && mv -f "$profile.tmp" "$profile" && sync
+}
+forget(){ rm -f "$profile" "$profile.tmp" && sync; }
+# The stock LuCI mode setter atomically creates this same directory.
+run=/tmp/be7000-5g-split.running
+claim(){
+ mkdir "$run" 2>/dev/null || return 1
+ mkdir "$run/bdf" || { rmdir "$run"; return 1; }
+ trap 'release' EXIT
+}
+release(){
+ trap - EXIT
+ rmdir "$run/bdf" 2>/dev/null && rmdir "$run"
+}
+# Only the single-MAC record is replaced. Both board-2 containers lack
+# 4104, so ath12k resolves split and MLO through its API1 board.bin.
+dual_ok(){
+ [ "$(hash "${b%/*}/board.bin")" = 07512f7bf385c8ff317d21f6a8066c8e4ff7c7768ba901e8d977711d88f5fc90 ]
+}
+radio_mode(){
+ case "$(cat /sys/module/ath12k/parameters/board_id 2>/dev/null)" in
+  0) echo single;;
+  4104|0x1008) /usr/sbin/be7000-5g-split mode;;
+  *) echo unknown;;
+ esac
+}
+base_ok(){
+ grep -Fxq VERSION=1.6.8 /etc/be7000-release &&
+ grep -qx 'xiaomi,be7000' /tmp/sysinfo/board_name &&
+ [ "$(hash "${b%/*}/firmware-2.bin")" = 5115c1c1e91278f0c50dcf2bbdacf9ba666cd5e99d225005c4d462d234deebfc ] &&
+ dual_ok
+}
+compatible(){
+ base_ok &&
+ ! grep -q '^options ath12k board_id=' /etc/modules.conf 2>/dev/null &&
+ [ "$(uci -q get wireless.radio1.disabled)" != 1 ] &&
+ case "$(uci -q get wireless.radio1.channel)" in ''|*[!0-9]*|0) return 1;; esac &&
+
+ [ "$(uci -q get wireless.radio1.band)" = 5g ]
+}
+allowed(){
+ compatible && [ -e "$drv/$dev" ] && [ -z "$(uci changes wireless)" ] &&
+ [ "$(radio_mode)" = single ] && [ -z "$(uci changes be7000)" ] &&
+ ready && [ "$(ls "$pci/net")" = "$iface" ] &&
+ ubus -t 3 call network.wireless status |jsonfilter -e '@.radio1.interfaces[*].ifname' |grep -Fxq "$iface"
+}
+make_board(){
+ [ "$(hash "$b")" = "$old" ] && ! mounted &&
+ cp "$b" xiaomi.bin &&
+ dd if=/usr/share/beam-bdf/bdwlan.b0002 of=xiaomi.bin bs=4 seek=15907 conv=notrunc 2>/dev/null &&
+ [ "$(hash xiaomi.bin)" = "$new" ]
+}
+waitap(){
+ local i=0
+ while [ "$i" -lt 200 ];do ready && return 0; sleep 1;i=$((i+1));done
+ return 1
+}
+up(){
+ wifi reload >/dev/null 2>&1
+ ubus -t 10 call network.wireless up '{"device":"radio1"}' >/dev/null
+ waitap
+}
+down(){
+ local i=0
+ wifi down radio1 >/dev/null 2>&1
+ while [ -n "$(ls "$pci/net" 2>/dev/null)" ] && [ "$i" -lt 12 ];do sleep 1;i=$((i+1));done
+ sleep 2
+ [ -z "$(ls "$pci/net" 2>/dev/null)" ]
+}
+cycle(){
+ local i=0
+ [ "$(radio_mode)" = single ] || return 1
+ down || return 1
+ if [ -e "$drv/$dev" ];then echo "$dev" >"$drv/unbind" || return 1;fi
+ sleep 2
+ echo "$dev" >"$drv/bind" || return 1
+ while [ -z "$(ls "$pci/ieee80211" 2>/dev/null)" ] && [ "$i" -lt 22 ];do sleep 1;i=$((i+1));done
+ [ -n "$(ls "$pci/ieee80211" 2>/dev/null)" ] && up
+}
+restore(){
+ if mounted;then
+   [ -e changed ] && [ "$(hash "$b")" = "$new" ] && umount "$b" || return 1
+ fi
+ [ "$(hash "$b")" = "$old" ] || return 1
+ if [ -e changed ];then
+   case "$(radio_mode)" in
+     single) cycle || return 1;;
+     split|mlo) dual_ok || return 1;;
+     *) return 1;;
+   esac
+   rm -f changed
+ fi
+ rm -f xiaomi.bin deadline
+}
+case "${1:-}" in
+boot)
+ lock
+ [ -f "$profile" ] && [ "$(state)" = beam ] && ! mounted || exit 1
+ claim || exit 1
+ saved=$(cat "$profile")
+ # During dual-MAC boot leave RF, ART, MLO health and fallback to S09be7000.
+ # Stage the saved single-MAC entry for later transitions, without rebind.
+ if grep -Eq '^options ath12k board_id=(4104|0x1008)$' /etc/modules.conf 2>/dev/null;then
+   [ "$saved" = "$new" ] && base_ok && [ ! -e "$drv/$dev" ] && make_board || { forget; exit 1; }
+   cp "$self" "$dir/recovery" && touch changed && mount -o bind "$dir/xiaomi.bin" "$b" || {
+     rm -f changed xiaomi.bin
+     forget
+     exit 1
+   }
+   put xiaomi
+   exit 0
+ fi
+ # Disarm before touching the radio, rearm only after hostapd is healthy.
+ forget || exit 1
+ [ "$saved" = "$new" ] && [ ! -e "$drv/$dev" ] && compatible && make_board || exit 1
+ cp "$self" "$dir/recovery" && put booting && touch changed || exit 1
+ if ! mount -o bind "$dir/xiaomi.bin" "$b";then
+   rm -f changed xiaomi.bin
+   put reverted
+   exit 1
+ fi
+ logger -t beam-bdf 'Xiaomi matched, mounted before ath12k'
+ trap - EXIT
+ setsid sh "$dir/recovery" watch 9>&- </dev/null >guard.log 2>&1 &
+ ;;
+watch)
+ trap '' HUP
+ until_time=$(( $(now)+200 ))
+ while [ "$(now)" -lt "$until_time" ];do
+   if ready && mounted && [ "$(hash "$b")" = "$new" ];then
+     sleep 5
+     if ready && save && put xiaomi;then
+       release
+       logger -t beam-bdf 'Xiaomi active, 5 GHz ready'
+       exit 0
+     fi
+     break
+   fi
+   sleep 3
+ done
+ forget
+ logger -t beam-bdf '5 GHz check failed, restoring Beam WRT'
+ put rollingback
+ sh "$self" rollback
+ ;;
+status)
+ s=$(state); left=0
+ if [ "$s" = trial ];then left=$(( $(cat deadline || echo 0) - $(now) )); fi
+ if [ -e "$run" ] && [ ! -d "$run/bdf" ];then echo 'busy 0';exit 0;fi
+ case "$s" in
+ beam|reverted|xiaomi)
+   mode=$(radio_mode)
+   case "$mode" in
+    split|mlo)
+     [ "$s" != xiaomi ] || mode="${mode}_saved"
+     base_ok || mode=unsupported
+     echo "$mode 0";exit 0;;
+    single) ;;
+    *) echo 'unsupported 0';exit 0;;
+   esac;;
+ esac
+ if [ "$s" = beam ] || [ "$s" = reverted ];then
+   if mounted || ! allowed || [ "$(hash "$b")" != "$old" ];then s=unsupported;fi
+ fi
+ echo "$s $left"
+ ;;
+try)
+ lock
+ case "$(state)" in beam|reverted) ;; *) exit 1;; esac
+ claim || exit 1
+ allowed && make_board || { rm -f xiaomi.bin; exit 1; }
+ cp "$self" "$dir/recovery" && chmod 700 "$dir/recovery" && put starting || exit 1
+ trap - EXIT
+ setsid sh "$dir/recovery" guard 9>&- </dev/null >guard.log 2>&1 &
+ ;;
+confirm|return)
+ lock
+ case "$1:$(state)" in
+ confirm:trial)
+   [ -d "$run/bdf" ] && allowed && mounted && [ "$(hash "$b")" = "$new" ] && [ "$(now)" -lt "$(cat deadline)" ] && save && put xiaomi || exit 1
+   release;;
+ return:trial|return:xiaomi|return:error)
+   if [ "$(state)" = trial ];then
+     [ -d "$run/bdf" ] || exit 1
+   else
+     claim || exit 1
+   fi
+   forget && put returning || exit 1
+   trap - EXIT
+   setsid sh "$dir/recovery" rollback 9>&- </dev/null >rollback.log 2>&1 &;;
+ *) exit 1;;
+ esac
+ ;;
+guard)
+ trap '' HUP
+ [ "$(state)" = starting ] || exit 1
+ sleep 2
+ if timeout 200 sh "$self" apply;then
+   if echo $(( $(now)+300 )) >deadline && put trial;then
+   while [ "$(state)" = trial ] && [ "$(now)" -lt "$(cat deadline)" ];do sleep 1;done
+   fi
+ fi
+ exec 9>lock; flock 9
+ case "$(state)" in trial|starting) forget; put rollingback;; *) exit 0;; esac
+ exec 9>&-
+ sh "$self" rollback
+ ;;
+apply)
+ [ "$(state)" = starting ] && ! mounted && allowed &&
+ touch changed && mount -o bind "$dir/xiaomi.bin" "$b" &&
+ mounted && [ "$(hash "$b")" = "$new" ] && cycle || exit 1
+ ;;
+rollback)
+ trap '' HUP
+ trap release EXIT
+ s=$(state)
+ case "$s" in returning|rollingback) ;; *) exit 1;; esac
+ if timeout 110 sh "$self" recover || { sleep 3; timeout 110 sh "$self" recover; };then
+   if [ "$s" = returning ];then put beam;else put reverted;fi
+ else put error;exit 1;fi
+ ;;
+recover)
+ restore
+ ;;
+idle)
+ lock
+ [ ! -e "$run" ] && case "$(state)" in beam|reverted) ! mounted && [ ! -e changed ];; *) exit 1;; esac
+ ;;
+*) exit 1;;
+esac

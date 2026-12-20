@@ -11,7 +11,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 : "${INPUT:?}" "${PAGES:?}" "${VERSION:?}" "${GITHUB_SHA:?}"
 test "$(uname -m)" = aarch64
 case "$VERSION" in
-    1.6.6|1.6.6-test|1.6.7|1.6.7-rc[12]|1.6.8|1.6.8-rc1) exec bash "$here/maintenance.sh" ;;
+    1.6.6|1.6.6-test|1.6.7|1.6.7-rc[12]|1.6.8|1.6.8-rc1|1.6.9|1.6.9-rc1) exec bash "$here/maintenance.sh" ;;
 esac
 export ARCH=arm64 LOCALVERSION='' KBUILD_BUILD_USER=beam-build KBUILD_BUILD_HOST=github KBUILD_BUILD_VERSION=1
 jobs=${JOBS:-$(nproc)}
@@ -23,6 +23,8 @@ bp=$PWD/src/ath-backports
 # The pinned backports parser only recognises kernels through 6.x.
 sed -i '/kernelversion |/s/\[3-6\]/[3-7]/' "$bp/Makefile"
 git -C "$bp" apply --whitespace=error "$here/ath12k-aql.patch"
+git -C "$bp" apply --whitespace=error "$here/ath12k-ppdu.patch"
+git -C "$bp" apply --whitespace=error "$here/ath12k-regulatory.patch" "$here/ath12k-tpc.patch"
 # The 1.6.1 source archive excluded vmlinux* including these linker sources.
 tar -xJf "$INPUT/linux-7.3.8.tar.xz" -C src \
     linux-7.3.8/include/asm-generic/vmlinux.lds.h linux-7.3.8/arch/arm64/kernel/vmlinux.lds.S
@@ -32,6 +34,7 @@ E=$PWD/src/external-modules
 git -C "$K" apply --whitespace=error "$here/edma-bql.patch"
 patch -d "$K" -p1 --fuzz=0 < "$here/../../patches/linux738/0922-net-qcom-ppe-sample-tx-errors.patch"
 patch -d "$K" -p1 --fuzz=0 < "$here/../../patches/linux738/0923-net-qcom-ppe-stable-tx-queue.patch"
+bash "$here/ppe-unwind.sh"
 python3 "$here/test-ppe-tx-stats.py" "$K"
 python3 "$here/test-ppe-vp-gso.py" "$K"
 sed -i 's/^#define NAT46_VERSION __DATE__ .*/#define NAT46_VERSION "2025.11.04"/' "$E"/nat46-*/nat46/modules/nat46-module.c
@@ -83,5 +86,5 @@ bash "$here/rootfs.sh"
 # Fail before publishing if the old ROM driver survived the APK upgrade.
 "${CROSS_COMPILE:-}strip" --strip-debug "$K/drivers/net/ethernet/qualcomm/ppe/qcom-ppe.ko" -o ppe.check
 cmp ppe.check root/lib/modules/7.3.8/qcom-ppe.ko
-grep -Fx 'kmod-qcom-ppe-7.3.8-r3' firmware.manifest
+grep -Fx 'kmod-qcom-ppe-7.3.8-r4' firmware.manifest
 bash "$here/image.sh"

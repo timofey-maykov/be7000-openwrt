@@ -13,6 +13,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 **Система → Beam WRT.** В LuCI появился единый раздел с информацией о роутере, привязкой к профилю и настройкой статистики. С обзора можно сразу открыть [сайт проекта](https://beamwrt.cc/).
 
+**1.6.8** · [Удалённое управление роутером · SSH / LuCI](docs/remote-management.md)
+
 **1.6.8** · [Службы → Магазин пакетов Beam WRT](docs/store.md)
 
 <details><summary>Поиск и сборка пакетов в LuCI</summary>
@@ -27,7 +29,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center">
   <a name="поддержать-проект"></a><a href="docs/support.md"><strong>💙 Поддержать проект</strong></a><br>
-  <a href="https://pay.cloudtips.ru/p/aac5d03c"><img src="docs/img/support/cloudtips.svg" height="28" alt="Поддержать в рублях через CloudTips"></a>
+  <a href="https://web.tribute.tg/d/WDb"><img src="docs/img/support/tribute-rub.svg" height="28" alt="Поддержать в рублях через Tribute"></a>
   <a href="https://web.tribute.tg/d/WhK"><img src="docs/img/support/tribute.svg" height="28" alt="Поддержать картой в евро через Tribute"></a>
   <a href="docs/support.md#crypto"><img src="docs/img/support/crypto.svg" height="28" alt="Криптовалюта · USDT, ETH, SOL, BTC"></a>
 </p>

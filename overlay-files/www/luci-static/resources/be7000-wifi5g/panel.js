@@ -35,6 +35,20 @@ var PCI = '0002:01:00.0';
 
 var T = {
 	ru: {
+		noMlo: 'Для MLO нужны разрешённые каналы Wi-Fi 7 на обоих радио. Проверьте регион и доступные каналы.',
+		badKey: 'Для каждой активной точки 5 ГГц нужен WPA Personal и пароль длиной от 8 до 63 байт.',
+		noAP: 'Нет активной точки доступа 5 ГГц.',
+		driverFail: 'Драйвер не запустил два радио 5 ГГц.',
+		startFail: 'Служба Wi-Fi не подтвердила запуск радио 5 ГГц.',
+		missing: 'Не все звенья MLO готовы к передаче. Проверьте журнал hostapd и ath12k.',
+		restored: 'Режим двух отдельных радио восстановлен.',
+		restoreFail: 'Восстановление не подтверждено. Подключитесь по кабелю и проверьте состояние Wi-Fi.',
+		lastAttempt: 'Последняя попытка запуска MLO',
+		linksWithChannel: 'Готовые звенья',
+		details: 'Подробности',
+		offline: 'Нет ответа от роутера. Подключитесь заново и обновите страницу.',
+		unknown: 'Не удалось подтвердить переключение. Проверьте журнал Wi-Fi.',
+		retry80: 'Попытка запуска на 160 МГц не удалась, повторили на 80 МГц.',
 		title: 'Режим 5 ГГц',
 		lead: 'Радиомодуль 5 ГГц (QCN9274) работает как одно радио на весь диапазон, как два независимых радио (5G-1 и 5G-2 в стоке) или как два радио, объединённых в одну сеть Wi-Fi 7 с MLO. Режим можно сменить здесь, без перезагрузки роутера.',
 		now: 'Сейчас',
@@ -56,7 +70,7 @@ var T = {
 		mlo: 'MLO',
 		mloTag: 'одна сеть Wi-Fi 7 на оба радио',
 		mloItems: [
-			'устройство с Wi-Fi 7 держит связь сразу на двух каналах, 36 и 149',
+			'Wi-Fi 7 на обоих радио, предпочтительные каналы 36 и 149',
 			'быстрее и стабильнее, помеха на одном канале не рвёт соединение',
 			'старые устройства тоже подключаются, одним звеном',
 			'нижнему можно дать 160 МГц, верхнему 80 МГц'
@@ -100,6 +114,20 @@ var T = {
 		done: 'Готово, обновляю страницу'
 	},
 	en: {
+		noMlo: 'MLO requires permitted Wi-Fi 7 channels on both radios. Check the region and available channels.',
+		badKey: 'Each enabled 5 GHz AP needs WPA Personal and an 8–63 byte passphrase.',
+		noAP: 'No active 5 GHz access point.',
+		driverFail: 'The driver could not start both 5 GHz radios.',
+		startFail: 'The Wi-Fi service did not confirm 5 GHz startup.',
+		missing: 'Some MLO links are not ready to transmit. Check the hostapd and ath12k logs.',
+		restored: 'Two separate radios restored.',
+		restoreFail: 'Recovery not confirmed. Connect by Ethernet and check Wi-Fi.',
+		lastAttempt: 'Last MLO attempt',
+		linksWithChannel: 'Links ready',
+		details: 'Details',
+		offline: 'Router not responding. Reconnect and reload the page.',
+		unknown: 'Mode change unconfirmed. Check the Wi-Fi log.',
+		retry80: '160 MHz startup failed. Retried at 80 MHz.',
 		title: '5 GHz mode',
 		lead: 'The 5 GHz module (QCN9274) runs as one radio for the whole band, as two independent radios (5G-1 and 5G-2 on stock) or as two radios joined into one Wi-Fi 7 network with MLO. You can change the mode here, the router does not reboot.',
 		now: 'Now',
@@ -121,7 +149,7 @@ var T = {
 		mlo: 'MLO',
 		mloTag: 'one Wi-Fi 7 network over both radios',
 		mloItems: [
-			'a Wi-Fi 7 device keeps a link on two channels at once, 36 and 149',
+			'Wi-Fi 7 on both radios, preferably on channels 36 and 149',
 			'faster and steadier, interference on one channel does not drop the connection',
 			'older devices join too, on one link',
 			'the lower one can take 160 MHz, the upper one 80 MHz'
@@ -160,6 +188,20 @@ var T = {
 		done: 'Done, reloading the page'
 	},
 	zh: {
+		noMlo: 'MLO 需要两个射频都有可用的 Wi-Fi 7 信道。请检查地区及信道。',
+		badKey: '每个启用的 5 GHz 接入点都需要 WPA 个人模式和 8 至 63 字节的密码。',
+		noAP: '没有启用的 5 GHz 接入点。',
+		driverFail: '驱动无法启动双 5 GHz 射频。',
+		startFail: 'Wi-Fi 服务未确认 5 GHz 启动。',
+		missing: '部分 MLO 链路尚未就绪。请检查 hostapd 和 ath12k 日志。',
+		restored: '已恢复两个独立射频。',
+		restoreFail: '无法确认恢复。请连接网线检查 Wi-Fi。',
+		lastAttempt: '上次 MLO 尝试',
+		linksWithChannel: '就绪链路',
+		details: '详情',
+		offline: '路由器无响应，请重新连接并刷新页面。',
+		unknown: '无法确认模式切换，请检查 Wi-Fi 日志。',
+		retry80: '160 MHz 启动失败，已改用 80 MHz 重试。',
 		title: '5 GHz 模式',
 		lead: '5 GHz 无线模块（QCN9274）可以作为覆盖整个频段的单个射频工作，也可以作为两个独立射频（相当于原厂固件中的 5G-1 和 5G-2），或者作为通过 MLO 合并成一个 Wi-Fi 7 网络的两个射频。可以在这里切换模式，路由器无需重启。',
 		now: '当前',
@@ -181,7 +223,7 @@ var T = {
 		mlo: 'MLO',
 		mloTag: '两个射频组成一个 Wi-Fi 7 网络',
 		mloItems: [
-			'Wi-Fi 7 设备同时在 36 和 149 两个信道上保持连接',
+			'两个射频均使用 Wi-Fi 7，优先选择信道 36 和 149',
 			'更快更稳定，一个信道受干扰时连接不会中断',
 			'旧设备也能连接，使用其中一条链路',
 			'低频射频可用 160 MHz，高频射频 80 MHz'
@@ -321,6 +363,35 @@ function radioChip(tx, r) {
 	]);
 }
 
+// The runtime state may already describe the restored split radios.
+// Only report the link snapshot taken before rollback.
+function switchReport(tx, log) {
+	var raw = String(log || '');
+	var plan = raw.match(/^MLO_PLAN (\d+) (EHT\d+) (\d+) (EHT\d+)$/m);
+	var links = raw.match(/^MLO_LINKS (\d+) (\d+) (\d+)$/m);
+	var cause = /MLO_NO_EHT/.test(raw) ? tx.noMlo :
+		/No usable channel/.test(raw) ? tx.noChannels :
+		/MLO requires/.test(raw) ? tx.badKey :
+		/no enabled 5 GHz/.test(raw) ? tx.noAP :
+		/did not start as two radios/.test(raw) ? tx.driverFail :
+		/WIFI_START_FAILED/.test(raw) ? tx.startFail :
+		links && (+links[1] < +links[3] || +links[2] < +links[3]) ? tx.missing : tx.unknown;
+	var rows = [ E('p', {}, cause) ];
+	if (plan && links) {
+		rows.push(E('strong', {}, tx.lastAttempt));
+		[tx.low, tx.high].forEach(function(label, i) {
+			rows.push(E('p', {}, label + ' · ' + tx.ch + ' ' + plan[1+i*2] + ' · ' +
+				plan[2+i*2] + ' · ' + tx.linksWithChannel + ' ' + links[i+1] + '/' + links[3]));
+		});
+	}
+	if (/MLO_RETRY_80/.test(raw)) rows.push(E('p', {}, tx.retry80));
+	if (/MLO_RESTORE_FAILED/.test(raw)) rows.push(E('strong', {}, tx.restoreFail));
+	else if (/MLO_RESTORED/.test(raw)) rows.push(E('strong', {}, tx.restored));
+	if (raw) rows.push(E('details', {}, [ E('summary', {}, tx.details),
+		E('pre', { style: 'white-space:pre-wrap;overflow-wrap:anywhere' }, document.createTextNode(raw)) ]));
+	return E('div', {}, rows);
+}
+
 function pendingWifiChanges() {
 	var c = ui.changes?.changes?.wireless;
 	return Array.isArray(c) && c.length > 0;
@@ -405,6 +476,8 @@ return baseclass.extend({
 					'click': ui.createHandlerFn(this, 'country', tx) }, tx.toUS)
 			]) : '',
 			E('div', { 'class': 'b5-modes' }, cards),
+			!st.running && /MLO_(LINKS|NO_EHT|RESTORE_FAILED)/.test(st.log || '') ?
+				E('div', { 'class': 'alert-message warning' }, [switchReport(tx, st.log)]) : '',
 			radios.length ? E('div', { 'class': 'b5-radios' }, radios.map(function(r) { return radioChip(tx, r); })) : '',
 			note ? E('div', { 'class': 'b5-act' }, E('span', { 'class': 'b5-note' }, note)) : ''
 		]);
@@ -466,13 +539,13 @@ return baseclass.extend({
 			L.resolveDefault(callStatus(), {}).then(function(st) {
 				// Switching the 5 GHz radios briefly disconnects clients. An
 				// RPC failure during that gap is not a failed mode switch.
-				if (typeof st.available != 'boolean') {
+				if (typeof st.available != 'boolean' || st.running && Date.now() - started >= 510000) {
 					if (Date.now() - started < 510000) {
 						window.setTimeout(tick, 3000);
 						return;
 					}
 					ui.showModal(tx.failed, [
-						E('pre', {}, '-'),
+						E('p', {}, tx.offline),
 						E('div', { 'class': 'right' }, E('button', { 'class': 'cbi-button', 'click': function() { location.reload(); } }, 'OK'))
 					]);
 					return;
@@ -480,10 +553,10 @@ return baseclass.extend({
 				if (!st.running && tries > 1) {
 					var now = st.mode || (st.split ? 'split' : 'single');
 					var expected = want || was;
-					var ready = now == expected && (expected != 'mlo' || st.mlo_up === true);
+					var ready = !/switch stopped or failed/.test(st.log || '') && now == expected && (expected != 'mlo' || st.mlo_up === true);
 					if (!ready) {
 						ui.showModal(tx.failed, [
-							E('pre', {}, st.log || '-'),
+							switchReport(tx, st.log),
 							E('div', { 'class': 'right' }, E('button', { 'class': 'cbi-button', 'click': function() { location.reload(); } }, 'OK'))
 						]);
 						return;

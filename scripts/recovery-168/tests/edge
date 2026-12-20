@@ -1,0 +1,14 @@
+. /stage/base
+cp /stage/lab.pub.pem /etc/apk/keys/
+printf '%s\n' /stage/out/packages.adb /stage/kernel/packages.adb >>/etc/apk/repositories.d/test.list
+apk update
+apk del kmod-ath12k
+apk add beam-repair-168
+touch /tmp/new
+beam-fixes check
+grep kmod-ath12k /tmp/beam-fixes/status
+beam-fixes install kmod-ath12k 7.3.8.7.2-r8
+apk del beam-repair-168
+grep -x kmod-ath12k /etc/apk/world
+test -s /lib/modules/7.3.8/ath12k_wifi7.ko
+echo SAFE_REMOVAL

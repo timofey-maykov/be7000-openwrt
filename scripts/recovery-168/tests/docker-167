@@ -1,0 +1,28 @@
+# Only run against the disposable 1.6.8 rootfs with the pre-r9 feed in next.
+. /stage/base
+cp /stage/lab.pub.pem /etc/apk/keys/
+view=www/luci-static/resources/view/be7000-docker/stacks.js
+mkdir -p "/rom/${view%/*}"
+cp "/$view" "/rom/$view"
+apk add /stage/out/beam-fixes-1.6.8-r9.apk /stage/out/be7000-addons-fix-1.6.8-r13.apk
+cmp "/$view" /usr/share/be7000-addons-fix/new6
+apk add /stage/kmod-ath12k-7.3.8.7.2-r8.apk
+sha256sum /lib/modules/7.3.8/ath12k*.ko /etc/modules.d/ath12k >/tmp/modules
+apk del kmod-ath12k
+mkdir -p /opt/docker/volumes/test
+echo sentinel >/opt/docker/volumes/test/data
+echo 'config globals dockerd' >/etc/config/dockerd
+sha256sum /usr/sbin/be7000-docker "/$view" \
+ /opt/docker/volumes/test/data /etc/config/dockerd /etc/config/network >/tmp/keep
+if apk add be7000-docker-fix=1.6.7-r1; then exit 1; fi
+[ "$(beam-fixes broken)" = be7000-docker-fix ]
+touch /tmp/new
+if beam-fixes install kmod-ath12k 7.3.8.7.2-r8; then exit 1; fi
+[ ! -e /lib/modules/7.3.8/ath12k.ko ]
+/usr/libexec/package-manager-call remove be7000-docker-fix >/tmp/removal
+[ "$(jsonfilter -i /tmp/removal -e '@.code')" = 0 ]
+[ -z "$(beam-fixes broken)" ]
+beam-fixes install kmod-ath12k 7.3.8.7.2-r8
+sha256sum -c /tmp/modules
+sha256sum -c /tmp/keep
+echo DOCKER_167_RECOVERY_OK

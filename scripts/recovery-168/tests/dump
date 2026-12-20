@@ -1,0 +1,5 @@
+. /stage/base >/dev/null
+cp /stage/lab.pub.pem /etc/apk/keys/
+apk add /stage/out/*.apk >/dev/null
+cd /www/luci-static/resources
+cat preload/beam-check-now.js; echo '###';cat preload/beam-fixes.js; echo '###';cat view/beam-profile.js

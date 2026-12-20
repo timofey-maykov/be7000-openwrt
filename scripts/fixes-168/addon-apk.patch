@@ -1,0 +1,91 @@
+--- a/usr/libexec/beam-fixes-transition
++++ b/usr/libexec/beam-fixes-transition
+@@ -21,0 +22,3 @@
++broken_packages() {
++    awk '/^P:/ {p=substr($0,3)} /^f:.*[fsx]/ && p ~ /^[a-zA-Z0-9_+.-]+$/ {print p}' /lib/apk/db/installed
++}
+@@ -32,0 +36 @@
++    damaged=$(broken_packages)
+@@ -57 +61,6 @@
+-                '='|'>') applied="${applied}${applied:+,}\"${pkg}@${target}\""; continue ;;
++                '='|'>')
++                  if printf '%s\n' "$damaged" | grep -Fxq "$pkg"; then
++                      [ "$pkg" = be7000-mlo-fix ] && [ "$cmp" = '=' ] || continue
++                  else
++                      applied="${applied}${applied:+,}\"${pkg}@${target}\""; continue
++                  fi ;;
+@@ -132,0 +142,18 @@
++    # A broken script on the exact installed MLO release needs a reinstall.
++    # apk simulation counts pre-existing failures even for the repair itself.
++    if [ "$(broken_packages)" = be7000-mlo-fix ] &&
++       [ "$(cat targets)" = 'be7000-mlo-fix 1.6.8-r3' ] &&
++       ap list -I be7000-mlo-fix | grep -q '^be7000-mlo-fix-1[.]6[.]8-r[23] '; then
++        [ ! -d /tmp/be7000-5g-split.running ]
++        rc=0
++        ap add --simulate --upgrade --force-reinstall be7000-mlo-fix >plan 2>errors || rc=$?
++        [ ! -s errors ] && [ "$rc" -le 1 ] || exit 1
++        awk '/^[(]1\/1[)] (Reinstalling be7000-mlo-fix [(]1[.]6[.]8-r3|Upgrading be7000-mlo-fix [(]1[.]6[.]8-r2 -> 1[.]6[.]8-r3)[)]$/ {n++;next}
++             /^1 error; / {next} {bad=1} END {exit (bad || n!=1)}' plan
++        ap add --upgrade --force-reinstall be7000-mlo-fix
++        [ -z "$(broken_packages)" ]
++        cmp /usr/sbin/be7000-5g-split /usr/share/be7000-mlo-fix/split.new
++        cmp /www/luci-static/resources/be7000-wifi5g/panel.js /usr/share/be7000-mlo-fix/panel.new
++        "$0" check
++        return
++    fi
+--- a/usr/share/be7000-addons-fix/new0
++++ b/usr/share/be7000-addons-fix/new0
+@@ -211,0 +212,4 @@
++		var unknown = vt.id !== 'vantage' || typeof vt.installed !== 'string' || typeof vt.feed !== 'string';
++		var lang = document.documentElement.lang || 'ru';
++		var unavailable = /^zh/.test(lang) ? '无法读取状态' : /^en/.test(lang) ? 'Status unavailable' : 'Статус не получен';
++		var retry = /^zh/.test(lang) ? '请刷新页面并检查插件更新' : /^en/.test(lang) ? 'Reload and check add-on updates' : 'Обновите страницу и проверьте обновления дополнений';
+@@ -213 +217 @@
+-		var vtLabel = pending ? _('Проверяем фид') : vt.newer ? _('Установлена более новая версия') :
++		var vtLabel = unknown ? retry : pending ? _('Проверяем фид') : vt.newer ? _('Установлена более новая версия') :
+@@ -226 +230 @@
+-					vt.installed ? _('установлен %s').format(vt.installed) : _('не установлен')) ]),
++					unknown ? unavailable : vt.installed ? _('установлен %s').format(vt.installed) : _('не установлен')) ]),
+@@ -232 +236 @@
+-						'disabled': installing || pending || !vt.feed || vt.newer || null,
++						'disabled': unknown || installing || pending || !vt.feed || vt.newer || null,
+--- a/usr/share/be7000-addons-fix/new1
++++ b/usr/share/be7000-addons-fix/new1
+@@ -27 +27 @@
+-	apk list --installed --manifest "$1" 2>/dev/null | awk -v name="$1" '$1 == name {print $2; exit}'
++	apk --no-network --repositories-file /dev/null list --installed --manifest "$1" 2>/dev/null | awk -v name="$1" '$1 == name {print $2; exit}'
+--- a/usr/share/be7000-addons-fix/new2
++++ b/usr/share/be7000-addons-fix/new2
+@@ -11,2 +11,3 @@
+-function run(args) {
+-	let fd = popen(`${BIN} ${args} 2>&1`, 'r');
++function run(args, quiet) {
++	let redirect = quiet ? "2>/dev/null" : "2>&1";
++	let fd = popen(`${BIN} ${args} ${redirect}`, 'r');
+@@ -26 +27,2 @@
+-				let r = run(`status ${id}`);
++				let r = run(`status ${id}`, true);
++				if (r.rc != 0) return { error: "status failed" };
+--- a/usr/share/be7000-addons-fix/new5
++++ b/usr/share/be7000-addons-fix/new5
+@@ -5 +5 @@
+-		"action": { "type": "view", "path": "beam-profile-r11" },
++		"action": { "type": "view", "path": "beam-profile-r12" },
+--- a/usr/share/rpcd/ucode/beam-check-now
++++ b/usr/share/rpcd/ucode/beam-check-now
+@@ -16 +16 @@
+-   const fd=popen('/usr/libexec/beam-fixes-transition start beam-fixes 1.6.8-r6 2>/dev/null','r');
++   const fd=popen('/usr/libexec/beam-fixes-transition start beam-fixes 1.6.8-r7 2>/dev/null','r');
+--- a/www/luci-static/resources/view/beam-profile-r10.js
++++ b/www/luci-static/resources/view/beam-profile-r10.js
+@@ -255,2 +255,2 @@
+-    if(!installing && (data.fixTime!==current?.fixTime || data.fixJob!==current?.fixJob || data.fixError!==current?.fixError))renderFixes(data);
+-    if(!busy && previous===current && (data.fixTime!==current?.fixTime || data.fixJob!==current?.fixJob || data.fixError!==current?.fixError || data.state!==current?.state||data.lastSync!==current?.lastSync)){
++    if(!installing && (data.fixBroken!==current?.fixBroken || data.fixTime!==current?.fixTime || data.fixJob!==current?.fixJob || data.fixError!==current?.fixError))renderFixes(data);
++    if(!busy && previous===current && (data.fixBroken!==current?.fixBroken || data.fixTime!==current?.fixTime || data.fixJob!==current?.fixJob || data.fixError!==current?.fixError || data.state!==current?.state||data.lastSync!==current?.lastSync)){
+@@ -438 +438 @@
+-   const manager=legacy && {pkg:'beam-fixes',version:'1.6.8-r6',current:legacy,bridge:true};
++   const manager=legacy && {pkg:'beam-fixes',version:'1.6.8-r7',current:legacy,bridge:true};
+@@ -441,0 +442,2 @@
++     data?.fixBroken?t('APK сообщает об ошибке установки','APK reports an installation error','APK 报告安装失败')+' · '+data.fixBroken+
++     (data.fixBroken==='be7000-mlo-fix'?t('. Повторите установку MLO отдельно.','. Retry MLO separately.','。请单独重试 MLO。'):t('. Проверьте пакет в разделе «Система → Программное обеспечение».','. Check the package under System → Software.','。请在系统 → 软件包中检查。')):

@@ -1,0 +1,7 @@
+set -eu
+mkdir /r;cd /r;tar xf /base/root.tar;cp /base/init .;cp /v/vmcheck check;chmod +x init check;mkdir -p stage;cp -R /v/base /v/lab.pub.pem /v/kmod*.apk /v/kernel /v/out /v/catalog /v/before /v/restore /v/next /v/fixes-v1.txt stage/;
+truncate -s 1G /tmp/root; mkfs.ext4 -q -d . /tmp/root
+timeout 500 qemu-system-aarch64 -machine virt -cpu cortex-a72 -m 1024M -smp 2 -nodefaults -display none -nic none -serial stdio -kernel /base/Image -initrd /base/initramfs -drive file=/tmp/root,format=raw,if=none,id=d -device virtio-blk-device,drive=d -append 'console=ttyAMA0 root=/dev/vda rootfstype=ext4 rw modules=virtio_mmio,virtio_blk,ext4 init=/init loglevel=4 panic=0' >/v/final.log 2>&1
+grep -q MISSING_AFTER_BOOT /v/final.log
+grep -q REPAIRED /v/final.log
+grep -q VM_OK /v/final.log

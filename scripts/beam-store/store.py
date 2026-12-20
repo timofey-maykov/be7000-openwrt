@@ -2,8 +2,10 @@
 # Without direct owner authorization, stop immediately.
 """Local Beam catalogue and serialized OpenWrt build worker."""
 import argparse
+from contextlib import contextmanager
 import kmods
 import fcntl
+import feed
 import json
 import os
 import re
@@ -21,7 +23,7 @@ from urllib.parse import urlsplit, parse_qs
 NAME = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9+_.-]{0,95}')
 FEEDS = ('packages', 'luci', 'routing', 'telephony', 'video')
 PREFIX = '/v2/'
-ARCH = 'aarch64_cortex-a73'
+ARCH = feed.ARCH
 
 
 def catalogue(tree):
@@ -72,6 +74,43 @@ def package_config(base, name, row):
     lines = [line for line in base.splitlines() if not selected.match(line)]
     lines.extend(f'CONFIG_{key}={value}' for key, value in symbols.items())
     return '\n'.join(lines) + '\n'
+
+
+@contextmanager
+def userspace_graph(tree):
+    """Only prune module-only recipes from the disposable userspace SDK.
+
+    OpenWrt merges runtime and build dependencies at recipe level. For example
+    firewall4 pulls kernel/linux even when the device already has nft modules.
+    Keep mixed recipes, host tools and APK dependencies intact. publish() still
+    resolves the complete closure and simulates installation against the ROM.
+    """
+    recipes = {}
+    source = None
+    for line in (tree/'tmp/.packageinfo').read_text(errors='replace').splitlines():
+        if line.startswith('Source-Makefile: '):
+            source = line.split(': ', 1)[1].removesuffix('/Makefile')
+        elif source and line.startswith('Package: '):
+            recipes.setdefault(source, set()).add(line.split(': ', 1)[1])
+    skip = sorted(src + '/compile' for src, names in recipes.items()
+                  if re.fullmatch(r'package/[a-zA-Z0-9_+./-]+', src)
+                  and all(n.startswith('kmod-') or n == 'kernel' for n in names))
+    if 'package/kernel/linux/compile' not in skip:
+        raise RuntimeError('unexpected kernel metadata')
+    path = tree/'package/Makefile'
+    original = path.read_text()
+    marker = '$(eval $(call subdir,$(curdir)))'
+    if original.count(marker) != 1:
+        raise RuntimeError('unexpected package graph')
+    # Run after Kconfig conditionals are evaluated, before subdir emits rules.
+    rules = ('beam_modules := ' + ' '.join(skip) + '\n'
+             '$(foreach d,$(package/builddirs),$(eval package/$(d)/compile := '
+             '$(filter-out $(beam_modules),$(package/$(d)/compile))))\n')
+    try:
+        path.write_text(original.replace(marker, rules + marker))
+        yield
+    finally:
+        path.write_text(original)
 
 
 class Shop:
@@ -125,7 +164,7 @@ class Shop:
 
     def query(self, repos, *args):
         cmd = self.apk + [x for r in repos for x in ('-X',str(r))] + [
-            'query','--format','json','--fields','name,version,arch,installed-size,depends',*args]
+            'query','--format','json','--fields','name,version,arch,installed-size,depends,download-url',*args]
         return json.loads(subprocess.check_output(cmd,timeout=45))
 
     def search(self, q, feed, page):
@@ -175,7 +214,8 @@ class Shop:
                 self.make(log,'defconfig')
                 if not re.search('^CONFIG_PACKAGE_'+re.escape(name)+'=[my]$',cfg.read_text(),re.M):
                     raise RuntimeError('incompatible')
-                self.make(log,'-j6',self.rows[name]['target']+'/compile','V=s')
+                with userspace_graph(self.tree):
+                    self.make(log,'-j6',self.rows[name]['target']+'/compile','V=s')
                 self.jobs[name] = self.publish(name)
         except Exception as exc:
             print(name,repr(exc),flush=True)
@@ -204,24 +244,41 @@ class Shop:
                     actual += ('-' if name[-1].isdigit() else '') + abi
             if not NAME.fullmatch(actual):
                 raise RuntimeError('name')
+            approved = set()
             deps = self.query([idx],'--recursive',actual)
+            if not modules and not deps:
+                approved = feed.resolve(self, tmp, idx, actual, files)
+                files.extend(sorted(approved))
+                index(idx, files)
+                deps = self.query([idx],'--recursive',actual)
+                if not deps:
+                    raise RuntimeError('incomplete feed plan')
             records = [r for r in deps if r['name'] not in self.installed]
             if not any(r['name']==actual for r in records):
                 raise RuntimeError('no-apk')
             out = tmp/'publish'
             out.mkdir()
             for row in records:
+                feed.validate(row)
                 filename = row['name']+'-'+row['version']+'.apk'
                 candidates = [p for p in files if p.name==filename]
                 if len(candidates)!=1 or row['arch'] not in (ARCH,'noarch','all'):
                     raise RuntimeError('dependency')
-                if row['name'].startswith('kmod-') and (not modules or row['arch']!=ARCH
+                if row['name'].startswith('kmod-') and ((not modules and candidates[0] not in approved)
+                        or row['arch']!=ARCH
                         or 'kernel='+kmods.VERSION not in row.get('depends',[])):
                     raise RuntimeError('dependency')
                 shutil.copyfile(candidates[0],out/filename)
             index(out/'packages.adb',list(out.glob('*.apk')))
-            subprocess.run(self.apk+['-X',str(out/'packages.adb'),'add','--simulate',actual],
-                           check=True,timeout=45)
+            simulation = subprocess.check_output(
+                self.apk+['-X',str(out/'packages.adb'),'add','--simulate',actual],
+                stderr=subprocess.STDOUT, text=True, timeout=45)
+            print(simulation, end='', flush=True)
+            # Mirror the router's install-only policy: no removals or upgrades.
+            actions = [line.split() for line in simulation.splitlines() if line.startswith('(')]
+            if (any(len(a)<3 or a[1]!='Installing' for a in actions) or
+                    {a[2] for a in actions}!={r['name'] for r in records}):
+                raise RuntimeError('unsafe or incomplete install plan')
             result = {'state':'ready','package':actual,'dependencies':[r['name'] for r in records
                       if r['name']!=actual],'size':sum(r.get('installed-size',0) for r in records)}
             if modules:

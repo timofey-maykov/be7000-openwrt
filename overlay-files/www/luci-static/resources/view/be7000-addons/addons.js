@@ -11,6 +11,7 @@
 'require rpc';
 'require ui';
 'require poll';
+'require session';
 
 // Services, Add-ons: programs that are not part of the image but are built
 // for it and install from the Beam WRT feeds in one click. The work is
@@ -42,7 +43,8 @@ return view.extend({
 		return Promise.all([
 			L.resolveDefault(callStatus('hybrid-failover'), {}),
 			L.resolveDefault(callStatus('zapret-manager'), {}),
-			L.resolveDefault(callStatus('roamd'), {})
+			L.resolveDefault(callStatus('roamd'), {}),
+			L.resolveDefault(callStatus('vantage'), {})
 		]);
 	},
 
@@ -62,7 +64,7 @@ return view.extend({
 					if (/^=== (done|failed)/m.test(text)) {
 						poll.remove(tick);
 						if (/^=== done/m.test(text))
-							window.setTimeout(function() { window.location.reload(); }, 1500);
+							window.setTimeout(function() { session.setLocalData('menu', null); window.location.reload(); }, 1500);
 					}
 				});
 			};
@@ -85,7 +87,7 @@ return view.extend({
 					if (/^=== (done|failed)/m.test(text)) {
 						poll.remove(tick);
 						if (/^=== done/m.test(text))
-							window.setTimeout(function() { window.location.reload(); }, 1500);
+							window.setTimeout(function() { session.setLocalData('menu', null); window.location.reload(); }, 1500);
 					}
 				});
 			};
@@ -101,32 +103,36 @@ return view.extend({
 		var self = this;
 		var cards = E('div', {}, [ this.cards(data) ]);
 		var box = E('div', {}, [ cards, this.packageCard() ]);
-		if (!data.some(function(s) { return s && s.indexing; }))
-			return box;
-
-		// Refresh just the cards, without navigating away or resetting the bot choice.
-		var tick = function() {
-			if (!box.isConnected) {
-				poll.remove(tick);
-				return;
-			}
+		// LuCI can run poll.add synchronously before the view is mounted.
+		// Index and install completion must also work when global polling is paused.
+		function busy(list) {
+			return list.some(function(s) { return s && (s.indexing || s.running); });
+		}
+		var retries = 0;
+		function refresh() {
+			if (!box.isConnected) return;
 			return self.load().then(function(next) {
-				if (next.some(function(s) { return s && s.indexing; }))
+				if (!box.isConnected) return;
+				var incomplete = next.some(function(s) { return !s || !s.id || s.error; });
+				if (busy(next) || (incomplete && retries++ < 3)) {
+					setTimeout(refresh, 2000);
 					return;
-				poll.remove(tick);
+				}
 				var oldBot = box.querySelector('input[type="checkbox"]');
 				var checked = oldBot && oldBot.checked;
 				cards.replaceChildren(self.cards(next));
 				var bot = box.querySelector('input[type="checkbox"]');
 				if (bot && oldBot) bot.checked = checked;
 			});
-		};
-		poll.add(tick, 2);
+		}
+		if (busy(data) || data.some(function(s) { return !s || !s.id || s.error; }))
+			setTimeout(refresh, 2000);
 		return box;
 	},
 
 	cards: function(data) {
 		var pending = data.some(function(s) { return s && s.indexing; });
+		var installing = data.some(function(s) { return s && s.running; });
 		var st = data[0] || {};
 		var zm = data[1] || {};
 		var installed = st.installed || '';
@@ -157,7 +163,7 @@ return view.extend({
 		var act = E('div', { 'class': 'ba-act' }, [
 			E('button', {
 				'class': 'cbi-button cbi-button-action important',
-				'disabled': pending || st.running || !feed || st.newer ? true : null,
+				'disabled': pending || installing || !feed || st.newer ? true : null,
 				'click': ui.createHandlerFn(this, 'install', st, botBox, logBox)
 			}, pending && !feed ? _('Проверяем фид') : label),
 			E('label', {}, [ botBox, _('вместе с ботом для Telegram') ]),
@@ -202,11 +208,34 @@ return view.extend({
 			rdBroken ? _('Восстановить панель') : _('Переустановить');
 		var rdLog = E('pre', { 'class': 'ba-log', 'style': 'display:none' });
 
+		var vt = data[3] || {};
+		var vtLog = E('pre', { 'class': 'ba-log', 'style': 'display:none' });
+		var vtLabel = pending ? _('Проверяем фид') : vt.newer ? _('Установлена более новая версия') :
+			!vt.feed ? _('Фид недоступен') : !vt.installed ? _('Установить') :
+			vt.installed != vt.feed ? _('Обновить до %s').format(vt.feed) :
+			!vt.panel ? _('Восстановить панель') : _('Переустановить');
+
 		return E([], [
 			E('style', {}, CSS),
 			E('h2', {}, _('Дополнения')),
 			pending ? E('p', { 'role': 'status' }, _('Обновляем список пакетов в фоне…')) : '',
 			E('div', { 'class': 'cbi-map-descr' }, _('Программы, которые не входят в прошивку, но собраны для неё и ставятся из фида Beam WRT одной кнопкой. Новые версии появляются в фиде сами, после выхода каждого релиза.')),
+
+			E('div', { 'class': 'ba-card' }, [
+				E('h3', {}, [ 'Vantage', E('span', { 'class': 'ba-badge' + (vt.installed ? '' : ' soft') },
+					vt.installed ? _('установлен %s').format(vt.installed) : _('не установлен')) ]),
+				E('p', { 'class': 'ba-lead' }, _('Панель с графиками трафика, состоянием сети и списком подключённых устройств.')),
+				E('p', {}, _('Установятся панель и русский перевод. Выбранная тема LuCI останется прежней.')),
+				E('div', { 'class': 'ba-act' }, [
+					E('button', {
+						'class': 'btn cbi-button cbi-button-apply', 'type': 'button',
+						'disabled': installing || pending || !vt.feed || vt.newer || null,
+						'click': ui.createHandlerFn(this, 'installSimple', 'vantage', vtLog)
+					}, vtLabel),
+					vt.panel ? E('a', { 'class': 'btn', href: L.url('admin/dashboard') }, _('Открыть Vantage')) : ''
+				]),
+				vtLog
+			]),
 
 			E('div', { 'class': 'ba-card' }, [
 				E('h3', {}, [ 'Zapret Manager' ].concat(zmBadges)),
@@ -225,7 +254,7 @@ return view.extend({
 				E('div', { 'class': 'ba-act' }, [
 					E('button', {
 						'class': 'cbi-button cbi-button-action important',
-					'disabled': pending || zm.running || (!zmFeed && !zmBroken) ? true : null,
+					'disabled': pending || installing || (!zmFeed && !zmBroken) ? true : null,
 						'click': ui.createHandlerFn(this, 'installSimple', 'zapret-manager', zmLog)
 					}, zmLabel),
 					zm.panel ? E('a', { 'class': 'cbi-button cbi-button-neutral', 'href': L.url('admin/services/zapret-manager') }, _('Открыть Zapret Manager')) : ''
@@ -266,7 +295,7 @@ return view.extend({
 				E('div', { 'class': 'ba-act' }, [
 					E('button', {
 						'class': 'cbi-button cbi-button-action important',
-						'disabled': pending || rd.running || !rdFeed || rd.newer ? true : null,
+						'disabled': pending || installing || !rdFeed || rd.newer ? true : null,
 						'click': ui.createHandlerFn(this, 'installSimple', 'roamd', rdLog)
 					}, rdLabel),
 					rdInstalled && !rdBroken ? E('a', { 'class': 'cbi-button cbi-button-neutral', 'href': L.url('admin/network/roamd') }, _('Открыть roamd')) : ''

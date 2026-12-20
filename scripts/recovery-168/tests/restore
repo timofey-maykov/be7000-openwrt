@@ -1,0 +1,27 @@
+[ -f /stage/lab.pub.pem ] && grep -q "qemu\|dummy-virt" /proc/device-tree/compatible || exit 1
+apk add /stage/next/beam-fixes-1.6.8-r8.apk
+beam-fixes check
+cat /tmp/beam-fixes/status
+! grep -q kmod-ath12k /tmp/beam-fixes/status || exit 1
+apk add --upgrade beam-fixes
+beam-fixes check
+cat /tmp/beam-fixes/status
+grep -q kmod-ath12k /tmp/beam-fixes/status
+/etc/init.d/rpcd restart
+sleep 3
+ubus call beam-profile status | grep kmod-ath12k
+ubus call beam-profile installFix '{"name":"kmod-ath12k","version":"7.3.8.7.2-r8"}' |grep -E '"ok": *true'
+for i in $(seq 1 60); do
+ case "$(cat /tmp/beam-fixes/job)" in
+ ok) break;;
+ busy) sleep 1;;
+ *) cat /tmp/beam-fixes/install.log; exit 1;;
+ esac
+done
+cat /tmp/beam-fixes/install.log
+grep -qx ok /tmp/beam-fixes/job
+[ -f /tmp/beam-fixes/reboot ]
+sha256sum -c /root/drivers
+sha256sum -c /root/settings
+grep '^kmod-ath12k' /etc/apk/world
+echo REPAIRED

@@ -1,0 +1,124 @@
+[
+  {
+    "pkg": "beam-fixes",
+    "version": "1.6.8-r11",
+    "title": [
+      "Установщик исправлений",
+      "Fix manager",
+      "修复管理器"
+    ],
+    "text": [
+      "После обновления установщика нажмите «Проверить сейчас» ещё раз и установите «Удалённое управление · LuCI» r2, галочки покажут реальные разрешения, при ошибке сохранения появится предупреждение. Для новой установки сразу используется r2, доступ по умолчанию выключен. При ошибке APK откройте «Система → Пакеты → Установлено» и найдите пакет по имени из уведомления. Откройте «Система → Beam WRT → Исправления», нажмите «Проверить сейчас», на r3 и r4 сначала установите be7000-addons-fix r15, обновите страницу и подтвердите установку r11. Если драйвер удалён, подключитесь по кабелю, повторите проверку, установите kmod-ath12k и перезагрузите роутер",
+      "After updating the installer, check again and install Remote access · LuCI r2 to see actual permissions and save errors. New installations use r2 with access off by default. Open System → Beam WRT → Fixes and check for updates. On r3 or r4 install be7000-addons-fix r15 first, reload LuCI and confirm r11. If the driver was removed, connect by Ethernet, check again, install kmod-ath12k and reboot",
+      "更新安装器后重新检查并安装远程管理 · LuCI r2，界面会显示实际权限并提示保存失败。新安装使用 r2，默认关闭远程访问. 打开系统 → Beam WRT → 修复并检查更新。使用 r3 或 r4 时，先安装 be7000-addons-fix r15，刷新页面并确认安装 r11。若无线驱动已删除，请通过网线连接，重新检查，安装 kmod-ath12k 并重启路由器"
+    ],
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29",
+    "summary": [
+      "Обновляет интерфейс удалённого управления, если он установлен",
+      "Updates the remote access interface when installed",
+      "更新已安装的远程管理界面"
+    ]
+  },
+  {
+    "pkg": "kmod-ath12k",
+    "version": "7.3.8.7.2-r8",
+    "reboot": true,
+    "title": [
+      "Драйвер Wi-Fi",
+      "Wi-Fi driver",
+      "无线驱动"
+    ],
+    "text": [
+      "Убирает лишнее ожидание ответа о регионе при переключении MLO. Включает исправление учёта восьми клиентов из r7. Не удаляйте этот пакет, без него после перезагрузки может пропасть Wi-Fi",
+      "Avoids a redundant wait for country replies when switching MLO modes. Includes the eight-user fix from r7. Keep this package installed, removing it can disable Wi-Fi after reboot",
+      "切换 MLO 模式时避免重复等待地区响应，包含 r7 的八用户统计修复。 请勿删除此软件包，否则重启后无线网络可能不可用"
+    ],
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29",
+    "summary": [
+      "Ускоряет переключение MLO, исправляет подсчёт подключённых устройств",
+      "Speeds up MLO switching and corrects the connected device count",
+      "加快 MLO 切换并修正设备计数"
+    ]
+  },
+  {
+    "pkg": "be7000-mlo-fix",
+    "version": "1.6.8-r3",
+    "title": [
+      "Режимы MLO",
+      "MLO modes",
+      "MLO 模式"
+    ],
+    "text": [
+      "Восстанавливает файлы после прерванной установки r2. Если «Исправления» не работают, обновите be7000-mlo-fix через «Система → Пакеты». Исправляет переключение режимов 5 ГГц и восстановление настроек. Добавляет диагностику радиомодулей в LuCI.",
+      "Repairs an interrupted r2 installation. If Fixes fails, update be7000-mlo-fix in System → Software. Fixes 5 GHz mode switching and settings restoration. Adds radio diagnostics in LuCI.",
+      "修复中断的 r2 安装。如果修复页面不可用，请在系统 → 软件包中更新 be7000-mlo-fix。修复 5 GHz 模式切换与配置恢复，在 LuCI 中添加无线诊断。"
+    ],
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29",
+    "summary": [
+      "Восстанавливает настройки 5 ГГц, добавляет диагностику радиомодулей",
+      "Restores 5 GHz settings and adds radio diagnostics",
+      "恢复 5 GHz 设置并增加无线诊断"
+    ]
+  },
+  {
+    "pkg": "be7000-addons-fix",
+    "version": "1.6.8-r15",
+    "title": [
+      "Дополнения LuCI",
+      "LuCI add-ons",
+      "LuCI 扩展"
+    ],
+    "text": [
+      "Если APK сообщает об ошибке be7000-addons-fix до r12 включительно, в разделе «Система → Пакеты» обновите списки, установите или обновите beam-repair-168 до r2 и откройте LuCI в новой вкладке. Локальный файл be7000-addons сохраняется, LuCI использует копию из пакета. Включены предыдущие исправления Arrakis, шаблоны Plex и Jellyfin",
+      "For a failed be7000-addons-fix installation through r12, refresh the lists in System → Software, install or upgrade beam-repair-168 to r2 and open LuCI in a new tab. The locally edited be7000-addons file is preserved, LuCI uses the packaged copy. Includes earlier Arrakis fixes and Plex and Jellyfin templates",
+      "若 be7000-addons-fix r12 或更早版本安装失败，请在系统 → 软件包中更新列表，安装或升级 beam-repair-168 到 r2，并在新标签页打开 LuCI。保留本地修改的 be7000-addons 文件，LuCI 使用软件包中的副本。包含之前的 Arrakis 修复及 Plex 和 Jellyfin 模板"
+    ],
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29",
+    "summary": [
+      "Обновляет установщик с r3 и r4 до r11 через LuCI",
+      "Enables LuCI upgrades from manager r3 or r4 to r11",
+      "支持通过 LuCI 从修复管理器 r3 或 r4 升级至 r11"
+    ]
+  },
+  {
+    "pkg": "luci-app-beam-bdf",
+    "version": "1.6.8-r6",
+    "title": [
+      "Профили Wi-Fi",
+      "Wi-Fi profiles",
+      "Wi-Fi 配置"
+    ],
+    "text": [
+      "Установка пакета сохраняет настройки, перезагружать роутер не нужно. Сначала обновите установщик до r11, обновите страницу LuCI и снова проверьте исправления",
+      "Choose Beam WRT or Xiaomi factory board data. Installation preserves your settings and active profile. Update the fix manager to r11 first, reload LuCI and check again.",
+      "可在 Beam WRT 默认配置与小米原厂板级数据之间切换。安装保留设置和当前配置。请先将修复管理器更新至 r11，刷新 LuCI 并重新检查。"
+    ],
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29",
+    "reboot": false,
+    "usage": [
+      "Откройте «Сеть → Профили Wi-Fi», под нужным диапазоном нажмите «Попробовать Xiaomi». Для 2,4 ГГц нужна одна активная точка, подтвердите перезагрузку роутера. Для 5 ГГц в режиме одного радио перезапустится только радио. Снова подключитесь к Wi-Fi, откройте LuCI и проверьте устройства. Нажмите «Сохранить Xiaomi» в течение 5 минут после запуска точки",
+      "Open Network → Wi-Fi profiles and choose Try Xiaomi for your band. For 2.4 GHz, use one active access point and confirm the router reboot. For single-radio 5 GHz, only the radio restarts. Reconnect to Wi-Fi, sign back into LuCI and check your devices. Select Save Xiaomi within 5 minutes of the access point starting.",
+      "打开网络 → Wi-Fi 配置，选择频段并点击试用小米配置。2.4 GHz 需要一个活动接入点，请确认重启路由器。5 GHz 单射频模式只重启无线电。重新连接 Wi-Fi，登录 LuCI 并检查设备。在接入点启动后 5 分钟内保存小米配置。"
+    ],
+    "rollback": [
+      "Если точка не запустится за 200 секунд или выбор не подтвердят за 5 минут, вернётся штатный профиль. Для 2,4 ГГц роутер снова перезагрузится. Для ручного отката нажмите «Вернуть Beam WRT», перед обновлением или удалением пакета верните оба диапазона на штатный профиль",
+      "If startup takes longer than 200 seconds or you do not confirm within 5 minutes, Beam WRT restores the default profile. For 2.4 GHz the router reboots again. To revert manually select Return to Beam WRT. Restore both defaults before upgrading or removing the package.",
+      "如果接入点未在 200 秒内启动或未在 5 分钟内确认，系统将恢复默认配置。切换 2.4 GHz 时路由器将再次重启。如需手动回退，请选择恢复 Beam WRT。升级或卸载软件包前请先恢复两个频段的默认配置。"
+    ],
+    "summary": [
+      "Позволяет попробовать заводской профиль Xiaomi и вернуться на Beam WRT",
+      "Try Xiaomi factory settings and switch back to Beam WRT",
+      "试用小米原厂配置，随时恢复 Beam WRT"
+    ]
+  }
+]

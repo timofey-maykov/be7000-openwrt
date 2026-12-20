@@ -61,6 +61,16 @@ BE7000 的内部空间连 Docker 软件包都装不下。请先在备用 USB 盘
 be7000-docker setup --yes
 ```
 
+### 在电视上播放视频
+
+在 LuCI 中打开服务 → Docker 堆栈 → 现成的。选择 Plex 或 Jellyfin，点击“选择目录”，输入已有目录（如 `/mnt/usb/Movies`），查看配置并保存和启动。首次下载镜像需要联网。建议先启动一个服务器。
+
+在局域网中打开 [Plex](https://docs.linuxserver.io/images/docker-plex/) 的 `http://IP:32400/web` 或 [Jellyfin](https://docs.linuxserver.io/images/docker-jellyfin/) 的 `http://IP:8096`。将 IP 替换为路由器地址，完成设置后将 `/library` 添加到媒体库。两者均使用主机网络，请勿向 WAN 开放端口。
+
+如果媒体库为空，请检查磁盘是否已挂载，UID/GID 1000 是否可以读取文件并进入目录。媒体目录以只读方式挂载。删除堆栈后，设置和元数据仍保存在 `/overlay/beam-media/plex` 或 `/overlay/beam-media/jellyfin`。请注意 extroot 剩余空间，尽量直接播放，避免路由器转码。
+
+仅需 DLNA 播放时，可直接安装 `minidlna` 和 `luci-app-minidlna`，无需 Docker。在服务 → miniDLNA 中选择局域网接口，将 `/mnt` 改为具体的视频目录，启用服务并应用设置。索引完成后在电视上选择此服务器。
+
 ### 容器无法上网
 
 如果 qBittorrent 什么也下载不了，其他容器连不上网，或者容器的网页界面无法从局域网打开，原因在防火墙。Docker 会为自己的容器建立单独的 docker 区域，而路由器的防火墙默认不会在区域之间转发任何流量。需要两条转发规则，从 docker 到 wan 让容器访问互联网，从 lan 到 docker 让局域网访问已发布的端口。此外还必须在该区域中写明 docker0 网桥。否则防火墙不会把容器的数据包交给这个区域，即使两条转发规则都在，也会被丢弃。用户网络和堆栈使用的网桥会自动加入该区域。

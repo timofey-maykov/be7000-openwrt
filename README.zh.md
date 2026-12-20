@@ -13,6 +13,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 **系统 → Beam WRT。** LuCI 将设备信息、账户绑定和安装统计集中在同一页面。概览页可直接打开[项目网站](https://beamwrt.cc/)。
 
+**1.6.8** · [远程管理路由器 · SSH / LuCI](docs/remote-management.zh.md)
+
 **1.6.8** · [服务 → Beam WRT 软件包商店](docs/store.zh.md)
 
 <details><summary>在 LuCI 中搜索和构建软件包</summary>
@@ -27,7 +29,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center">
   <a name="支持项目"></a><a href="docs/support.md"><strong>💙 支持项目</strong></a><br>
-  <a href="https://pay.cloudtips.ru/p/aac5d03c"><img src="docs/img/support/cloudtips.svg" height="28" alt="通过 CloudTips 捐赠卢布"></a>
+  <a href="https://web.tribute.tg/d/WDb"><img src="docs/img/support/tribute-rub.svg" height="28" alt="通过 Tribute 捐赠卢布"></a>
   <a href="https://web.tribute.tg/d/WhK"><img src="docs/img/support/tribute.svg" height="28" alt="通过 Tribute 用银行卡捐赠欧元"></a>
   <a href="docs/support.md#crypto"><img src="docs/img/support/crypto.svg" height="28" alt="加密货币 · USDT, ETH, SOL, BTC"></a>
 </p>

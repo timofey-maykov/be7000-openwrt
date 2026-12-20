@@ -79,6 +79,22 @@ test "$(uci get wireless.radio1.band)" = 5g
 test "$(uci get wireless.radio1.channel)" = 157
 test "$(uci get wireless.radio1_low.channel)" = 36
 test "$(uci get wireless.radio0.channel)" = 6
+test "$(mlo_plan)" = "36 EHT20 157 EHT20" || fail "incomplete channel block"
+cp /tmp/channels /tmp/narrow
+sed -i '/disabled/d; /no IR/d' /tmp/channels
+for ch in 40 44 48 52 56 60 64 149 153 161; do
+	echo " * $((5000+ch*5)) MHz [$ch] (25.0 dBm)" >> /tmp/channels
+done
+test "$(mlo_plan)" = "36 EHT80 149 EHT80" || fail "regional width"
+cp /tmp/rules /tmp/limited
+sed -i '/5170/s/$/, AUTO-BW/' /tmp/rules
+echo ' (5250 - 5330 @ 80), (6, 24), (0 ms), DFS, AUTO-BW' >> /tmp/rules
+test "$(mlo_plan)" = "36 EHT160 149 EHT80" || fail "joined AUTO-BW"
+sed -i '/5250 - 5330/s/$/, NO-EHT/' /tmp/rules
+test "$(mlo_plan)" = "36 EHT80 149 EHT80" || fail "restricted DFS"
+cp /tmp/limited /tmp/rules
+sed -i 's/5250 @ 80/5330 @ 160/' /tmp/rules
+test "$(mlo_plan)" = "36 EHT160 149 EHT80" || fail "full blocks"
 config_mlo_on || fail mlo
 test "$(uci get wireless.default_radio1_mlo.key)" = "$(uci get wireless.default_radio1.key)"
 test "$(uci get wireless.default_radio1_low.key)" = "$(uci get wireless.default_radio1.key)"
@@ -111,6 +127,13 @@ if (ARGV[0] == 'up') {
 } else if (st.mlo_up) die('partial MLD reported up');
 UC
 ucode /tmp/status.uc up
+sed '/txpower 25/d' /tmp/good-links >/tmp/links
+if mlo_up; then fail 'channel reported before CAC completion'; fi
+ucode /tmp/status.uc down
+sed 's/txpower 25.00/txpower 0.00/' /tmp/good-links >/tmp/links
+mlo_up || fail 'zero txpower is a valid reading'
+cp /tmp/good-links /tmp/links
+echo 'PASS channel before DFS-CAC completion stays pending in watchdog and LuCI'
 sed -i '/link ID  1/i\	Interface ap-mld1\n		MLD with links:' /tmp/links
 if mlo_up; then fail 'two partial MLDs'; fi
 ucode /tmp/status.uc down
@@ -173,6 +196,50 @@ uci set wireless.spare.encryption=none
 uci set wireless.spare.disabled=1
 uci commit wireless
 cp /tmp/good-links /tmp/links
+cp /tmp/rules /tmp/full
+sed -i '/5735/s/$/, NO-EHT/' /tmp/rules
+cp /etc/config/wireless /tmp/no-eht
+if to_split mlo; then fail 'NO-EHT'; fi
+cmp /etc/config/wireless /tmp/no-eht
+cp /tmp/full /tmp/rules
+for original in HE80 VHT80 EHT160 HE160 EHT320 unset; do
+	if [ "$original" = unset ]; then
+		uci delete wireless.radio1.htmode
+	else
+		uci set wireless.radio1.htmode="$original"
+	fi
+	uci set wireless.radio1.channel=44
+	uci commit wireless
+	switch_mode mlo || fail "enter $original"
+	switch_mode mlo || fail "repeat $original"
+	test "$(uci get wireless.radio1_low.htmode)" = EHT160
+	test "$(uci get wireless.radio1.htmode)" = EHT80
+	test "$(uci get wireless.radio1_low.channel)" = 36
+	test "$(uci get wireless.radio1.channel)" = 149
+	switch_mode single || fail "leave $original"
+	test "$(uci -q get wireless.radio1.htmode || echo unset)" = "$original"
+	test "$(uci get wireless.radio1.channel)" = 44
+done
+uci set wireless.radio1.htmode=HE80
+uci commit wireless
+switch_mode split || fail split
+uci set wireless.radio1.channel=157
+uci set wireless.radio1_low.channel=48
+uci set wireless.radio1_low.htmode=VHT40
+uci set wireless.radio1_low.disabled=1
+uci set wireless.radio1.disabled=0
+uci commit wireless
+switch_mode mlo || fail normalize
+test -z "$(uci -q get wireless.radio1_low.disabled)"
+switch_mode split || fail restore
+test "$(uci get wireless.radio1.channel)" = 157
+test "$(uci get wireless.radio1_low.channel)" = 48
+test "$(uci get wireless.radio1.htmode)" = HE80
+test "$(uci get wireless.radio1_low.htmode)" = VHT40
+test "$(uci get wireless.radio1_low.disabled)" = 1
+test "$(uci get wireless.radio1.disabled)" = 0
+if uci show wireless | grep -Eq '\.be7000_(htmode|channel|disabled)='; then fail 'stale backup'; fi
+echo 'PASS EHT normalization, repeated MLO, original widths and channels'
 for src in single split mlo; do
 	for dst in single split mlo; do
 		switch_mode "$src" || fail "$src setup"
@@ -210,6 +277,39 @@ mlo_wait() { return 1; }
 if mlo_watch; then fail 'missing links'; fi
 assert_mode split
 test "$(uci get wireless.radio1_low.htmode)" = EHT160
+test "$(uci get wireless.radio1.htmode)" = EHT160
+uci set wireless.radio1.htmode=HE80
+uci set wireless.radio1_low.htmode=VHT40
+uci commit wireless
+sed '/channel 157/d' /tmp/good-links >/tmp/links
+if to_split mlo 2>/tmp/mlo-result; then fail 'partial MLD accepted'; fi
+grep -qx MLO_RETRY_80 /tmp/mlo-result
+grep -qx 'MLO_PLAN 36 EHT80 149 EHT80' /tmp/mlo-result
+grep -qx 'MLO_LINKS 1 0 1' /tmp/mlo-result
+grep -qx MLO_RESTORED /tmp/mlo-result
+assert_mode split
+test "$(uci get wireless.radio1_low.htmode)" = VHT40
+test "$(uci get wireless.radio1.htmode)" = HE80
+up_error=1
+if to_split mlo 2>/tmp/mlo-result; then fail 'wifi error lost'; fi
+grep -qx WIFI_START_FAILED /tmp/mlo-result
+grep -qx MLO_RESTORE_FAILED /tmp/mlo-result
+assert_mode split
+up_error=0
+cp /tmp/good-links /tmp/links
+config_mlo_on boot || fail 'legacy MLO'
+save mlo
+mlo_boot_check || fail 'boot correction'
+test "$(uci get wireless.radio1.htmode)" = EHT80
+test "$(uci get wireless.radio1_low.htmode)" = EHT160
+uci set wireless.radio1_low.htmode=EHT80
+uci commit wireless
+mlo_boot_check || fail 'boot after fallback'
+test "$(uci get wireless.radio1_low.htmode)" = EHT80
+to_split split || fail 'restore after reboot'
+test "$(uci get wireless.radio1_low.htmode)" = VHT40
+test "$(uci get wireless.radio1.htmode)" = HE80
+echo 'PASS diagnostic snapshot, rollback failure and old settings after boot'
 echo 'PASS credentials, pending edits, failed radio, DFS recovery and split fallback'
 mlo_wait() { return 0; }
 to_split mlo || fail 'watch setup'
@@ -309,6 +409,7 @@ check();
 print('PASS MLD first setup, unchanged reload, PHY replacement, vanished netdev\n');
 UC
 ucode /tmp/reload.uc
+cp /tmp/narrow /tmp/channels
 cat >/tmp/setup.uc <<'UC'
 import * as fs from 'fs';
 function log(msg) {}
@@ -329,3 +430,24 @@ if (select(plain, data) || plain.channel != 'auto' || plain.noscan) die('non-MLO
 print('PASS runtime MLO channel selection, non-MLO ACS unchanged\n');
 UC
 ucode /tmp/setup.uc
+
+# Exercise the actual RPC parser without requiring a Wi-Fi device or ubusd.
+sed '/^return {$/,$d' /usr/share/rpcd/ucode/be7000-wifi5g >/tmp/mlo-client.uc
+cat >>/tmp/mlo-client.uc <<'UC'
+let mac = hexdec('ff186b000109112233445566a00f000a31020811223344556601');
+let m = decode_assoc(mac);
+if (m.max_links !== 1 || m.eml !== null || join(',',m.nstr) != '0/1') die('NSTR Mac');
+let dual = decode_assoc(hexdec('ff176bf0010f11223344556600000100810001000003110001'));
+if (dual.max_links !== 2 || dual.eml !== 129 || length(dual.nstr)) die('EML offset');
+let wide = decode_assoc(hexdec('ff196b0001091122334455660100000b3006091122334455660002'));
+if (wide.nstr[0] != '0/9') die('wide NSTR');
+let frag = hexdec('ffff') + substr(mac,2,12) + hexdec('01ef') + hexdec(replace(sprintf('%0239d',0), '0', '00')) +
+           substr(mac,14,2) + hexdec('f20a') + substr(mac,16);
+if (decode_assoc(frag)?.max_links !== 1) die('fragment');
+if (decode_assoc(hexdec('01020203')).state != 'legacy') die('legacy');
+if (decode_assoc(hexdec('ff0a6b000007112233445566')).max_links !== null) die('missing limit');
+for (let bad in ['', 'ff', 'ff016b','ff0a6b000107112233445566','ff0f6b00010911223344556601000003300201'])
+	if (decode_assoc(hexdec(bad)) !== null) die('truncated '+bad);
+print('PASS MLO association IE capabilities, fragments and malformed inputs\n');
+UC
+ucode /tmp/mlo-client.uc

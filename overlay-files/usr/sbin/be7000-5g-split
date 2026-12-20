@@ -226,12 +226,30 @@ split_channels() {
 	[ -n "$phy" ] || return 1
 	# A self-managed PHY may have narrower rules than the global domain.
 	rules="$(iw reg get 2>/dev/null | awk -v id="phy#${phy#phy}" '
-		/^phy#|^global/ { selected=($1==id && /self-managed/); next }
-		selected && $1 ~ /^\([0-9]+$/ && $2=="-" && $3+0>0 {
-			print substr($1,2) ":" $3
-		}')"
-	iw phy "$phy" info 2>/dev/null | awk -v rules="$rules" '
-		BEGIN { n=split(rules,range,"\n") }
+		/^phy#|^global/ {
+			selected=($1==id && /self-managed/)
+			if (selected) privateRules=1
+			globalRules=($1=="global")
+			next
+		}
+		(selected || globalRules) && $1 ~ /^\([0-9]+$/ && $2=="-" && $3+0>0 {
+			row=substr($1,2) ":" $3 ":" ($5+0) ":" (tolower($0) ~ /no-eht|no-ir|passive-scan/ ? 1 : 0) ":" (/AUTO-BW/ ? 1 : 0)
+			if (selected) print row
+			else globalList=globalList row "\n"
+		}
+		END { if (!privateRules) printf "%s", globalList }')"
+	iw phy "$phy" info 2>/dev/null | awk -v rules="$rules" -v purpose="${1:-split}" '
+		BEGIN {
+			n=split(rules,range,"\n")
+			# Adjacent AUTO-BW rules on the QCN9274 can describe one
+			# 160 MHz block. Both halves must permit initiation and EHT.
+			for (i=1;i<=n;i++) {
+				split(range[i],a,":")
+				if (a[5] && !int(a[4]) && a[3]>=80 && a[1]<=5170 && a[2]>=5250) left=a[2]
+				if (a[5] && !int(a[4]) && a[3]>=80 && a[1]<=5250 && a[2]>=5330) right=a[1]
+			}
+			joined=(left && left==right)
+		}
 		function allowed(freq, i, bounds) {
 			if (rules=="") return 1
 			for (i=1;i<=n;i++) {
@@ -243,7 +261,16 @@ split_channels() {
 		$1=="*" && $3=="MHz" && $2>=5180 && $2<=5885 &&
 		tolower($0) !~ /disabled|no ir|no-ir/ && allowed($2) {
 			ch=($2-5000)/5
-			if ((ch>=36 && ch<=64) || (ch>=149 && ch<=177)) print ch
+			if (!((ch>=36 && ch<=64) || (ch>=149 && ch<=177))) next
+			if (purpose != "mlo") { print ch; next }
+			if (tolower($0) ~ /no[- ]eht/) next
+			bw=(tolower($0) ~ /no 80mhz/ ? 20 : (tolower($0) ~ /no 160mhz/ ? 80 : 160))
+			if (rules=="") { print ch, bw; next }
+			for (i=1;i<=n;i++) {
+				split(range[i],b,":")
+				if ($2-10 >= b[1]+0 && $2+10 <= b[2]+0 && !int(b[4]))
+					print ch, (joined && ch<=64 && b[5] ? bw : (b[3]+0 < bw ? b[3]+0 : bw))
+			}
 		}'
 }
 
@@ -276,6 +303,55 @@ copy_network() {
 	' "$@"
 }
 
+# Choose whole aligned blocks, never infer the width from a primary alone.
+# Keep the upper radio at 80 MHz or less. Narrow regions can still use EHT20.
+mlo_plan() {
+	split_channels mlo | awk '
+		{ width[$1]=$2 }
+		function block(first,bw, i) {
+			for (i=0;i<bw/20;i++) if (width[first+4*i]<bw) return 0
+			return 1
+		}
+		function choose(first,last,maxbw, bw,c) {
+			for (bw=maxbw;bw>=20;bw=(bw==160 ? 80 : 20)) {
+				for (c=first;c+bw/5-4<=last;c+=bw/5)
+					if (block(c,bw)) return c " EHT" bw
+				if (bw==20) break
+			}
+			return ""
+		}
+		END {
+			lo=choose(36,64,160); hi=choose(149,177,80)
+			if (!lo || !hi) exit 1
+			print lo,hi
+		}'
+}
+
+# Save exactly once, including absent options. A retry must not replace the
+# original setting with the temporary MLO value. Honour legacy DFS backups.
+remember_radio() {
+	local opt val
+	for opt in htmode channel disabled; do
+		uci -q get "wireless.$1.be7000_$opt" >/dev/null && continue
+		val=$(uci -q get "wireless.$1.$opt") || val=unset
+		uci set "wireless.$1.be7000_$opt=${val:-unset}" || return 1
+	done
+}
+
+restore_radio() {
+	local opt val
+	for opt in htmode channel disabled; do
+		val=$(uci -q get "wireless.$1.be7000_$opt") || continue
+		if [ "$val" = unset ]; then
+			uci -q delete "wireless.$1.$opt" || :
+		else
+			uci set "wireless.$1.$opt=$val" || return 1
+		fi
+		uci -q delete "wireless.$1.be7000_$opt" || return 1
+	done
+	return 0
+}
+
 config_on() {
 	local r="$(main_radio)" low ch channels high lower i o v
 	[ -n "$r" ] || { echo "no 5 GHz radio in /etc/config/wireless" >&2; return 1; }
@@ -288,7 +364,10 @@ config_on() {
 		return 1
 	}
 	if [ -z "$(uci -q get wireless.$r.radio)" ]; then
-		uci set wireless.$r.be7000_single_channel="${ch:-auto}"
+		uci set wireless.$r.be7000_single_channel="${ch:-auto}" || return 1
+	fi
+	if [ "${1:-}" = mlo ] && [ -n "$low" ]; then
+		remember_radio "$r" && remember_radio "$low" || return 1
 	fi
 	uci set wireless.$r.radio=1
 	uci set wireless.$r.band=5g
@@ -387,6 +466,18 @@ mlo_credentials() {
 	[ -n "$found" ] || { echo "no enabled 5 GHz access point to join" >&2; return 1; }
 }
 
+apply_mlo_plan() {
+	local low=$1 r=$2 plan
+	plan=$(mlo_plan) || { echo MLO_NO_EHT >&2; return 1; }
+	set -- $plan
+	[ "$#" = 4 ] || return 1
+	remember_radio "$low" && remember_radio "$r" || return 1
+	uci -q delete wireless.$low.disabled || :
+	uci -q delete wireless.$r.disabled || :
+	uci set wireless.$low.channel="$1" && uci set wireless.$low.htmode="$2" &&
+	uci set wireless.$r.channel="$3" && uci set wireless.$r.htmode="$4"
+}
+
 config_mlo_on() {
 	mlo_credentials || return 1
 	local r="$(main_radio)" low i n o radio
@@ -413,6 +504,10 @@ config_mlo_on() {
 		done
 	done
 	[ -n "$(mlo_ifaces)" ] || { echo "no enabled 5 GHz access point to join" >&2; return 1; }
+	# Early boot has no PHY. The boot monitor handles old configurations.
+	if [ "${1:-}" != boot ]; then
+		apply_mlo_plan "$low" "$r" || return 1
+	fi
 	# Do not start a neighbour scan while either MLO link is being created.
 	# On the lower radio it can collide with DFS CAC (-EBUSY). On the upper
 	# radio a scan vdev timeout makes ath12k restart the whole QCN9274.
@@ -440,6 +535,7 @@ config_mlo_off() {
 	low="$(low_radio "$r")"
 	for radio in $low $r; do
 		[ -n "$radio" ] || continue
+		restore_radio "$radio" || return 1
 		if [ "$(uci -q get wireless.$radio.be7000_noscan)" = 1 ]; then
 			if [ "$(uci -q get wireless.$radio.be7000_restore_scan)" = 1 ]; then
 				uci set wireless.$radio.noscan=0
@@ -450,19 +546,17 @@ config_mlo_off() {
 			uci -q delete wireless.$radio.be7000_noscan
 		fi
 	done
-	if [ -n "$low" ] && uci -q get wireless.$low.be7000_htmode >/dev/null; then
-		uci set wireless.$low.htmode="$(uci -q get wireless.$low.be7000_htmode)"
-		uci -q delete wireless.$low.be7000_htmode
-	fi
 	uci commit wireless || return 1
 	led_follow off
 }
 
-# Keep the link ID even if iw prints its address without a channel during CAC.
+# On QCN9274 iw can publish the channel before DFS CAC completes. Keep
+# the link ID but report no usable channel until TX power appears (0 is valid).
+# Both the watchdog and rpcd use this same snapshot.
 mlo_links() {
 	iw dev 2>/dev/null | awk '
 		function flush() {
-			if (name && id != "") print name, id, channel, width, power
+			if (name && id != "") print name, id, (power=="-" ? 0 : channel), width, power
 			id=""; channel=0; width=0; power="-"
 		}
 		BEGIN { flush() }
@@ -517,6 +611,45 @@ watch_current() {
 	{ [ "$1" != mlo ] || [ "$(enabled_mlds)" -gt 0 ]; }
 }
 
+# Capture a numeric snapshot before restoring UCI. Never include keys or SSIDs.
+mlo_report() {
+	local r low
+	r=$(main_radio); low=$(low_radio "$r")
+	echo "MLO_PLAN $(uci -q get wireless.$low.channel) $(uci -q get wireless.$low.htmode) $(uci -q get wireless.$r.channel) $(uci -q get wireless.$r.htmode)" >&2
+	mlo_links | awk -v n="$(enabled_mlds)" '
+		$2==0 && $3>=36 && $3<=64 { lo[$1]=1 }
+		$2==1 && $3>=149 && $3<=177 { hi[$1]=1 }
+		END {
+			for (k in lo) a++
+			for (k in hi) b++
+			print "MLO_LINKS", a+0, b+0, n
+		}' >&2
+}
+
+mlo_rollback() {
+	mlo_report
+	if config_mlo_off && save split && wifi5_up; then
+		echo MLO_RESTORED >&2
+	else
+		echo MLO_RESTORE_FAILED >&2
+	fi
+	return 1
+}
+
+# Repair a legacy configuration only after the PHY is ready. Do not undo
+# an earlier successful 80 MHz fallback on subsequent boots.
+mlo_boot_check() {
+	local r low
+	watch_current mlo || return 0
+	r=$(main_radio); low=$(low_radio "$r")
+	[ -n "$r" ] && [ -n "$low" ] || return 1
+	case "$(uci -q get wireless.$low.htmode)" in
+		EHT20|EHT40|EHT80|EHT160)
+			case "$(uci -q get wireless.$r.htmode)" in EHT20|EHT40|EHT80) return 0 ;; esac ;;
+	esac
+	apply_mlo_plan "$low" "$r" && uci commit wireless && wifi5_up
+}
+
 # after a switch to MLO: a 160 MHz lower link waits a minute for the DFS
 # check; if it still is not up, try 80 MHz once, then fall back to two
 # plain radios
@@ -528,11 +661,12 @@ mlo_watch() {
 	low="$(low_radio "$(main_radio)")"
 	case "$(uci -q get wireless.$low.htmode)" in
 	*160|*320)
+		echo MLO_RETRY_80 >&2
 		logger -t be7000-5g-split "MLO link on the lower radio did not come up at 160 MHz, trying 80 MHz"
-		uci set wireless.$low.be7000_htmode="$(uci -q get wireless.$low.htmode)" &&
+		remember_radio "$low" &&
 		uci set wireless.$low.htmode=EHT80 &&
 		uci commit wireless || return 1
-		wifi5_up
+		wifi5_up || { echo WIFI_START_FAILED >&2; mlo_rollback; return 1; }
 		mlo_wait 60 && return 0
 		watch_current mlo || return 0 ;;
 	esac
@@ -540,15 +674,12 @@ mlo_watch() {
 	# one of the links. Start the configured MLD once more before falling
 	# back. This does not rebind the PCI device or interrupt a healthy MLD.
 	logger -t be7000-5g-split "MLO did not come up on both radios, retrying once"
-	wifi5_up
+	wifi5_up || { echo WIFI_START_FAILED >&2; mlo_rollback; return 1; }
 	mlo_wait 90 && return 0
 	watch_current mlo || return 0
 	logger -t be7000-5g-split "MLO did not come up on both radios, back to two separate radios"
 	echo "MLO did not come up on both radios, back to two separate radios" >&2
-	config_mlo_off
-	save split
-	wifi5_up
-	return 1
+	mlo_rollback
 }
 
 saved_mode() {
@@ -591,8 +722,11 @@ to_single() {
 # two radios, optionally joined by MLO ($1 = split | mlo)
 to_split() {
 	local want=$1
-	if [ "$want" = mlo ]; then mlo_credentials || return 1; fi
-	config_on || return 1
+	if [ "$want" = mlo ]; then
+		mlo_credentials || return 1
+		mlo_plan >/dev/null || { echo MLO_NO_EHT >&2; return 1; }
+	fi
+	config_on "$want" || return 1
 	save "$want" || return 1
 	if ! apply_fw $SPLIT_ID || [ "$(radios)" -lt 2 ]; then
 		# the dual-MAC firmware did not come up (board data missing,
@@ -609,19 +743,21 @@ to_split() {
 	if [ $want = mlo ]; then
 		if ! config_mlo_on; then
 			rm -f "$BEAM_WIFI_DELTA/wireless"
-			config_mlo_off
-			save split
-			wifi5_up
+			mlo_rollback
 			return 1
 		fi
 	else
 		config_mlo_off || return 1
 	fi
 	sleep 5
-	wifi5_up || return 1
+	if ! wifi5_up; then
+		echo WIFI_START_FAILED >&2
+		if [ "$want" = mlo ]; then mlo_rollback; fi
+		return 1
+	fi
 	if [ $want = mlo ]; then
 		mlo_watch || return 1
-		echo "5 GHz: MLO, one Wi-Fi 7 network over both radios (36-64 and 149-165)"
+		echo "5 GHz: MLO, one Wi-Fi 7 network over both radios"
 	else
 		echo "5 GHz: two radios, 36-64 and 149-165"
 	fi
@@ -672,7 +808,7 @@ case "$1" in
 	boot)
 		saved=$(saved_mode)
 		if [ $saved != single ]; then mode=split; id=$SPLIT_ID; else mode=single; id=0; fi
-		if [ $saved = mlo ] && [ -z "$(mlo_ifaces)" ] && ! config_mlo_on; then
+		if [ $saved = mlo ] && [ -z "$(mlo_ifaces)" ] && ! config_mlo_on boot; then
 			logger -t be7000-5g-split "could not restore MLO config, starting as two separate radios"
 			rm -f "$BEAM_WIFI_DELTA/wireless"
 			config_mlo_off
@@ -705,6 +841,7 @@ case "$1" in
 				wifi5_up
 			elif [ $saved = mlo ]; then
 				sleep 30
+				mlo_boot_check || logger -t be7000-5g-split "MLO settings not confirmed after boot"
 				mlo_watch
 			fi
 		) </dev/null >/dev/null 2>&1 &

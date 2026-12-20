@@ -1,0 +1,29 @@
+#!/bin/sh
+[ -f /stage/lab.pub.pem ] && grep -q "qemu\|dummy-virt" /proc/device-tree/compatible || exit 1
+exec >/dev/console 2>&1
+set -e
+trap 'echo FAIL;poweroff -f' EXIT
+cat /proc/1/comm /etc/be7000-release
+mkdir -p /tmp/etc
+touch /vmtest
+/etc/init.d/rpcd start;sleep 1
+if [ -e /root/repaired ];then
+ sha256sum -c /root/settings
+ sha256sum -c /root/drivers
+ beam-fixes check
+ if grep -q kmod-ath12k /tmp/beam-fixes/status;then exit 1;fi
+ echo VM_OK
+ trap - EXIT
+ poweroff -f
+elif [ -e /root/removed ];then
+ [ ! -e /lib/modules/7.3.8/ath12k.ko ]
+ sha256sum -c /root/settings
+ echo MISSING_AFTER_BOOT
+ sh -e /stage/restore
+ touch /root/repaired
+else
+ sh -e /stage/before
+ touch /root/removed
+fi
+trap - EXIT
+sync; reboot -f; sleep 60

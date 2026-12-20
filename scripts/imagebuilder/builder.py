@@ -177,8 +177,7 @@ def unpack():
             ]
         )
     )
-    stage = ROOT / "tmp/beam"
-    stage.mkdir()
+    from transaction import stage_plan
     repos = []
     urls = (ROOT / "etc/apk/repositories.d/customfeeds.list").read_text().splitlines()
     for name, path in RELEASE.get("store", {}).items():
@@ -198,18 +197,11 @@ def unpack():
         )
         rel = Path(url[len(PREFIX) :])
         require(not rel.is_absolute() and ".." not in rel.parts, "invalid repository")
-        src = Path(os.environ["FEED"]) / rel.parent
-        dest = stage / rel.parent
-        dest.mkdir(parents=True, exist_ok=True)
-        for file in [src / "packages.adb", *src.glob("*.apk")]:
-            require(
-                file.is_file() and not file.is_symlink(), "missing or invalid feed file"
-            )
-            shutil.copyfile(file, dest / file.name)
-        repos.append("/tmp/beam/" + str(rel))
-    (stage / "repos").write_text("\n".join(repos) + "\n")
-    for index in repos:
-        run("chroot", ROOT, "/usr/bin/apk", "--no-network", "verify", index)
+        repos.append(rel)
+    Path("primary.json").write_text(json.dumps([str(p) for p in repos]))
+    selected = json.loads(Path("install.json").read_text())
+    expected = stage_plan(ROOT, selected, repos)
+    Path("expected.json").write_text(json.dumps(sorted(expected)))
 
 
 def prepare():
@@ -217,6 +209,7 @@ def prepare():
     installed = packages(ROOT)
     require(set(before) <= set(installed), "base package replaced or removed")
     added = sorted(set(installed) - set(before))
+    require(added == json.loads(Path("expected.json").read_text()), "image package plan changed")
     check_modules((ROOT / "lib/apk/db/installed").read_text(), added)
     require(added or Path("after.json").exists(), "all requested packages are already included")
     for name in json.loads(Path("install.json").read_text()):
@@ -453,7 +446,7 @@ def build(base, feed, kit, out):
             shutil.copyfile(HERE / "deferred.py", work / "deferred.py")
         (work / "identity.json").write_text(json.dumps(identity))
         (work / "install.json").write_text(json.dumps(resolved))
-        for file in ("Makefile", "builder.py"):
+        for file in ("Makefile", "builder.py", "transaction.py"):
             shutil.copyfile(HERE / file, work / file)
         env = {
             "PATH": os.environ["PATH"],

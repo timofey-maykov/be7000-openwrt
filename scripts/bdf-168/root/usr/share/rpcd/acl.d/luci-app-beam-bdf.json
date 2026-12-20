@@ -1,0 +1,47 @@
+{
+  "luci-app-beam-bdf": {
+    "description": "Switch BE7000 Wi-Fi board data",
+    "read": {
+      "ubus": {
+        "file": [
+          "exec"
+        ]
+      },
+      "file": {
+        "/usr/libexec/beam-bdf status": [
+          "exec"
+        ],
+        "/usr/libexec/beam-bdf24 status": [
+          "exec"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "file": [
+          "exec"
+        ]
+      },
+      "file": {
+        "/usr/libexec/beam-bdf try": [
+          "exec"
+        ],
+        "/usr/libexec/beam-bdf confirm": [
+          "exec"
+        ],
+        "/usr/libexec/beam-bdf return": [
+          "exec"
+        ],
+        "/usr/libexec/beam-bdf24 try": [
+          "exec"
+        ],
+        "/usr/libexec/beam-bdf24 confirm": [
+          "exec"
+        ],
+        "/usr/libexec/beam-bdf24 return": [
+          "exec"
+        ]
+      }
+    }
+  }
+}

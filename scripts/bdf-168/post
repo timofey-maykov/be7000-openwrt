@@ -1,0 +1,6 @@
+#!/bin/sh
+[ -z "$IPKG_INSTROOT" ] || exit 0
+if [ -x /etc/init.d/beam-bdf ];then /etc/init.d/beam-bdf enable || exit 1;else rm -f /etc/rc.d/S09beam-bdf;fi
+rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/*.json
+[ ! -S /var/run/ubus/ubus.sock ] || /etc/init.d/rpcd reload
+exit 0

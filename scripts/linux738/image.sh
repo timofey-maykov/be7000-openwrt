@@ -20,6 +20,10 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
+    if [[ $VERSION == 1.6.[89]* ]]; then
+        cmp ppe.check "$tmp/check/lib/modules/7.3.8/qcom-ppe.ko"
+        grep -Fx 'kmod-qcom-ppe-7.3.8-r4' firmware.manifest
+    fi
     bash "$here/dropbear.sh" "$tmp/check"
     test -x "$tmp/check/usr/libexec/beam-store"
     grep -Fx 'https://api.beamwrt.cc' "$tmp/check/etc/beam-store-url"
@@ -27,6 +31,25 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     test -s "$tmp/check/www/luci-static/resources/view/beam-profile.js"
     test -s "$tmp/check/www/luci-static/resources/beam-rc06.svg"
     test ! -e "$tmp/check/www/luci-static/resources/view/beam-installs.js"
+    if [[ $VERSION == 1.6.9* ]]; then
+        grep -Fx 'kmod-ath12k-7.3.8.7.2-r8' firmware.manifest
+        for view in be7000-addons/addons.js be7000-credits/credits.js; do
+            file=www/luci-static/resources/view/$view
+            cmp "$here/../../overlay-files/$file" "$tmp/check/$file"
+        done
+    fi
+    test -s "$tmp/check/www/luci-static/resources/preload/beam-check-now.js"
+    test -x "$tmp/check/usr/sbin/beam-check-now"
+    chroot "$tmp/check" /bin/sh -n /usr/sbin/beam-check-now
+    test -s "$tmp/check/usr/share/rpcd/ucode/beam-check-now"
+    test -s "$tmp/check/usr/share/rpcd/acl.d/luci-app-beam-check-now.json"
+    test -s "$tmp/check/www/luci-static/resources/preload/beam-fixes.js"
+    test -x "$tmp/check/etc/rc.d/S95beam-fixes"
+    test -x "$tmp/check/etc/rc.d/K10beam-fixes"
+    test -x "$tmp/check/usr/sbin/beam-fixes"
+    chroot "$tmp/check" /bin/sh -n /usr/sbin/beam-fixes
+    grep -q installFix "$tmp/check/usr/share/rpcd/ucode/beam-profile"
+    grep -q installFix "$tmp/check/usr/share/rpcd/acl.d/luci-app-beam-profile.json"
     for feature in beam-profile beam-installs; do
         test -x "$tmp/check/etc/rc.d/S95$feature"
         test -s "$tmp/check/usr/share/rpcd/ucode/$feature"
@@ -39,7 +62,7 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     done
     cp "$here/../test-storage-upgrade.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-storage-upgrade.sh
-    if [[ $VERSION == 1.6.[78]* ]]; then
+    if [[ $VERSION == 1.6.[789]* ]]; then
         cp "$here/../test-overlay-pivot.sh" "$tmp/check/tmp/"
         ln -s / "$tmp/check/overlay-files"
         chroot "$tmp/check" /bin/sh /tmp/test-overlay-pivot.sh
@@ -88,5 +111,11 @@ cmp -n "$(stat -c%s root.squashfs)" root.squashfs check-ubi/vol_1_ubi_rootfs.bin
 cp firmware.manifest "out/$device.manifest"
 cp "$here/../repair-extroot.sh" out/
 (cd out; sha256sum *.bin *.ubi *.manifest repair-extroot.sh > sha256sums.txt; sha256sum -c sha256sums.txt)
-(cd feed; sha256sum ./*.apk ./packages.adb > sha256sums.txt)
+if [[ ${BASE_VERSION:-} == 1.6.4 ]]; then
+    # Maintenance builds reuse a verified feed. Preserve even the path spelling.
+    (cd feed; sha256sum --quiet -c sha256sums.txt)
+    diff -qr feed "$PAGES/feed/targets/qualcommbe/ipq95xx/$(cat abi)/packages"
+else
+    (cd feed; sha256sum ./*.apk ./packages.adb > sha256sums.txt)
+fi
 python3 "$here/pack.py"
