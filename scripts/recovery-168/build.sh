@@ -44,7 +44,14 @@ if [ "$mode_build" != recovery ]; then
  done
 fi
 if [ "$mode_build" = themes ]; then
- # Share only the CSS palette with the firmware overlay. Keep r11 logic and hooks.
+ # Extend both the catalog reader and install worker, plus the rpcd selector.
+ sed -i 's/|luci-app-beam-remote)/|luci-app-beam-remote|luci-app-beam-quick)/g' usr/sbin/beam-fixes
+ [ "$(grep -Fc '|luci-app-beam-quick)' usr/sbin/beam-fixes)" = 2 ]
+ sed -i "s/n != 'luci-app-beam-remote'/n != 'luci-app-beam-remote' \&\& n != 'luci-app-beam-quick'/" "$rpc"
+ grep -q "n != 'luci-app-beam-quick'" "$rpc"
+ sed -i "s/E('strong',{},f.pkg)/E('strong',{},f.pkg==='luci-app-beam-quick'?t('Быстрые настройки','Quick settings','快速设置'):f.pkg)/g" "$view"
+ grep -q 'Быстрые настройки' "$view"
+ # Share the firmware palette without replacing the 1.6.8 view.
  base=/overlay/www/luci-static/resources/view/beam-profile.js
  sed -n '/beam-palette-start/,/beam-palette-end/p' "$base" >/tmp/palette
  grep -q 'beam-palette-end' /tmp/palette
