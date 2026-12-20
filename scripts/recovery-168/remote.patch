@@ -1,0 +1,48 @@
+--- usr/sbin/beam-fixes
++++ usr/sbin/beam-fixes
+@@ -30,6 +30,13 @@
+     [ "$(tail -1 "$dir/catalog.$$")" = end ]
+     apk --no-network --repositories-file /dev/null list -I >"$dir/installed.$$"
+     grep -Eq "^kernel-[^ ]+~$abi-r[0-9]+ " "$dir/installed.$$"
++    # Offer the UI upgrade only for an existing pair. Never bootstrap the agent.
++    if [ "$release" = 1.6.8 ] && [ "$abi" = 633d07812d0a02b6c9911f82074f5e29 ] &&
++       grep -qx "xiaomi,be7000 $release $abi beam-fixes 1.6.8-r11 0" "$dir/catalog.$$" &&
++       grep -q '^luci-app-beam-remote-1[.]0-r1 ' "$dir/installed.$$" &&
++       grep -q '^beam-remote-1[.]0-r1 ' "$dir/installed.$$"; then
++        printf '\nxiaomi,be7000 %s %s luci-app-beam-remote 1.0-r2 0\n' "$release" "$abi" >>"$dir/catalog.$$"
++    fi
+     # Only trust the script failure flag on the exact affected package.
+     broken=$(awk '/^P:/ {pkg=$0; ver=""} /^V:/ {ver=$0}
+       /^f:.*s/ && pkg=="P:be7000-addons-fix" && ver=="V:1.6.8-r9" {print 1;exit}' /lib/apk/db/installed)
+@@ -40,7 +47,10 @@
+     comma=''
+     while read -r model ver kernel pkg target restart extra; do
+         [ "$model" = xiaomi,be7000 ] && [ "$ver" = "$release" ] && [ "$kernel" = "$abi" ] || continue
+-        case "$pkg" in beam-fixes|kmod-ath12k|be7000-mlo-fix|be7000-addons-fix|luci-app-beam-bdf) ;; *) continue;; esac
++        case "$pkg" in beam-fixes|kmod-ath12k|be7000-mlo-fix|be7000-addons-fix|luci-app-beam-bdf|luci-app-beam-remote) ;; *) continue;; esac
++        if [ "$pkg" = luci-app-beam-remote ]; then
++            [ "$target" = 1.0-r2 ] && [ "$restart" = 0 ] && [ "$(component_state)" = installed ] || continue
++        fi
+         case "$seen" in *" $pkg "*) exit 1;; esac
+         seen="$seen$pkg "
+         [ -z "$extra" ]
+@@ -108,7 +118,7 @@
+     selected=''
+     # Match the order displayed in LuCI, even if the catalog is reordered.
+     for name in $(jsonfilter -i snapshot -e '@[*].pkg'); do
+-        case "$name" in beam-fixes|kmod-ath12k|be7000-mlo-fix|be7000-addons-fix|luci-app-beam-bdf) ;; *) exit 1;; esac
++        case "$name" in beam-fixes|kmod-ath12k|be7000-mlo-fix|be7000-addons-fix|luci-app-beam-bdf|luci-app-beam-remote) ;; *) exit 1;; esac
+         [ "$requested" = all ] || [ "$requested" = "$name" ] || continue
+         version=$(jsonfilter -i snapshot -e "@[@.pkg=\"$name\"].version" || :)
+         [ -n "$version" ] || continue
+@@ -236,7 +246,9 @@
+         fetch_pkg socat 1.8.1.1-r1 main-d958caf/aarch64_cortex-a73/packages
+     fi
+     for p in beam-remote luci-app-beam-remote; do
+-        fetch_pkg "$p" 1.0-r1 beam-1.6.0/aarch64_cortex-a73/base
++        ver=1.0-r1
++        [ "$p" != luci-app-beam-remote ] || ver=1.0-r2
++        fetch_pkg "$p" "$ver" beam-1.6.0/aarch64_cortex-a73/base
+     done
+     ap add --simulate ./*.apk >plan
+     awk 'NR==FNR {want[$1]="("$2")";left++;next}

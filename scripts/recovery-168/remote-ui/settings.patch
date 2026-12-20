@@ -1,0 +1,75 @@
+--- www/luci-static/resources/view/beam-remote.js
++++ www/luci-static/resources/view/beam-remote.js
+@@ -185 +185,2 @@
+-	const input = E('input', { type: 'checkbox', checked: !!checked });
++	const input = E('input', { type: 'checkbox' });
++	input.checked = checked === true;
+@@ -221,0 +223,2 @@
++		const inputs = new Map();
++		let saving = false, generation = 0;
+@@ -222,0 +226,6 @@
++			for (const [read, input] of inputs) {
++				const value = read(s);
++				input.disabled = saving || value == null || s.status === 'error' && s.last_error === 'unavailable';
++				if (input.type === 'checkbox') input.checked = value === true;
++				else if (document.activeElement !== input) input.value = value ?? '';
++			}
+@@ -283 +292 @@
+-			try { res = await sshkeyRevoke({ id: k.id }); } catch (e) { res = null; }
++			try { res = await sshkeyRevoke(k.id); } catch (e) { res = null; }
+@@ -305,0 +315 @@
++			const id = ++generation;
+@@ -307,0 +318 @@
++					if (id !== generation || saving) return;
+@@ -324 +335 @@
+-						click: () => { kill({ sid: s.id }).then(refresh); }
++						click: () => { act(() => kill(s.id)); }
+@@ -330 +341,24 @@
+-		const act = (fn, then) => { fn().then(then || refresh).catch(() => ui.addNotification(null, E('p', {}, t('Не удалось выполнить', 'Action failed', '操作失败')), 'error')); };
++		const failed = () => ui.addNotification(null, E('p', {}, t('Не удалось применить изменения, проверьте состояние роутера', 'Changes could not be applied, check router status', '无法应用更改，请检查路由器状态')), 'error');
++		const act = async (fn, verify) => {
++			if (saving) return;
++			saving = true;
++			++generation;
++			for (const input of inputs.values()) input.disabled = true;
++			try {
++				const result = await fn();
++				if (!result || result.ok === false || (verify && !verify(await status()))) failed();
++			} catch (e) { failed(); }
++			finally {
++				saving = false;
++				await refresh();
++			}
++		};
++		function setting(label, hint, key, read, numeric = false) {
++			const row = (numeric ? numRow : checkRow)(label, hint, read(current), value => {
++				const write = key === 'enabled' ? (value ? enable : disable)
++					: () => setOpt(key, numeric ? String(value) : (value ? '1' : '0'));
++				act(write, state => read(state) === value);
++			});
++			inputs.set(read, row.querySelector('input'));
++			return row;
++		}
+@@ -361,2 +395,2 @@
+-				checkRow(t('Разрешить удалённый доступ', 'Enable remote access', '启用远程访问'), null,
+-					current.enabled, (on) => act(on ? enable : disable)),
++				setting(t('Разрешить удалённый доступ', 'Enable remote access', '启用远程访问'), null,
++					'enabled', s => s.enabled),
+@@ -370,3 +404,3 @@
+-				checkRow(t('Разрешить SSH', 'Allow SSH', '允许 SSH'), null,
+-					(current.permissions || {}).ssh, (on) => act(() => setOpt({ key: 'allow_ssh', value: on ? '1' : '0' }))),
+-				checkRow(t('Требовать подтверждение', 'Require confirmation', '需要确认'),
++				setting(t('Разрешить SSH', 'Allow SSH', '允许 SSH'), null,
++					'allow_ssh', s => s.permissions?.ssh),
++				setting(t('Требовать подтверждение', 'Require confirmation', '需要确认'),
+@@ -374,5 +408,5 @@
+-					current.require_confirm !== false, (on) => act(() => setOpt({ key: 'require_confirm', value: on ? '1' : '0' }))),
+-				numRow(t('Макс. длительность сеанса, сек', 'Max session length, sec', '最大会话时长，秒'), null,
+-					current.max_session || 1800, (v) => act(() => setOpt({ key: 'max_session', value: String(v) }))),
+-				numRow(t('Тайм-аут бездействия, сек', 'Idle timeout, sec', '空闲超时，秒'), null,
+-					current.idle_timeout || 600, (v) => act(() => setOpt({ key: 'idle_timeout', value: String(v) })))
++					'require_confirm', s => s.require_confirm),
++				setting(t('Макс. длительность сеанса, сек', 'Max session length, sec', '最大会话时长，秒'), null,
++					'max_session', s => s.max_session, true),
++				setting(t('Тайм-аут бездействия, сек', 'Idle timeout, sec', '空闲超时，秒'), null,
++					'idle_timeout', s => s.idle_timeout, true),

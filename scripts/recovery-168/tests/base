@@ -1,0 +1,41 @@
+#!/bin/sh
+set -eu
+# Test only in a disposable rootfs. Never replace curl on real hardware.
+[ -f /.dockerenv ] || { [ -f /vmtest ] && grep -q "qemu\|dummy-virt" /proc/device-tree/compatible; } || exit 1
+mkdir -p /tmp/sysinfo /tmp/bin /tmp/lock
+echo xiaomi,be7000 >/tmp/sysinfo/board_name
+ap(){ apk --no-network --repositories-file /dev/null "$@"; }
+cd /
+[ -e /etc/config/network ] || echo "config interface test" >/etc/config/network
+cp /etc/config/luci /tmp/oldluci
+sha256sum /etc/config/luci /etc/config/network >/tmp/stock
+cat >/tmp/bin/curl <<'CURL'
+#!/bin/sh
+set -eu
+while [ $# -gt 0 ]; do
+ case "$1" in -o) shift; out=$1;; https:*) url=$1;src=${1##*/};; esac; shift
+done
+case "$url" in */targets/*) cp "/stage/kernel/$src" "$out";exit;; esac;if [ -f /tmp/new ];then case "$src" in fixes-v1.txt) cp /stage/catalog "$out";; *) cp "/stage/out/$src" "$out";; esac;exit;fi;case "$src" in socat*) cp /stage/"$src" "$out";; fixes-v1.txt) cp /stage/fixes-v1.txt "$out";; *) cp "/stage/next/$src" "$out";; esac
+CURL
+chmod +x /tmp/bin/curl
+export PATH=/tmp/bin:$PATH
+waitjob(){
+ for i in $(seq 1 90);do
+  case "$(cat /tmp/beam-fixes/job)" in
+   ok) return 0;;
+   busy) sleep 1;;
+   *) cat /tmp/beam-fixes/install.log;return 1;;
+  esac
+ done
+ return 1
+}
+if [ -e /vmtest ];then
+ cp /tmp/bin/curl /usr/bin/curl
+ /etc/init.d/rpcd restart;sleep 2
+fi
+mkdir -p /tmp/etc
+mv /etc/apk/repositories.d /tmp/repo
+mkdir /etc/apk/repositories.d
+echo /stage/next/packages.adb >/etc/apk/repositories.d/test.list
+apk update
+flags(){ awk '/^P:/{p=$0} /^f:.*[a-z]/{print p,$0}' /lib/apk/db/installed; }

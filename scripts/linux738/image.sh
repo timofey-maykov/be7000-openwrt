@@ -38,6 +38,11 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
             cmp "$here/../../overlay-files/$file" "$tmp/check/$file"
         done
     fi
+    test -s "$tmp/check/www/luci-static/resources/preload/beam-check-now.js"
+    test -x "$tmp/check/usr/sbin/beam-check-now"
+    chroot "$tmp/check" /bin/sh -n /usr/sbin/beam-check-now
+    test -s "$tmp/check/usr/share/rpcd/ucode/beam-check-now"
+    test -s "$tmp/check/usr/share/rpcd/acl.d/luci-app-beam-check-now.json"
     test -s "$tmp/check/www/luci-static/resources/preload/beam-fixes.js"
     test -x "$tmp/check/etc/rc.d/S95beam-fixes"
     test -x "$tmp/check/etc/rc.d/K10beam-fixes"

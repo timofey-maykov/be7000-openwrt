@@ -1,0 +1,10 @@
+. /stage/base
+cp /stage/lab.pub.pem /etc/apk/keys/
+f=/usr/libexec/be7000-addons
+sha256sum "$f" /usr/share/rpcd/ucode/be7000-addons /usr/sbin/be7000-5g-split >/tmp/orig
+apk add be7000-addons-fix be7000-mlo-fix beam-fixes
+apk add /stage/out/be7000-addons-fix*.apk /stage/out/beam-fixes*.apk
+cmp "$f" /usr/share/be7000-addons-fix/new1
+apk del be7000-addons-fix be7000-mlo-fix beam-fixes
+sha256sum -c /tmp/orig
+echo STOCK_OK

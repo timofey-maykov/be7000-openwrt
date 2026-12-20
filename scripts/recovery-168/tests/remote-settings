@@ -1,0 +1,40 @@
+#!/bin/sh
+# Disposable 1.6.8 only, no network. Test both the optional upgrade and opt-in install.
+. /stage/base
+cp /stage/lab.pub.pem /etc/apk/keys/
+apk add /stage/next/beam-fixes-1.6.8-r10.apk
+apk add /stage/socat-1.8.1.1-r1.apk
+case "$1" in
+ upgrade)
+  beam-fixes component-install
+  apk list -I | grep '^luci-app-beam-remote-1.0-r1 '
+  uci set beam-remote.settings.idle_timeout=555
+  uci commit beam-remote
+  sha256sum /etc/config/beam-remote >/tmp/permissions ;;
+ fresh) ;;
+ *) exit 2 ;;
+esac
+touch /tmp/new
+beam-fixes install beam-fixes 1.6.8-r11
+beam-fixes check
+if [ "$1" = upgrade ];then
+ grep -Fq '"pkg":"luci-app-beam-remote"' /tmp/beam-fixes/status
+ beam-fixes install luci-app-beam-remote 1.0-r2
+ sha256sum -c /tmp/permissions
+else
+ if grep -q remote /tmp/beam-fixes/status;then exit 1;fi
+ [ "$(beam-fixes component-state)" = available ]
+ if beam-fixes install luci-app-beam-remote 1.0-r2;then exit 1;fi
+ [ ! -e /etc/config/beam-remote ]
+ beam-fixes component-install
+fi
+apk list -I | grep '^luci-app-beam-remote-1.0-r2 '
+beam-fixes check
+if grep -q remote /tmp/beam-fixes/status;then exit 1;fi
+for flag in enabled allow_ssh allow_luci;do
+ [ "$(uci get beam-remote.settings.$flag)" = 0 ]
+done
+[ "$(uci get beam-remote.settings.require_confirm)" = 1 ]
+[ -z "$(flags)" ]
+sha256sum -c /tmp/stock
+echo "REMOTE_SETTINGS_OK $1"
