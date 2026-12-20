@@ -1,0 +1,16 @@
+'use strict';
+import { popen, readfile } from 'fs';
+return {
+ 'beam-check-now': {
+  start: { call: function() {
+   const fd=popen('/usr/sbin/beam-check-now 2>/dev/null','r');
+   if(!fd) return {};
+   const id=trim(fd.read('all') ?? '');
+   return fd.close()==0 && length(id)==36 ? {id:id} : {};
+  } },
+  status: { call: function() {
+   const fields=split(trim(readfile('/tmp/beam-fixes/manual') ?? ''),' ');
+   return {id:fields[0],state:fields[1]};
+  } }
+ }
+};

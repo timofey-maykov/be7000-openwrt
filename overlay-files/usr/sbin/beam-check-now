@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+umask 077
+dir=/tmp/beam-fixes
+[ -x /usr/sbin/beam-fixes ] || exit 1
+mkdir -p "$dir" /tmp/beam-store
+# Share the installer lock, keep rpcd responsive while the catalog is downloaded.
+exec 9>/tmp/beam-store/lock
+flock -n 9 || exit 1
+id=$(cat /proc/sys/kernel/random/uuid)
+save() {
+  echo "$id $1" >"$dir/manual.$id"
+  mv -f "$dir/manual.$id" "$dir/manual"
+}
+save busy
+(
+  if /usr/sbin/beam-fixes check; then save ok; else save failed; fi
+) </dev/null >/dev/null 2>&1 &
+echo "$id"
