@@ -1,24 +1,24 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r10",
+    "version": "1.6.8-r11",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "При ошибке APK откройте «Система → Пакеты → Установлено» и найдите пакет по имени из уведомления. Откройте «Система → Beam WRT → Исправления», нажмите «Проверить сейчас», на r3 и r4 сначала установите be7000-addons-fix r14, обновите страницу и подтвердите установку r10. Если драйвер удалён, подключитесь по кабелю, повторите проверку, установите kmod-ath12k и перезагрузите роутер",
-      "Open System → Beam WRT → Fixes and check for updates. On r3 or r4 install be7000-addons-fix r14 first, reload LuCI and confirm r10. If the driver was removed, connect by Ethernet, check again, install kmod-ath12k and reboot",
-      "打开系统 → Beam WRT → 修复并检查更新。使用 r3 或 r4 时，先安装 be7000-addons-fix r14，刷新页面并确认安装 r10。若无线驱动已删除，请通过网线连接，重新检查，安装 kmod-ath12k 并重启路由器"
+      "После обновления установщика нажмите «Проверить сейчас» ещё раз и установите «Удалённое управление · LuCI» r2, галочки покажут реальные разрешения, при ошибке сохранения появится предупреждение. Для новой установки сразу используется r2, доступ по умолчанию выключен. При ошибке APK откройте «Система → Пакеты → Установлено» и найдите пакет по имени из уведомления. Откройте «Система → Beam WRT → Исправления», нажмите «Проверить сейчас», на r3 и r4 сначала установите be7000-addons-fix r15, обновите страницу и подтвердите установку r11. Если драйвер удалён, подключитесь по кабелю, повторите проверку, установите kmod-ath12k и перезагрузите роутер",
+      "After updating the installer, check again and install Remote access · LuCI r2 to see actual permissions and save errors. New installations use r2 with access off by default. Open System → Beam WRT → Fixes and check for updates. On r3 or r4 install be7000-addons-fix r15 first, reload LuCI and confirm r11. If the driver was removed, connect by Ethernet, check again, install kmod-ath12k and reboot",
+      "更新安装器后重新检查并安装远程管理 · LuCI r2，界面会显示实际权限并提示保存失败。新安装使用 r2，默认关闭远程访问. 打开系统 → Beam WRT → 修复并检查更新。使用 r3 或 r4 时，先安装 be7000-addons-fix r15，刷新页面并确认安装 r11。若无线驱动已删除，请通过网线连接，重新检查，安装 kmod-ath12k 并重启路由器"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Подсказывает, где найти пакет с ошибкой в русской LuCI",
-      "Shows where to find a failed package in Russian LuCI",
-      "修正俄语 LuCI 中的出错软件包查找路径"
+      "Обновляет интерфейс удалённого управления, если он установлен",
+      "Updates the remote access interface when installed",
+      "更新已安装的远程管理界面"
     ]
   },
   {
@@ -68,7 +68,7 @@
   },
   {
     "pkg": "be7000-addons-fix",
-    "version": "1.6.8-r14",
+    "version": "1.6.8-r15",
     "title": [
       "Дополнения LuCI",
       "LuCI add-ons",
@@ -83,9 +83,9 @@
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Обновляет установщик с r3 и r4 до r10 через LuCI",
-      "Enables LuCI upgrades from manager r3 or r4 to r10",
-      "支持通过 LuCI 从修复管理器 r3 或 r4 升级至 r10"
+      "Обновляет установщик с r3 и r4 до r11 через LuCI",
+      "Enables LuCI upgrades from manager r3 or r4 to r11",
+      "支持通过 LuCI 从修复管理器 r3 或 r4 升级至 r11"
     ]
   },
   {
@@ -97,9 +97,9 @@
       "Wi-Fi 配置"
     ],
     "text": [
-      "Установка пакета сохраняет настройки, перезагружать роутер не нужно. Сначала обновите установщик до r10, обновите страницу LuCI и снова проверьте исправления",
-      "Choose Beam WRT or Xiaomi factory board data. Installation preserves your settings and active profile. Update the fix manager to r10 first, reload LuCI and check again.",
-      "可在 Beam WRT 默认配置与小米原厂板级数据之间切换。安装保留设置和当前配置。请先将修复管理器更新至 r10，刷新 LuCI 并重新检查。"
+      "Установка пакета сохраняет настройки, перезагружать роутер не нужно. Сначала обновите установщик до r11, обновите страницу LuCI и снова проверьте исправления",
+      "Choose Beam WRT or Xiaomi factory board data. Installation preserves your settings and active profile. Update the fix manager to r11 first, reload LuCI and check again.",
+      "可在 Beam WRT 默认配置与小米原厂板级数据之间切换。安装保留设置和当前配置。请先将修复管理器更新至 r11，刷新 LuCI 并重新检查。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
