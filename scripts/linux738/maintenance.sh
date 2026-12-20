@@ -49,6 +49,11 @@ ap() { chroot root /usr/bin/apk --no-network --repositories-file /tmp/beam-theme
 cp root/etc/apk/world world.before
 ap list -I > installed.before
 ap add --no-scripts --upgrade luci-theme-arrakis luci-theme-nimbus
+# apk preserves our Nimbus guard but stages the package default alongside it.
+# First boot sources both files, so only discard this known replacement.
+guard=root/etc/uci-defaults/30_luci-theme-nimbus
+cmp "$here/30_luci-theme-nimbus" "$guard"
+rm -f "$guard.apk-new"
 ap list -I > installed.after
 diff -u <(grep -Ev '^luci-theme-(arrakis|nimbus)-' installed.before | sort) \
         <(grep -Ev '^luci-theme-(arrakis|nimbus)-' installed.after | sort)

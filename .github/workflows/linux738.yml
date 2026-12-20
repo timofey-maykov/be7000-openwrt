@@ -50,7 +50,8 @@ jobs:
         with:
           path: templates
           persist-credentials: false
-          ref: db2acdcd064a17d7c27f2fc8862678e758ad1e46
+          # Arrakis r3 and its matching signed index, unchanged kernel packages.
+          ref: 173e99326b2c3af6b6520b1796773b97cd3f5eb1
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /feed/targets/qualcommbe/ipq95xx/633d07812d0a02b6c9911f82074f5e29/packages/
@@ -60,6 +61,14 @@ jobs:
             /feed/beam-1.6.0/aarch64_cortex-a73/base/luci-theme-nimbus-*.apk
             /feed/beam-1.6.0/aarch64_cortex-a73/base/printer-support-1.apk
             /feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages/
+      - name: Check pinned Arrakis package before preparing the toolchain
+        run: |
+          theme=$(sed -n 's/^version=//p' repo/extra-packages/luci-theme-arrakis/PKG)
+          extra="$PAGES/feed/extra/aarch64_cortex-a73"
+          if [[ -z "$theme" || ! -s "$extra/luci-theme-arrakis-$theme.apk" || ! -s "$extra/packages.adb" ]]; then
+            echo "::error::Update the templates ref for Arrakis $theme and its signed index"
+            exit 1
+          fi
       - name: Fetch signed Dropbear update separately from frozen kernel templates
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
