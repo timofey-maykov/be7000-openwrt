@@ -89,7 +89,7 @@ Rollback removes the init script, the boot link, /root/data, and the sysupgrade 
 
 ## Going back to stock
 
-The data volume is foreign to stock: on a stock boot, foreign volumes on the overlay partition are deleted. If the router ever goes back to stock firmware, expect the data volume and its contents to be gone; copy anything valuable off `/root/data` first. `scripts/rollback-to-stock.sh` now refuses to run on these single-slot layouts at all, since it can only verify two 40 MiB stock slots: going back to stock here means bootloader recovery with a compatible image, which erases the partition anyway.
+Removing the /mnt/data service and returning to stock are two different moves. `rollback` only takes the service off the router and leaves the volume in flash. Returning to stock on single-slot QWRT means [bootloader recovery with a compatible image](qwrt-install.md), and that path does not read the flash layout this tool knows: back up `/mnt/data` to a computer first. On a stock boot the data volume is foreign and its contents are not carried over. The slot switch cannot protect that recovery path: `scripts/rollback-to-stock.sh` refuses to run on these single-slot layouts at all, since it can only verify two 40 MiB stock slots. Restoring the factory two-slot layout is described under [partition restoration](mtd-backup.md#возврат-с-однослотовой-qwrt-на-заводские-два-слота).
 
 ## If you need more overlay space instead
 

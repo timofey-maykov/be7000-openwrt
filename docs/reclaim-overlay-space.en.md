@@ -43,9 +43,9 @@ uci set bigoverlay.main.enabled=0; uci commit bigoverlay
 
 With bigoverlay off and the partition blank, no boot path adopts anything from it, and /overlay stays on rootfs_data.
 
-## Rollback after reclaiming
+## Returning to stock after reclaiming
 
-Honest word, no promise: `rollback-to-stock.sh` sets flag_format_overlay only when /overlay is mounted from /dev/ubi1_*. With the partition blank and /overlay on rootfs_data, that branch is skipped, so stock boots with a blank settings partition and comes up factory-fresh. That is inherent to the single-slot conversion, not a side effect of reclaiming, and this tool cannot fix it. The settings you exported are still in the backup file if you need to inspect them.
+This tool cannot protect a return to stock. With the partition blank and /overlay on rootfs_data, `rollback-to-stock.sh` exits before writing any boot flag, because it only handles the factory two-slot layout. Returning to stock here means [bootloader recovery with a compatible image](qwrt-install.md), which erases the partition. Copy the verified backup off the router before you start: recovery cannot read it back from the router. How stock initializes the settings partition afterwards depends on the recovery image and the layout, so there is no fixed result to promise. Restoring the factory two-slot layout is described under [partition restoration](mtd-backup.md#возврат-с-однослотовой-qwrt-на-заводские-два-слота). The settings you exported are still in the backup file if you need to inspect them.
 
 ## The size of rootfs_data
 

@@ -400,10 +400,10 @@ unknown, look at it with check before doing anything else."
 $OVERLAY_SIZE bytes"
 	info "no boot can adopt anything from $RO_MTD as /overlay; /overlay stays
 where this system mounts it now (rootfs_data, about 50 MiB after a fresh flash)"
-	info "honest word on rollback: with the partition blank and /overlay on
-rootfs_data, rollback-to-stock.sh does not set flag_format_overlay (it only
-does when /overlay is mounted from /dev/ubi1_*), so stock boots with a blank
-settings partition and comes up factory-fresh. Keep the backup."
+	info "to return to stock use bootloader recovery with a compatible image:
+rollback-to-stock.sh exits before writing any boot flag on this single-slot
+layout. Copy the verified backup off the router before recovery; stock decides
+for itself how to initialize the settings partition."
 }
 
 case "${1:-}" in
