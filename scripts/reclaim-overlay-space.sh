@@ -386,6 +386,8 @@ certified blank: a partial read never counts as blank"
 
 do_backup() { # [file]
 	local out tmp sha rc
+	# The raw partition can contain stock settings. Restrict both files at creation.
+	umask 077
 	out=${1:-/tmp/reclaim-overlay-$RO_MTD.bin}
 	[ -n "$out" ] || die "empty backup path"
 	# Both outputs are refused if anything is already there, dangling symlinks

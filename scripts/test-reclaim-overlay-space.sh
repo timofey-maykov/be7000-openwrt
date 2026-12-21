@@ -269,6 +269,7 @@ wrong-size)
 	untouched "$LOG" "$scenario"
 	;;
 backup)
+	umask 022
 	before=$(file_sum "$DEV")
 	run_tool backup "$F/out/o.bin" > "$F/log" 2>&1 || fail "backup exited nonzero"
 	expect_out "$F/log" 'backup written' "$scenario"
@@ -277,6 +278,10 @@ backup)
 		fail "$scenario: export differs from the partition"
 	[ "$(file_sum "$DEV")" = "$before" ] || fail "$scenario: backup modified the partition"
 	[ -f "$F/out/o.bin.sha256" ] || fail "$scenario: sha256 sidecar missing"
+	for file in "$F/out/o.bin" "$F/out/o.bin.sha256"; do
+		mode=$(LC_ALL=C ls -ld "$file" | cut -c1-10)
+		[ "$mode" = "-rw-------" ] || fail "$scenario: $file has mode $mode, expected 0600"
+	done
 	grep -F "$(file_sha256 "$F/out/o.bin")" "$F/out/o.bin.sha256" >/dev/null ||
 		fail "$scenario: sidecar digest is not the real sha256"
 	untouched "$LOG" "$scenario"
