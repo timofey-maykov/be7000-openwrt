@@ -34,7 +34,8 @@ if [ "$#" = 0 ]; then
 		setup-refuses-cfg setup-unexpected-volumes setup-in-use setup-nonblank \
 		setup-wrong-size setup-not-root setup-short-read setup-unreadable \
 		setup-refuses-dual-slot setup-refuses-concat setup-refuses-bigoverlay \
-		setup-refuses-rootfs-size \
+		setup-refuses-both-bigoverlay setup-refuses-rootfs-size \
+		setup-refuses-mntdata-link start-refuses-mntdata-link check-mntdata-link \
 		start-refuses-bigoverlay start-refuses-conflicting-fstab \
 		rollback-keeps-foreign-link rollback-refuses-stacked-mounts \
 		setup-refuses-fstab-bigoverlay setup-refuses-fstab-bigoverlay-no-enabled \
@@ -415,6 +416,60 @@ setup-refuses-bigoverlay)
 	printf '1\n' > "$F/uci/bigoverlay.main.enabled"
 	if run_init setup > "$F/log" 2>&1; then fail "$scenario: setup ran with bigoverlay enabled"; fi
 	expect_out "$F/log" 'bigoverlay is enabled' "$scenario"
+	# the remedy has to clear the setting that refused: advice about
+	# fstab.bigoverlay alone would leave the retry failing on the same guard
+	expect_out "$F/log" 'uci set bigoverlay.main.enabled=0; uci commit bigoverlay' "$scenario"
+	expect_out "$F/log" 'reboot' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+setup-refuses-both-bigoverlay)
+	# both boot paths claim the partition: the message must carry both remedies
+	default_system
+	mkdir -p "$F/uci"
+	printf '1\n' > "$F/uci/bigoverlay.main.enabled"
+	printf '/dev/ubi1_0\n' > "$F/uci/fstab.bigoverlay.device"
+	if run_init setup > "$F/log" 2>&1; then fail "$scenario: setup ran with both conflicts active"; fi
+	expect_out "$F/log" 'uci set bigoverlay.main.enabled=0; uci commit bigoverlay' "$scenario"
+	expect_out "$F/log" 'uci delete fstab.bigoverlay' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+setup-refuses-mntdata-link)
+	# a symlinked mount point hides the real target: the mount table names the
+	# link target, so the owner check sees nothing and mounting would stack
+	default_system
+	# already formatted with the data volume present, so setup reaches the
+	# mount decision instead of stopping earlier
+	touch "$F/mtd27-formatted"
+	printf 'data ubi2_0\n' > "$F/attach-volumes"
+	mkdir -p "$F/root/mnt/usb"
+	ln -s "$F/root/mnt/usb" "$F/root/mnt/data"
+	printf '/dev/sda1 %s/root/mnt/usb ext4 rw 0 0\n' "$F" >> "$F/mounts"
+	if run_init setup > "$F/log" 2>&1; then fail "$scenario: setup mounted through a symlink"; fi
+	expect_out "$F/log" "is a symlink to $F/root/mnt/usb" "$scenario"
+	[ "$(grep -c . "$F/mounts")" = 4 ] || fail "$scenario: setup stacked a mount through the symlink"
+	untouched "$LOG" "$scenario"
+	;;
+start-refuses-mntdata-link)
+	default_system
+	printf 'ubi0 mtd26\nubi2 mtd27\n' > "$F/ubi-devices"
+	printf 'data ubi2_0\n' > "$F/ubi-ubi2-volumes"
+	mkdir -p "$F/root/mnt/usb"
+	ln -s "$F/root/mnt/usb" "$F/root/mnt/data"
+	printf '/dev/sda1 %s/root/mnt/usb ext4 rw 0 0\n' "$F" >> "$F/mounts"
+	run_init start > "$F/log" 2>&1 || fail "$scenario: start exited nonzero on a symlink"
+	expect_out "$F/log" "is a symlink to $F/root/mnt/usb" "$scenario"
+	[ "$(grep -c . "$F/mounts")" = 4 ] || fail "$scenario: start stacked a mount through the symlink"
+	untouched "$LOG" "$scenario"
+	;;
+check-mntdata-link)
+	default_system
+	printf 'ubi0 mtd26\nubi2 mtd27\n' > "$F/ubi-devices"
+	printf 'data ubi2_0\n' > "$F/ubi-ubi2-volumes"
+	mkdir -p "$F/root/mnt/usb"
+	ln -s "$F/root/mnt/usb" "$F/root/mnt/data"
+	printf '/dev/sda1 %s/root/mnt/usb ext4 rw 0 0\n' "$F" >> "$F/mounts"
+	if run_init check > "$F/log" 2>&1; then fail "$scenario: check passed with a symlink at /mnt/data"; fi
+	expect_out "$F/log" "is a symlink to $F/root/mnt/usb" "$scenario"
 	untouched "$LOG" "$scenario"
 	;;
 setup-refuses-fstab-bigoverlay)

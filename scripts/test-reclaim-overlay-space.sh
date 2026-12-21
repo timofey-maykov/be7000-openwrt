@@ -51,7 +51,7 @@ if [ "$#" = 0 ]; then
 	FIX=$TMP
 	for scenario in check-live check-blank check-single check-short-read check-unreadable \
 		check-dual-slot wrong-size backup backup-short-read backup-exists \
-		backup-sidecar-exists usage \
+		backup-creation-race backup-sidecar-exists usage \
 		erase-no-backup erase-backup-tmp erase-backup-tmp-relative \
 		erase-backup-tmp-symlink erase-backup-tmpfs-elsewhere \
 		erase-backup-tmpfs-escaped-space \
@@ -300,6 +300,32 @@ usage)
 	if run_tool > "$F/log" 2>&1; then fail "$scenario: no arguments exited 0"
 	fi
 	expect_out "$F/log" 'usage: reclaim-overlay-space' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+backup-creation-race)
+	# Another run creates the output between the existence check and the
+	# exclusive creation. Losing that race must not delete the other run's
+	# backup: only a file this invocation created is cleaned up on failure.
+	# The tool calls dirname on the output path between the two steps, so a
+	# dirname shim that drops the file there lands inside the race window.
+	cat > "$F/stub/dirname" <<'EOF'
+#!/bin/sh
+out=$(/usr/bin/dirname "$@") || exit 1
+if [ -e "$RO_TESTDIR/race" ]; then
+	rm -f "$RO_TESTDIR/race"
+	printf 'another run wrote this\n' > "$RO_TESTDIR/out/o.bin"
+fi
+printf '%s\n' "$out"
+EOF
+	chmod +x "$F/stub/dirname"
+	touch "$F/race"
+	if run_tool backup "$F/out/o.bin" > "$F/log" 2>&1; then
+		fail "$scenario: backup overwrote a file that appeared mid-run"
+	fi
+	expect_out "$F/log" 'appeared while the backup was being prepared' "$scenario"
+	grep -Fq 'another run wrote this' "$F/out/o.bin" ||
+		fail "$scenario: the other run's backup was removed or overwritten"
+	[ ! -e "$F/out/o.bin.sha256" ] || fail "$scenario: a sidecar was written anyway"
 	untouched "$LOG" "$scenario"
 	;;
 backup-sidecar-exists)

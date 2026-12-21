@@ -402,7 +402,13 @@ do_backup() { # [file]
 	# scoped to the subshell: noclobber would also refuse the enclosing
 	# 2>/dev/null redirection wherever /dev/null is a regular file, as it is
 	# inside an unpacked rootfs.
-	if ! ( set -C; dd if="$RO_MTD_RO" bs=65536 > "$out" ) 2>/dev/null; then
+	# Creating the file and filling it are separate steps: a refused creation
+	# means another run put this file here, so it is not this one's to remove.
+	if ! ( set -C; : > "$out" ) 2>/dev/null; then
+		die "$out appeared while the backup was being prepared, leaving it alone:
+another run may be writing it"
+	fi
+	if ! dd if="$RO_MTD_RO" of="$out" bs=65536 2>/dev/null; then
 		rm -f "$out"
 		die "reading $RO_MTD_RO failed, no backup was written"
 	fi
