@@ -1,24 +1,24 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r22",
+    "version": "1.6.8-r23",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "LuCI предлагает обновления Zapret Manager, Zapret2 и его панели только для уже установленных пакетов. Исправили обработку списков исключений IPv4 и IPv6, добавили проверку запуска службы и переход к настройкам из менеджера. Помощь и диагностика из r21 сохранены.",
-      "LuCI offers updates for Zapret Manager, Zapret2 and its panel only when each package is installed. The update fixes IPv4 and IPv6 exclusion lists, checks service startup and links to settings from the manager. Help and diagnostics from r21 are included.",
-      "LuCI 仅为已安装的 Zapret Manager、Zapret2 及其面板提供更新。修复了 IPv4 和 IPv6 排除列表的处理，新增服务启动检查和设置入口。保留了 r21 的帮助和诊断功能。"
+      "На обзоре LuCI и в разделе Beam WRT можно проверить сводку и перейти в поддержку без отправки журналов и адресов. Отдельный пакет не требуется. LuCI предлагает обновления Zapret Manager, Zapret2 и его панели только для уже установленных пакетов. Исправили обработку списков исключений IPv4 и IPv6, добавили проверку запуска службы и переход к настройкам из менеджера. Помощь и диагностика из r21 сохранены.",
+      "Review a summary in LuCI Overview or Beam WRT and open support without sharing logs or addresses. No extra package needed. LuCI offers updates for Zapret Manager, Zapret2 and its panel only when each package is installed. The update fixes IPv4 and IPv6 exclusion lists, checks service startup and links to settings from the manager. Help and diagnostics from r21 are included.",
+      "在 LuCI 总览或 Beam WRT 中查看摘要并打开支持。无需共享日志或地址。LuCI 仅为已安装的 Zapret Manager、Zapret2 及其面板提供更新。修复了 IPv4 和 IPv6 排除列表的处理，新增服务启动检查和设置入口。保留了 r21 的帮助和诊断功能。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Обновление установленных дополнений",
-      "Updates for installed add-ons",
-      "更新已安装的扩展"
+      "Помощь и диагностика в LuCI, включая компактный обзор Arrakis",
+      "LuCI diagnostics including compact Arrakis overview",
+      "LuCI 诊断，支持 Arrakis 精简总览"
     ],
     "roamd": "1.2.0_p1-r4",
     "usage": [
