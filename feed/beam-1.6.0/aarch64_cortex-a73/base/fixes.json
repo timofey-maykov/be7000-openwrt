@@ -1,25 +1,26 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r14",
+    "version": "1.6.8-r15",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "Обновляет панель удалённого управления, только если она уже установлена. Доступ и разрешения не меняются. При ошибке MLO сначала восстановите пакет отдельно.",
-      "Updates an existing remote panel without changing permissions. Repair a failed MLO package separately first.",
-      "仅更新已安装的远程管理界面，不更改权限。请先单独修复安装失败的 MLO 软件包。"
+      "После установки нажмите Проверить сейчас ещё раз, чтобы найти обновления установленных дополнений.",
+      "After installation, select Check now again to find updates for installed add-ons.",
+      "安装后再次点击立即检查，查找已安装扩展的更新。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Отдельное восстановление MLO и обновление панели удалённого управления",
-      "Separate MLO repair and remote panel updates",
-      "单独修复 MLO 并更新远程管理界面"
-    ]
+      "Проверка обновлений установленных дополнений",
+      "Updates for installed add-ons",
+      "检查已安装扩展的更新"
+    ],
+    "roamd": "1.2.0_p1-r4"
   },
   {
     "pkg": "kmod-ath12k",
