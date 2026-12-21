@@ -1,30 +1,30 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r21",
+    "version": "1.6.8-r22",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "Добавлена кнопка «Помощь и диагностика». Перед переходом на сайт можно проверить сводку или продолжить без данных. Журналы, адреса и идентификатор роутера в сводку не входят. Обращение отправляете вы. Сохранены исправления r20 для extroot и кнопки «Починить».",
-      "Open Help and diagnostics to review the summary or continue without data. No logs, addresses or device ID are included. Only you can submit a ticket. Includes r20 repair and extroot fixes.",
-      "打开帮助和诊断，检查摘要或选择不附加数据。摘要不包含日志、地址或设备 ID。工单由您手动提交。包含 r20 修复。"
+      "LuCI предлагает обновления Zapret Manager, Zapret2 и его панели только для уже установленных пакетов. Исправили обработку списков исключений IPv4 и IPv6, добавили проверку запуска службы и переход к настройкам из менеджера. Помощь и диагностика из r21 сохранены.",
+      "LuCI offers updates for Zapret Manager, Zapret2 and its panel only when each package is installed. The update fixes IPv4 and IPv6 exclusion lists, checks service startup and links to settings from the manager. Help and diagnostics from r21 are included.",
+      "LuCI 仅为已安装的 Zapret Manager、Zapret2 及其面板提供更新。修复了 IPv4 和 IPv6 排除列表的处理，新增服务启动检查和设置入口。保留了 r21 的帮助和诊断功能。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Помощь и диагностика в LuCI",
-      "Help and diagnostics in LuCI",
-      "LuCI 帮助和诊断"
+      "Обновление установленных дополнений",
+      "Updates for installed add-ons",
+      "更新已安装的扩展"
     ],
     "roamd": "1.2.0_p1-r4",
     "usage": [
-      "Система → Beam WRT → Исправления. После установки откройте обзор LuCI в новой вкладке, нажмите «Помощь и диагностика». Отдельный пакет не нужен, перезагрузка не требуется.",
-      "System → Beam WRT → Fixes. Open Overview in a new tab and click Help and diagnostics. No extra package or reboot required.",
-      "系统 → Beam WRT → 修复。安装后在新标签页打开总览，点击帮助和诊断。无需额外安装或重启。"
+      "В разделе Система → Beam WRT → Исправления обновите установщик, откройте LuCI в новой вкладке и нажмите «Проверить сейчас». Выберите нужные обновления. Перезагрузка роутера не нужна.",
+      "Update the installer under System → Beam WRT → Fixes, reopen LuCI in a new tab and click Check now. Select the updates you need. No router reboot is required.",
+      "在系统 → Beam WRT → 修复中更新安装程序，在新标签页重新打开 LuCI，点击立即检查并选择所需更新。无需重启路由器。"
     ]
   },
   {
