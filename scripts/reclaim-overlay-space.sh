@@ -398,15 +398,15 @@ do_backup() { # [file]
 	[ -w "$(dirname "$out")" ] || die "$(dirname "$out") is not writable"
 	info "reading $RO_MTD ($OVERLAY_SIZE bytes) into $out ..."
 	# noclobber on the redirection is the creation step, so nothing existing is
-	# truncated even if a file appears between the check above and here
-	set -C
-	if ! dd if="$RO_MTD_RO" bs=65536 2>/dev/null > "$out"; then
-		set +C
+	# truncated even if a file appears between the check above and here. It is
+	# scoped to the subshell: noclobber would also refuse the enclosing
+	# 2>/dev/null redirection wherever /dev/null is a regular file, as it is
+	# inside an unpacked rootfs.
+	if ! ( set -C; dd if="$RO_MTD_RO" bs=65536 > "$out" ) 2>/dev/null; then
 		rm -f "$out"
 		die "reading $RO_MTD_RO failed, no backup was written"
 	fi
 	if [ "$(file_size "$out")" != "$OVERLAY_SIZE" ]; then
-		set +C
 		die "$out is $(file_size "$out") bytes, expected exactly $OVERLAY_SIZE:
 the partition read short. The file is kept for inspection; erase will refuse it."
 	fi
@@ -426,10 +426,9 @@ cannot verify the backup"
 $RO_MTD_RO hash differently, keeping $out"
 	fi
 	rm -f "$tmp"
-	set +C
 	# the sidecar is created exclusively too, and failing to write it is fatal:
 	# erase hashes the backup itself, but the operator relies on this file
-	if ! (set -C; printf '%s  %s\n' "$sha" "$out" > "$out.sha256") 2>/dev/null; then
+	if ! ( set -C; printf '%s  %s\n' "$sha" "$out" > "$out.sha256" ) 2>/dev/null; then
 		die "cannot write $out.sha256; the backup itself is at $out"
 	fi
 	info "sha256: $sha"
