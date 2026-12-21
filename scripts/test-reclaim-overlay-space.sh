@@ -51,7 +51,7 @@ if [ "$#" = 0 ]; then
 	FIX=$TMP
 	for scenario in check-live check-blank check-single check-short-read check-unreadable \
 		check-dual-slot wrong-size backup backup-short-read backup-exists \
-		backup-creation-race backup-sidecar-exists usage \
+		backup-creation-race backup-descriptor backup-sidecar-exists usage \
 		erase-no-backup erase-backup-tmp erase-backup-tmp-relative \
 		erase-backup-tmp-symlink erase-backup-tmpfs-elsewhere \
 		erase-backup-tmpfs-escaped-space \
@@ -305,6 +305,20 @@ usage)
 	if run_tool > "$F/log" 2>&1; then fail "$scenario: no arguments exited 0"
 	fi
 	expect_out "$F/log" 'usage: reclaim-overlay-space' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+backup-descriptor)
+	# dd must inherit the already opened output instead of reopening its path.
+	cat > "$F/stub/dd" <<'EOF'
+#!/bin/sh
+for arg in "$@"; do
+	case "$arg" in "of=$RO_TESTDIR/out/o.bin") exit 1 ;; esac
+done
+PATH=/usr/bin:/bin exec dd "$@"
+EOF
+	chmod +x "$F/stub/dd"
+	run_tool backup "$F/out/o.bin" > "$F/log" 2>&1 || fail "$scenario: backup reopened its output"
+	cmp "$DEV" "$F/out/o.bin" || fail "$scenario: incomplete backup"
 	untouched "$LOG" "$scenario"
 	;;
 backup-creation-race)

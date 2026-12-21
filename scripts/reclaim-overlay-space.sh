@@ -404,16 +404,20 @@ do_backup() { # [file]
 	# scoped to the subshell: noclobber would also refuse the enclosing
 	# 2>/dev/null redirection wherever /dev/null is a regular file, as it is
 	# inside an unpacked rootfs.
-	# Creating the file and filling it are separate steps: a refused creation
-	# means another run put this file here, so it is not this one's to remove.
-	if ! ( set -C; : > "$out" ) 2>/dev/null; then
-		die "$out appeared while the backup was being prepared, leaving it alone:
-another run may be writing it"
-	fi
-	if ! dd if="$RO_MTD_RO" of="$out" bs=65536 2>/dev/null; then
-		rm -f "$out"
-		die "reading $RO_MTD_RO failed, no backup was written"
-	fi
+	# Keep the exclusive descriptor open through the write. Never unlink
+	# by name after a failure: the directory entry could have changed.
+	rc=0
+	(
+		set -C
+		exec 3> "$out"
+		set +C
+		dd if="$RO_MTD_RO" bs=65536 >&3 || exit 77
+	) 2>/dev/null || rc=$?
+	case "$rc" in
+	0) ;;
+	77) die "backup failed reading $RO_MTD_RO or writing $out; check for a partial file" ;;
+	*) die "cannot create backup safely; $out may have appeared while the backup was being prepared, leaving it alone" ;;
+	esac
 	if [ "$(file_size "$out")" != "$OVERLAY_SIZE" ]; then
 		die "$out is $(file_size "$out") bytes, expected exactly $OVERLAY_SIZE:
 the partition read short. The file is kept for inspection; erase will refuse it."

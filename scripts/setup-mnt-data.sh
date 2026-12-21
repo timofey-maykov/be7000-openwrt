@@ -93,7 +93,9 @@ cleanup() {
 		[ "$HAD_INIT" = 1 ] || rm -f "$INIT"
 		[ "$HAD_RCLINK" = 1 ] || rm -f "$RCLINK"
 		[ "$HAD_DATASYM" = 1 ] || { [ ! -L "$ROOT/root/data" ] || rm -f "$ROOT/root/data"; }
-		if [ "$HAD_MOUNT" = 0 ] && [ -e "$ROOT/mnt/data" ]; then
+		if [ "$HAD_MOUNT" = 0 ] && [ ! -L "$ROOT/mnt/data" ] &&
+		   [ "$(mount_rows)" = 1 ] && expected=$(data_volume_dev) &&
+		   [ -n "$expected" ] && [ "$(grep " $ROOT/mnt/data " "$MTAB" | cut -d' ' -f1)" = "$expected" ]; then
 			umount "$ROOT/mnt/data" 2>/dev/null || true
 			rmdir "$ROOT/mnt/data" 2>/dev/null || true
 		fi
@@ -175,6 +177,9 @@ install_init() {
 
 apply() {
 	compatible
+	[ ! -L "$ROOT/mnt/data" ] || fail "$ROOT/mnt/data is a symlink, refusing setup"
+	symlink_ok "$ROOT/root/data" ||
+		fail "$ROOT/root/data exists and is not a symlink to /mnt/data: move it away first"
 	mkdir -p "$ROOT/etc/init.d" "$ROOT/mnt" "$ROOT/root"
 	# Own only what this invocation creates or needs to own: an apply that
 	# fails early must not tear down a working installation.

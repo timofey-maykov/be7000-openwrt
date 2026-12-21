@@ -29,7 +29,7 @@ if [ "$#" = 0 ]; then
 	trap 'rm -rf "$TMP"' EXIT
 	for scenario in start-no-partition start-quiet-blank start-attaches-mounts \
 		start-already-mounted start-no-volume start-foreign-mount \
-		check-ready check-cfg check-blank check-free-eraseblocks \
+		check-ready check-stacked install-mntdata-link check-cfg check-blank check-free-eraseblocks \
 		setup-fresh-blank setup-attaches-mkvol setup-empty-ubi setup-idempotent \
 		setup-refuses-cfg setup-unexpected-volumes setup-in-use setup-nonblank \
 		setup-wrong-size setup-not-root setup-short-read setup-unreadable \
@@ -234,6 +234,28 @@ start-foreign-mount)
 	expect_out "$F/log" '/dev/sda1' "$scenario"
 	untouched "$LOG" "$scenario"
 	[ ! -e "$F/root/mnt/data" ] || fail "$scenario: start mounted over a foreign filesystem"
+	;;
+check-stacked)
+	default_system
+	printf 'ubi0 mtd26\nubi2 mtd27\n' > "$F/ubi-devices"
+	printf 'rootfs_data ubi0_0\n' > "$F/ubi-ubi0-volumes"
+	printf 'data ubi2_0\n' > "$F/ubi-ubi2-volumes"
+	mounted_data >> "$F/mounts"
+	printf '%s\n' 25355136 > "$F/sys-ubi-ubi2_0-data_bytes"
+	printf '%s\n' 8388608 > "$F/sys-ubi-ubi0_0-data_bytes"
+	printf '/dev/sda1 %s/root/mnt/data ext4 rw 0 0\n' "$F" >> "$F/mounts"
+	if run_init check > "$F/log" 2>&1; then fail "$scenario: check accepted stacked mounts"; fi
+	expect_out "$F/log" 'stacked' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+install-mntdata-link)
+	default_system
+	mkdir -p "$F/root/mnt/usb"
+	ln -s "$F/root/mnt/usb" "$F/root/mnt/data"
+	printf '/dev/sda1 %s/root/mnt/usb ext4 rw 0 0\n' "$F" >> "$F/mounts"
+	if run_inst apply > "$F/log" 2>&1; then fail "$scenario: installer accepted a symlink"; fi
+	expect_out "$F/log" 'is a symlink' "$scenario"
+	untouched "$LOG" "$scenario"
 	;;
 check-ready)
 	default_system

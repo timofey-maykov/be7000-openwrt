@@ -373,10 +373,14 @@ check() {
 		info "$MNTDATA is a symlink to $(readlink "$MNTDATA")"
 		return 1
 	fi
-	if grep -q "^$dev $MNTDATA " "$(mounts_table_path)"; then
+	case "$(sd_mntdata_owner)" in
+	stacked)
+		info "/mnt/data has stacked mounts, check the mount table"
+		return 1 ;;
+	"$dev")
 		info "/mnt/data is mounted from $dev"
-		return 0
-	fi
+		return 0 ;;
+	esac
 	info "$dev is not mounted: run \"service be7000-spacedata start\" or setup"
 	return 1
 }
