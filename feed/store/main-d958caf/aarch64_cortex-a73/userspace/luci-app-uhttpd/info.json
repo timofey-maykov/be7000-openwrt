@@ -1,0 +1,7 @@
+{
+  "package": "luci-app-uhttpd",
+  "state": "ready",
+  "dependencies": [],
+  "size": 9143,
+  "kernel": null
+}
