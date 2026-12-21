@@ -7,6 +7,7 @@ key=${SIGN_KEY:?}
 mode_build=${1:-recovery}
 case "$mode_build" in
  recovery) version=1.6.8-r9; addon_version=1.6.8-r13 ;;
+ themes) version=1.6.8-r12 ;;
  manager) version=1.6.8-r11; addon_version=1.6.8-r15 ;;
  *) exit 2 ;;
 esac
@@ -29,7 +30,7 @@ done
 view=usr/share/beam-fixes/new/www/luci-static/resources/view/beam-profile.js
 sed -i "/return div('row bw-fix',/a\    f.pkg==='kmod-ath12k' ? E('p',{},t('Это системный драйвер Wi-Fi, при его удалении после перезагрузки может пропасть сеть','System Wi-Fi driver, removing it can disable Wi-Fi on reboot','系统无线驱动，删除后重启可能导致无线网络不可用')) : ''," "$view"
 # Preserve the original signed r9 inputs for recovery tests and rollback.
-if [ "$mode_build" = manager ]; then
+if [ "$mode_build" != recovery ]; then
  sed -i 's/r13/r15/g;s/r(9|10|11|12)/r(9|10|11|12|13|14)/g' usr/sbin/beam-fixes
  patch -p0 <"$src/remote.patch"
  rpc=usr/share/beam-fixes/new/usr/share/rpcd/ucode/beam-profile
@@ -41,6 +42,25 @@ if [ "$mode_build" = manager ]; then
   sed -i 's/Система → Программное обеспечение/Система → Пакеты → Установлено/g' "$js"
   grep -Fq 'Система → Пакеты → Установлено' "$js"
  done
+fi
+if [ "$mode_build" = themes ]; then
+ # Extend both the catalog reader and install worker, plus the rpcd selector.
+ sed -i 's/|luci-app-beam-remote)/|luci-app-beam-remote|luci-app-beam-quick)/g' usr/sbin/beam-fixes
+ [ "$(grep -Fc '|luci-app-beam-quick)' usr/sbin/beam-fixes)" = 2 ]
+ sed -i "s/n != 'luci-app-beam-remote'/n != 'luci-app-beam-remote' \&\& n != 'luci-app-beam-quick'/" "$rpc"
+ grep -q "n != 'luci-app-beam-quick'" "$rpc"
+ sed -i "s/E('strong',{},f.pkg)/E('strong',{},f.pkg==='luci-app-beam-quick'?t('Быстрые настройки','Quick settings','快速设置'):f.pkg)/g" "$view"
+ grep -q 'Быстрые настройки' "$view"
+ # Share the firmware palette without replacing the 1.6.8 view.
+ base=/overlay/www/luci-static/resources/view/beam-profile.js
+ sed -n '/beam-palette-start/,/beam-palette-end/p' "$base" >/tmp/palette
+ grep -q 'beam-palette-end' /tmp/palette
+ sed -i '/^#view .bw {$/r /tmp/palette
+ /^ --a:/,/^[.]bw [*]{box-sizing:border-box}/d
+ s/var(--nb-on-accent,#211509)/var(--bw-on)/g
+ s/var(--nb-danger,#ff997a)/var(--v-text,var(--text-color-highest,inherit))/g' "$view"
+ grep -q 'beam-palette-end' "$view"
+ grep -Fq 'return view.extend' "$view"
 fi
 # Reuse the exact r8 installation and rollback hooks.
 mkdir /tmp/hooks
@@ -56,7 +76,7 @@ cd /
 EOF
 if [ "$mode" = pre-install ];then
  echo "sha256sum -c - <<'HASH'" >>"$mode"
- (cd /w/manager/usr/share/beam-fixes/old && sha256sum $(cat ../list)) >>"$mode"
+ (cd /w/manager/usr/share/beam-fixes/old && while IFS= read -r path; do sha256sum "$path" || exit 1; done < ../list) >>"$mode"
  echo HASH >>"$mode"
 else
 cat >>"$mode" <<'EOF'
@@ -97,6 +117,7 @@ done
 
 cp -R /w/manager /tmp/manager; chown -R 0:0 /tmp/manager
 apk mkpkg --sign-key "$key" -F /tmp/manager -o "/out/beam-fixes-$version.apk" -I name:beam-fixes -I "version:$version" -I arch:aarch64_cortex-a73 -I 'description:Beam WRT 1.6.8 fix manager with signed self updates from LuCI' -s pre-install:pre-install -s post-install:post-install -s pre-upgrade:pre-upgrade -s post-upgrade:post-upgrade -s pre-deinstall:pre-deinstall
+[ "$mode_build" != themes ] || exit 0
 cd /w
 # The r3/r4 bridge must request the version offered by the new catalog.
 for bridge in addon/usr/share/rpcd/ucode/beam-check-now addon/www/luci-static/resources/view/beam-profile-r12.js; do
