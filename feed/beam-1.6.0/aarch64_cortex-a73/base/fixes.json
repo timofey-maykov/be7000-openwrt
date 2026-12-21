@@ -1,24 +1,24 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r13",
+    "version": "1.6.8-r14",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "Установите r13 и обновите вкладку LuCI. При открытии вкладки роутер проверяет список, если прошло 30 минут с последней проверки. Фоновые проверки распределены во времени, кнопка «Проверить сейчас» работает сразу",
-      "Install r13 and reload LuCI. Opening a tab refreshes a list older than 30 minutes. Background checks are staggered. Check now still works immediately.",
-      "安装 r13 并刷新 LuCI。打开页面时会检查超过 30 分钟的列表。后台检查错峰执行，也可立即手动检查。"
+      "Обновляет панель удалённого управления, только если она уже установлена. Доступ и разрешения не меняются. При ошибке MLO сначала восстановите пакет отдельно.",
+      "Updates an existing remote panel without changing permissions. Repair a failed MLO package separately first.",
+      "仅更新已安装的远程管理界面，不更改权限。请先单独修复安装失败的 MLO 软件包。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Обновляет список исправлений при входе в LuCI, показывает понятные названия пакетов",
-      "Refreshes the list when opening LuCI and shows readable package names",
-      "打开 LuCI 时自动更新修复列表，并显示易读的名称"
+      "Отдельное восстановление MLO и обновление панели удалённого управления",
+      "Separate MLO repair and remote panel updates",
+      "单独修复 MLO 并更新远程管理界面"
     ]
   },
   {
@@ -144,9 +144,9 @@
       "安装不会修改网络。向导按需创建独立的 192.168.73.0/24 访客网络，隔离客户端并通过 WAN 上网。须启用防火墙并确保该子网可用。"
     ],
     "usage": [
-      "Обновите установщик до r13, установите «Быстрые настройки» и обновите страницу. В разделе Система → Быстрые настройки откройте «Создать гостевую сеть». Выберите диапазон, задайте отдельное имя и пароль. После перезапуска Wi-Fi подтвердите изменения из домашней сети за 120 секунд",
-      "Install manager r13 and Quick settings, then reload. Open System → Quick settings → Create guest network. Choose a band, a distinct name and password. Confirm from the home network within 120 seconds of applying.",
-      "安装 r13 和快速设置后刷新。在系统 → 快速设置中创建访客网络。选择频段、独立名称和密码。应用后请在 120 秒内从家庭网络确认。"
+      "Обновите установщик до r13 или новее, установите «Быстрые настройки» и обновите страницу. В разделе Система → Быстрые настройки откройте «Создать гостевую сеть». Выберите диапазон, задайте отдельное имя и пароль. После перезапуска Wi-Fi подтвердите изменения из домашней сети за 120 секунд",
+      "Install manager r13 or later and Quick settings, then reload. Open System → Quick settings → Create guest network. Choose a band, a distinct name and password. Confirm from the home network within 120 seconds of applying.",
+      "安装 r13 或更新版本和快速设置后刷新。在系统 → 快速设置中创建访客网络。选择频段、独立名称和密码。应用后请在 120 秒内从家庭网络确认。"
     ],
     "rollback": [
       "Без подтверждения роутер отменит изменения. Для удаления созданной сети используйте «Удалить гостевую сеть» до удаления пакета",
