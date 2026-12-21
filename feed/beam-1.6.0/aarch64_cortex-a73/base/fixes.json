@@ -1,30 +1,30 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r19",
+    "version": "1.6.8-r20",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "Исправлена ошибка Resource busy при обновлении r17 и r18. Когда файлы магазина подключены из системного образа, установщик оставляет магазин без изменений. В разделе Исправления появилась кнопка «Починить». Сценарии восстановления проверяются по отдельной подписи и запускаются только после подтверждения. Перезагрузка не нужна.",
-      "Fixes Resource busy on r17 and r18. The manager preserves the entire store when its files are mounted from ROM. The new Repair button checks separately signed recovery plans and asks before applying changes. No reboot required.",
-      "修复 r17 和 r18 的 Resource busy 错误。使用 ROM 挂载的商店文件时保留整个商店。新增修复按钮，验证单独签名的恢复方案并在应用前要求确认。无需重启。"
+      "Исправлена ошибка Resource busy при обновлении r17 и r18. Когда файлы магазина подключены из системного образа, установщик оставляет магазин без изменений. В разделе Исправления кнопка «Починить» работает и с установленными Дополнениями. Сценарии восстановления проверяются по отдельной подписи и запускаются только после подтверждения. Перезагрузка не нужна.",
+      "Fixes Resource busy on r17 and r18. The manager preserves the entire store when its files are mounted from ROM. The Repair button also works with LuCI Add-ons. It checks separately signed recovery plans and asks before applying changes. No reboot required.",
+      "修复 r17 和 r18 的 Resource busy 错误。使用 ROM 挂载的商店文件时保留整个商店。修复按钮兼容 LuCI 扩展，验证单独签名的恢复方案并在应用前要求确认。无需重启。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Восстановление установщика на extroot и кнопка «Починить»",
-      "Fix manager recovery on extroot and a Repair button",
-      "恢复 extroot 上的修复管理器并新增修复按钮"
+      "Кнопка «Починить» с Дополнениями и восстановление на extroot",
+      "Repair button with LuCI Add-ons and extroot recovery",
+      "支持 LuCI 扩展的修复按钮和 extroot 恢复"
     ],
     "roamd": "1.2.0_p1-r4",
     "usage": [
-      "Установите через Система → Beam WRT → Исправления. При уже возникшей ошибке beam-fixes на 1.6.8 с Resource busy выполните один раз по SSH команду apk update && apk add --upgrade beam-fixes=1.6.8-r19 и обновите страницу LuCI.",
-      "Use System → Beam WRT → Fixes. For an existing beam-fixes Resource busy failure on 1.6.8, run apk update && apk add --upgrade beam-fixes=1.6.8-r19 once via SSH, then reload LuCI.",
-      "进入系统 → Beam WRT → 修复。若 1.6.8 已出现 beam-fixes Resource busy 错误，请通过 SSH 执行一次 apk update && apk add --upgrade beam-fixes=1.6.8-r19，然后刷新 LuCI。"
+      "Установите через Система → Beam WRT → Исправления. При уже возникшей ошибке beam-fixes на 1.6.8 с Resource busy выполните один раз по SSH команду apk update && apk add --upgrade beam-fixes=1.6.8-r20 и обновите страницу LuCI.",
+      "Use System → Beam WRT → Fixes. For an existing beam-fixes Resource busy failure on 1.6.8, run apk update && apk add --upgrade beam-fixes=1.6.8-r20 once via SSH, then reload LuCI.",
+      "进入系统 → Beam WRT → 修复。若 1.6.8 已出现 beam-fixes Resource busy 错误，请通过 SSH 执行一次 apk update && apk add --upgrade beam-fixes=1.6.8-r20，然后刷新 LuCI。"
     ]
   },
   {
