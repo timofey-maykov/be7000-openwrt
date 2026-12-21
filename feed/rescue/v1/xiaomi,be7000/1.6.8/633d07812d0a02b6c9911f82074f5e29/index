@@ -1,0 +1,4 @@
+beam-rescue-v1	xiaomi,be7000	1.6.8	633d07812d0a02b6c9911f82074f5e29	1797862023	1805551623
+manager	8a1dbfec63d42e4c3d7269b03a6caa840d2b1c77544aa16bf7bd29209a6e42a7	0	Сохранить копию и восстановить файлы установщика из пакета этой версии.	Back up and restore the fix manager from this installed release.	备份并从当前安装包恢复修复管理器。
+mlo	ef9da79c89100e91e3b3c54fac850e3c51cc3513f2fef11379bd19dfb06bbf02	0	Завершить установку MLO r3. При замене старой панели сохранится копия.	Finish installing MLO r3. Back up the legacy panel before replacement.	完成 MLO r3 安装。替换前将备份旧面板。
+refresh	ace5410982a618c8e0bf5195f2f011e742a73a418840415789b417638485d444	0	Заново получить каталог и сверить версию установщика с фидом. Повторную установку нужно будет запустить отдельно.	Refresh the catalog and check the manager version against the feed. Retry installation separately.	刷新目录并核对管理器版本，请另行重试安装。

@@ -1,26 +1,31 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r18",
+    "version": "1.6.8-r19",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "Установщик распознаёт два варианта панели MLO из Beam WRT 1.5.9 и сохраняет копию перед заменой. Неизвестные изменения остаются нетронутыми. Если ошибка MLO уже блокирует обновление установщика, обратитесь в поддержку. Сохранена поддержка нескольких архитектур APK в магазине. Перезагрузка не требуется.",
-      "The installer recognizes two 1.5.9 MLO panels and backs up the file before replacing it. Unknown changes are preserved. If an existing MLO error blocks the manager update, contact support. Multi-architecture APK store support is retained. No reboot required.",
-      "安装器可识别 1.5.9 的两种 MLO 面板，替换前会备份文件。未知修改将保留。如果已有的 MLO 错误阻止安装器更新，请联系技术支持。保留软件包商店的多架构支持。无需重启。"
+      "Исправлена ошибка Resource busy при обновлении r17 и r18. Когда файлы магазина подключены из системного образа, установщик оставляет магазин без изменений. В разделе Исправления появилась кнопка «Починить». Сценарии восстановления проверяются по отдельной подписи и запускаются только после подтверждения. Перезагрузка не нужна.",
+      "Fixes Resource busy on r17 and r18. The manager preserves the entire store when its files are mounted from ROM. The new Repair button checks separately signed recovery plans and asks before applying changes. No reboot required.",
+      "修复 r17 和 r18 的 Resource busy 错误。使用 ROM 挂载的商店文件时保留整个商店。新增修复按钮，验证单独签名的恢复方案并在应用前要求确认。无需重启。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Восстановление MLO после старого хотфикса LuCI",
-      "Recover MLO after the legacy LuCI hotfix",
-      "修复旧版 LuCI 补丁导致的 MLO 安装问题"
+      "Восстановление установщика на extroot и кнопка «Починить»",
+      "Fix manager recovery on extroot and a Repair button",
+      "恢复 extroot 上的修复管理器并新增修复按钮"
     ],
-    "roamd": "1.2.0_p1-r4"
+    "roamd": "1.2.0_p1-r4",
+    "usage": [
+      "Установите через Система → Beam WRT → Исправления. При уже возникшей ошибке beam-fixes на 1.6.8 с Resource busy выполните один раз по SSH команду apk update && apk add --upgrade beam-fixes=1.6.8-r19 и обновите страницу LuCI.",
+      "Use System → Beam WRT → Fixes. For an existing beam-fixes Resource busy failure on 1.6.8, run apk update && apk add --upgrade beam-fixes=1.6.8-r19 once via SSH, then reload LuCI.",
+      "进入系统 → Beam WRT → 修复。若 1.6.8 已出现 beam-fixes Resource busy 错误，请通过 SSH 执行一次 apk update && apk add --upgrade beam-fixes=1.6.8-r19，然后刷新 LuCI。"
+    ]
   },
   {
     "pkg": "kmod-ath12k",
