@@ -59,6 +59,7 @@ b115e523980104e52ae8a8a2762c79ac44d48b0a9ca3ffd586cb79d002885d91  ./libc-1.2.6-r
 f5edbadb96e83751a2beaf1af263d8ca180ccb5dfffb31fe5f242a9bbedec580  ./luci-app-beam-bdf-1.6.8-r2.apk
 b06332776c5bb780df168441e6ca0e12115a3088cac32c4c2b86bc7ef0fc1ed0  ./luci-app-beam-bdf-1.6.8-r3.apk
 270491b88ecd8951326793cb805d7c7f1d6138c69cd4ad1a521a65eacb2b0e57  ./luci-app-beam-bdf-1.6.8-r6.apk
+b58d3ec2dcf1c41d35ba8376251a18969f9cb65df9ad563047a49cd5d0b9a934  ./luci-app-beam-bdf-1.6.8-r7.apk
 e99b810bd1a5f6d660072955512d8c6926dca41c69605375ea6e3205068da4fa  ./luci-app-beam-mlo-clients-1.6.8-r1.apk
 83c8f271b7bf55dedd269ff3b38ceceada437f9d90c358c13b2ba97787f84d81  ./luci-app-beam-quick-1.6.8-r3.apk
 e4f3f60af545e7adab7f81d0d97f9441d89617b50f077ce0fa01331371acf6c3  ./luci-app-beam-quick-1.6.8-r4.apk
@@ -82,4 +83,4 @@ c635eebf9a138fc0931fef9382786751f6e71e2039132baf4ec96e781e8b7414  ./printer-supp
 27d3063c7d4e23f84fa976d7cfee19a0958c37504fcaedb4642302dfc46f55b3  ./umbim-2025.10.04~2939b7d0-r1.apk
 7826ccbc51c8f5a89f27de834e84b9f8772adc6117c92ddcfbca42397c017e8a  ./uqmi-2025.07.30~7914da43-r2.apk
 3adcc2477b0bc3dd0d43f1bf25626f42bd87cb3908fcaf54e64d2fbb9a3251eb  ./xtables-nft-1.8.10-r3.apk
-3dd225ce9e06b0989b8e78361062ad6e4a77fb16f92cac8831baafc13ed5ca3b  packages.adb
+5b52d3aebcc7934b22d1bd661383e85066fdd44cea0195d3348ff2ee0920a4cc  packages.adb

@@ -90,35 +90,35 @@
   },
   {
     "pkg": "luci-app-beam-bdf",
-    "version": "1.6.8-r6",
+    "version": "1.6.8-r7",
     "title": [
       "Профили Wi-Fi",
       "Wi-Fi profiles",
       "Wi-Fi 配置"
     ],
     "text": [
-      "Установка пакета сохраняет настройки, перезагружать роутер не нужно. Сначала обновите установщик до r11, обновите страницу LuCI и снова проверьте исправления",
-      "Choose Beam WRT or Xiaomi factory board data. Installation preserves your settings and active profile. Update the fix manager to r11 first, reload LuCI and check again.",
-      "可在 Beam WRT 默认配置与小米原厂板级数据之间切换。安装保留设置和当前配置。请先将修复管理器更新至 r11，刷新 LuCI 并重新检查。"
+      "В LuCI одинаково подписаны включение, подтверждение и возврат профиля. У каждого диапазона указано, что перезапустится при переключении. Таймеры и работа радио не изменились",
+      "LuCI now uses the same labels for switching, confirming and restoring profiles. Each band explains what restarts. Radio behavior and timers are unchanged.",
+      "LuCI 两个频段的启用、确认和恢复按钮名称已统一，并分别说明切换时会重启哪些设备。无线行为和计时保持不变。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "reboot": false,
     "usage": [
-      "Откройте «Сеть → Профили Wi-Fi», под нужным диапазоном нажмите «Попробовать Xiaomi». Для 2,4 ГГц нужна одна активная точка, подтвердите перезагрузку роутера. Для 5 ГГц в режиме одного радио перезапустится только радио. Снова подключитесь к Wi-Fi, откройте LuCI и проверьте устройства. Нажмите «Сохранить Xiaomi» в течение 5 минут после запуска точки",
-      "Open Network → Wi-Fi profiles and choose Try Xiaomi for your band. For 2.4 GHz, use one active access point and confirm the router reboot. For single-radio 5 GHz, only the radio restarts. Reconnect to Wi-Fi, sign back into LuCI and check your devices. Select Save Xiaomi within 5 minutes of the access point starting.",
-      "打开网络 → Wi-Fi 配置，选择频段并点击试用小米配置。2.4 GHz 需要一个活动接入点，请确认重启路由器。5 GHz 单射频模式只重启无线电。重新连接 Wi-Fi，登录 LuCI 并检查设备。在接入点启动后 5 分钟内保存小米配置。"
+      "Перед обновлением верните оба диапазона на Beam WRT в разделе «Сеть → Профили Wi-Fi». После установки обновите страницу LuCI. Кнопка «Включить профиль Xiaomi» для 2,4 ГГц перезагрузит роутер, для 5 ГГц перезапустит одно радио. После запуска сети проверьте связь и нажмите «Подтвердить профиль Xiaomi» в течение 5 минут",
+      "Before updating, restore Beam WRT on both bands under Network → Wi-Fi profiles. Refresh LuCI after updating. Enabling Xiaomi restarts the router on 2.4 GHz or just the radio in single-radio 5 GHz mode. Check connectivity and confirm within 5 minutes of startup.",
+      "更新前请在网络 → Wi-Fi 配置中将两个频段恢复为 Beam WRT。更新后刷新 LuCI。切换到小米配置时，2.4 GHz 会重启路由器，5 GHz 单射频模式仅重启该射频。网络启动后请检查连接并在 5 分钟内确认。"
     ],
     "rollback": [
-      "Если точка не запустится за 200 секунд или выбор не подтвердят за 5 минут, вернётся штатный профиль. Для 2,4 ГГц роутер снова перезагрузится. Для ручного отката нажмите «Вернуть Beam WRT», перед обновлением или удалением пакета верните оба диапазона на штатный профиль",
-      "If startup takes longer than 200 seconds or you do not confirm within 5 minutes, Beam WRT restores the default profile. For 2.4 GHz the router reboots again. To revert manually select Return to Beam WRT. Restore both defaults before upgrading or removing the package.",
-      "如果接入点未在 200 秒内启动或未在 5 分钟内确认，系统将恢复默认配置。切换 2.4 GHz 时路由器将再次重启。如需手动回退，请选择恢复 Beam WRT。升级或卸载软件包前请先恢复两个频段的默认配置。"
+      "Если сеть не запустится за 200 секунд или выбор не подтвердят за 5 минут, вернётся Beam WRT. Для ручного возврата нажмите «Вернуть профиль Beam WRT». На 2,4 ГГц роутер снова перезагрузится",
+      "Beam WRT is restored if startup takes over 200 seconds or no confirmation arrives within 5 minutes. You can also restore Beam WRT manually. On 2.4 GHz the router reboots again.",
+      "网络在 200 秒内未启动或 5 分钟内未确认时会恢复 Beam WRT。也可以手动恢复 Beam WRT。2.4 GHz 会再次重启路由器。"
     ],
     "summary": [
-      "Позволяет попробовать заводской профиль Xiaomi и вернуться на Beam WRT",
-      "Try Xiaomi factory settings and switch back to Beam WRT",
-      "试用小米原厂配置，随时恢复 Beam WRT"
+      "Единые кнопки и статусы профилей для 2,4 и 5 ГГц",
+      "Consistent controls and status messages for both Wi-Fi bands",
+      "统一两个 Wi-Fi 频段的按钮和状态提示"
     ]
   },
   {
