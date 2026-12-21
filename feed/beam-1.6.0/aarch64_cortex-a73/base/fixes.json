@@ -1,24 +1,24 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r15",
+    "version": "1.6.8-r16",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "После установки нажмите Проверить сейчас ещё раз, чтобы найти обновления установленных дополнений.",
-      "After installation, select Check now again to find updates for installed add-ons.",
-      "安装后再次点击立即检查，查找已安装扩展的更新。"
+      "Если активен профиль Xiaomi, сначала установите отдельно этот пакет и заново откройте раздел Исправления. LuCI покажет диапазон и ссылку на профили Wi-Fi. Чтобы обновить сами профили или установить всё сразу, верните оба диапазона на Beam WRT. При смене профиля 2,4 ГГц роутер перезагрузится.",
+      "If a Xiaomi profile is active, update the fix manager separately first and reopen Fixes. LuCI shows the band and links to Wi-Fi profiles. Restore Beam WRT on both bands before updating profiles or using Install all. Switching the 2.4 GHz profile reboots the router.",
+      "如果已启用 Xiaomi 配置，请先单独更新修复管理器并重新打开修复页面。LuCI 将显示频段和 Wi-Fi 配置链接。更新配置或全部安装前，请将两个频段恢复为 Beam WRT。切换 2.4 GHz 配置会重启路由器。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Проверка обновлений установленных дополнений",
-      "Updates for installed add-ons",
-      "检查已安装扩展的更新"
+      "Предупреждение о профиле Xiaomi перед обновлением",
+      "Xiaomi profile warning before updates",
+      "更新前提示 Xiaomi 配置状态"
     ],
     "roamd": "1.2.0_p1-r4"
   },
@@ -91,16 +91,16 @@
   },
   {
     "pkg": "luci-app-beam-bdf",
-    "version": "1.6.8-r7",
+    "version": "1.6.8-r8",
     "title": [
       "Профили Wi-Fi",
       "Wi-Fi profiles",
       "Wi-Fi 配置"
     ],
     "text": [
-      "В LuCI одинаково подписаны включение, подтверждение и возврат профиля. У каждого диапазона указано, что перезапустится при переключении. Таймеры и работа радио не изменились",
-      "LuCI now uses the same labels for switching, confirming and restoring profiles. Each band explains what restarts. Radio behavior and timers are unchanged.",
-      "LuCI 两个频段的启用、确认和恢复按钮名称已统一，并分别说明切换时会重启哪些设备。无线行为和计时保持不变。"
+      "Если при переключении профиля оборвалась связь, LuCI дождётся подключения и проверит активный профиль. Повторно отправлять команду не нужно. Работа радио и автооткат не изменились",
+      "After a connection loss, LuCI checks the active profile without repeating the switch. Radio behavior and automatic rollback are unchanged.",
+      "切换配置时如果连接中断，LuCI 会在恢复连接后检查当前配置，不会重复执行切换。无线行为和自动回退保持不变。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
@@ -117,9 +117,9 @@
       "网络在 200 秒内未启动或 5 分钟内未确认时会恢复 Beam WRT。也可以手动恢复 Beam WRT。2.4 GHz 会再次重启路由器。"
     ],
     "summary": [
-      "Единые кнопки и статусы профилей для 2,4 и 5 ГГц",
-      "Consistent controls and status messages for both Wi-Fi bands",
-      "统一两个 Wi-Fi 频段的按钮和状态提示"
+      "Проверка профиля Wi-Fi после восстановления связи",
+      "Check Wi-Fi profile after reconnection",
+      "恢复连接后检查 Wi-Fi 配置"
     ]
   },
   {

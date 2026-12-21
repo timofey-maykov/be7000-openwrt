@@ -17,6 +17,7 @@ cc4bb9e6f652e5b901e90b36de0f6ad6a01f58ef5f9b8bc16e5cfabcafb13571  ./beam-fixes-1
 9a888ac06fe1d6f9ca59b70d37ab3edb17b7fe40dd3a4a254e068a7deb9e0b28  ./beam-fixes-1.6.8-r13.apk
 299a88f753233d9fed7b3088da9aef2e6ad6dcf466954cf1788da4ee46ccbafb  ./beam-fixes-1.6.8-r14.apk
 f15b9f832fef34bdbc84c7921fc7143c12fed6db579eab19c105028a0472836b  ./beam-fixes-1.6.8-r15.apk
+a10eb112a41c71306265d15cd78ecff4a1c0afae4471ce45a365c9f9d90e6444  ./beam-fixes-1.6.8-r16.apk
 3c2f989cc2c94fc1346539ce3808a5468111e22219ffd768843f7bd70a5df661  ./beam-fixes-1.6.8-r3.apk
 85d30e85fd419e75dd7b9880683cbf3abb9edd4c386fcf3638f0c0ab15dc829e  ./beam-fixes-1.6.8-r4.apk
 15281e0f0359e3123bd25d52058e6f43b493bb21c4db038e96e5b54b38277dac  ./beam-fixes-1.6.8-r5.apk
@@ -61,6 +62,7 @@ f5edbadb96e83751a2beaf1af263d8ca180ccb5dfffb31fe5f242a9bbedec580  ./luci-app-bea
 b06332776c5bb780df168441e6ca0e12115a3088cac32c4c2b86bc7ef0fc1ed0  ./luci-app-beam-bdf-1.6.8-r3.apk
 270491b88ecd8951326793cb805d7c7f1d6138c69cd4ad1a521a65eacb2b0e57  ./luci-app-beam-bdf-1.6.8-r6.apk
 b58d3ec2dcf1c41d35ba8376251a18969f9cb65df9ad563047a49cd5d0b9a934  ./luci-app-beam-bdf-1.6.8-r7.apk
+0e3140b9d0e56f8a6fc3ee9fcceb1cfb7e8cf08376ec35120062cdd6a822f420  ./luci-app-beam-bdf-1.6.8-r8.apk
 e99b810bd1a5f6d660072955512d8c6926dca41c69605375ea6e3205068da4fa  ./luci-app-beam-mlo-clients-1.6.8-r1.apk
 83c8f271b7bf55dedd269ff3b38ceceada437f9d90c358c13b2ba97787f84d81  ./luci-app-beam-quick-1.6.8-r3.apk
 e4f3f60af545e7adab7f81d0d97f9441d89617b50f077ce0fa01331371acf6c3  ./luci-app-beam-quick-1.6.8-r4.apk
@@ -85,4 +87,4 @@ bfc11a66fb00d6ee80189c00c5ac6e0ababc3a153465bfab26b499e75ed67580  ./roamd-1.2.0_
 27d3063c7d4e23f84fa976d7cfee19a0958c37504fcaedb4642302dfc46f55b3  ./umbim-2025.10.04~2939b7d0-r1.apk
 7826ccbc51c8f5a89f27de834e84b9f8772adc6117c92ddcfbca42397c017e8a  ./uqmi-2025.07.30~7914da43-r2.apk
 3adcc2477b0bc3dd0d43f1bf25626f42bd87cb3908fcaf54e64d2fbb9a3251eb  ./xtables-nft-1.8.10-r3.apk
-1fb5009d9b97312223ff490e687eb82be511ad0580110ad59032216b9996953d  packages.adb
+924c481f28085f4767ff5e2f15aef4aac7f6083243322d97467be8bec1a53f6f  packages.adb
