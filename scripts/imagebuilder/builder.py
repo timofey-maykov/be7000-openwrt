@@ -69,6 +69,12 @@ def request(data, version=VERSION):
                 and isinstance(a["packages"], list) and a["packages"]
                 and all(n in names and not n.startswith("kmod-") for n in a["packages"])
                 and len(set(a["packages"])) == len(a["packages"]), "invalid deferred plan")
+    if "roamd" in names:
+        for daemon in ("usteer", "dawn"):
+            require(
+                daemon not in names and "luci-app-" + daemon not in names,
+                f"roamd conflicts with {daemon}. Remove roamd or both {daemon} and luci-app-{daemon}.",
+            )
     return sorted(names)
 
 

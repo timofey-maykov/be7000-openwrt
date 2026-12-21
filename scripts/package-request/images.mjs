@@ -132,6 +132,11 @@ async function handle(req, env) {
     const parsed = parseKit(data);
     if (parsed.error) return json(parsed.error, 400);
     kit = parsed.kit;
+    // Check the final set, including deferred packages and on-demand LuCI
+    // apps whose dependencies may not be available in the catalog yet.
+    if (kit.packages.includes("roamd") &&
+        kit.packages.some(n => /^(?:luci-app-)?(?:usteer|dawn)$/.test(n)))
+      return json("conflict", 400);
     id = await digest(JSON.stringify(kit));
   }
   const web = async (path) => {

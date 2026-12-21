@@ -8,6 +8,16 @@ from resolve import ARCH, ASSET, asset, plan, profile, wait, shared_feed
 
 
 class Validation(unittest.TestCase):
+    def test_roaming_selection(self):
+        kit = dict(schema="beam-packages-v1", device="rc06", version="1.6.8")
+        for daemon in ("usteer", "dawn"):
+            for pkg in (daemon, "luci-app-" + daemon):
+                for extra in ({}, {"after": {"target": "extroot", "packages": [pkg]}}):
+                    with self.assertRaisesRegex(ValueError, "roamd conflicts with " + daemon):
+                        request(json.dumps(dict(kit, packages=[pkg, "roamd"], **extra)), "1.6.8")
+            for packages in (["roamd"], [daemon, "luci-app-" + daemon]):
+                self.assertEqual(request(json.dumps(dict(kit, packages=packages)), "1.6.8"), sorted(packages))
+
     def test_release(self):
         sha = "a" * 64
         rel = {
