@@ -1,0 +1,9 @@
+{
+  "package": "luci-i18n-uhttpd-ru",
+  "state": "ready",
+  "dependencies": [
+    "luci-app-uhttpd"
+  ],
+  "size": 16356,
+  "kernel": null
+}
