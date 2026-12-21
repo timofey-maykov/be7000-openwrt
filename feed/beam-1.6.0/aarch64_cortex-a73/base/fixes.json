@@ -1,24 +1,24 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r25",
+    "version": "1.6.8-r26",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "Установщик снова находит обновления Zapret Manager, Zapret2 и его панели после перехода на r23 и r24. LuCI предлагает только те пакеты, которые уже стоят на роутере. Исправили обработку списков исключений IPv4 и IPv6 и проверку запуска службы. Помощь и диагностика из r24 сохранены.",
-      "The installer detects updates for Zapret Manager, Zapret2 and its panel after r23 and r24. Only installed packages are offered. The update fixes IPv4 and IPv6 exclusion lists and service startup checks. Help and diagnostics from r24 are included.",
-      "修复了升级到 r23 和 r24 后无法检测 Zapret Manager、Zapret2 及其面板更新的问题。仅提示更新已安装的包。已修复 IPv4 和 IPv6 排除列表处理及服务启动检查。保留 r24 的帮助和诊断功能。"
+      "При выключенном SSH удалённая LuCI могла отключаться примерно через 30 секунд. Обновите установщик, затем в локальной LuCI снова проверьте исправления и установите службу удалённого управления 1.0-r2. Она появится только на роутерах с установленным компонентом. Служба перезапустится, текущие сеансы прервутся. Настройки сохранятся, включать SSH не нужно.",
+      "Remote LuCI could disconnect after about 30 seconds with SSH disabled. Update the fix manager, check again in local LuCI and install remote access service 1.0-r2. Only routers with the component installed will see this update. Restarting the service ends current sessions and keeps your settings. SSH can stay off.",
+      "关闭 SSH 时，远程 LuCI 可能在约 30 秒后断开。请先更新修复管理器，然后在本地 LuCI 中重新检查并安装远程管理服务 1.0-r2。仅已安装该组件的路由器会收到此更新。服务重启会断开当前会话并保留设置，无需开启 SSH。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Исправлен поиск обновлений дополнений",
-      "Fixed add-on update detection",
-      "修复扩展更新检测"
+      "Обновление службы удалённого управления через LuCI",
+      "Update the remote access service from LuCI",
+      "通过 LuCI 更新远程管理服务"
     ],
     "roamd": "1.2.0_p1-r4",
     "usage": [
