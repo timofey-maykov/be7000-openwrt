@@ -1,24 +1,24 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r16",
+    "version": "1.6.8-r17",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "Если активен профиль Xiaomi, сначала установите отдельно этот пакет и заново откройте раздел Исправления. LuCI покажет диапазон и ссылку на профили Wi-Fi. Чтобы обновить сами профили или установить всё сразу, верните оба диапазона на Beam WRT. При смене профиля 2,4 ГГц роутер перезагрузится.",
-      "If a Xiaomi profile is active, update the fix manager separately first and reopen Fixes. LuCI shows the band and links to Wi-Fi profiles. Restore Beam WRT on both bands before updating profiles or using Install all. Switching the 2.4 GHz profile reboots the router.",
-      "如果已启用 Xiaomi 配置，请先单独更新修复管理器并重新打开修复页面。LuCI 将显示频段和 Wi-Fi 配置链接。更新配置或全部安装前，请将两个频段恢复为 Beam WRT。切换 2.4 GHz 配置会重启路由器。"
+      "Исправлен поиск в магазине, когда в /etc/apk/arch указаны A73 и A53. Каталог открывается даже без профиля сборки, совместимость модулей с ядром проверяется перед установкой. Обновите установщик исправлений и заново откройте Службы → Магазин пакетов Beam WRT. Если пакет недоступен, нажмите «Диагностика магазина» и скопируйте данные для поддержки. Менять /etc/apk/arch и перезагружать роутер не нужно.",
+      "Search now works when /etc/apk/arch lists both A73 and A53. The catalogue opens even without a build profile. Kernel compatibility checks still apply before installation. Update the fix manager and reopen the Beam WRT package store under Services. If a package is unavailable, open store diagnostics and copy the details for support. No need to edit /etc/apk/arch or reboot.",
+      "修复了 /etc/apk/arch 同时列出 A73 和 A53 时无法搜索的问题。即使缺少构建配置也可浏览目录，安装前仍会检查内核模块兼容性。更新修复管理器后，请重新打开服务中的 Beam WRT 软件包商店。如软件包不可用，请打开商店诊断并复制信息给技术支持。无需修改 /etc/apk/arch 或重启路由器。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Предупреждение о профиле Xiaomi перед обновлением",
-      "Xiaomi profile warning before updates",
-      "更新前提示 Xiaomi 配置状态"
+      "Магазин пакетов при нескольких архитектурах APK",
+      "Package store with multiple APK architectures",
+      "软件包商店支持多种 APK 架构"
     ],
     "roamd": "1.2.0_p1-r4"
   },
