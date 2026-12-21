@@ -1,24 +1,24 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r17",
+    "version": "1.6.8-r18",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "Исправлен поиск в магазине, когда в /etc/apk/arch указаны A73 и A53. Каталог открывается даже без профиля сборки, совместимость модулей с ядром проверяется перед установкой. Обновите установщик исправлений и заново откройте Службы → Магазин пакетов Beam WRT. Если пакет недоступен, нажмите «Диагностика магазина» и скопируйте данные для поддержки. Менять /etc/apk/arch и перезагружать роутер не нужно.",
-      "Search now works when /etc/apk/arch lists both A73 and A53. The catalogue opens even without a build profile. Kernel compatibility checks still apply before installation. Update the fix manager and reopen the Beam WRT package store under Services. If a package is unavailable, open store diagnostics and copy the details for support. No need to edit /etc/apk/arch or reboot.",
-      "修复了 /etc/apk/arch 同时列出 A73 和 A53 时无法搜索的问题。即使缺少构建配置也可浏览目录，安装前仍会检查内核模块兼容性。更新修复管理器后，请重新打开服务中的 Beam WRT 软件包商店。如软件包不可用，请打开商店诊断并复制信息给技术支持。无需修改 /etc/apk/arch 或重启路由器。"
+      "Установщик распознаёт два варианта панели MLO из Beam WRT 1.5.9 и сохраняет копию перед заменой. Неизвестные изменения остаются нетронутыми. Если ошибка MLO уже блокирует обновление установщика, обратитесь в поддержку. Сохранена поддержка нескольких архитектур APK в магазине. Перезагрузка не требуется.",
+      "The installer recognizes two 1.5.9 MLO panels and backs up the file before replacing it. Unknown changes are preserved. If an existing MLO error blocks the manager update, contact support. Multi-architecture APK store support is retained. No reboot required.",
+      "安装器可识别 1.5.9 的两种 MLO 面板，替换前会备份文件。未知修改将保留。如果已有的 MLO 错误阻止安装器更新，请联系技术支持。保留软件包商店的多架构支持。无需重启。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Магазин пакетов при нескольких архитектурах APK",
-      "Package store with multiple APK architectures",
-      "软件包商店支持多种 APK 架构"
+      "Восстановление MLO после старого хотфикса LuCI",
+      "Recover MLO after the legacy LuCI hotfix",
+      "修复旧版 LuCI 补丁导致的 MLO 安装问题"
     ],
     "roamd": "1.2.0_p1-r4"
   },
