@@ -72,8 +72,12 @@ mounts_table_path() {
 # /proc/mounts escapes space, tab, newline and backslash in the mount point as
 # octal (\040 and friends), while a real pathname carries the literal character,
 # so the field has to be decoded before it is compared against the path.
+# The path goes through the environment, not awk -v: BusyBox awk expands
+# escape sequences in -v assignments, so a path holding a literal \t or \040
+# would reach the comparison already mangled.
 fs_type_of() { # absolute path
-	awk -v p="$1" '
+	BEAM_BACKUP_PATH=$1 awk '
+		BEGIN { p = ENVIRON["BEAM_BACKUP_PATH"] }
 		function unescape(s,   out, i, c, oct) {
 			out = ""
 			i = 1

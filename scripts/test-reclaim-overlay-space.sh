@@ -53,7 +53,9 @@ if [ "$#" = 0 ]; then
 		check-dual-slot wrong-size backup backup-short-read backup-exists usage \
 		erase-no-backup erase-backup-tmp erase-backup-tmp-relative \
 		erase-backup-tmp-symlink erase-backup-tmpfs-elsewhere \
-		erase-backup-tmpfs-escaped-space erase-backup-unknown-fs erase-backup-wrong-size erase-backup-stale \
+		erase-backup-tmpfs-escaped-space \
+		erase-backup-tmpfs-literal-backslash erase-backup-tmpfs-literal-040 \
+		erase-backup-unknown-fs erase-backup-wrong-size erase-backup-stale \
 		erase-raw-mount-no-ubi erase-mtdblock-mount erase-bigoverlay-on \
 		erase-fstab-bigoverlay erase-partial-fail erase-concat-uses-overlay \
 		erase-ubi-name-mount erase-success; do
@@ -358,6 +360,33 @@ erase-backup-tmpfs-escaped-space)
 	printf 'tmpfs %s tmpfs rw 0 0\n' "$esc" >> "$F/mounts"
 	if run_tool erase --backup "$F/mnt/ram disk/o.bin" > "$F/log" 2>&1; then
 		fail "$scenario: erase accepted a backup on a tmpfs whose mount point has a space"
+	fi
+	expect_out "$F/log" 'is on tmpfs, which is RAM' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+erase-backup-tmpfs-literal-backslash)
+	# a literal backslash-t in the directory name: busybox awk expands \t in a
+	# -v assignment, so the path has to reach awk through the environment
+	mkdir -p "$F/mnt/ram\\test"
+	cp "$LIVE" "$F/mnt/ram\\test/o.bin"
+	esc=$(printf '%s' "$F/mnt/ram\\test" | sed 's/\\/\\134/g')
+	printf 'tmpfs %s tmpfs rw 0 0\n' "$esc" >> "$F/mounts"
+	if run_tool erase --backup "$F/mnt/ram\\test/o.bin" > "$F/log" 2>&1; then
+		fail "$scenario: erase accepted a backup on a tmpfs with a backslash in its mount point"
+	fi
+	expect_out "$F/log" 'is on tmpfs, which is RAM' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+erase-backup-tmpfs-literal-040)
+	# a directory whose name really is backslash-0-4-0: /proc/mounts writes that
+	# as \134040, and the decode has to give the literal four characters back.
+	# Decoding it to a space instead would miss this tmpfs and fall through to
+	# the root filesystem
+	mkdir -p "$F/mnt/lit040\\040"
+	cp "$LIVE" "$F/mnt/lit040\\040/o.bin"
+	printf 'tmpfs %s/mnt/lit040\\134040 tmpfs rw 0 0\n' "$F" >> "$F/mounts"
+	if run_tool erase --backup "$F/mnt/lit040\\040/o.bin" > "$F/log" 2>&1; then
+		fail "$scenario: erase accepted a backup on a tmpfs with a literal backslash-040 in its mount point"
 	fi
 	expect_out "$F/log" 'is on tmpfs, which is RAM' "$scenario"
 	untouched "$LOG" "$scenario"
