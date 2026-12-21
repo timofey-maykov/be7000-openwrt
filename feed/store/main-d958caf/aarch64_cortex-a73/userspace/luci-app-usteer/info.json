@@ -1,0 +1,9 @@
+{
+  "package": "luci-app-usteer",
+  "state": "ready",
+  "dependencies": [
+    "usteer"
+  ],
+  "size": 107772,
+  "kernel": null
+}
