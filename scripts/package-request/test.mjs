@@ -147,6 +147,15 @@ try {
   env.LIMIT.limit=()=>({success:true});
   for(const extra of [{version:'1.6.8-rc1'},{packages:['blocked']},{packages:['missing']},{packages:['bad name']},{packages:[]},{ref:'dev'}])
     assert.equal((await image({...kit,...extra})).status,400);
+  for (const pkg of ['usteer', 'luci-app-usteer', 'dawn', 'luci-app-dawn']) {
+    for (const extra of [{}, {after:{target:'overlay',packages:[pkg]}}]) {
+      const response=await image({...kit,version:'1.6.8',packages:['roamd',pkg],...extra});
+      assert.equal(response.status,400);
+      assert.equal((await response.json()).state,'conflict');
+    }
+  }
+  assert.equal(dispatches,0);
+  assert.equal(db.prepare('SELECT count(*) AS count FROM image_jobs').get().count,0);
   const job=await (await image(kit)).json();
   assert.equal(job.run,88);
   assert.equal((await (await image({...kit,packages:kit.packages.slice().reverse()})).json()).id,job.id);
