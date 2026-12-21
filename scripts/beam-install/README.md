@@ -10,7 +10,7 @@
 - macOS: `./beam-install-darwin-arm64` (Apple Silicon) или `./beam-install-darwin-amd64`
 - Linux: `./beam-install-linux-amd64` или `./beam-install-linux-arm64`
 
-Откроется страница в браузере: адрес роутера, пароль веб-админки, выбор версии из релизов
+Откроется отдельное окно приложения (браузер не нужен): адрес роутера, пароль веб-админки, выбор версии из релизов
 (скачивание с проверкой sha256) или свой `.ubi`, кнопка установки, прогресс и журнал.
 
 CLI: `beam-install --cli --web-password '<пароль>' --release v1.6.8` (или `--image <ubi>`).
