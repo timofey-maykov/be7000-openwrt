@@ -268,6 +268,10 @@ Boot a system that does not use the partition, then run this again."
 }
 
 # A UBI volume is on this partition only through the UBI device attached to it.
+# Returns 0 when the device names this partition, 1 when it demonstrably does
+# not, and 2 when it cannot be decided: an ubiN_* device with nothing attached
+# to the partition could become ours on the next boot, so the caller must
+# treat that as unknown rather than as unrelated.
 fstab_device_targets() { # device
 	local num ubi
 	num=${RO_MTD#mtd}
@@ -275,7 +279,7 @@ fstab_device_targets() { # device
 	/dev/mtd"$num" | /dev/mtd"$num"ro | /dev/mtdblock"$num") return 0 ;;
 	/dev/ubi[0-9]*_*)
 		ubi=$(ubi_on "$RO_MTD" || true)
-		[ -n "$ubi" ] || return 1
+		[ -n "$ubi" ] || return 2
 		case "$1" in /dev/"$ubi"_*) return 0 ;; esac
 		return 1 ;;
 	esac
@@ -283,7 +287,7 @@ fstab_device_targets() { # device
 }
 
 require_bigoverlay_off() {
-	local enabled dev fstab_enabled
+	local enabled dev fstab_enabled rc
 	command -v uci >/dev/null 2>&1 ||
 		die "uci not found, cannot check the bigoverlay precondition, refusing"
 	enabled=$(uci -q get bigoverlay.main.enabled 2>/dev/null || true)
@@ -297,11 +301,24 @@ then run erase again."
 	dev=$(uci -q get fstab.bigoverlay.device 2>/dev/null || true)
 	if [ -n "$dev" ]; then
 		fstab_enabled=$(uci -q get fstab.bigoverlay.enabled 2>/dev/null || true)
-		if [ "$fstab_enabled" != 0 ] && fstab_device_targets "$dev"; then
-			die "fstab.bigoverlay targets this partition (device $dev): fstools
+		if [ "$fstab_enabled" != 0 ]; then
+			rc=0
+			fstab_device_targets "$dev" || rc=$?
+			case "$rc" in
+			0)
+				die "fstab.bigoverlay targets this partition (device $dev): fstools
 would mount it as /overlay on the next boot. Remove the entry (uci delete
 fstab.bigoverlay; uci commit fstab) or set fstab.bigoverlay.enabled=0, then
 run erase again."
+				;;
+			2)
+				die "fstab.bigoverlay is active on $dev, but no UBI is attached to
+$RO_MTD, so which partition $dev will name on the next boot is unknown. Erase
+would not decide where /overlay mounts. Remove the entry (uci delete
+fstab.bigoverlay; uci commit fstab) or set fstab.bigoverlay.enabled=0, then
+run erase again."
+				;;
+			esac
 		fi
 	fi
 }
@@ -371,14 +388,25 @@ do_backup() { # [file]
 	local out tmp sha rc
 	out=${1:-/tmp/reclaim-overlay-$RO_MTD.bin}
 	[ -n "$out" ] || die "empty backup path"
-	[ -e "$out" ] && die "$out already exists, remove it or pass another path"
+	# Both outputs are refused if anything is already there, dangling symlinks
+	# included: a sidecar from an earlier run must not be silently replaced.
+	for f in "$out" "$out.sha256"; do
+		if [ -e "$f" ] || [ -L "$f" ]; then
+			die "$f already exists, remove it or pass another path"
+		fi
+	done
 	[ -w "$(dirname "$out")" ] || die "$(dirname "$out") is not writable"
 	info "reading $RO_MTD ($OVERLAY_SIZE bytes) into $out ..."
-	if ! dd if="$RO_MTD_RO" of="$out" bs=65536 2>/dev/null; then
+	# noclobber on the redirection is the creation step, so nothing existing is
+	# truncated even if a file appears between the check above and here
+	set -C
+	if ! dd if="$RO_MTD_RO" bs=65536 2>/dev/null > "$out"; then
+		set +C
 		rm -f "$out"
 		die "reading $RO_MTD_RO failed, no backup was written"
 	fi
 	if [ "$(file_size "$out")" != "$OVERLAY_SIZE" ]; then
+		set +C
 		die "$out is $(file_size "$out") bytes, expected exactly $OVERLAY_SIZE:
 the partition read short. The file is kept for inspection; erase will refuse it."
 	fi
@@ -398,7 +426,12 @@ cannot verify the backup"
 $RO_MTD_RO hash differently, keeping $out"
 	fi
 	rm -f "$tmp"
-	echo "$sha  $out" > "$out.sha256"
+	set +C
+	# the sidecar is created exclusively too, and failing to write it is fatal:
+	# erase hashes the backup itself, but the operator relies on this file
+	if ! (set -C; printf '%s  %s\n' "$sha" "$out" > "$out.sha256") 2>/dev/null; then
+		die "cannot write $out.sha256; the backup itself is at $out"
+	fi
 	info "sha256: $sha"
 	info "backup written: $out"
 	info "copy it off the router before erasing, it does not survive a reboot:"

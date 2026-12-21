@@ -34,6 +34,9 @@ if [ "$#" = 0 ]; then
 		setup-refuses-cfg setup-unexpected-volumes setup-in-use setup-nonblank \
 		setup-wrong-size setup-not-root setup-short-read setup-unreadable \
 		setup-refuses-dual-slot setup-refuses-concat setup-refuses-bigoverlay \
+		setup-refuses-rootfs-size \
+		start-refuses-bigoverlay start-refuses-conflicting-fstab \
+		rollback-keeps-foreign-link rollback-refuses-stacked-mounts \
 		setup-refuses-fstab-bigoverlay setup-refuses-fstab-bigoverlay-no-enabled \
 		setup-accepts-fstab-bigoverlay-other-device \
 		setup-refuses-fstab-bigoverlay-nonoverlay-target \
@@ -41,6 +44,7 @@ if [ "$#" = 0 ]; then
 		install-apply install-check-after install-rollback install-lock \
 		install-apply-fail-preserves install-apply-fail-keeps-init \
 		install-refuses-rootdata-dir install-refuses-rootdata-link \
+		install-rollback-keeps-foreign-link install-rollback-refuses-stacked \
 		install-rollback-on-ubi1 \
 		install-rollback-busy install-rollback-foreign \
 		install-refuses-cfg install-usage; do
@@ -654,6 +658,34 @@ install-lock)
 	[ ! -f "$F/root/etc/init.d/be7000-spacedata" ] || fail "$scenario: apply installed with a lock held"
 	untouched "$LOG" "$scenario"
 	;;
+install-rollback-keeps-foreign-link)
+	# installed, then the user points /root/data elsewhere: rollback must not
+	# delete their link
+	default_system
+	blank_dev
+	run_inst apply > "$F/log" 2>&1 || fail "$scenario: apply exited nonzero"
+	rm -f "$F/root/root/data"
+	ln -s /mnt/usb "$F/root/root/data"
+	if run_inst rollback > "$F/log" 2>&1; then
+		fail "$scenario: rollback succeeded over a replaced /root/data link"
+	fi
+	expect_out "$F/log" 'leaving it alone' "$scenario"
+	[ "$(readlink "$F/root/root/data")" = /mnt/usb ] ||
+		fail "$scenario: rollback removed the replaced link"
+	;;
+install-rollback-refuses-stacked)
+	# installed, then a second mount is stacked on /mnt/data in either order
+	default_system
+	blank_dev
+	run_inst apply > "$F/log" 2>&1 || fail "$scenario: apply exited nonzero"
+	printf '/dev/sda1 %s/root/mnt/data ext4 rw 0 0\n' "$F" >> "$F/mounts"
+	if run_inst rollback > "$F/log" 2>&1; then
+		fail "$scenario: rollback accepted a stacked mount"
+	fi
+	expect_out "$F/log" 'stacked' "$scenario"
+	[ -f "$F/root/etc/init.d/be7000-spacedata" ] ||
+		fail "$scenario: the install did not survive the refusal"
+	;;
 install-refuses-cfg)
 	default_system
 	printf 'ubi1 mtd27\n' > "$F/ubi-devices"
@@ -668,6 +700,76 @@ install-refuses-cfg)
 	fi
 	[ ! -e "$F/root/tmp/be7000-spacedata-install.lock" ] || fail "$scenario: the lock dir survived"
 	untouched "$LOG" "$scenario"
+	;;
+setup-refuses-rootfs-size)
+	# a 40 MiB rootfs is not the single-slot layout: the positive match must
+	# reject it before any attach, format or volume creation happens
+	default_system
+	blank_dev
+	cat > "$F/proc-mtd" <<'EOF'
+mtd25: 00080000 00020000 "bdata"
+mtd26: 02800000 00020000 "rootfs"
+mtd27: 01c00000 00020000 "overlay"
+EOF
+	if run_init setup > "$F/log" 2>&1; then
+		fail "$scenario: setup ran on a table with a 40 MiB rootfs"
+	fi
+	expect_out "$F/log" 'not the single-slot layout' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+start-refuses-bigoverlay)
+	# bigoverlay re-enabled after apply: boot must skip the mount and say why
+	default_system
+	printf 'ubi1 mtd27\n' > "$F/ubi-devices"
+	printf 'data ubi1_0\n' > "$F/ubi-ubi1-volumes"
+	mkdir -p "$F/uci"
+	printf '1\n' > "$F/uci/bigoverlay.main.enabled"
+	run_init start > "$F/log" 2>&1 || fail "$scenario: start exited nonzero"
+	expect_out "$F/log" 'bigoverlay is enabled' "$scenario"
+	untouched "$LOG" "$scenario"
+	if grep -Fq "$(mounted_data)" "$F/mounts"; then
+		fail "$scenario: start mounted with bigoverlay enabled"
+	fi
+	;;
+start-refuses-conflicting-fstab)
+	# a conflicting fstab entry restored by an upgrade: same, no mount
+	default_system
+	printf 'ubi1 mtd27\n' > "$F/ubi-devices"
+	printf 'data ubi1_0\n' > "$F/ubi-ubi1-volumes"
+	mkdir -p "$F/uci"
+	printf '/dev/ubi1_0\n' > "$F/uci/fstab.bigoverlay.device"
+	printf '/overlay\n' > "$F/uci/fstab.bigoverlay.target"
+	run_init start > "$F/log" 2>&1 || fail "$scenario: start exited nonzero"
+	expect_out "$F/log" 'fstab.bigoverlay is active' "$scenario"
+	untouched "$LOG" "$scenario"
+	if grep -Fq "$(mounted_data)" "$F/mounts"; then
+		fail "$scenario: start mounted with a conflicting fstab entry"
+	fi
+	;;
+rollback-keeps-foreign-link)
+	# a /root/data the user replaced with their own shortcut must survive
+	default_system
+	mkdir -p "$F/root/root"
+	ln -s /mnt/usb "$F/root/root/data"
+	if run_inst rollback > "$F/log" 2>&1; then
+		fail "$scenario: rollback succeeded over a foreign /root/data link"
+	fi
+	expect_out "$F/log" 'leaving it alone' "$scenario"
+	[ "$(readlink "$F/root/root/data")" = /mnt/usb ] ||
+		fail "$scenario: rollback removed or rewrote the user's link"
+	;;
+rollback-refuses-stacked-mounts)
+	# two rows on /mnt/data: unmounting by path would take the wrong one
+	default_system
+	blank_dev
+	run_inst apply > "$F/log" 2>&1 || fail "$scenario: apply exited nonzero"
+	printf '/dev/sda1 %s/root/mnt/data ext4 rw 0 0\n' "$F" >> "$F/mounts"
+	if run_inst rollback > "$F/log" 2>&1; then
+		fail "$scenario: rollback unmounted a stacked pair"
+	fi
+	expect_out "$F/log" 'stacked' "$scenario"
+	[ -f "$F/root/etc/init.d/be7000-spacedata" ] ||
+		fail "$scenario: rollback removed the service over a stacked mount"
 	;;
 install-usage)
 	default_system

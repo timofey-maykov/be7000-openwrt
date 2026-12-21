@@ -142,6 +142,13 @@ data_volume_dev() {
 	) 2>/dev/null
 }
 
+# How many mount table rows name /mnt/data. Two rows on one mount point mean a
+# stacked mount: unmounting by path would take whichever is on top, not
+# necessarily the one this feature owns.
+mount_rows() {
+	grep -c " $ROOT/mnt/data " "$MTAB" 2>/dev/null || true
+}
+
 install_init() {
 	local staged="$INIT.new"
 	mkdir -p "$(dirname "$INIT")"
@@ -217,15 +224,27 @@ apply() {
 
 rollback() {
 	compatible
-	local owner rc expected
+	local owner rc expected rows
 	# Only roll back what belongs to this feature. A foreign mount at
 	# /mnt/data is left alone, and a busy mount is reported, not ignored.
 	# The data volume is discovered the way setup finds it: the overlay
 	# partition's UBI device, whatever number the kernel gave it.
 	expected=$(data_volume_dev) || expected=
+	# Validate everything before the first change, so a refusal always leaves
+	# the installation exactly as it was.
+	# Two rows on the same mount point are a stack: unmounting by path would
+	# take whatever is on top. Refuse rather than guess.
+	rows=$(mount_rows)
+	[ "$rows" -le 1 ] ||
+		fail "/mnt/data has $rows mounts stacked on it; unmount the extra one by hand first, the install stays"
 	owner=$(grep " $ROOT/mnt/data " "$MTAB" 2>/dev/null | head -1 | cut -d' ' -f1)
 	if [ -n "$owner" ] && { [ -z "$expected" ] || [ "$owner" != "$expected" ]; }; then
 		fail "/mnt/data is mounted from $owner, not the data volume; unmount it by hand first"
+	fi
+	# Only remove our own link: a user who replaced it with a shortcut of their
+	# own keeps it, and nothing else is taken away
+	if [ -L "$ROOT/root/data" ] && [ "$(readlink "$ROOT/root/data")" != /mnt/data ]; then
+		fail "$ROOT/root/data points at $(readlink "$ROOT/root/data"), not /mnt/data: leaving it alone, the install stays"
 	fi
 	if [ -n "$owner" ]; then
 		rc=0

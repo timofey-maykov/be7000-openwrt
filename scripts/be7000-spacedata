@@ -139,11 +139,35 @@ sd_blank() {
 
 # The single-slot layout is the only one this feature may run on: dual-slot
 # partitions tables also glue overlay flash into concatenated slot storage.
+# Matching is positive: exactly one 80 MiB rootfs and one 28 MiB overlay, with
+# the dual-slot and concat exclusions below. A table with a different rootfs
+# size is not this layout, whatever else it looks like.
+sd_layout() {
+	awk '
+		$4 ~ /^"rootfs"$/   { rootfs = $2; nr++ }
+		$4 ~ /^"rootfs_1"$/ { ns++ }
+		$4 ~ /^"overlay"$/  { overlay = $2; no++ }
+		$4 ~ /^"be7000_concat"$/ { nc++ }
+		END {
+			if (nr > 1 || ns > 1 || no > 1 || nc > 0) { print "unknown"; exit }
+			if (ns >= 1) { print "dual-slot"; exit }
+			if (nr == 1 && no == 1 && rootfs == "05000000" && overlay == "01c00000") { print "single-overlay"; exit }
+			if (nr == 1 && no == 0) { print "single"; exit }
+			print "unknown"
+		}
+	' "$(mtd_table_path)"
+}
+
 sd_require_single_slot() {
+	local lay
 	[ -z "$(overlay_mtd_rootfs_1)" ] ||
 		die "dual-slot partition table, refusing to touch overlay flash"
 	grep -q '"be7000_concat"' "$(mtd_table_path)" &&
 		die "concatenated slot storage is using overlay flash (be7000_concat)"
+	lay=$(sd_layout)
+	[ "$lay" = single-overlay ] ||
+		die "partition table is not the single-slot layout (one 80 MiB rootfs
+and one 28 MiB overlay): saw $lay, refusing to touch overlay flash"
 }
 
 overlay_mtd_rootfs_1() { awk '$4 ~ /^"rootfs_1"$/ { print $1 }' "$(mtd_table_path)" | tr -d ':'; }
@@ -154,44 +178,73 @@ overlay_mtd_rootfs_1() { awk '$4 ~ /^"rootfs_1"$/ { print $1 }' "$(mtd_table_pat
 # so the section 40_bigoverlay writes counts until it is disabled or deleted.
 # With the kernel attaching the partition itself it comes up as ubi1 and that
 # entry would mount it as /overlay instead of /mnt/data.
-sd_require_no_bigoverlay() {
+# Prints the conflict reason and returns 0 when bigoverlay would take the
+# partition, prints nothing and returns 1 when it would not.
+sd_bigoverlay_conflict() {
 	local dev target enabled
-	[ "$(uci_get bigoverlay.main.enabled)" = "1" ] &&
-		die "bigoverlay is enabled: it would take the partition back on the next boot.
-Set it off first: uci set bigoverlay.main.enabled='0'; uci commit bigoverlay"
+	[ "$(uci_get bigoverlay.main.enabled)" = "1" ] && {
+		printf 'bigoverlay is enabled: it would take the partition back on the next boot\n'
+		return 0
+	}
 	dev=$(uci_get fstab.bigoverlay.device)
-	[ -n "$dev" ] || return 0
+	[ -n "$dev" ] || return 1
 	# Only an entry that points at the overlay partition can mount it. A USB
 	# disk at /mnt/usb has nothing to do with this partition, whatever its
 	# target says, while any entry for this partition counts even if its target
 	# is not /overlay.
 	case "$dev" in
 	/dev/ubi*_* | /dev/mtdblock* | /dev/mtd*) ;;
-	*) return 0 ;;
+	*) return 1 ;;
 	esac
+	[ "$(uci_get fstab.bigoverlay.enabled)" = "0" ] && return 1
 	target=$(uci_get fstab.bigoverlay.target)
-	enabled=$(uci_get fstab.bigoverlay.enabled)
-	[ "$enabled" = "0" ] && return 0
-	die "fstab.bigoverlay is active on $dev (target ${target:-/overlay}):
-fstools mounts an entry unless enabled=0, whatever bigoverlay.main says, and
-with the kernel attaching this partition it would mount it as /overlay instead
-of /mnt/data. Remove the entry first: uci delete fstab.bigoverlay; uci commit fstab"
+	printf 'fstab.bigoverlay is active on %s (target %s)\n' "$dev" "${target:-/overlay}"
+	return 0
+}
+
+sd_require_no_bigoverlay() {
+	local why
+	why=$(sd_bigoverlay_conflict) || return 0
+	die "$why
+Remove the entry (uci delete fstab.bigoverlay; uci commit fstab) or set
+fstab.bigoverlay.enabled=0, then run setup again. bigoverlay would mount this
+partition as /overlay instead of /mnt/data."
 }
 
 # Who owns the /mnt/data mount target right now: the expected volume, another
 # filesystem, or nobody. Prints owner, used by start/setup/rollback.
+# A stacked pair of rows on the same mount point is reported as "stacked":
+# taking the first row would name a mount that unmounting by path could remove
+# while the foreign one on top stays, or the other way round.
 sd_mntdata_owner() {
-	local line
-	line=$(grep " $MNTDATA " "$(mounts_table_path)" | head -1)
-	[ -z "$line" ] && { printf 'none\n'; return 0; }
-	printf '%s\n' "$(printf '%s' "$line" | cut -d' ' -f1)"
+	local lines count
+	# grep exits 1 on no match, which set -e would turn into an aborted function
+	lines=$(grep " $MNTDATA " "$(mounts_table_path)" || true)
+	[ -z "$lines" ] && { printf 'none\n'; return 0; }
+	count=$(printf '%s' "$lines" | grep -c . || true)
+	if [ "$count" != 1 ]; then
+		printf 'stacked\n'
+		return 0
+	fi
+	printf '%s\n' "$(printf '%s' "$lines" | cut -d' ' -f1)"
 }
 
 start() {
-	local mtd num ubi dev
+	local mtd num ubi dev why
 	mtd=$(overlay_mtd)
 	# a layout without the partition, or nothing set up yet, is not an error
 	[ -n "$mtd" ] || return 0
+	# Ownership can change after apply, or be restored by an upgrade: check
+	# before touching anything, and skip the mount rather than break boot.
+	if [ "$(sd_layout)" != single-overlay ]; then
+		sd_log "not the single-slot layout any more ($(sd_layout)), leaving /mnt/data unmounted"
+		return 0
+	fi
+	why=$(sd_bigoverlay_conflict) || why=
+	if [ -n "$why" ]; then
+		sd_log "$why: leaving /mnt/data unmounted"
+		return 0
+	fi
 	ubi=$(ubi_on "$mtd") || ubi=
 	if [ -z "$ubi" ]; then
 		num=${mtd#mtd}

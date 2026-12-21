@@ -50,14 +50,16 @@ if [ "$#" = 0 ]; then
 	[ "$(wc -c < "$TMP/live28.bin" | tr -d ' ')" = "$SIZE" ] || fail "live28 fixture has the wrong size"
 	FIX=$TMP
 	for scenario in check-live check-blank check-single check-short-read check-unreadable \
-		check-dual-slot wrong-size backup backup-short-read backup-exists usage \
+		check-dual-slot wrong-size backup backup-short-read backup-exists \
+		backup-sidecar-exists usage \
 		erase-no-backup erase-backup-tmp erase-backup-tmp-relative \
 		erase-backup-tmp-symlink erase-backup-tmpfs-elsewhere \
 		erase-backup-tmpfs-escaped-space \
 		erase-backup-tmpfs-literal-backslash erase-backup-tmpfs-literal-040 \
 		erase-backup-unknown-fs erase-backup-wrong-size erase-backup-stale \
 		erase-raw-mount-no-ubi erase-mtdblock-mount erase-bigoverlay-on \
-		erase-fstab-bigoverlay erase-partial-fail erase-concat-uses-overlay \
+		erase-fstab-bigoverlay erase-fstab-unknown-ubi erase-partial-fail \
+		erase-concat-uses-overlay \
 		erase-ubi-name-mount erase-success; do
 		/bin/sh "$0" "$scenario" "$TMP/$scenario" "$FIX" >/dev/null || fail "$scenario failed"
 		echo "  ok $scenario"
@@ -300,6 +302,19 @@ usage)
 	expect_out "$F/log" 'usage: reclaim-overlay-space' "$scenario"
 	untouched "$LOG" "$scenario"
 	;;
+backup-sidecar-exists)
+	# an existing checksum sidecar must not be replaced, even when the backup
+	# itself is absent: both outputs are reserved before anything is written
+	printf 'marker\n' > "$F/out/o.bin.sha256"
+	if run_tool backup "$F/out/o.bin" > "$F/log" 2>&1; then
+		fail "$scenario: backup overwrote an existing checksum file"
+	fi
+	expect_out "$F/log" 'already exists' "$scenario"
+	[ "$(cat "$F/out/o.bin.sha256")" = marker ] ||
+		fail "$scenario: the checksum file was modified"
+	[ ! -e "$F/out/o.bin" ] || fail "$scenario: a backup was written anyway"
+	untouched "$LOG" "$scenario"
+	;;
 erase-no-backup)
 	if run_tool erase > "$F/log" 2>&1; then fail "$scenario: erase without --backup exited 0"
 	fi
@@ -457,6 +472,19 @@ erase-fstab-bigoverlay)
 		fail "$scenario: erase ran with an active fstab.bigoverlay entry"
 	fi
 	expect_out "$F/log" 'fstab.bigoverlay targets this partition' "$scenario"
+	untouched "$LOG" "$scenario"
+	;;
+erase-fstab-unknown-ubi)
+	# no UBI attached to the partition, an active entry names ubi1_0: which
+	# partition that will be on the next boot is unknown, so erase must refuse
+	rm "$F/ubi-devices" "$F/ubi-ubi1-volumes"
+	RO_TESTDIR="$F" "$F/stub/uci" -q set fstab.bigoverlay.device=/dev/ubi1_0
+	RO_TESTDIR="$F" "$F/stub/uci" -q set fstab.bigoverlay.target=/overlay
+	cp "$LIVE" "$F/out/o.bin"
+	if run_tool erase --backup "$F/out/o.bin" > "$F/log" 2>&1; then
+		fail "$scenario: erase ran with an unresolvable bigoverlay mapping"
+	fi
+	expect_out "$F/log" 'is unknown' "$scenario"
 	untouched "$LOG" "$scenario"
 	;;
 erase-partial-fail)
