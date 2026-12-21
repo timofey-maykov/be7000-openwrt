@@ -60,15 +60,30 @@ jobs:
           digest=$(gh api "repos/$UPSTREAM/releases/tags/v$VER" |
             jq -er --arg n "$asset" '.assets[] | select(.name == $n) | .digest | select(startswith("sha256:"))')
           echo "${digest#sha256:}  $dst" | sha256sum -c -
-          docker run --rm --network none -v "$PWD/pkgs:/in:ro" alpine:3.23 sh -ec '
+          docker run --rm --network none -e VER="$VER" -v "$PWD/pkgs:/in:ro" alpine:3.23 sh -ec '
             mkdir /tmp/core
             apk extract --allow-untrusted --destination /tmp/core /in/*.apk
             cd /tmp/core/usr/share/steer
-            test -s seed/index.json.sig
-            test -s "$(find keys/index -name "*.pub" | head -1)"
-            test -s "$(find keys/plugins -name "*.pub" | head -1)"
-            for id in net1 vless hysteria2 proxy; do
-              test -s "$(find "seed/$id" -name "*.s2p" | head -1)"
+            require_file() {
+              if [ ! -f "$1" ] || [ ! -s "$1" ]; then
+                echo "Steer $VER: missing or empty $2" >&2
+                exit 1
+              fi
+            }
+            require_file seed/index.json seed/index.json
+            require_file seed/index.json.sig seed/index.json.sig
+            for dir in keys/index keys/plugins; do
+              require_file "$(find "$dir" -type f -name "*.pub" | head -1)" "$dir/*.pub"
+            done
+            # Steer 2.8 moved net1 from the offline plugin seed into steer-core.
+            set -- vless hysteria2 proxy
+            case "$(apk version -t "$VER" 2.8.0)" in
+              "<") set -- net1 "$@" ;;
+              "="|">") require_file /tmp/core/usr/lib/libs2p-net.so.1 /usr/lib/libs2p-net.so.1 ;;
+              *) echo "Cannot compare Steer version $VER" >&2; exit 1 ;;
+            esac
+            for id in "$@"; do
+              require_file "$(find "seed/$id" -type f -name "*.s2p" | head -1)" "seed/$id/*.s2p"
             done'
 
       - name: Sign and index
