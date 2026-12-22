@@ -24,7 +24,7 @@ running() {
 }
 
 ver_installed() {
-	apk list --installed --manifest "$1" 2>/dev/null | awk -v name="$1" '$1 == name {print $2; exit}'
+	apk --no-network --repositories-file /dev/null list --installed --manifest "$1" 2>/dev/null | awk -v name="$1" '$1 == name {print $2; exit}'
 }
 
 # All cards request status concurrently. Only the background worker

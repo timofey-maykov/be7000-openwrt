@@ -61,3 +61,61 @@ _beam_manager_data() {
 		done
 	done
 }
+
+# APK success alone does not imply a usable LuCI view or a running daemon.
+_beam_start_zapret2() {
+	local attempt=0
+	if [ ! -s /usr/share/luci/menu.d/luci-app-zapret2.json ] ||
+	   [ ! -s /usr/share/rpcd/acl.d/luci-app-zapret2.json ] ||
+	   [ ! -s /www/luci-static/resources/view/zapret2/settings.js ] ||
+	   [ ! -s /www/luci-static/resources/view/zapret2/service.js ] ||
+	   ! uci -q get zapret2.config >/dev/null; then
+		echo "ОШИБКА: проверьте конфигурацию Zapret2 и установку luci-app-zapret2" >&2
+		return 1
+	fi
+	_beam_manager_data zapret2 || return 1
+	if ! /etc/init.d/zapret2 enable || ! /etc/init.d/zapret2 restart >/dev/null; then
+		echo "ОШИБКА: не удалось включить или перезапустить Zapret2" >&2
+		return 1
+	fi
+	while [ "$attempt" -lt 6 ]; do
+		sleep 1
+		if /etc/init.d/zapret2 status >/dev/null 2>&1; then
+			sleep 1
+			/etc/init.d/zapret2 status >/dev/null 2>&1 && return 0
+		fi
+		attempt=$((attempt + 1))
+	done
+	echo "ОШИБКА: пакеты установлены, но Zapret2 не запустился. Проверьте системный журнал LuCI" >&2
+	return 1
+}
+
+# APK on 1.6.8 does not protect conffiles under /opt. Snapshot before APK
+# touches them and restore even if the transaction reports an error.
+_beam_install_zapret2() {
+	local backup f dst rc=0
+	backup=$(mktemp -d /tmp/beam-zapret2.XXXXXX) || return 1
+	for f in /opt/zapret2/ipset/*.txt /opt/zapret2/init.d/openwrt/custom.d/*.sh; do
+		[ -f "$f" ] || continue
+		if [ -L "$f" ] || ! cp -p "$f" "$backup/"; then
+			echo "ОШИБКА: не удалось сохранить $f, установка отменена" >&2
+			rm -rf "$backup"
+			return 1
+		fi
+	done
+	$INSTALL --upgrade zapret2 luci-app-zapret2 || rc=$?
+	for f in "$backup"/*; do
+		[ -f "$f" ] || continue
+		case "$f" in
+			*.txt) dst=/opt/zapret2/ipset ;;
+			*.sh) dst=/opt/zapret2/init.d/openwrt/custom.d ;;
+		esac
+		if [ -L "$dst/${f##*/}" ] || ! cp -p "$f" "$dst/"; then
+			echo "ОШИБКА: сохранённые файлы остались в $backup" >&2
+			return 1
+		fi
+	done
+	rm -rf "$backup"
+	[ "$rc" = 0 ] || return "$rc"
+	_beam_start_zapret2
+}
