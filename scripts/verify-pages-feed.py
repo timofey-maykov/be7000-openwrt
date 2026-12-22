@@ -11,6 +11,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from email.utils import parsedate_to_datetime
 from http.client import HTTPSConnection, HTTPException
 import json
 import re
@@ -86,6 +87,69 @@ def changed_files(commit, files):
     return {p: value for p, value in files.items() if previous.get(p) != value}
 
 
+class RateLimited(Exception):
+    """Pages refused a request. Apply Retry-After to the whole worker pool."""
+
+    def __init__(self, header):
+        self.seconds = 0
+        value = (header or "").strip()
+        try:
+            if value.isascii() and value.isdigit():
+                self.seconds = int(value) if len(value) <= 12 else 10**12
+            elif value:
+                dt = parsedate_to_datetime(value)
+                if dt.tzinfo is not None:
+                    self.seconds = max(0, dt.timestamp() - time.time())
+        except (TypeError, ValueError, OverflowError, OSError):
+            pass
+        super().__init__("HTTP 429")
+
+
+class RequestGate:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.next_start = 0
+        self.rate = 20
+        self.round = 0
+        self.failure = None
+        self.pause_budget = 600
+
+    def acquire(self):
+        while True:
+            with self.lock:
+                if self.failure:
+                    raise RuntimeError(self.failure)
+                now = time.monotonic()
+                delay = self.next_start - now
+                if delay <= 0:
+                    self.next_start = now + 1 / self.rate
+                    return self.round
+            # Other workers can extend the pause while this worker waits.
+            time.sleep(delay)
+
+    def throttle(self, generation, seconds):
+        with self.lock:
+            if self.failure:
+                return
+            # Concurrent 429 responses from one burst count as one retry.
+            if generation == self.round:
+                if self.round >= 4:
+                    self.failure = "HTTP 429 persisted after four shared cooldowns"
+                    return
+                self.round += 1
+                self.rate = max(5, self.rate // 2)
+            pause = max(seconds, 30 * 2 ** (self.round - 1))
+            now = time.monotonic()
+            extra = max(0, now + pause - max(now, self.next_start))
+            if extra > self.pause_budget:
+                self.failure = f"HTTP 429 pause of {pause:.0f}s exceeds the remaining retry budget"
+                return
+            self.pause_budget -= extra
+            self.next_start = max(self.next_start, now + pause)
+            print(f"HTTP 429: shared pause {pause:.1f}s, round {self.round}/4, "
+                  f"then at most {self.rate} requests/s", flush=True)
+
+
 def download(path, expected):
     size, oid = expected
     conn = getattr(LOCAL, "conn", None)
@@ -98,6 +162,8 @@ def download(path, expected):
         with conn.getresponse() as response:
             if response.status != 200:
                 conn.close()
+                if response.status == 429:
+                    raise RateLimited(response.getheader("Retry-After"))
                 return f"HTTP {response.status}"
             body = response.read(size + 1)
             if len(body) != size:
@@ -114,7 +180,17 @@ def download(path, expected):
     return None
 
 
-def verify(files, *, workers=8, delays=(15, 45, 120), fetch=download):
+def verify(files, *, workers=4, delays=(15, 45, 120), fetch=download):
+    gate = RequestGate()
+
+    def checked(path):
+        while True:
+            generation = gate.acquire()
+            try:
+                return fetch(path, files[path])
+            except RateLimited as limit:
+                gate.throttle(generation, limit.seconds)
+
     pending = sorted(files, key=lambda path: not path.endswith("/packages.adb"))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for attempt, delay in enumerate((0, *delays), 1):
@@ -122,7 +198,7 @@ def verify(files, *, workers=8, delays=(15, 45, 120), fetch=download):
                 time.sleep(delay)
             print(f"Pass {attempt}, checking {len(pending)} files", flush=True)
             errors = {}
-            results = pool.map(lambda p: fetch(p, files[p]), pending)
+            results = pool.map(checked, pending)
             for i, (path, result) in enumerate(zip(pending, results), 1):
                 if result:
                     errors[path] = result
@@ -149,6 +225,8 @@ def published_revision():
     try:
         conn.request("GET", f"/be7000-openwrt/beam-pages-revision.txt?t={time.time_ns()}")
         with conn.getresponse() as response:
+            if response.status == 429:
+                raise RateLimited(response.getheader("Retry-After"))
             if response.status == 200:
                 value = response.read(42)
                 if re.fullmatch(rb"[0-9a-f]{40}\n", value):
@@ -162,11 +240,17 @@ def published_revision():
 
 def wait_for_pages(commit, attempts=40):
     custom = github("pages")["build_type"] == "workflow"
+    gate = RequestGate()
     for attempt in range(attempts):
         check_revision(commit)
         if custom:
-            if published_revision() == commit:
-                return
+            generation = gate.acquire()
+            try:
+                if published_revision() == commit:
+                    return
+            except RateLimited as limit:
+                gate.throttle(generation, limit.seconds)
+                continue
             if attempt + 1 < attempts:
                 time.sleep(15)
             continue
