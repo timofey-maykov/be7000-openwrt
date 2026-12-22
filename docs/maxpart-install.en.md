@@ -33,8 +33,12 @@ ubinfo -a
 
 The kernel command line must contain `ubi.mtd=rootfs`. `ubi0` must have exactly three healthy dynamic volumes in the order `kernel`, `rootfs`, `rootfs_data`. If the check fails, stop and do not use `-F`.
 
-**A single slot has no automatic rollback.** Save the settings and an MTD backup to a computer first. `factory.ubi` and `install-from-stock.sh` are only for the factory dual 40 MiB slots and the Xiaomi U-Boot.
+**A single slot has no automatic rollback.** The upgrade formats the single `rootfs` and restores the settings archive. Files that are not in that archive are removed and are not restored automatically. Back up those files separately. An MTD backup keeps a raw copy, but sysupgrade does not restore those files from it. Save the settings archive and the MTD backup to a computer first. `factory.ubi` and `install-from-stock.sh` are only for the factory dual 40 MiB slots and the Xiaomi U-Boot.
+
+The published 1.6.8 image does not contain this branch's maxpart three-volume check. When upgrading with that image, perform the `ubinfo -a` check above by hand.
 
 ## Converting from the factory table
 
-Moving a stock router onto maxpart is a bootloader and partition-table change. The firmware image does not perform it. The required U-Boot image, maxpart MIBIB, flash script and conversion commands are in [`bootloader/maxpart/`](../bootloader/maxpart/README.en.md). Back up `bdata`, the MIBIB and U-Boot first. After the conversion, confirm the table above, then install firmware from the replacement U-Boot recovery page. Later updates use sysupgrade.
+This repository and the current 1.6.8 release do not contain a verified first-install image for the replacement U-Boot recovery page. Do not start the conversion until such an image has been named and checked. `sysupgrade.bin` is a tar archive for a Beam WRT system that is already running. The stock `factory.ubi` is only for the dual 40 MiB slots and the Xiaomi U-Boot.
+
+Moving a stock router onto maxpart is a bootloader and partition-table change. The firmware image does not perform it. The required U-Boot image, maxpart MIBIB, flash script and conversion commands are in [`bootloader/maxpart/`](../bootloader/maxpart/README.en.md). Back up the full `bdata` partition, the factory `overlay`, the MIBIB, both U-Boot copies and the environment first. The conversion erase overwrites part of the factory overlay. After the conversion, confirm the table above. Later updates of an already running Beam WRT system use sysupgrade.

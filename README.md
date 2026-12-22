@@ -131,7 +131,7 @@ Beam Guard убрали. Теперь магазин устанавливает 
 
 На 111 МиБ проверьте BUILD=qwrt111-local-test и три тома ubi0 в порядке kernel, rootfs, rootfs_data.
 
-На maxpart нужен один `rootfs` размером `06c80000`, те же три тома и сменный U-Boot из `bootloader/maxpart/`. Образ прошивки U-Boot не содержит.
+На maxpart нужен один `rootfs` размером `06c80000`, те же три тома и сменный U-Boot из `bootloader/maxpart/`. Опубликованный образ 1.6.8 не выполняет проверку трёх томов maxpart, поэтому при работе с ним сделайте эту проверку вручную. Образ прошивки U-Boot не содержит.
 
 На одном слоте автоотката нет. Factory.ubi только для заводской разметки. [Как проверить разметку](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.md) · [U-Boot для maxpart](bootloader/maxpart/README.md)
 

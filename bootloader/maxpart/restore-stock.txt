@@ -1,9 +1,29 @@
 # Xiaomi BE7000: restore the factory table after maxpart
 # Run the bdata move in the replacement U-Boot console first.
-# Use the MIBIB and U-Boot dumps saved before the conversion.
+# Use the MIBIB, U-Boot, APPSBLENV, overlay and full bdata dumps saved
+# before the conversion.
+#
+# `nand erase 0x6140000` overwrites a range that still belongs to the
+# maxpart rootfs. Save the current settings and an MTD backup before
+# starting. After that erase, the current firmware slot is damaged.
+#
+# These commands copy and compare only the first 0x20000 bytes of bdata.
+# Restore any omitted tail from the original full bdata dump, not from
+# the already truncated device copy.
+#
+# Stop if `nand bad` lists any block in 0x06140000-0x0615ffff or
+# 0x07dc0000-0x07e3ffff.
 #
 # `md.b` must show text such as SN= and CountryCode=.
 # `cmp.b` must report that 131072 bytes were the same.
+#
+# Interrupted restore:
+# - Before `nand erase 0x6140000`, the maxpart rootfs is still intact.
+# - After that erase, and before the factory MIBIB is uploaded, the
+#   maxpart table is still active and the erased rootfs blocks are
+#   already overwritten. Retrying the bdata copy does not restore that
+#   firmware. Finish the factory MIBIB, U-Boot and firmware restore.
+#   Do not boot the damaged maxpart image.
 
 nand device 0
 nand read 0x44000000 0x7dc0000 0x20000

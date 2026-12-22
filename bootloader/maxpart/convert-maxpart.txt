@@ -1,13 +1,36 @@
 # Xiaomi BE7000: move bdata and write the maxpart table
 # Run these commands in the replacement U-Boot console (IPQ9574#).
 # The replacement U-Boot must already be installed, and the stock table
-# must still be in place. Back up MIBIB, U-Boot, bdata and ART first.
+# must still be in place.
 #
-# Stop if `nand bad` lists 0x06140000 or 0x07dc0000. A bad block at either
-# address makes this move unsafe.
+# Before the first erase, the computer must already hold the factory
+# dumps of MIBIB, APPSBL, APPSBLENV, ART, the full bdata partition and
+# the factory overlay. `nand erase 0x7dc0000` overwrites blocks that
+# still belong to the factory overlay. Settings or packages in those
+# blocks are lost unless that overlay dump is already off the router.
+#
+# These commands copy and compare only the first 0x20000 bytes of bdata.
+# Keep the full bdata dump. If that dump has any byte other than 0xff
+# after offset 0x20000, stop: this copy would drop those bytes.
+#
+# Stop if `nand bad` lists any block in 0x06140000-0x0615ffff or
+# 0x07dc0000-0x07e3ffff. A bad block in either range makes this move
+# unsafe.
 #
 # After the copy, `md.b` must show text such as SN= and CountryCode=.
 # `cmp.b` must report that 131072 bytes were the same.
+#
+# Interrupted conversion:
+# - Before `nand erase 0x7dc0000`, the factory overlay and old bdata
+#   are still intact. Restore APPSBL and APPSBLENV from the saved dumps
+#   if the replacement U-Boot write must be undone.
+# - After that erase, and before the maxpart MIBIB is uploaded, the
+#   stock table is still active, but the erased overlay blocks and the
+#   new bdata location are already overwritten. Retrying the bdata copy
+#   does not restore the overlay. Write the saved overlay dump back, or
+#   continue only after confirming the bdata compare.
+# - After the maxpart MIBIB is uploaded, do not boot the old firmware.
+#   Write a verified recovery image for this layout.
 
 nand device 0
 nand bad
