@@ -37,6 +37,10 @@ class FeedCheck(unittest.TestCase):
     def test_manifest(self):
         self.assertEqual(check.manifest(tree(INDEX, PACKAGE, "index.html")),
                          {INDEX: (4, OID), PACKAGE: (4, OID)})
+        rescue = "feed/rescue/v1/xiaomi,be7000/1.6.8/" + "a" * 32 + "/index.sig"
+        self.assertIn(rescue, check.manifest(tree(INDEX, rescue)))
+        with self.assertRaises(ValueError):
+            check.manifest(tree(INDEX, "feed/base/a,b"))
         empty = tree(INDEX)
         empty["tree"][0]["size"] = 0
         for invalid in (empty, dict(tree(INDEX), truncated=True), tree(),

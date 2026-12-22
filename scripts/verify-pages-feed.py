@@ -39,7 +39,7 @@ def manifest(tree):
             continue
         if (entry["type"] != "blob" or entry["mode"] not in ("100644", "100755")
                 or entry["size"] <= 0 or not re.fullmatch("[0-9a-f]{40}", entry["sha"])
-                or not re.fullmatch(r"feed/[A-Za-z0-9._~+/-]+", path)
+                or not re.fullmatch(r"feed/(?:rescue/v1/xiaomi,be7000/)?[A-Za-z0-9._~+/-]+", path)
                 or {"", ".", ".."}.intersection(path.split("/"))):
             raise ValueError(f"Invalid or empty feed entry in Git: {path!r}")
         files[path] = (entry["size"], entry["sha"])
