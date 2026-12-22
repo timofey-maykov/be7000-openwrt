@@ -65,7 +65,7 @@ Back up your settings to your computer first. Choose the row that matches the fi
 | **Xiaomi stock** | Extract [be7000-openwrt-v1.6.8.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/be7000-openwrt-v1.6.8.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
 | **QWRT or other** | Check the bootloader and partition sizes first. Do not use the stock installer.<br>[Check layout](docs/qwrt-install.md) |
 
-One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB and the 111 MiB Beam WRT 1.6.5 test build from #10. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only. [Check the partition layout](docs/qwrt-install.md)
+One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB, the 111 MiB Beam WRT 1.6.5 test build from #10, and the ubootmax 108.5 MiB maxpart table. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. For maxpart, confirm one `rootfs` of `06c80000` and the same three volumes. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only. [Check the partition layout](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.en.md)
 
 <details>
 <summary>Why there are two sysupgrade files and how to verify them</summary>

@@ -65,7 +65,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 | **小米原厂固件** | 解压 [be7000-openwrt-v1.6.8.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/be7000-openwrt-v1.6.8.zip)，打开 `instruction-zh.txt`<br>[首次安装](docs/instruction/1-install-zh.txt) |
 | **QWRT 或其他固件** | 先确认引导程序与分区大小，请勿运行原厂安装脚本<br>[检查分区](docs/qwrt-install.md) |
 
-同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB 及 #10 中的 111 MiB Beam WRT 1.6.5 测试版。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。单槽无法自动回退。factory.ubi 仅用于原厂分区。 [检查分区](docs/qwrt-install.md)
+同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB、#10 中的 111 MiB Beam WRT 1.6.5 测试版，以及 ubootmax 的 108.5 MiB maxpart 分区。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。maxpart 需要一个大小为 `06c80000` 的 `rootfs` 和同样的三个卷。单槽无法自动回退。factory.ubi 仅用于原厂分区。 [检查分区](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.zh.md)
 
 <details>
 <summary>为什么有两个 sysupgrade 文件，如何校验</summary>

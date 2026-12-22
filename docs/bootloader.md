@@ -2,7 +2,7 @@
 
 [English](bootloader.en.md) · [中文](bootloader.zh.md)
 
-Ниже описан заводской U-Boot. На однослотовой QWRT запасного слота нет. [Разметки и обновление](qwrt-install.md)
+Ниже описан заводской U-Boot. На однослотовой QWRT и на разметке ubootmax / maxpart запасного слота нет. [Разметки и обновление](qwrt-install.md) · [maxpart](maxpart-install.md)
 
 ## Слоты
 

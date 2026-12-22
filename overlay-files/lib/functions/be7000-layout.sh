@@ -17,6 +17,9 @@ be7000_partition_profile() {
 		tolower($4) == "\"0:art\"" { art++; art_size = $2 }
 		tolower($4) == "\"0:training\"" { training++ }
 		tolower($4) ~ /^"(0:)?bdata"$/ { bdata++ }
+		$4 ~ /^"crash"$/ { crash++ }
+		$4 ~ /^"crash_syslog"$/ { crashlog++ }
+		tolower($4) == "\"kf\"" { kf++ }
 		END {
 			if (np != 1 || ns > 1 || no > 1)
 				exit 1
@@ -31,6 +34,16 @@ be7000_partition_profile() {
 				    training != 1 || erase != "00020000" || dev !~ /^mtd[0-9]+:$/)
 					exit 1
 				print "qwrt111"
+				exit
+			}
+			# ubootmax / maxpart: one 108.5 MiB rootfs, bdata moved after it.
+			# Do not let a conflicting table fall through to generic single.
+			if (primary == "06c80000") {
+				if (ns || no || bdata != 1 || crash != 1 || crashlog || kf != 1 ||
+				    art != 1 || art_size != "00100000" ||
+				    training != 1 || erase != "00020000" || dev !~ /^mtd[0-9]+:$/)
+					exit 1
+				print "maxpart"
 				exit
 			}
 			# Equal-width, lower-case hex fields from /proc/mtd.
@@ -65,7 +78,9 @@ be7000_boot_part() {
 be7000_layout() {
 	local profile
 	profile="$(be7000_partition_profile "${1:-/proc/mtd}")" || return 1
-	[ "$profile" != qwrt111 ] || profile=single
+	case "$profile" in
+	qwrt111|maxpart) profile=single ;;
+	esac
 	printf '%s\n' "$profile"
 }
 
@@ -75,7 +90,8 @@ be7000_upgrade_layout() {
 	local table="${1:-/proc/mtd}" cmd="${2:-/proc/cmdline}" sys="${3:-/sys/class/ubi}"
 	local profile num id name dir
 	profile="$(be7000_partition_profile "$table")" || return 1
-	if [ "$profile" = qwrt111 ]; then
+	case "$profile" in
+	qwrt111|maxpart)
 		[ "$(be7000_boot_part "$cmd")" = rootfs ] || return 1
 		num=$(awk '$4 == "\"rootfs\"" { sub(/^mtd/, "", $1); sub(/:$/, "", $1); print $1 }' "$table") || return 1
 		[ "$(cat "$sys/ubi0/mtd_num")" = "$num" ] &&
@@ -92,6 +108,7 @@ be7000_upgrade_layout() {
 			id=$((id + 1))
 		done
 		profile=single
-	fi
+		;;
+	esac
 	printf '%s\n' "$profile"
 }

@@ -93,6 +93,8 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     chroot "$tmp/check" /bin/sh /tmp/test-bql.sh
     cp "$here/test-qwrt111.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-qwrt111.sh
+    cp "$here/test-maxpart.sh" "$tmp/check/tmp/"
+    chroot "$tmp/check" /bin/sh /tmp/test-maxpart.sh
     cp "$here/test-wifi5g.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-wifi5g.sh
 )

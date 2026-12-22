@@ -36,7 +36,7 @@ Beam WRT — OpenWrt для Xiaomi BE7000 RC06.
 - **Дополнения.** Индекс обновляется в фоне. Исправил определение установленных Hybrid Failover и roamd и восстановление их панелей LuCI.
 - **Extroot.** Исправил повторное восстановление тем, модулей файловых систем и DNS Hybrid Failover при прерванном обновлении.
 
-Один sysupgrade.bin подходит для заводских двух слотов, QWRT 80 + 28 МиБ и тестовой Beam WRT 1.6.5 из #10 на 111 МиБ. На 111 МиБ проверьте BUILD=qwrt111-local-test и три тома ubi0 в порядке kernel, rootfs, rootfs_data. На одном слоте автоотката нет. Factory.ubi только для заводской разметки.
+Один sysupgrade.bin подходит для заводских двух слотов, QWRT 80 + 28 МиБ, тестовой Beam WRT 1.6.5 из #10 на 111 МиБ и разметки ubootmax / maxpart на 108,5 МиБ. На 111 МиБ проверьте BUILD=qwrt111-local-test и три тома ubi0 в порядке kernel, rootfs, rootfs_data. На maxpart нужен один `rootfs` размером `06c80000` и те же три тома. На одном слоте автоотката нет. Factory.ubi только для заводской разметки. [maxpart](maxpart-install.md)
 
 ## 1.6.5 · BQL
 

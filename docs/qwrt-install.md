@@ -11,6 +11,7 @@
 | `rootfs` и `rootfs_1` по `02800000` (40 МиБ) | Заводская двухслотовая разметка. Для шагов ниже нужен заводской U-Boot |
 | Один `rootfs` размером `05000000` (80 МиБ), отдельный `overlay` размером `01c00000` (28 МиБ), строки `rootfs_1` нет | Поддерживаемая однослотовая разметка QWRT |
 | Один `rootfs` размером `06f00000` (111 МиБ), без `rootfs_1`, `overlay` и `bdata` | Только для обновления [тестовой Beam WRT из #10](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/test-be7000-111m-20261214) после проверок ниже |
+| Один `rootfs` размером `06c80000` (108,5 МиБ), `bdata` на месте, без `rootfs_1` и `overlay` | Разметка ubootmax / maxpart. [Как проверить и обновить](maxpart-install.md) |
 
 При других размерах остановись и уточни совместимость в [#10](https://github.com/timofey-maykov/be7000-openwrt/issues/10). Том UBI `rootfs_data` и физический раздел MTD `overlay` отличаются.
 

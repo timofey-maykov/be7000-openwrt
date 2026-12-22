@@ -65,7 +65,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 | **Сток Xiaomi** | Распакуйте [be7000-openwrt-v1.6.8.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/be7000-openwrt-v1.6.8.zip) и откройте `instruction.txt`<br>[Первая установка](docs/instruction/1-install.txt) |
 | **QWRT и другие** | Проверьте загрузчик и разделы до установки. Скрипт для стока не подходит.<br>[Проверка разметки](docs/qwrt-install.md) |
 
-Один sysupgrade.bin подходит для заводских двух слотов, QWRT 80 + 28 МиБ и тестовой Beam WRT 1.6.5 из #10 на 111 МиБ. На 111 МиБ проверьте BUILD=qwrt111-local-test и три тома ubi0 в порядке kernel, rootfs, rootfs_data. На одном слоте автоотката нет. Factory.ubi только для заводской разметки. [Как проверить разметку](docs/qwrt-install.md)
+Один sysupgrade.bin подходит для заводских двух слотов, QWRT 80 + 28 МиБ, тестовой Beam WRT 1.6.5 из #10 на 111 МиБ и разметки ubootmax / maxpart на 108,5 МиБ. На 111 МиБ проверьте BUILD=qwrt111-local-test и три тома ubi0 в порядке kernel, rootfs, rootfs_data. На maxpart нужен один `rootfs` размером `06c80000` и те же три тома. На одном слоте автоотката нет. Factory.ubi только для заводской разметки. [Как проверить разметку](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.md)
 
 <details>
 <summary>Почему в релизе два sysupgrade.bin и как проверить файл</summary>
