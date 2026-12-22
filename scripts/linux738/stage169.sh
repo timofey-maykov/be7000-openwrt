@@ -16,7 +16,7 @@ unpack(){
     mkdir "$tmp/$2"
     apk --keys-dir "$PWD/root/etc/apk/keys" extract --destination "$tmp/$2" "$1"
 }
-while read -r hash file; do unpack "$base/$file" "${file%.apk}"; done <"$here/compat168.sha256"
+while read -r _ file; do unpack "$base/$file" "${file%.apk}"; done <"$here/compat168.sha256"
 for r in 6 7; do unpack "feed/kmod-ath12k-7.3.8.7.2-r$r.apk" "radio$r"; done
 m="$tmp/beam-fixes-1.6.8-r28"
 a="$tmp/be7000-addons-fix-1.6.8-r15"
