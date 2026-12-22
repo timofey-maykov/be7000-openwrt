@@ -113,7 +113,7 @@ Select **1.6.12 Slim** in [Releases](https://github.com/timofey-maykov/be7000-op
 | **Xiaomi stock** | See [Beam Installer](#beam-installer) for a first install. If you downloaded the ZIP, extract it and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
 | **QWRT or other** | Check the bootloader and partition sizes first. Do not use the stock installer.<br>[Check layout](docs/qwrt-install.md) |
 
-One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB, the 111 MiB Beam WRT 1.6.5 test build from #10, and the ubootmax 108.5 MiB maxpart table. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. For maxpart, confirm one `rootfs` of `06c80000` and the same three volumes. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only. [Check the partition layout](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.en.md)
+One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB, the 111 MiB Beam WRT 1.6.5 test build from #10, and the ubootmax 108.5 MiB maxpart table. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. For maxpart, confirm one `rootfs` of `06c80000`, the same three volumes, and the replacement U-Boot from `bootloader/maxpart/`. The firmware image does not contain U-Boot. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only. [Check the partition layout](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.en.md) · [maxpart U-Boot](bootloader/maxpart/README.en.md)
 
 <details>
 <summary>How to verify the image</summary>
@@ -140,7 +140,7 @@ The signed target feed for Linux 7.3.10 contains 196 APK files. Check the full A
 ## Documentation
 
 - **Setup** · [Features](docs/features.en.md) · [How-to guides](docs/cookbook.en.md) · [ZIP reference](docs/instruction/4-features-en.txt) · [LuCI themes](docs/themes.en.md)
-- **Install and recover** · [Beam Installer](#beam-installer) · [Rollback and issues](docs/instruction/3-rollback-and-problems-en.txt) · [QWRT](docs/qwrt-install.md) · [Bootloader](docs/bootloader.en.md) · [MTD backup](docs/mtd-backup.md) · [Slots and extroot](docs/storage.en.md)
+- **Install and recover** · [Beam Installer](#beam-installer) · [Rollback and issues](docs/instruction/3-rollback-and-problems-en.txt) · [QWRT](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.en.md) · [maxpart U-Boot](bootloader/maxpart/README.en.md) · [Bootloader](docs/bootloader.en.md) · [MTD backup](docs/mtd-backup.md) · [Slots and extroot](docs/storage.en.md)
 - **Testing** · [Benchmarks](docs/benchmarks.en.md) · [Boot logs](docs/debugging.en.md) · [Crash logs](docs/crash-reports.md) · [Report a problem](https://github.com/timofey-maykov/be7000-openwrt/issues)
 - **Development** · [Patches](docs/patches.en.md) · [Build guide](docs/building.en.md) · [Changelog](CHANGELOG.en.md) · [All releases](https://github.com/timofey-maykov/be7000-openwrt/releases)
 

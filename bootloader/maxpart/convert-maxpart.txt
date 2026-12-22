@@ -1,0 +1,26 @@
+# Xiaomi BE7000: move bdata and write the maxpart table
+# Run these commands in the replacement U-Boot console (IPQ9574#).
+# The replacement U-Boot must already be installed, and the stock table
+# must still be in place. Back up MIBIB, U-Boot, bdata and ART first.
+#
+# Stop if `nand bad` lists 0x06140000 or 0x07dc0000. A bad block at either
+# address makes this move unsafe.
+#
+# After the copy, `md.b` must show text such as SN= and CountryCode=.
+# `cmp.b` must report that 131072 bytes were the same.
+
+nand device 0
+nand bad
+
+nand read 0x44000000 0x6140000 0x20000
+md.b 0x44000004 0x40
+nand erase 0x7dc0000 0x80000
+nand write 0x44000000 0x7dc0000 0x20000
+nand read 0x45000000 0x7dc0000 0x20000
+cmp.b 0x44000000 0x45000000 0x20000
+
+# Then open the U-Boot web page, upload be7000-mibib-maxpart.bin on the
+# partition-table page, and keep RESET held so the board returns to that
+# page. Confirm one rootfs of 0x6c80000 and bdata at 0x7dc0000 before
+# writing any firmware.
+# Never write 0:SBL*, 0:QSEE*, 0:CDT* or 0:ART.

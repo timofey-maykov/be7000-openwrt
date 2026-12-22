@@ -4,7 +4,7 @@
 
 На 111 МиБ проверьте BUILD=qwrt111-local-test и три тома ubi0 в порядке kernel, rootfs, rootfs_data.
 
-На maxpart нужен один rootfs размером 06c80000 и те же три тома.
+На maxpart нужен один rootfs размером 06c80000, те же три тома и сменный U-Boot из bootloader/maxpart/. Образ прошивки U-Boot не содержит.
 
 На одном слоте автоотката нет. Factory.ubi только для заводской разметки.
 
