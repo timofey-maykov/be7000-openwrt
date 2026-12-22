@@ -121,6 +121,61 @@ class FeedCheck(unittest.TestCase):
                 else:
                     self.assertIsNone(result)
 
+    def test_retry_after_formats(self):
+        with patch.object(check.time, "time", return_value=0):
+            for value, seconds in [(None, 0), ("bad", 0), ("-1", 0), (" 45 ", 45),
+                                   ("Thu, 01 Jan 1970 00:01:30 GMT", 90)]:
+                self.assertEqual(check.RateLimited(value).seconds, seconds)
+
+    def test_shared_throttle(self):
+        now = [100.]
+        def sleep(seconds):
+            now[0] += seconds
+        gate = check.RequestGate()
+        with patch.object(check.time, "monotonic", side_effect=lambda: now[0]), \
+                patch.object(check.time, "sleep", side_effect=sleep):
+            first = gate.acquire()
+            second = gate.acquire()
+            self.assertAlmostEqual(now[0], 100.05)
+            gate.throttle(first, 30)
+            gate.throttle(second, 80)
+            self.assertEqual(gate.acquire(), 1)
+            self.assertAlmostEqual(now[0], 180.05)
+            gate.acquire()
+            self.assertAlmostEqual(now[0], 180.15)
+            gate.throttle(1, 0)
+            gate.acquire()
+            self.assertAlmostEqual(now[0], 240.15)
+            gate.throttle(2, 550)
+            with self.assertRaisesRegex(RuntimeError, "budget"):
+                gate.acquire()
+
+    def test_retry_429(self):
+        limited = io.BytesIO()
+        limited.status = 429
+        limited.getheader = Mock(return_value="65")
+        ok = io.BytesIO(DATA)
+        ok.status = 200
+        conn = Mock()
+        conn.getresponse.side_effect = [limited, ok]
+        now = [0.]
+        def sleep(seconds):
+            now[0] += seconds
+        with patch.object(check, "HTTPSConnection", return_value=conn), \
+                patch.object(check.time, "monotonic", side_effect=lambda: now[0]), \
+                patch.object(check.time, "sleep", side_effect=sleep):
+            self.assertEqual(check.verify(check.manifest(tree(INDEX)), delays=()), {})
+        self.assertEqual(conn.request.call_count, 2)
+        self.assertEqual(now[0], 65)
+        limited.getheader.assert_called_once_with("Retry-After")
+
+    def test_persistent_429_fails(self):
+        fetch = Mock(side_effect=check.RateLimited(None))
+        with patch.object(check.time, "monotonic", side_effect=range(0, 10000, 500)):
+            with self.assertRaisesRegex(RuntimeError, "four shared"):
+                check.verify(check.manifest(tree(INDEX)), fetch=fetch)
+        self.assertEqual(fetch.call_count, 5)
+
     def test_retry_only_mismatches(self):
         attempts = []
         def fetch(path, expected):
@@ -175,7 +230,8 @@ class FeedCheck(unittest.TestCase):
     @patch.object(check.time, "sleep")
     @patch.object(check, "published_revision")
     @patch.object(check, "github")
-    def test_batched_commit(self, api, marker, sleep):
+    @patch.object(check.time, "monotonic", side_effect=range(0, 600, 15))
+    def test_batched_commit(self, clock, api, marker, sleep):
         ref = {"object": {"sha": COMMIT}}
         api.side_effect = [{"build_type": "workflow"}, ref, ref, ref]
         marker.side_effect = [None, "0" * 40, COMMIT]
@@ -196,7 +252,10 @@ class FeedCheck(unittest.TestCase):
         response.read.return_value = (COMMIT + "\n").encode()
         self.assertEqual(check.published_revision(), COMMIT)
         response.status = 429
-        self.assertIsNone(check.published_revision())
+        response.getheader.return_value = "51"
+        with self.assertRaises(check.RateLimited) as raised:
+            check.published_revision()
+        self.assertEqual(raised.exception.seconds, 51)
 
 
 if __name__ == "__main__":

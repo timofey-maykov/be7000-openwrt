@@ -34,7 +34,8 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled')
     concurrency:
-      group: verify-feed-${{ github.event_name == 'workflow_run' && 'deployment' || 'manual-scheduled' }}
+      # Manual, scheduled and post-deploy checks share one Pages request budget.
+      group: verify-feed-pages
       queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 30
