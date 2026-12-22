@@ -65,7 +65,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 | **Сток Xiaomi** | Распакуйте [be7000-openwrt-v1.6.8.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/be7000-openwrt-v1.6.8.zip) и откройте `instruction.txt`<br>[Первая установка](docs/instruction/1-install.txt) |
 | **QWRT и другие** | Проверьте загрузчик и разделы до установки. Скрипт для стока не подходит.<br>[Проверка разметки](docs/qwrt-install.md) |
 
-Один sysupgrade.bin подходит для заводских двух слотов, QWRT 80 + 28 МиБ, тестовой Beam WRT 1.6.5 из #10 на 111 МиБ и разметки ubootmax / maxpart на 108,5 МиБ. На 111 МиБ проверьте BUILD=qwrt111-local-test и три тома ubi0 в порядке kernel, rootfs, rootfs_data. На maxpart нужен один `rootfs` размером `06c80000` и те же три тома. На одном слоте автоотката нет. Factory.ubi только для заводской разметки. [Как проверить разметку](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.md)
+Один sysupgrade.bin подходит для заводских двух слотов, QWRT 80 + 28 МиБ, тестовой Beam WRT 1.6.5 из #10 на 111 МиБ и разметки ubootmax / maxpart на 108,5 МиБ. На 111 МиБ проверьте BUILD=qwrt111-local-test и три тома ubi0 в порядке kernel, rootfs, rootfs_data. На maxpart нужен один `rootfs` размером `06c80000`, те же три тома и сменный U-Boot из `bootloader/maxpart/`. Образ прошивки U-Boot не содержит. На одном слоте автоотката нет. Factory.ubi только для заводской разметки. [Как проверить разметку](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.md) · [U-Boot для maxpart](bootloader/maxpart/README.md)
 
 <details>
 <summary>Почему в релизе два sysupgrade.bin и как проверить файл</summary>
@@ -92,7 +92,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 ## Документация
 
 - **Настройка** · [Возможности](docs/features.md) · [Примеры настройки](docs/cookbook.md) · [Справка из ZIP](docs/instruction/4-features.txt) · [Темы LuCI](docs/themes.md)
-- **Установка и восстановление** · [Откат и проблемы](docs/instruction/3-rollback-and-problems.txt) · [QWRT](docs/qwrt-install.md) · [Загрузчик](docs/bootloader.md) · [Бэкап MTD](docs/mtd-backup.md) · [Слоты и extroot](docs/storage.md)
+- **Установка и восстановление** · [Откат и проблемы](docs/instruction/3-rollback-and-problems.txt) · [QWRT](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.md) · [U-Boot для maxpart](bootloader/maxpart/README.md) · [Загрузчик](docs/bootloader.md) · [Бэкап MTD](docs/mtd-backup.md) · [Слоты и extroot](docs/storage.md)
 - **Проверка и отладка** · [Замеры](docs/benchmarks.md) · [Логи загрузки](docs/debugging.md) · [Крашлоги](docs/crash-reports.md) · [Сообщить о проблеме](https://github.com/timofey-maykov/be7000-openwrt/issues)
 - **Разработка** · [Патчи](docs/patches.md) · [Сборка](docs/building.md) · [История версий](CHANGELOG.md) · [Все релизы](https://github.com/timofey-maykov/be7000-openwrt/releases)
 

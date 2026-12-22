@@ -1,0 +1,24 @@
+# Xiaomi BE7000: restore the factory table after maxpart
+# Run the bdata move in the replacement U-Boot console first.
+# Use the MIBIB and U-Boot dumps saved before the conversion.
+#
+# `md.b` must show text such as SN= and CountryCode=.
+# `cmp.b` must report that 131072 bytes were the same.
+
+nand device 0
+nand read 0x44000000 0x7dc0000 0x20000
+md.b 0x44000004 0x40
+nand erase 0x6140000 0x80000
+nand write 0x44000000 0x6140000 0x20000
+nand read 0x45000000 0x6140000 0x20000
+cmp.b 0x44000000 0x45000000 0x20000
+
+setenv ipaddr 192.168.31.1
+setenv serverip 192.168.31.100
+saveenv
+
+# Then, on the U-Boot web page:
+# 1. Upload the saved factory MIBIB on the partition-table page.
+# 2. Upload the saved factory U-Boot on the U-Boot page.
+# 3. Restore factory firmware with the Xiaomi repair tool.
+# Never write 0:SBL*, 0:QSEE*, 0:CDT* or 0:ART.
