@@ -23,7 +23,7 @@ a="$tmp/be7000-addons-fix-1.6.8-r15"
 b="$tmp/luci-app-beam-bdf-1.6.8-r8"
 q="$tmp/luci-app-beam-quick-1.6.8-r4"
 cmp "$a/usr/share/be7000-addons-fix/new0" root/www/luci-static/resources/view/be7000-addons/addons.js
-cmp "$a/usr/share/be7000-addons-fix/new1" root/usr/libexec/be7000-addons
+install -m755 "$here/../../overlay-files/usr/libexec/be7000-addons" root/usr/libexec/be7000-addons
 sed 's|/usr/share/be7000-addons-fix/new1|/usr/libexec/be7000-addons|' "$a/usr/share/be7000-addons-fix/new2" | cmp - root/usr/share/rpcd/ucode/be7000-addons
 cmp "$a/usr/share/be7000-addons-fix/new6" root/www/luci-static/resources/view/be7000-docker/stacks.js
 cmp "$tmp/be7000-mlo-fix-1.6.8-r3/usr/share/be7000-mlo-fix/panel.new" root/www/luci-static/resources/be7000-wifi5g/panel.js

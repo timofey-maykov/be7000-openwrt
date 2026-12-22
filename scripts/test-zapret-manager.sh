@@ -23,7 +23,7 @@ sed -e "s|/opt/|$root/opt/|g" -e "s|/etc/init.d/|$root/etc/init.d/|g" \
 sed "s|^\. /usr/libexec/zapret-manager-beam-common$|. $root/common|" \
     "$files/zapret-manager-beam-functions" > "$root/backend"
 sed '/^case "\$1" in/,$d' "$repo/overlay-files/usr/libexec/be7000-addons" > "$root/addons"
-PKG=apk
+export PKG=apk
 . "$root/backend"
 . "$root/addons"
 running() { return 1; }
@@ -109,7 +109,7 @@ INIT
 	dir="$root/opt/zapret2/ipset"
 	mkdir -p "$dir"
 	echo custom >"$dir/user.txt"
-	INSTALL=failed_upgrade
+	export INSTALL=failed_upgrade
 	failed_upgrade() {
 		echo replaced >"$dir/user.txt"
 		return 17
@@ -177,10 +177,10 @@ echo 'Flowseal packaged profiles OK'
 	. ./ipset/create_ipset.sh
 	zzexist() { test -f "$1"; }
 	zzcat() { cat "$1"; }
-	ZIPSET_EXCLUDE=nozapret
-	ZIPSET_EXCLUDE6=nozapret6
-	ZIPLIST_EXCLUDE=mixed
-	ZAPRET_NFT_TABLE=zapret2
+	export ZIPSET_EXCLUDE=nozapret
+	export ZIPSET_EXCLUDE6=nozapret6
+	export ZIPLIST_EXCLUDE=mixed
+	export ZAPRET_NFT_TABLE=zapret2
 	printf '127.0.0.0/8\n::1\n10.0.0.0/8 # local: LAN\nfc00::/7' >mixed
 	cp mixed original
 	echo '2001:db8::/32' >separate
@@ -190,8 +190,8 @@ echo 'Flowseal packaged profiles OK'
 	printf 'add element inet zapret2 nozapret6 {\n2001:db8::/32,\n::1,\nfc00::/7,\n}\n' | cmp - ipv6
 	test -z "$(nfset_get_script_multi nozapret separate)"
 	cmp mixed original
-	NO_UPDATE=1
-	policy=
+	export NO_UPDATE=1
+	export policy=
 	nft_create_set() { return 1; }
 	nft() { echo "$*"; }
 	test -z "$(create_set_test 4 unrelated 100)"

@@ -31,12 +31,12 @@ if [ "$action" = fs-list ]; then
     json_add_string udp "$(uci -q get zapret2.config.NFQWS2_PORTS_UDP || :)"
     json_add_string mode "$(uci -q get zapret2.config.MODE_FILTER || :)"
     json_add_boolean restore "$([ -s "$save/before" ] && [ "$(cat "$save/after")" = "$rev" ] && echo 1 || echo 0)"
-    IFS="|" read -r label tcp udp rest <"$table"
+    IFS="|" read -r _ tcp udp rest <"$table"
     json_add_string ports "TCP $tcp · UDP $udp"
     current=$(uci -q get zapret2.config.NFQWS2_OPT || :)
     chosen=
     json_add_array names
-    while IFS='|' read -r title t u opt; do
+    while IFS='|' read -r title _ _ opt; do
         json_add_string '' "$title"
         if [ "$opt" = "$current" ]; then chosen=$title; fi
     done <"$table"
