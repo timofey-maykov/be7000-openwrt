@@ -44,6 +44,9 @@ cp -a "$m/www/." root/www/
 for f in usr/share/beam-fixes/mlo-compat usr/share/beam-rescue/release.pub usr/share/luci/menu.d/luci-app-beam-rescue.json usr/share/rpcd/acl.d/luci-app-beam-rescue.json usr/share/rpcd/ucode/beam-rescue; do
     install -Dm644 "$m/$f" "root/$f"
 done
+# Include the 1.6.8 backport before substituting the image release.
+mkdir "$tmp/backport29"
+(cd root && cp --parents usr/sbin/beam-fixes usr/sbin/beam-profile usr/share/rpcd/ucode/beam-profile "$tmp/backport29/")
 # Keep legacy recovery targets restricted to their original release.
 sed -i '/^optional_target()/,/^}/s/"$release" = 1.6.8/"$release" = '"$VERSION"'/' root/usr/sbin/beam-fixes
 sed -i '/^component_state()/,/^}/s/"$release" = 1.6.8/"$release" = '"$VERSION"'/' root/usr/sbin/beam-fixes

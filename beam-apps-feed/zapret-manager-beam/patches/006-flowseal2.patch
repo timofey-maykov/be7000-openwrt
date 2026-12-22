@@ -4,10 +4,8 @@
  }
  zapret2_action() {
 +	case "$1" in fs-*) /usr/share/zapret-manager-beam/beam-flowseal2 "$1"; return;; esac
--	local action="$1"
-+	local action="$1"
--	case "$action" in
-+	case "$action" in
+ 	local action="$1"
+ 	case "$action" in
 @@ -25025,4 +25026,46 @@
  var callLogTail = zmDeclare({ object: 'zapret-manager', method: 'log_tail', params: ['job'], expect: {} });
  var callZapretAction = zmDeclare({ object: 'zapret-manager', method: 'zapret_action', params: ['action'], expect: {} });
@@ -56,69 +54,46 @@
  var callZapret2Action = zmDeclare({ object: 'zapret-manager', method: 'zapret2_action', params: ['action'], expect: {} });
  var callStrategyListV = zmDeclare({ object: 'zapret-manager', method: 'strategy_list_v', expect: {} });
 @@ -26922,4 +26965,5 @@
--	zapretAction: callZapretAction,
-+	zapretAction: callZapretAction,
--	zapret2Action: callZapret2Action,
-+	zapret2Action: callZapret2Action,
+ 	zapretAction: callZapretAction,
+ 	zapret2Action: callZapret2Action,
 +	flowsealPanel: flowsealPanel,
--	strategyListV: callStrategyListV,
-+	strategyListV: callStrategyListV,
--	strategySetV: callStrategySetV,
-+	strategySetV: callStrategySetV,
+ 	strategyListV: callStrategyListV,
+ 	strategySetV: callStrategySetV,
 @@ -33630,6 +33674,8 @@
--	load: function() {
-+	load: function() {
--		zm.injectCss();
-+		zm.injectCss();
+ 	load: function() {
+ 		zm.injectCss();
 -		return Promise.all([
 -			zm.status(),
 +		return zm.status().then(function(status) {
 +			if (status.zapret !== 'installed') return [status];
 +			return Promise.all([
 +			status,
--			zm.strategyListV(),
-+			zm.strategyListV(),
--			zm.testStatus(),
-+			zm.testStatus(),
+ 			zm.strategyListV(),
+ 			zm.testStatus(),
 @@ -33640,7 +33686,13 @@
--			Promise.resolve({})
-+			Promise.resolve({})
--		]);
-+		]);
+ 			Promise.resolve({})
+ 		]);
 +		});
--	},
-+	},
--
-+
--	render: function(all) {
-+	render: function(all) {
+ 	},
+ 
+ 	render: function(all) {
 +		if (all[0].zapret !== 'installed') {
 +			return E('div', { 'class':'zm-wrap' }, [all[0].zapret2 === 'installed'
 +				? zm.flowsealPanel()
 +				: E('p',{},['Для выбора стратегии установите Zapret или Zapret2 в менеджере.'])]);
 +		}
--		var statusData = all[0], vListData = all[1], testData = all[2], ytInitialData = all[3], gameData = all[4], discordData = all[5], exclusionsData = all[6];
-+		var statusData = all[0], vListData = all[1], testData = all[2], ytInitialData = all[3], gameData = all[4], discordData = all[5], exclusionsData = all[6];
--		var latestVersion = (all[7] && all[7].version) || '';
-+		var latestVersion = (all[7] && all[7].version) || '';
+ 		var statusData = all[0], vListData = all[1], testData = all[2], ytInitialData = all[3], gameData = all[4], discordData = all[5], exclusionsData = all[6];
+ 		var latestVersion = (all[7] && all[7].version) || '';
 @@ -35313,4 +35365,5 @@
--
-+
--			cards.appendChild(z2Card);
-+			cards.appendChild(z2Card);
+ 
+ 			cards.appendChild(z2Card);
 +			if (d.zapret2 === 'installed' && zm.flowsealPanel) cards.appendChild(zm.flowsealPanel());
--		}
-+		}
--
-+
+ 		}
+ 
 @@ -43891,5 +43944,5 @@
--	{ id: 'dashboard', title: 'Дашборд', sub: 'Состояние всех компонентов', icon: 'dashboard', group: 'Обзор' },
-+	{ id: 'dashboard', title: 'Дашборд', sub: 'Состояние всех компонентов', icon: 'dashboard', group: 'Обзор' },
--	{ id: 'strategy', title: 'Zapret', sub: 'Стратегии, тесты, YouTube, игры, Discord и списки', icon: 'shield', group: 'Обход блокировок', dot: 'zapret' },
-+	{ id: 'strategy', title: 'Zapret', sub: 'Стратегии, тесты, YouTube, игры, Discord и списки', icon: 'shield', group: 'Обход блокировок', dot: 'zapret' },
+ 	{ id: 'dashboard', title: 'Дашборд', sub: 'Состояние всех компонентов', icon: 'dashboard', group: 'Обзор' },
+ 	{ id: 'strategy', title: 'Zapret', sub: 'Стратегии, тесты, YouTube, игры, Discord и списки', icon: 'shield', group: 'Обход блокировок', dot: 'zapret' },
 -	{ id: 'zapret2', title: 'Zapret2', sub: 'Установка и управление Zapret2', icon: 'bolt', group: 'Обход блокировок', dot: 'zapret2' },
 +	{ id: 'zapret2', title: 'Zapret2', sub: 'Настройки, стратегии Flowseal и управление Zapret2', icon: 'bolt', group: 'Обход блокировок', dot: 'zapret2' },
--	{ id: 'steer', title: 'Steer', sub: 'Выбранные сервисы через WARP или VPN', icon: 'route', group: 'Обход блокировок', dot: 'steer' },
-+	{ id: 'steer', title: 'Steer', sub: 'Выбранные сервисы через WARP или VPN', icon: 'route', group: 'Обход блокировок', dot: 'steer' },
--	{ id: 'forkozz', title: 'Forkozz', sub: 'Выбранные сервисы через ваш сервер, подписку или туннель', icon: 'fork', group: 'Обход блокировок', dot: 'forkop' },
-+	{ id: 'forkozz', title: 'Forkozz', sub: 'Выбранные сервисы через ваш сервер, подписку или туннель', icon: 'fork', group: 'Обход блокировок', dot: 'forkop' },
+ 	{ id: 'steer', title: 'Steer', sub: 'Выбранные сервисы через WARP или VPN', icon: 'route', group: 'Обход блокировок', dot: 'steer' },
+ 	{ id: 'forkozz', title: 'Forkozz', sub: 'Выбранные сервисы через ваш сервер, подписку или туннель', icon: 'fork', group: 'Обход блокировок', dot: 'forkop' },

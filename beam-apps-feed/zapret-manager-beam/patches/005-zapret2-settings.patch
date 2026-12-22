@@ -38,20 +38,16 @@
 +	}
 +	return url.href;
 +}
--
-+
+ 
 @@ -35203,3 +35237,5 @@
--		zm.injectCss();
-+		zm.injectCss();
+ 		zm.injectCss();
 -		return zm.status();
 +		if (!standalone) return zm.status();
 +		return Promise.all([zm.status(), L.resolveDefault(uci.load('uhttpd'), [])])
 +			.then(function(result) { return result[0]; });
--	},
-+	},
+ 	},
 @@ -35218,2 +35254,16 @@
--			if (d.zapret2 === 'installed') {
-+			if (d.zapret2 === 'installed') {
+ 			if (d.zapret2 === 'installed') {
 +				var link = {
 +					'class': 'cbi-button cbi-button-positive zm-z2-settings',
 +					'href': settingsUrl()
@@ -66,32 +62,23 @@
 +					'class': 'cbi-button',
 +					'click': function() { view.doAction2('update'); }
 +				}, 'Обновить из фида'));
--				z2Actions.push(E('button', {
-+				z2Actions.push(E('button', {
+ 				z2Actions.push(E('button', {
 @@ -35248,3 +35298,3 @@
--			if (z2Block) {
-+			if (z2Block) {
+ 			if (z2Block) {
 -				cards.appendChild(zm.blockCard(E('div', { 'class': 'zm-card' }), 'Zapret2', 'Только для архитектуры aarch64_cortex-a53. Несовместим с основным Zapret.', 'Стоит Zapret — он несовместим с Zapret2. Чтобы поставить Zapret2, удалите Zapret.'));
 +				cards.appendChild(zm.blockCard(E('div', { 'class': 'zm-card' }), 'Zapret2', 'Zapret2 из фида Beam WRT несовместим с основным Zapret.', 'Стоит Zapret — он несовместим с Zapret2. Чтобы поставить Zapret2, удалите Zapret.'));
--				return;
-+				return;
+ 				return;
 @@ -35259,3 +35309,3 @@
--				]),
-+				]),
+ 				]),
 -				E('p', { 'class': 'zm-hint' }, 'Только для архитектуры aarch64_cortex-a53. Несовместим с основным Zapret.'),
 +				E('p', { 'class': 'zm-hint' }, 'Zapret2 из фида Beam WRT несовместим с основным Zapret.'),
--				E('div', { 'class': 'zm-actions' }, z2Actions)
-+				E('div', { 'class': 'zm-actions' }, z2Actions)
+ 				E('div', { 'class': 'zm-actions' }, z2Actions)
 @@ -35297,3 +35347,3 @@
--						view.bannerEl.appendChild(action === 'install'
-+						view.bannerEl.appendChild(action === 'install'
+ 						view.bannerEl.appendChild(action === 'install'
 -							? zm.refreshBanner('В меню LuCI добавлен пункт Zapret2 — выйдите и зайдите заново, чтобы он открывался.')
 +							? zm.refreshBanner('Настройки находятся в LuCI, Службы → Zapret2. Если пункт не появился, обновите страницу.', false)
--							: zm.refreshBanner('Пункт Zapret2 убран из меню LuCI — обновите страницу.', false));
-+							: zm.refreshBanner('Пункт Zapret2 убран из меню LuCI — обновите страницу.', false));
+ 							: zm.refreshBanner('Пункт Zapret2 убран из меню LuCI — обновите страницу.', false));
 @@ -45562,2 +45612,3 @@
--	#zmw-view .zm-actions .cbi-button, .zm-dock .zm-actions .cbi-button, .zmw-modal .zm-actions .cbi-button { flex: 1 1 auto; }
-+	#zmw-view .zm-actions .cbi-button, .zm-dock .zm-actions .cbi-button, .zmw-modal .zm-actions .cbi-button { flex: 1 1 auto; }
+ 	#zmw-view .zm-actions .cbi-button, .zm-dock .zm-actions .cbi-button, .zmw-modal .zm-actions .cbi-button { flex: 1 1 auto; }
 +	#zmw-view .zm-actions .zm-z2-settings { flex-basis: 100%; }
--	#zmw-view .zmw-tabs .cbi-button, .zm-dock .zmw-tabs .cbi-button, .zmw-modal .zmw-tabs .cbi-button { flex: 0 0 auto; }
-+	#zmw-view .zmw-tabs .cbi-button, .zm-dock .zmw-tabs .cbi-button, .zmw-modal .zmw-tabs .cbi-button { flex: 0 0 auto; }
+ 	#zmw-view .zmw-tabs .cbi-button, .zm-dock .zmw-tabs .cbi-button, .zmw-modal .zmw-tabs .cbi-button { flex: 0 0 auto; }

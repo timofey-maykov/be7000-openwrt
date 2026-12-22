@@ -62,13 +62,11 @@ Subject: [PATCH] zapret2: split nft exclusions by address family
 --- a/zapret2/comfunc.sh
 +++ b/zapret2/comfunc.sh
 @@ -203,3 +203,7 @@
--	chmod 644 $ZAPRET_BASE/ipset/*.txt
-+	chmod 644 $ZAPRET_BASE/ipset/*.txt
+ 	chmod 644 $ZAPRET_BASE/ipset/*.txt
 -	chmod 666 $ZAPRET_BASE/ipset/*.log
 +	local logfile
 +	for logfile in "$ZAPRET_BASE"/ipset/*.log; do
 +		[ -f "$logfile" ] && [ ! -L "$logfile" ] || continue
 +		chmod 666 "$logfile"
 +	done
--	rm -f $ZAPRET_BASE/init.d/openwrt/custom.d/*-opkg*
-+	rm -f $ZAPRET_BASE/init.d/openwrt/custom.d/*-opkg*
+ 	rm -f $ZAPRET_BASE/init.d/openwrt/custom.d/*-opkg*
