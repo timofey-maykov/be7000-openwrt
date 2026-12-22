@@ -87,6 +87,22 @@ profile qwrt111
 run qwrt111 refuse
 echo 'mtd24: 01c00000 00020000 "overlay"' >>proc/mtd
 run mixed111 refuse
+cat >proc/mtd <<'MTD'
+mtd17: 00080000 00020000 "0:appsblenv"
+mtd20: 00100000 00020000 "0:art"
+mtd21: 00080000 00020000 "0:training"
+mtd23: 06c80000 00020000 "rootfs"
+mtd24: 00080000 00020000 "bdata"
+mtd25: 00080000 00020000 "crash"
+mtd26: 00040000 00020000 "kf"
+MTD
+profile maxpart
+run maxpart refuse
+echo 'mtd27: 00080000 00020000 "crash_syslog"' >>proc/mtd
+run maxpart-crashlog refuse
+grep -v '"bdata"' proc/mtd >maxpart-nobdata
+cp maxpart-nobdata proc/mtd
+run maxpart-nobdata refuse
 for part in rootfs rootfs_1 0:APPSBLENV; do
 	grep -v "\"$part\"" stock >proc/mtd
 	run "missing-$part" refuse

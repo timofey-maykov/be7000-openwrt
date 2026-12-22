@@ -127,11 +127,13 @@ Beam Guard убрали. Теперь магазин устанавливает 
 | **Сток Xiaomi** | Для первой установки есть [Beam Installer](#beam-installer). Если скачали ZIP, распакуйте его и откройте `instruction.txt`<br>[Первая установка](docs/instruction/1-install.txt) |
 | **QWRT и другие** | Проверьте загрузчик и разделы до установки. Скрипт для стока не подходит.<br>[Проверка разметки](docs/qwrt-install.md) |
 
-Один sysupgrade.bin подходит для заводских двух слотов, QWRT 80 + 28 МиБ и тестовой Beam WRT 1.6.5 из #10 на 111 МиБ.
+Один sysupgrade.bin подходит для заводских двух слотов, QWRT 80 + 28 МиБ и тестовой Beam WRT 1.6.5 из #10 на 111 МиБ и разметки ubootmax / maxpart на 108,5 МиБ.
 
 На 111 МиБ проверьте BUILD=qwrt111-local-test и три тома ubi0 в порядке kernel, rootfs, rootfs_data.
 
-На одном слоте автоотката нет. Factory.ubi только для заводской разметки. [Как проверить разметку](docs/qwrt-install.md)
+На maxpart нужен один `rootfs` размером `06c80000` и те же три тома.
+
+На одном слоте автоотката нет. Factory.ubi только для заводской разметки. [Как проверить разметку](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.md)
 
 <details>
 <summary>Как проверить образ</summary>
