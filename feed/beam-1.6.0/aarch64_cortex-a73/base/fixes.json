@@ -1,30 +1,30 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r26",
+    "version": "1.6.8-r27",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "При выключенном SSH удалённая LuCI могла отключаться примерно через 30 секунд. Обновите установщик, затем в локальной LuCI снова проверьте исправления и установите службу удалённого управления 1.0-r2. Она появится только на роутерах с установленным компонентом. Служба перезапустится, текущие сеансы прервутся. Настройки сохранятся, включать SSH не нужно.",
-      "Remote LuCI could disconnect after about 30 seconds with SSH disabled. Update the fix manager, check again in local LuCI and install remote access service 1.0-r2. Only routers with the component installed will see this update. Restarting the service ends current sessions and keeps your settings. SSH can stay off.",
-      "关闭 SSH 时，远程 LuCI 可能在约 30 秒后断开。请先更新修复管理器，然后在本地 LuCI 中重新检查并安装远程管理服务 1.0-r2。仅已安装该组件的路由器会收到此更新。服务重启会断开当前会话并保留设置，无需开启 SSH。"
+      "При сбое установки luci-app-beam-bdf пакет мог исчезнуть из списка исправлений, хотя APK сообщал об ошибке. Теперь установщик распознаёт сбой скрипта даже при совпадении версии. В отчёте кнопки «Починить» видны пакет, версия, отметка ошибки и состояние профиля Wi-Fi.",
+      "A failed luci-app-beam-bdf installation could disappear from Fixes when the version matched. The manager now detects script failures and the Repair report includes the package, version, APK error flag and Wi-Fi profile status.",
+      "安装 luci-app-beam-bdf 失败后，即使版本相同，修复管理器也能识别脚本错误。「修复」报告会显示软件包、版本、APK 错误标记和 Wi-Fi 配置状态。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Обновление службы удалённого управления через LuCI",
-      "Update the remote access service from LuCI",
-      "通过 LuCI 更新远程管理服务"
+      "Восстановление пакета BDF и диагностика ошибок APK",
+      "BDF package recovery and APK diagnostics",
+      "BDF 软件包恢复与 APK 错误诊断"
     ],
     "roamd": "1.2.0_p1-r4",
     "usage": [
-      "В разделе Система → Beam WRT → Исправления обновите установщик, откройте LuCI в новой вкладке и нажмите «Проверить сейчас». Выберите нужные обновления. Перезагрузка роутера не нужна.",
-      "Update the installer under System → Beam WRT → Fixes, reopen LuCI in a new tab and click Check now. Select the updates you need. No router reboot is required.",
-      "在系统 → Beam WRT → 修复中更新安装程序，在新标签页重新打开 LuCI，点击立即检查并选择所需更新。无需重启路由器。"
+      "Обновите установщик в разделе Система → Beam WRT → Исправления и нажмите «Проверить сейчас». При ошибке BDF верните штатный профиль Beam WRT на обоих диапазонах и выберите «Восстановить пакет». Если кнопки нет, скачайте отчёт через «Починить» и пришлите в поддержку. Перезагрузка не нужна.",
+      "Update the manager in System → Beam WRT → Fixes and select Check now. For a BDF error, restore the Beam WRT profile on both bands and select Repair package. If unavailable, download the Repair report and send it to support. No reboot required.",
+      "在系统 → Beam WRT → 修复中更新管理器并立即检查。如遇 BDF 错误，请将两个频段切回 Beam WRT 默认配置，然后单独恢复软件包。若没有恢复按钮，请下载修复报告并发送给技术支持。无需重启。"
     ]
   },
   {
