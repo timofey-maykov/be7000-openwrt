@@ -26,6 +26,7 @@
 # own small overlay; this script copies it into the volume once (fresh
 # install) and reboots so that fstools mounts the volume as /overlay. See
 # /etc/config/bigoverlay to opt out.
+# shellcheck disable=SC2034
 START=11
 
 STATE=/etc/bigoverlay.failed
@@ -202,10 +203,13 @@ boot() {
 		logger -t bigoverlay "factory reset pending, leaving extroot quarantined"
 		return 0
 	fi
-	# maxpart and the other single-slot tables have no spare overlay
-	# partition. Stay on rootfs_data and do not record a failed switch.
+	# maxpart, qwrt111 and the other layouts without a spare overlay
+	# stay on rootfs_data. Stock and QWRT 80+28 MiB keep the switch.
 	. /lib/functions/be7000-layout.sh || return 0
-	[ "$(be7000_layout)" = stock ] || return 0
+	case "$(be7000_layout)" in
+	stock|single-overlay) ;;
+	*) return 0 ;;
+	esac
 	# the data partition is glued to the spare slot as /overlay (System,
 	# Slots): there is no ubi1, and making one would wipe /overlay
 	grep -q '"be7000_concat"' /proc/mtd && return 0

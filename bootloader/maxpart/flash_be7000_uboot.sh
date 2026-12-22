@@ -35,12 +35,16 @@ envp=$(idx 0:APPSBLENV)
 uboot=$(idx 0:APPSBL)
 art=$(idx 0:ART)
 bdata=$(idx bdata)
+overlay=$(idx overlay)
 grep -q '"rootfs_1"' /proc/mtd || die "没有 rootfs_1,这不是原厂分区表"
 grep '"0:APPSBL"' /proc/mtd | grep -q " 00100000 " || die "0:APPSBL 不是 1 MiB"
 
+# 重跑时不要覆盖第一次留下的原厂备份
+[ ! -e "$BK" ] || die "备份目录 $BK 已存在。先把它拷到电脑，确认后再决定是否删除。不要用新读出的分区覆盖原厂备份。"
+
 echo "备份关键分区到 $BK ..."
 mkdir -p "$BK"
-for p in "$mibib:0MIBIB" "$envp:0APPSBLENV" "$uboot:0APPSBL" "$art:0ART" "$bdata:bdata"; do
+for p in "$mibib:0MIBIB" "$envp:0APPSBLENV" "$uboot:0APPSBL" "$art:0ART" "$bdata:bdata" "$overlay:overlay"; do
 	n=${p%%:*}; name=${p#*:}
 	dd if="/dev/mtd$n" of="$BK/mtd${n}_$name.bin" bs=131072 2>/dev/null || die "读 mtd$n 失败"
 done
@@ -63,11 +67,17 @@ nvram set serverip=192.168.1.10
 nvram commit || die "nvram commit 失败"
 
 echo "写入 U-Boot 到 /dev/mtd$uboot ..."
-mtd write "$UBOOT" "/dev/mtd$uboot" || die "写入失败。不要重启，先 mtd write $BK/mtd${uboot}_0APPSBL.bin /dev/mtd$uboot"
+mtd write "$UBOOT" "/dev/mtd$uboot" || {
+	echo "错误: 写入失败。不要重启。"
+	echo "写回原厂 U-Boot: mtd write $BK/mtd${uboot}_0APPSBL.bin /dev/mtd$uboot"
+	echo "写回原厂环境: mtd write $BK/mtd${envp}_0APPSBLENV.bin /dev/mtd$envp"
+	exit 1
+}
 len=$(wc -c < "$UBOOT")
 [ "$(head -c "$len" "/dev/mtd$uboot" | md5sum | cut -d' ' -f1)" = "$UBOOT_MD5" ] || {
 	echo "错误: U-Boot 读回不一致。不要重启!"
-	echo "写回原厂: mtd write $BK/mtd${uboot}_0APPSBL.bin /dev/mtd$uboot"
+	echo "写回原厂 U-Boot: mtd write $BK/mtd${uboot}_0APPSBL.bin /dev/mtd$uboot"
+	echo "写回原厂环境: mtd write $BK/mtd${envp}_0APPSBLENV.bin /dev/mtd$envp"
 	exit 1
 }
 echo "U-Boot 写入并校验通过"
@@ -76,5 +86,6 @@ echo
 echo "完成。现在先把备份拷回电脑:"
 echo "    scp -O -r root@<路由器IP>:$BK ."
 echo "bdata 的 md5 是 $BDATA_MD5,最后进新系统核对要用，请记下。"
+echo "转换会改写原厂 overlay 分区。先确认 overlay 备份已经在电脑上。"
 echo "然后断电，按住 RESET 通电 3 秒以上，打开 http://192.168.1.1"
 exit 0

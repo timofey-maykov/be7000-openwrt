@@ -18,7 +18,7 @@ sed -e 's|/proc/|./proc/|g' -e 's|/overlay/|./overlay/|g' \
 mkdir proc bin overlay
 cat >bin/fw_printenv <<'STUB'
 #!/bin/sh
-cat env
+cat ./env
 [ ! -f unreadable ]
 STUB
 cat >bin/fw_setenv <<'STUB'
@@ -63,7 +63,7 @@ mtd27: 02800000 00020000 "rootfs_1"
 mtd28: 01c00000 00020000 "overlay"
 MTD
 echo '/dev/ubi1_0 /overlay ubifs rw 0 0' >proc/mounts
-echo 'flag_boot_rootfs=0' >env
+echo 'flag_boot_rootfs=0' >./env
 echo 'ubi.mtd=rootfs ubi.mtd=overlay' >proc/cmdline
 echo 'flag_format_overlay 1' >format
 profile() { [ "$(be7000_partition_profile proc/mtd)" = "$1" ] || exit 1; }
@@ -131,7 +131,7 @@ profile stock
 run unknown-argument refuse --force
 run bigoverlay-empty 1
 mkdir -p overlay/sec_cfg overlay/usr/sec_cfg overlay/etc/config
-echo 'flag_format_overlay=1' >>env
+echo 'flag_format_overlay=1' >>./env
 echo 'flag_format_overlay' >format
 for file in overlay/sec_cfg/data.vol overlay/usr/sec_cfg/data.vol overlay/etc/config/network; do
 	echo saved >"$file"
@@ -159,13 +159,13 @@ run no-slot refuse
 rm proc/cmdline
 run missing-cmdline refuse
 echo 'ubi.mtd=rootfs' >proc/cmdline
-echo 'be7000_slot_storage=rootfs_1+overlay' >env
+echo 'be7000_slot_storage=rootfs_1+overlay' >./env
 run storage-active refuse
-echo 'be7000_slot_storage_op=enable' >env
+echo 'be7000_slot_storage_op=enable' >./env
 run storage-pending refuse
-: >env
+: >./env
 run empty-env refuse
-echo 'flag_boot_rootfs=0' >env
+echo 'flag_boot_rootfs=0' >./env
 touch unreadable
 run bad-env refuse
 rm unreadable

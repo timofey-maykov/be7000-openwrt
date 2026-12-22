@@ -1,6 +1,6 @@
 升级已安装的固件
 
-同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB、#10 中的 111 MiB Beam WRT 1.6.5 测试版，以及 ubootmax 的 108.5 MiB maxpart 分区。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。maxpart 需要一个大小为 06c80000 的 rootfs、同样的三个卷，以及 bootloader/maxpart/ 中的替换 U-Boot。固件镜像不包含 U-Boot。单槽无法自动回退。factory.ubi 仅用于原厂分区。
+同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB、#10 中的 111 MiB Beam WRT 1.6.5 测试版，以及 ubootmax 的 108.5 MiB maxpart 分区。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。maxpart 需要一个大小为 06c80000 的 rootfs、同样的三个卷，以及 bootloader/maxpart/ 中的替换 U-Boot。已发布的 1.6.8 镜像不会执行 maxpart 的三卷检查，使用该镜像时请手工完成这项检查。固件镜像不包含 U-Boot。单槽无法自动回退。factory.ubi 仅用于原厂分区。
 
 升级到 1.6.8
 

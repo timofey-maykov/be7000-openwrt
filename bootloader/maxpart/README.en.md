@@ -14,7 +14,7 @@ If the router already shows one `rootfs` of `06c80000` and already runs this U-B
 | --- | --- |
 | `openwrt-ipq9574_xiaomi_be7000-u-boot.mbn` | Replacement U-Boot 2016.01. Size 530724 bytes. MD5 `6300d5899ffbb515805758fedf4c71ca`. SHA-256 `789632a86d8a2b9ecf299ed75dc939cca2be7eab66c4f5d9233a26662d9b48c4` |
 | `be7000-mibib-maxpart.bin` | Maxpart MIBIB. One `rootfs` of `0x06c80000`, `bdata` at `0x07dc0000`. MD5 `aacc8230fe98386d9b2b9a9f7cb0a615`. SHA-256 `063fe4435f20f609230685d8388756a0900a00d02edce92049414c12366c50a5` |
-| `flash_be7000_uboot.sh` | Writes only `0:APPSBL` on a factory table, after backing up MIBIB, environment, U-Boot, ART and `bdata` |
+| `flash_be7000_uboot.sh` | Writes only `0:APPSBL` on a factory table, after backing up MIBIB, environment, U-Boot, ART, the full `bdata` partition and the factory `overlay`. It also sets the recovery address in the boot environment |
 | `convert-maxpart.txt` | U-Boot commands that copy `bdata` from `0x06140000` to `0x07dc0000` |
 | `restore-stock.txt` | U-Boot commands that copy `bdata` back before the factory MIBIB and U-Boot are restored |
 | `SHA256SUMS` | Checksums for the three binary and script files |
@@ -41,7 +41,9 @@ A stock Beam WRT image on the factory table does not need this U-Boot. A maxpart
 
 ## Convert a factory router
 
-This procedure rewrites the bootloader and the partition table. A single-slot layout has no automatic rollback. Save MIBIB, both U-Boot copies, ART and `bdata` to a computer first. Never write `0:SBL*`, `0:QSEE*`, `0:CDT*` or `0:ART`.
+This procedure rewrites the bootloader and the partition table. A single-slot layout has no automatic rollback. Save MIBIB, both U-Boot copies, the environment, ART, the full `bdata` partition and the factory `overlay` to a computer first. Never write `0:SBL*`, `0:QSEE*`, `0:CDT*` or `0:ART`.
+
+This repository and the current 1.6.8 release do not contain a verified first-install image for the replacement U-Boot recovery page. Do not start this procedure until that image has been named and checked. `sysupgrade.bin` updates a Beam WRT system that is already running. The stock `factory.ubi` is only for the dual 40 MiB slots and the Xiaomi U-Boot.
 
 Root SSH on the factory firmware is required. The stock address is `192.168.31.1`. [First install notes for stock SSH](../../docs/instruction/1-install-en.txt)
 
@@ -61,16 +63,16 @@ The U-Boot MD5 must be `6300d5899ffbb515805758fedf4c71ca`.
 ssh root@192.168.31.1 'chmod +x /tmp/flash_be7000_uboot.sh && /tmp/flash_be7000_uboot.sh'
 ```
 
-The script refuses a non-factory table, checks the U-Boot and factory MIBIB hashes, writes only `0:APPSBL`, and verifies the read-back. If the read-back fails, do not reboot. Restore the saved APPSBL first.
+The script refuses a non-factory table, refuses to overwrite an existing `/tmp/be7000-backup`, checks the U-Boot and factory MIBIB hashes, writes only `0:APPSBL`, and verifies the read-back. It also commits boot wait, UART and the recovery address before that write. If the write or read-back fails, do not reboot. Restore the saved APPSBL and the saved APPSBLENV. Restoring only APPSBL leaves the new boot environment in place.
 
-4. Copy `/tmp/be7000-backup` to the computer. Keep the printed `bdata` MD5.
+4. Copy `/tmp/be7000-backup` to the computer. Keep the printed `bdata` MD5. Confirm that the overlay dump is in that copy. Do not rerun the script while that backup directory still exists on the router.
 5. Power the router off, hold RESET, power it on, and keep RESET held for more than 3 seconds. Open `http://192.168.1.1`. The flash script sets that recovery address.
-6. In the U-Boot console, run the commands in `convert-maxpart.txt`. Stop if `nand bad` lists `0x06140000` or `0x07dc0000`.
+6. In the U-Boot console, run the commands in `convert-maxpart.txt`. Stop if `nand bad` lists any block in `0x06140000`–`0x0615ffff` or `0x07dc0000`–`0x07e3ffff`. The erase of `0x7dc0000` overwrites part of the factory overlay. If the procedure stops after that erase and before the new MIBIB is uploaded, the stock table is still active, but those overlay blocks are already gone. Retrying the `bdata` copy does not restore them. Write the saved overlay dump back before using the stock firmware again.
 7. On the U-Boot partition-table page, upload `be7000-mibib-maxpart.bin`. Hold RESET so the board returns to the recovery page.
 8. Confirm one `rootfs` of `0x6c80000` and `bdata` at `0x7dc0000`.
-9. Write a firmware image from the replacement U-Boot recovery page. Do not use the factory `factory.ubi` or `install-from-stock.sh`. Those files are for the dual 40 MiB slots and the Xiaomi U-Boot.
-10. After Beam WRT is running on maxpart, later updates use the same `sysupgrade.bin` as the other supported layouts. Before writing, confirm `ubi.mtd=rootfs` and the three UBI volumes `kernel`, `rootfs`, `rootfs_data`.
+9. Write the verified recovery image named for this layout from the replacement U-Boot recovery page. Do not use the factory `factory.ubi` or `install-from-stock.sh`. Those files are for the dual 40 MiB slots and the Xiaomi U-Boot. This repository does not currently ship that recovery image.
+10. After Beam WRT is running on maxpart, later updates use the same `sysupgrade.bin` as the other supported layouts. Before writing, confirm `ubi.mtd=rootfs` and the three UBI volumes `kernel`, `rootfs`, `rootfs_data`. The published 1.6.8 image does not enforce the maxpart three-volume check, so perform that check by hand when using it.
 
 ## Restore the factory layout
 
-Use `restore-stock.txt` and the backups taken before the conversion. Move `bdata` back to `0x06140000`, restore the saved factory MIBIB, restore the saved factory U-Boot, then restore factory firmware with the Xiaomi repair tool. A factory install of Beam WRT can follow only after the dual 40 MiB table and the Xiaomi U-Boot are back.
+Use `restore-stock.txt` and the backups taken before the conversion. Save the current settings first. Moving `bdata` back erases `0x06140000`, which is inside the current maxpart `rootfs`. After that erase, do not boot the old maxpart firmware. Restore the factory MIBIB, the factory U-Boot and the factory environment, then restore factory firmware with the Xiaomi repair tool. A factory install of Beam WRT can follow only after the dual 40 MiB table and the Xiaomi U-Boot are back.

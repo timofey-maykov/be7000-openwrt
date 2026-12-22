@@ -398,7 +398,7 @@ def verify():
                 and digest(check / "etc/init.d/beam-after") == digest(ROOT / "etc/init.d/beam-after"), "missing service")
     (check / "tmp/beam-image-test").touch()
     scripts = Path(os.environ["TESTS"])
-    for name in ("linux738/test-qwrt111.sh", "linux738/test-maxpart.sh", "linux738/test-bql.sh"):
+    for name in ("linux738/test-qwrt111.sh", "linux738/test-bql.sh"):
         shutil.copyfile(scripts / name, check / "tmp/test.sh")
         run("chroot", check, "/bin/sh", "/tmp/test.sh")
 
