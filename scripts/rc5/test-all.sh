@@ -15,7 +15,7 @@ docker volume inspect "$v" >/dev/null
 docker run --rm --network none --tmpfs /build/virt:rw,exec,size=3400m -v "$f:/repo:ro" -v "$INCREMENTS:/work:ro" -v "$dest:/result" -v "$v:/build" --entrypoint bash local/beam168-check:1 -ec '
  bash /repo/scripts/rc5/test-slot
  cd /build/root
- for f in www/luci-static/beam-home/{home.js,home.css} www/beam-home/{sw.js,*.png};do cmp "$f" "/repo/overlay-files/$f";done
+ for f in www/luci-static/resources/view/beam-home.js www/luci-static/beam-home/{home.js,home.css} www/beam-home/{sw.js,*.png};do cmp "$f" "/repo/overlay-files/$f";done
  cd /work
  sha256sum -c /repo/scripts/rc5/virt.sha256
  bash /repo/scripts/rc5/virt

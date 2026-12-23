@@ -10,9 +10,23 @@ Review every lifecycle hook as root code. Never put commands, executable URLs or
 Supply a signing key outside the checkout and a directory containing only the release public key named beam-1.6.0-local.pem.
 The example upgrades an existing app and adds one missing dependency. Replace the APK paths with reviewed files.
 
+    FIRMWARE_ROOT=/build/root \
     SIGN_KEY=/keys/signing.key KEYS=/keys/public sh scripts/linux738/pack-bundle.sh \
       1.6.8 bundle-network 2.1-r4 1 ./feed \
       ./app-old.apk ./app-new.apk - ./dependency.apk
+
+From a build directory the packer automatically reads root/etc/be7000-release and firmware.manifest when present.
+Explicit FIRMWARE_ROOT or FIRMWARE_MANIFEST paths disable this directory lookup.
+Use the unpacked target root, including etc/be7000-release and lib/apk/db/installed.
+If the installed database is absent, also set FIRMWARE_MANIFEST. An ABI alone cannot identify the kernel revision.
+The packer checks VERSION against RELEASE and KERNEL against the installed kernel record.
+Alternatively, set FIRMWARE_MANIFEST to the target build's firmware.manifest (kernel-VERSION~ABI-rN).
+A module-only build can infer the kernel from signed APK dependencies without either file.
+Each kmod, including every rollback APK, must pin the exact same kernel version, ABI and revision.
+All supplied sources must agree. For userspace-only bundles without a kernel pin, supply the root or manifest.
+Only the root identifies the release itself. Always supply it when checking the release label matters.
+The packer accepts future releases and prereleases. The target must still support the bundle manager.
+Run sh scripts/linux738/test-pack-bundle.sh with apk-tools v3 and OpenSSL to test with temporary signing keys.
 
 Pass old/new APK pairs in order, primary first. A dash requires absence and authorizes a fresh installation.
 Use a fresh primary only for explicit opt-in fixes. For existing optional apps supply the previous APK.

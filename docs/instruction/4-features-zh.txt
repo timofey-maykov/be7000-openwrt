@@ -3,7 +3,7 @@
 服务 → Beam WRT 软件包商店
 按名称或描述搜索并检查软件包状态。软件源中没有时，可为支持的配方点击构建。GitHub Actions 会同时编译依赖，电脑可以关机。内核模块必须完全匹配 ABI。请检查安装列表和可用空间后再确认安装。
 
-Beam WRT 1.6.8 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。Nimbus 更新了概览页，OLED 模式也适用于登录页。如果路由器因故障重启，可用 be7000-last-crash 检查保存的日志。详情 https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
+Beam WRT 1.6.9 Slim 使用 Linux 7.3.10 和 Wi-Fi backports 7.2。安装内核模块时需要使用 ABI 匹配的软件源。如果路由器因故障重启，请运行 be7000-last-crash 查看日志。
 
 软件包
 
@@ -85,7 +85,7 @@ be7000-docker setup --data-root /mnt/usb/docker --yes
 
 其他功能
 
-全新安装或恢复出厂设置后默认使用 Arrakis，保留配置升级时沿用原有主题。在 LuCI 的系统 → 系统 → 语言和界面中可切换至 Nimbus。
+固件仅内置 Arrakis 这一款 LuCI 主题。首次启动时，Beam Home 会引导你设置管理员密码、配置上网方式、新建 Wi-Fi 或导入小米路由器的 Wi-Fi 设置。设置完成后可以检查更新。
 
 UPnP 在 服务, UPnP IGD 和 PCP 里，默认关闭。
 透明代理需要的内核模块。

@@ -2,6 +2,10 @@
 
 [Beam WRT · My routers](https://beamwrt.cc/en/#routers)
 
+**1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
+
+To use Beam Home remotely, follow the steps below.
+
 Start on your home network. Xiaomi BE7000 running Beam WRT 1.6.8 supports separate packages. No firmware flash or inbound ports required. Screenshots use test data and abbreviated keys and fingerprints. Open an image to enlarge it.
 
 ## How remote access is protected

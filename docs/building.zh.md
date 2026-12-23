@@ -2,6 +2,10 @@
 
 [Русский](building.md) · [English](building.en.md)
 
+**1.6.9 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+
+[构建与验证](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 186 APK
+
 ## Beam WRT 1.6.8 · GitHub Actions · Linux 7.3.8
 
 **SSH 和软件包构建。** 内置已签名的 Dropbear 2026.95-r2，修复通过 SSH 重启服务的问题。构建 collectd 温度模块时，仅在启用 iptables 插件时引入相关库。构建日志显示最早的错误。

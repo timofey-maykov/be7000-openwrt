@@ -2,6 +2,10 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
+**1.6.9 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+
+Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设置的设备名称会显示在 LuCI、Beam Home 和排除列表中。
+
 小米 BE7000 RC06 的 Beam WRT 1.6.8 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.8.md#中文)
 
 [仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.8 的实际代码，请下载 [beam-wrt-v1.6.8-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/beam-wrt-v1.6.8-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)

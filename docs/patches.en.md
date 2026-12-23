@@ -2,6 +2,10 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
+**1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
+
+Updated Linux to 7.3.10, ath12k to r10 and PPE to r5. Device names assigned by MAC appear in LuCI, Beam Home and exclusion lists.
+
 Beam WRT 1.6.8 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.8.md#english)
 
 The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.8, use [beam-wrt-v1.6.8-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/beam-wrt-v1.6.8-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
