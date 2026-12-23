@@ -16,6 +16,7 @@ cp tmp/feed/main-*/aarch64_cortex-a73/luci/luci-theme-bootstrap-*.apk usr/share/
 /tools/apk --keys-dir "$PWD/etc/apk/keys" verify usr/share/beam-169/bootstrap.apk
 rm -r tmp/feed tmp/feeds
 install -m755 /repo/scripts/rc5/romsync etc/init.d/be7000-romsync
+install -Dm755 /repo/scripts/linux738/legacy-fixes.sh usr/share/beam-169/legacy-fixes.sh
 install -m755 /repo/scripts/rc5/migrate etc/init.d/beam-lite
 ln -s ../init.d/beam-lite etc/rc.d/S12beam-lite
 chroot . /usr/bin/apk --repositories-file /dev/null --no-network add --simulate

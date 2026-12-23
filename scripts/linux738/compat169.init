@@ -13,7 +13,7 @@ boot() {
     local f expected actual path failures=0
     [ -f /rom/usr/share/beam-169/legacy ] || return 0
     [ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be7000 ] || return 0
-    grep -Eq '^VERSION=1[.]6[.]9(-rc[1-9][0-9]*)?$' /rom/etc/be7000-release || return 0
+    grep -Eq '^VERSION=1[.]6[.](9|10)(-rc[1-9][0-9]*)?$' /rom/etc/be7000-release || return 0
     while read -r f expected; do
         case "$f" in
             /*|*..*) failures=1; continue ;;
