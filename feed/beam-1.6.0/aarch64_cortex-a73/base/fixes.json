@@ -259,5 +259,30 @@
     "installedOnly": true,
     "reboot": true,
     "sha256": "8774f08f71771916186f68643547d29e3a7ed2567f7c20c61ced671c826d7ea7"
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.9",
+    "abi": "57e9df598282deb3ba311cb1ec2638b1",
+    "pkg": "bundle-dashboard",
+    "version": "1.0-r1",
+    "title": [
+      "Восстановление Dashboard после MaoFan",
+      "Restore Dashboard after MaoFan",
+      "安装 MaoFan 后恢复 Dashboard"
+    ],
+    "summary": [
+      "Проверка меню LuCI перед восстановлением",
+      "Check the LuCI menu before repair",
+      "修复前检查 LuCI 菜单"
+    ],
+    "text": [
+      "Если вместо Vantage открывается MaoFan 1.3.2, установите обновление и нажмите «Починить». При обнаружении конфликта нажмите «Применить». Сценарий сохранит копию меню и настроек LuCI, установит недостающую панель Vantage и отключит меню MaoFan. Если выбрана тема MaoFan, включится Arrakis. Обновите страницу LuCI.",
+      "If MaoFan 1.3.2 opens instead of Vantage, install this update and choose Repair. Select Apply if a conflict is found. The repair backs up the menu and LuCI settings, installs the Vantage panel if missing and disables the MaoFan menu. It switches the MaoFan theme to Arrakis if active. Refresh LuCI.",
+      "若打开 Vantage 时显示 MaoFan 1.3.2，请安装此更新并选择“修复”。检测到冲突后，点击“应用”。系统将备份菜单和 LuCI 设置，补装缺失的 Vantage 面板并停用 MaoFan 菜单。若正在使用 MaoFan 主题，将切换到 Arrakis。请刷新 LuCI。"
+    ],
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "a125f2d2c1d6981e1bda2ac306c4cbcef8d955ebe9b570eea088707be3f8c843"
   }
 ]
