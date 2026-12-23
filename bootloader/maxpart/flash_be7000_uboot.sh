@@ -162,9 +162,10 @@ restore_env() {
 	done
 	nvram commit || return 1
 	# 只认读回的值:commit 返回 0 也可能没写进去,或者写进去的是别的值。
+	# 读失败(返回非 0)和读到的空值不是一回事,空值只有在原来就是空的时候才算对上。
 	for p in $ENV_KEYS; do
 		old=$(orig_value "$p")
-		got=$(nvram get "$p" 2>/dev/null)
+		got=$(nvram get "$p" 2>/dev/null) || return 1
 		if [ -n "$old" ]; then
 			[ "$got" = "$old" ] || return 1
 		else

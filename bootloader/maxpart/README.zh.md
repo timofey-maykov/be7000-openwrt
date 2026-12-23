@@ -37,7 +37,7 @@ sh scripts/check-maxpart-kit.sh
 | QWRT 单槽 | 使用已经匹配该分区表的引导程序 |
 | 一个大小为 `06c80000` 的 `rootfs`，保留 `bdata`，没有 `rootfs_1` 和 `overlay` | 必须使用本目录中的替换 U-Boot |
 
-maxpart 这一行是精确的。七个分区都必须各出现一次，大小和 `00020000` 擦除块都与原厂一致：`rootfs` `06c80000`、`bdata` `00080000`、`crash` `00080000`、`kf` `00040000`、`0:appsblenv` `00080000`、`0:art` `00100000`、`0:training` `00080000`。大小不同、擦除块不同、重复、缺少分区，或者 `rootfs` 大小接近但不相等，都会在任何卸载或格式化之前被拒绝。有意接受的名字变体是：`0:appsblenv`、`0:art`、`0:training` 和 `kf` 不区分大小写；`bdata` 可以写成 `bdata` 或 `0:bdata`；`rootfs` 和 `crash` 必须小写。
+maxpart 这一行是精确的。七个分区都必须各出现一次，大小和 `00020000` 擦除块都与原厂一致：`rootfs` `06c80000`、`bdata` `00080000`、`crash` `00080000`、`kf` `00040000`、`0:appsblenv` `00080000`、`0:art` `00100000`、`0:training` `00080000`。大小不同、擦除块不同、重复、缺少分区，或者 `rootfs` 大小接近但不相等，都会在任何卸载或格式化之前被拒绝。在 `rootfs` 为 `06c00000` 的 RC06 单槽分区表和 `06f00000` 的 QWRT 111 MiB 分区表之间只存在 maxpart，所以这个区间里任何与精确 maxpart 配置不符的 `rootfs` 大小都会被拒绝，包括同时缺少 `bdata` 和 `kf` 的分区表。有意接受的名字变体是：`0:appsblenv`、`0:art`、`0:training` 和 `kf` 不区分大小写；`bdata` 可以写成 `bdata` 或 `0:bdata`；`rootfs` 和 `crash` 必须小写。
 
 原厂分区上的 Beam WRT 不需要这个 U-Boot。maxpart 路由器不能走小米原厂启动路径：原厂分区表、旧的 `bdata` 地址和双槽安装程序都不匹配这种布局。
 
@@ -80,7 +80,7 @@ scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 ssh root@192.168.31.1 '/tmp/flash_be7000_uboot.sh flash /tmp/be7000-backup <manifest md5>'
 ```
 
-脚本会再次核对清单哈希以及每个导出的长度和 MD5，确认 `0:APPSBL` 的 `/dev/mtd` 存在，然后通过 `nvram` 设置 `boot_wait`、`uart_en`、`ipaddr` 和 `serverip`。每次赋值都会检查并回读，`nvram commit` 之后还会再回读全部四项。赋值失败或回读不一致都会在写入引导程序之前停止，并把四项原来的值写回、再回读一遍。如果这次回读和原来的值不一致，脚本会要求写回保存的 APPSBLENV 转储，不会把回滚报告为完成。只有在回滚通过核对之后才写入 `0:APPSBL` 并检查回读。如果写入或回读失败，不要重启。请写回保存的 APPSBL 和 APPSBLENV。只恢复 APPSBL 会留下新的启动环境。
+脚本会再次核对清单哈希以及每个导出的长度和 MD5，确认 `0:APPSBL` 的 `/dev/mtd` 存在，然后通过 `nvram` 设置 `boot_wait`、`uart_en`、`ipaddr` 和 `serverip`。每次赋值都会检查并回读，`nvram commit` 之后还会再回读全部四项。只有当四个新值都回读正确时才写入 `0:APPSBL` 并检查回读；如果写入或回读失败，不要重启，并写回保存的 APPSBL 和 APPSBLENV，因为只恢复 APPSBL 会留下新的启动环境。赋值失败或回读不一致时绝不会写入引导程序：脚本先把四项原来的值写回、再回读一遍，然后以错误退出。如果这次回读和原来的值不一致，或者读取原值时失败，脚本会要求写回保存的 APPSBLENV 转储，不会把回滚报告为完成。
 6. 关闭路由器，按住 RESET，接通电源，并继续按住 RESET 超过 3 秒。打开 `http://192.168.1.1`。刷写脚本会把恢复地址设成这个值。
 7. 在 U-Boot 控制台执行 `convert-maxpart.txt` 中的命令。如果 `nand bad` 列出 `0x06140000`–`0x0615ffff` 或 `0x07dc0000`–`0x07e3ffff` 中的任何块，请停止。这份命令在 `nand device 0` 之后、第一次读写之前执行 `nand bad`，这两个范围正是它读取和擦除的范围。擦除 `0x7dc0000` 会覆盖原厂 overlay 的一部分。如果过程在这次擦除之后、上传新 MIBIB 之前停止，原厂分区表仍然有效，但这些 overlay 块已经丢失。重新复制 `bdata` 不能恢复它们。再次使用原厂固件之前，请写回保存的 overlay 转储。
 8. 在 U-Boot 的分区表页面上传 `be7000-mibib-maxpart.bin`。继续按住 RESET，让设备回到恢复页面。

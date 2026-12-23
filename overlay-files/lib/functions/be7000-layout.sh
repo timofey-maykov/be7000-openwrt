@@ -56,6 +56,14 @@ be7000_partition_profile() {
 			# of skipping the UBI volume checks. QWRT 80 MiB keeps bdata.
 			if (kf || (bdata && primary != "05000000"))
 				exit 1
+			# Between the RC06 single-slot table (06c00000) and the QWRT 111 MiB
+			# table (06f00000) only maxpart exists. A size in that open interval
+			# that did not match the exact maxpart profile above is a near-miss or
+			# a leftover from a mismatched MIBIB: reject it instead of letting it
+			# fall through to generic single and skip the UBI volume checks.
+			# 06c00000 (RC06) and 06f00000 (QWRT 111) keep their own handling.
+			if (("x" primary) > "x06c00000" && ("x" primary) < "x06f00000")
+				exit 1
 			# Equal-width, lower-case hex fields from /proc/mtd.
 			if (ns || length(primary) != 8 || primary ~ /[^0-9a-f]/ ||
 			    ("x" primary) < "x05000000" || ("x" primary) > "x08000000")

@@ -143,6 +143,16 @@ done
 sed 's/06c80000/06c60000/;/"kf"/d' /tmp/maxpart >/proc/mtd
 reject near-06c60000-nokf
 if update_layout >/dev/null; then exit 1; fi
+# Near-miss rootfs with both bdata and kf gone must not reach generic single.
+for size in 06c60000 06ca0000; do
+	sed "s/06c80000/$size/;/\"kf\"/d;/\"bdata\"/d" /tmp/maxpart >/proc/mtd
+	reject "near-$size-nobdata-nokf"
+	if update_layout >/dev/null; then exit 1; fi
+	add_extra_volume
+	reject "near-$size-nobdata-nokf-4vol"
+	if update_layout >/dev/null; then exit 1; fi
+	rm_extra_volume
+done
 cp /tmp/maxpart /proc/mtd
 echo 'ubi.mtd=rootfs ubi.mtd=rootfs_1' >/proc/cmdline
 reject conflict

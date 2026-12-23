@@ -83,6 +83,9 @@ echo "$*" >>nvram.log
 case "$1" in
 get)
 	[ ! -f fail_get_$2 ] || exit 1
+	# A read that fails only after commit: the rollback read of a key whose
+	# original value was empty. Empty output must not pass as a verified value.
+	if [ -f fail_restore_get_$2 ] && [ -f committed ]; then exit 1; fi
 	[ ! -f lie_get_$2 ] || { echo "wrong-$2"; exit 0; }
 	if [ -f committed ] && [ -f postcommit_lie_$2 ]; then
 		echo "stale-$2"
@@ -302,6 +305,22 @@ run 1 'flash with a rollback whose readback is wrong' flash tmp/be7000-backup "$
 rm -f postcommit_lie_boot_wait lie_restore
 [ ! -s mtd.log ] || fail 'a bad rollback still wrote MTD'
 grep -q '回滚失败或读回' out || fail 'a bad rollback prints no restore-failed step'
+
+# An empty original value must not be confirmed by a read that failed.
+# A set that silently does not store stops the flash before the write, so the
+# rollback runs; the rollback then reads uart_en back and that read fails. The
+# original uart_en is empty, so the failed read returns empty output too: it
+# must still not count as a verified rollback.
+make_ok
+awk '{ sub(/^uart_en=.*/, "uart_en="); print }' nvram.state >nvram.new
+mv nvram.new nvram.state
+cp nvram.state nvram.orig
+touch lie_set_serverip fail_restore_get_uart_en
+run 1 'flash with a failed read of an empty original value' flash tmp/be7000-backup "$token"
+rm -f lie_set_serverip fail_restore_get_uart_en
+[ ! -s mtd.log ] || fail 'a failed read during rollback still wrote MTD'
+if grep -q '可以重新刷' out; then fail 'a failed read of an empty original value was reported as a verified rollback' </dev/null; fi
+grep -q '回滚失败或读回' out || fail 'a failed read during rollback prints no restore-failed step'
 
 # Before any NVRAM change, the APPSBL device node must exist.
 make_ok
