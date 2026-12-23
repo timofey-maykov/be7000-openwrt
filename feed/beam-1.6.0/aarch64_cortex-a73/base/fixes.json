@@ -1,24 +1,24 @@
 [
   {
     "pkg": "beam-fixes",
-    "version": "1.6.8-r28",
+    "version": "1.6.8-r30",
     "title": [
       "Установщик исправлений",
       "Fix manager",
       "修复管理器"
     ],
     "text": [
-      "Установщик поддерживает обновление Zapret Manager до r11 только при наличии пакета. После синхронизации привязанного роутера сайт учитывает установленную версию менеджера. Установка дополнения не требуется.",
-      "The installer offers Zapret Manager r11 only when an older version is installed. After synchronization the site uses the reported version for matching notifications. No add-on installation is required.",
-      "仅在已安装旧版 Zapret Manager 时提供 r11。绑定的路由器同步后，网站会根据版本显示通知。无需安装额外软件包。"
+      "Установщик проверяет версии дополнений на роутере и предлагает подходящие обновления. Перед переходом с r8 на r9 он сохраняет прежний драйвер. Если за 200 секунд после загрузки не запустятся все ранее работавшие диапазоны Wi-Fi, установщик вернёт r8 и перезагрузит роутер.",
+      "The manager checks installed add-ons for compatible updates. Before upgrading r8 to r9 it saves the old driver. If any previously active Wi-Fi band fails to start within 200 seconds of boot, it restores r8 and reboots.",
+      "管理器检查已安装的扩展并提供兼容更新。从 r8 升级到 r9 前会备份驱动。开机后 200 秒内若原本启用的任一 Wi-Fi 频段未启动，将恢复 r8 并重启。"
     ],
     "model": "xiaomi,be7000",
     "release": "1.6.8",
     "abi": "633d07812d0a02b6c9911f82074f5e29",
     "summary": [
-      "Проверка версий установленных дополнений",
-      "Update detection for installed add-ons",
-      "检查已安装的扩展版本"
+      "Обновление установленных дополнений и автооткат драйвера Wi-Fi",
+      "Installed add-on updates and Wi-Fi driver rollback",
+      "已安装扩展的更新和 Wi-Fi 驱动回滚"
     ],
     "roamd": "1.2.0_p1-r4",
     "usage": [
@@ -159,5 +159,80 @@
       "Unconfirmed changes roll back automatically. To remove the guest network, select Remove guest network before uninstalling the package.",
       "未确认的更改将自动回退。若要移除访客网络，请在卸载软件包前选择删除访客网络。"
     ]
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29",
+    "pkg": "zapret-manager-beam",
+    "version": "9.90.3.97-r11",
+    "title": [
+      "Zapret Manager",
+      "Zapret Manager",
+      "Zapret Manager"
+    ],
+    "summary": [
+      "Zapret Manager 9.90.3.97-r11",
+      "Zapret Manager 9.90.3.97-r11",
+      "Zapret Manager 9.90.3.97-r11"
+    ],
+    "text": [
+      "Обновление доступно, если у вас уже установлен Zapret Manager. В LuCI откройте Система → Beam WRT → Исправления.",
+      "If Zapret Manager is installed, update it in LuCI under System → Beam WRT → Fixes.",
+      "如果已安装 Zapret Manager，请在 LuCI 系统 → Beam WRT → 修复中更新。"
+    ],
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "a5c40ac3a4d55754a808b610fb6451f5776bcd17e400dc6c4a56254bc37e5454"
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29",
+    "pkg": "zapret2",
+    "version": "1.0.5.2-r2",
+    "title": [
+      "Zapret2",
+      "Zapret2",
+      "Zapret2"
+    ],
+    "summary": [
+      "Zapret2 1.0.5.2-r2",
+      "Zapret2 1.0.5.2-r2",
+      "Zapret2 1.0.5.2-r2"
+    ],
+    "text": [
+      "Обновление доступно, если у вас уже установлен Zapret2. В LuCI откройте Система → Beam WRT → Исправления.",
+      "If Zapret2 is installed, update it in LuCI under System → Beam WRT → Fixes.",
+      "如果已安装 Zapret2，请在 LuCI 系统 → Beam WRT → 修复中更新。"
+    ],
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "bbd8ffb1635787338325f07f38d888c4c7e1c1073a1f626743218687c04f3400"
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29",
+    "pkg": "luci-app-zapret2",
+    "version": "1.0.5.2-r2",
+    "title": [
+      "LuCI · Zapret2",
+      "LuCI · Zapret2",
+      "LuCI · Zapret2"
+    ],
+    "summary": [
+      "LuCI · Zapret2 1.0.5.2-r2",
+      "LuCI · Zapret2 1.0.5.2-r2",
+      "LuCI · Zapret2 1.0.5.2-r2"
+    ],
+    "text": [
+      "Обновление доступно, если у вас уже установлен LuCI · Zapret2. В LuCI откройте Система → Beam WRT → Исправления.",
+      "If LuCI · Zapret2 is installed, update it in LuCI under System → Beam WRT → Fixes.",
+      "如果已安装 LuCI · Zapret2，请在 LuCI 系统 → Beam WRT → 修复中更新。"
+    ],
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "92e56ebf72d2a0ad627471690cc5cd355578933d31da8734797f86650e5089d5"
   }
 ]
