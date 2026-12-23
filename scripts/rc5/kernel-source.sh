@@ -34,5 +34,5 @@ patch -d "$bp" -p1 -F0 --batch <"$here/ath12k-roam.patch"
 cp "$repo"/scripts/rc5/config.be7000 .config
 cp "$repo"/scripts/rc5/config.wifi "$bp/.config"
 make olddefconfig
-cmp .config "$repo"/scripts/rc5/config.be7000
+diff -u "$repo"/scripts/rc5/config.be7000 .config
 make -j"${kernel_jobs:-14}" Image modules
