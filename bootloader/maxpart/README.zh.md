@@ -88,10 +88,10 @@ ssh root@192.168.31.1 '/tmp/flash_be7000_uboot.sh flash /tmp/be7000-backup <mani
 
 ## 恢复原厂分区
 
-使用 `restore-stock.txt` 和转换前保存的备份。请先保存当前配置。把 `bdata` 移回时会擦除 `0x06140000`–`0x061bffff`，这个范围位于当前 maxpart 的 `rootfs` 内。命令在第一次读取之前执行 `nand bad`，并在整个擦除范围 `0x06140000`–`0x061bffff` 或读取范围 `0x07dc0000`–`0x07e3ffff` 内出现坏块时停止。这次擦除之后，不要再启动旧的 maxpart 固件。
+恢复流程还没有完成，所以不要开始。`restore-stock.txt` 开头有同样的停止说明：目前没有经过验证的方式能从替换 U-Boot 控制台写回 `0:APPSBLENV`，而擦除无法撤销。maxpart 还能启动时，请让路由器留在 maxpart。
 
-原厂环境存放在 `0:APPSBLENV` 里，刷写脚本通过 `nvram` 改了其中四个值。U-Boot 里的 `saveenv` 不会把它们还原。`restore-stock.txt` 给出的顺序是：写回保存的 APPSBLENV 转储，上传原厂 MIBIB，上传原厂 U-Boot，然后用小米修复工具恢复原厂固件。上传 MIBIB 之后要紧接着上传 U-Boot：原厂分区表配上替换 U-Boot 是启动不起来的。
+等这条路存在以后，使用 `restore-stock.txt` 和转换前保存的备份。请先保存当前配置。把 `bdata` 移回时会擦除 `0x06140000`–`0x061bffff`，这个范围位于当前 maxpart 的 `rootfs` 内。命令在第一次读取之前执行 `nand bad`，并在整个擦除范围 `0x06140000`–`0x061bffff` 或读取范围 `0x07dc0000`–`0x07e3ffff` 内出现坏块时停止。在 `cmp.b` 确认 `bdata` 副本一致之前，不要上传原厂 MIBIB 和 U-Boot；如果擦除和写入之间断电，请把复制和比较整个重做一遍。这次擦除之后，不要再启动旧的 maxpart 固件。
 
-目前环境恢复还不完整。还没有经过验证的方式能从替换 U-Boot 控制台写入 `0:APPSBLENV`，也没有方式在启动前回读它。在此之前，上传 U-Boot 之后请在原厂 U-Boot 控制台用 `printenv boot_wait uart_en ipaddr serverip` 核对这四项，在它们和电脑上的转储一致之前不要运行小米修复工具。
+原厂环境存放在 `0:APPSBLENV` 里，刷写脚本通过 `nvram` 改了其中四个值。U-Boot 里的 `saveenv` 不会把它们还原。`restore-stock.txt` 给出的顺序是：写回保存的 APPSBLENV 转储，上传原厂 MIBIB，上传原厂 U-Boot，然后用小米修复工具恢复原厂固件。上传 MIBIB 之后要紧接着上传 U-Boot：原厂分区表配上替换 U-Boot 是启动不起来的。在原厂 U-Boot 控制台用 `printenv` 核对这四项只能看到它们的值，不能把它们改回去。
 
 只有在两个 40 MiB 槽和小米 U-Boot 都恢复之后，才能再按原厂方式安装 Beam WRT。
