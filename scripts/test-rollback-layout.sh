@@ -131,6 +131,26 @@ done
 sed 's/06c80000/06c60000/;/"kf"/d' maxpart >proc/mtd
 unprofiled near-06c60000-nokf
 run near-06c60000-nokf refuse
+# The name variants the README documents as accepted must still match.
+for edit in 's/"0:appsblenv"/"0:APPSBLENV"/' 's/"0:art"/"0:ART"/' \
+	's/"0:training"/"0:TRAINING"/' 's/"kf"/"KF"/' 's/"bdata"/"0:bdata"/'; do
+	sed "$edit" maxpart >proc/mtd
+	profile maxpart
+	echo "ok variant-$edit"
+done
+# A missing or duplicated partition must be refused, and crash has no prefixed form.
+for edit in '/"crash"/d' '/"kf"/d'; do
+	sed "$edit" maxpart >proc/mtd
+	unprofiled "missing-$edit"
+done
+sed 's/"bdata"/"0:crash"/' maxpart >proc/mtd
+unprofiled 'crash as 0:crash'
+cp maxpart proc/mtd
+grep '"bdata"' maxpart >>proc/mtd
+unprofiled 'duplicate bdata'
+cp maxpart proc/mtd
+grep '"kf"' maxpart >>proc/mtd
+unprofiled 'duplicate kf'
 cp maxpart proc/mtd
 for part in rootfs rootfs_1 0:APPSBLENV; do
 	grep -v "\"$part\"" stock >proc/mtd
