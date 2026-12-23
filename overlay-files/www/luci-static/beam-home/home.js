@@ -71,7 +71,7 @@ export function mount(host,api,options={}){
  };
  errors.complex=errors.custom;
  errors.retry=t('Не удалось завершить операцию. Проверьте привязку и повторите через несколько секунд.','Check the router binding and retry in a few seconds.','请检查路由器绑定，几秒后再试。');
- const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('home.css?v=7',base).href;
+ const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('home.css?v=8',base).href;
  const shell=document.createElement('div');shell.className='shell';
  root.replaceChildren(style,shell);
  let data={},page=launch?'launcher':'wait',origin='home',prev='home',draft={},intent={},reviewBack='',job=null,deadline=0;

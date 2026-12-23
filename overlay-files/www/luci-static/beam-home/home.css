@@ -303,8 +303,11 @@ header .tag{white-space:nowrap}
 .speeds>small{grid-column:1/-1;text-align:center;color:#edf6ff;width:100%;font-size:13px}
 @media(min-width:940px){
  :host([data-local][data-nav]) .shell{max-width:1120px;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto minmax(0,1fr);column-gap:24px;padding-top:8px}
- :host([data-local][data-nav]) nav{grid-area:1/2;align-self:center;justify-self:end;border-radius:18px;padding:4px;grid-template-columns:repeat(5,auto);margin:0}
- :host([data-local][data-nav]) nav button{display:flex;flex-direction:row;gap:7px;font-size:13px;min-height:42px;padding:0 13px;border-radius:14px}
+ :host([data-local][data-nav]) nav{grid-area:1/2;align-self:center;justify-self:end;border-radius:18px;padding:4px;grid-template-columns:repeat(5,max-content);gap:3px;margin:0}
+ :host([data-local][data-nav]) nav button{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;line-height:1.25;font-size:13px;min-height:40px;padding:0 12px;border-radius:13px;transition:background-color .16s,color .16s}
+ :host([data-local][data-nav]) nav button svg{width:19px;height:19px;flex:none;animation:none}
+ :host([data-local][data-nav]) nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+ @media(hover:hover){:host([data-local][data-nav]) nav button:not([aria-current]):hover{color:var(--ink);background:var(--base)}}
  :host([data-local][data-nav]) main{grid-area:2/1/3/-1;margin-block:0;padding-top:16px}
  :host([data-local]) .shell:not([data-view=home]) main{width:min(100%,780px);justify-self:center}
  .dashboard{grid-template-columns:1.1fr 1fr;gap:18px}
