@@ -5,10 +5,34 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 kit="$root/bootloader/maxpart"
 
+# The kit directory listing is fixed: an unlisted extra file, or a missing
+# README or command list, changes what an operator copies to the router.
+expected=$(printf '%s\n' \
+	SHA256SUMS \
+	be7000-mibib-maxpart.bin \
+	convert-maxpart.txt \
+	flash_be7000_uboot.sh \
+	openwrt-ipq9574_xiaomi_be7000-u-boot.mbn \
+	README.en.md \
+	README.md \
+	README.zh.md \
+	restore-stock.txt | sort)
+actual=$(cd "$kit" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | sort)
+if [ "$expected" != "$actual" ]; then
+	echo "kit directory listing changed:" >&2
+	printf 'expected:\n%s\nactual:\n%s\n' "$expected" "$actual" >&2
+	exit 1
+fi
+
 test -f "$kit/openwrt-ipq9574_xiaomi_be7000-u-boot.mbn"
 test -f "$kit/be7000-mibib-maxpart.bin"
 test -f "$kit/flash_be7000_uboot.sh"
 test -f "$kit/SHA256SUMS"
+test -f "$kit/README.en.md"
+test -f "$kit/README.md"
+test -f "$kit/README.zh.md"
+test -f "$kit/convert-maxpart.txt"
+test -f "$kit/restore-stock.txt"
 
 if command -v sha256sum >/dev/null 2>&1; then
 	(cd "$kit" && sha256sum -c SHA256SUMS)

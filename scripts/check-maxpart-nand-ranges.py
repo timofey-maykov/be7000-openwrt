@@ -35,13 +35,13 @@ def commands(path):
 
 
 def declared_ranges(path):
-    """Return the STOP RANGE lines as (label, low, high)."""
+    """Return the STOP RANGE lines as (label, low, high, line number)."""
     out = []
     pattern = re.compile(r"#\s*STOP RANGE (\S+) (0x[0-9a-f]+) (0x[0-9a-f]+)$")
-    for line in path.read_text().splitlines():
+    for number, line in enumerate(path.read_text().splitlines(), 1):
         match = pattern.match(line.strip())
         if match:
-            out.append((match.group(1), int(match.group(2), 16), int(match.group(3), 16)))
+            out.append((match.group(1), int(match.group(2), 16), int(match.group(3), 16), number))
     return out
 
 
@@ -67,7 +67,8 @@ def simulate(path, bad_blocks):
 
     The console has no loop and no scripting, so a bad block list is read once by
     `nand bad` and compared with the declared stop ranges by the operator. The
-    simulation encodes exactly that decision at the point `nand bad` runs.
+    simulation encodes exactly that decision at the point `nand bad` runs. That
+    the ranges are written before the first read or erase is checked separately.
     """
     stops = declared_ranges(path)
     events = []
@@ -82,7 +83,7 @@ def simulate(path, bad_blocks):
                 return events + ["error:bad-before-device"]
             hit = [
                 address for address in bad_blocks
-                if any(low <= address <= high for _, low, high in stops)
+                if any(low <= address <= high for _, low, high, _ in stops)
             ]
             events.append("bad")
             if hit:
@@ -114,7 +115,21 @@ def order_ok(path):
 
 
 def contains(stops, low, high):
-    return any(low >= stop_low and high <= stop_high for _, stop_low, stop_high in stops)
+    return any(low >= stop_low and high <= stop_high for _, stop_low, stop_high, _ in stops)
+
+
+def first_read_or_erase(path):
+    """Return the line number of the first NAND read, erase or write."""
+    for number, text in commands(path):
+        fields = text.split()
+        if fields[:1] == ["nand"] and fields[1:2] and fields[1] in ("read", "erase", "write"):
+            return number
+    return None
+
+
+def range_set(stops):
+    """The declared ranges without their line numbers, for an exact comparison."""
+    return sorted((label, low, high) for label, low, high, _ in stops)
 
 
 def check_restore_gate(path, failures):
@@ -233,6 +248,11 @@ def check(path, failures, stop_cases, proceed_cases):
     if problem:
         failures.append(f"{name}: {problem}")
     failures.extend(sequence_problems(path))
+    first = first_read_or_erase(path)
+    for label, _, _, number in stops:
+        if first is not None and number > first:
+            failures.append(f"{name}: stop range {label} is declared after the first read or erase")
+            break
     for low, high in erase + read:
         if not contains(stops, low, high):
             failures.append(f"{name}: stop ranges do not cover {low:#x}-{high:#x}")
@@ -260,6 +280,8 @@ def main():
     restore = KIT / "restore-stock.txt"
     check_restore_gate(restore, failures)
     stops, erase, read = check(restore, failures, RESTORE_STOPS, RESTORE_PROCEEDS)
+    if range_set(stops) != [("source", 0x07DC0000, 0x07E3FFFF), ("target", 0x06140000, 0x061BFFFF)]:
+        failures.append(f"restore-stock.txt: unexpected stop ranges {range_set(stops)}")
     if erase != [(0x06140000, 0x061BFFFF)]:
         failures.append(f"restore-stock.txt: unexpected erase ranges {erase}")
     if read != [(0x07DC0000, 0x07DDFFFF), (0x06140000, 0x0615FFFF)]:
@@ -267,6 +289,8 @@ def main():
 
     convert = KIT / "convert-maxpart.txt"
     convert_stops, erase, read = check(convert, failures, CONVERT_STOPS, CONVERT_PROCEEDS)
+    if range_set(convert_stops) != [("new-bdata", 0x07DC0000, 0x07E3FFFF), ("old-bdata", 0x06140000, 0x0615FFFF)]:
+        failures.append(f"convert-maxpart.txt: unexpected stop ranges {range_set(convert_stops)}")
     if erase != [(0x07DC0000, 0x07E3FFFF)]:
         failures.append(f"convert-maxpart.txt: unexpected erase ranges {erase}")
     if read != [(0x06140000, 0x0615FFFF), (0x07DC0000, 0x07DDFFFF)]:
@@ -274,7 +298,7 @@ def main():
 
     if args.print_ranges:
         for name, ranges in (("restore-stock.txt", stops), ("convert-maxpart.txt", convert_stops)):
-            for label, low, high in ranges:
+            for label, low, high, _ in ranges:
                 print(f"{name}: stop {label} {low:#010x}-{high:#010x}")
     for failure in failures:
         print(failure, file=sys.stderr)

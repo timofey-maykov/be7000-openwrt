@@ -59,6 +59,29 @@ sed 's/^nand read 0x45000000 0x6140000 0x20000/nand read 0x45000000 0x6240000 0x
 [ "$(run_checker)" != 0 ] || fail 'a read-back at the wrong address must fail'
 grep -q 'read-back does not start at the erased range' "$T/out" || fail 'a wrong read-back prints no reason'
 
+# A gate that the operator only reads after the erase is useless.
+reset
+sed -e 's/^# STOP RANGE target 0x06140000 0x061bffff$/# moved target gate/' \
+	-e 's/^# STOP RANGE source 0x07dc0000 0x07e3ffff$/# moved source gate/' "$restore" >"$T/new"
+mv "$T/new" "$restore"
+printf '\n# STOP RANGE target 0x06140000 0x061bffff\n# STOP RANGE source 0x07dc0000 0x07e3ffff\n' >>"$restore"
+[ "$(run_checker)" != 0 ] || fail 'stop ranges declared after the erase must fail'
+grep -q 'declared after the first read or erase' "$T/out" || fail 'a late stop range prints no reason'
+
+# A gate that covers only the 0x20000 head instead of the whole bdata partition
+# must not pass just because every command happens to stay inside it.
+reset
+sed 's/^# STOP RANGE source 0x07dc0000 0x07e3ffff$/# STOP RANGE source 0x07dc0000 0x07ddffff/' "$restore" >"$T/new" &&
+	mv "$T/new" "$restore"
+[ "$(run_checker)" != 0 ] || fail 'a truncated source stop range must fail'
+grep -q 'unexpected stop ranges' "$T/out" || fail 'a truncated source stop range prints no reason'
+
+# An extra stop range that the geometry does not justify must fail too.
+reset
+printf '\n# STOP RANGE extra 0x10000000 0x10000001\n' >>"$restore"
+[ "$(run_checker)" != 0 ] || fail 'an extra stop range must fail'
+grep -q 'unexpected stop ranges' "$T/out" || fail 'an extra stop range prints no reason'
+
 reset
 [ "$(run_checker)" = 0 ] || fail 'the restored copy must pass again'
 
