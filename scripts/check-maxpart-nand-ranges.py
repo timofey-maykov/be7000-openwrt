@@ -117,6 +117,32 @@ def contains(stops, low, high):
     return any(low >= stop_low and high <= stop_high for _, stop_low, stop_high in stops)
 
 
+def check_restore_gate(path, failures):
+    """The unfinished environment restore must be stopped before the first command.
+
+    The console has no scripting, so the gate is a comment the operator reads first.
+    A gate that sits after the erase would be read too late.
+    """
+    name = path.name
+    lines = path.read_text().splitlines()
+    first_command = next(
+        (index for index, line in enumerate(lines) if line.strip() and not line.strip().startswith("#")),
+        None,
+    )
+    gate = next((index for index, line in enumerate(lines) if line.strip().startswith("# STOP before the first command")), None)
+    if gate is None:
+        failures.append(f"{name}: no stop gate for the unfinished environment restore")
+    elif first_command is not None and gate > first_command:
+        failures.append(f"{name}: stop gate appears after the first command")
+    text = path.read_text()
+    if "has no validated way" not in text and "no validated way" not in text:
+        failures.append(f"{name}: the gate does not name the missing APPSBLENV write path")
+    if "only reports the difference" not in text and "cannot\n# repair it" not in text and "cannot set them back" not in text:
+        failures.append(f"{name}: the gate does not say a later check cannot repair the environment")
+    if "cmp.b" not in text or "Do not upload the factory MIBIB" not in text:
+        failures.append(f"{name}: the bdata copy is not required before the MIBIB upload")
+
+
 def check(path, failures, stop_cases, proceed_cases):
     name = path.name
     stops = declared_ranges(path)
@@ -149,6 +175,7 @@ def main():
     failures = []
 
     restore = KIT / "restore-stock.txt"
+    check_restore_gate(restore, failures)
     stops, erase, read = check(restore, failures, RESTORE_STOPS, RESTORE_PROCEEDS)
     if erase != [(0x06140000, 0x061BFFFF)]:
         failures.append(f"restore-stock.txt: unexpected erase ranges {erase}")

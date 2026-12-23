@@ -161,41 +161,48 @@ no_writes backup
 
 reset_case
 mkdir -p tmp/be7000-backup
-run 1 'backup with an existing directory'
+run 1 'backup with an existing directory' backup
+grep -q '已存在' out || fail 'backup-exists prints no refusal reason'
 no_writes backup-exists
 
 reset_case
 sed -e '/0:APPSBL_1/d' proc/mtd >proc/mtd.new
 mv proc/mtd.new proc/mtd
-run 1 'backup without APPSBL_1'
+run 1 'backup without APPSBL_1' backup
+grep -q '找不到分区 0:APPSBL_1' out || fail 'backup-no-appsbl-1 prints no refusal reason'
 no_writes backup-no-appsbl-1
 
 reset_case
 : >dev/mtd17
-run 1 'backup with an empty environment dump'
+run 1 'backup with an empty environment dump' backup
+grep -q '只读到 0 字节' out || fail 'backup-empty-env prints no short-dump reason'
 no_writes backup-empty-env
 
 reset_case
 dd if=/dev/zero of=dev/mtd28 bs=512 count=1 2>/dev/null
-run 1 'backup with a short overlay dump'
+run 1 'backup with a short overlay dump' backup
+grep -q '只读到 512 字节' out || fail 'backup-short-overlay prints no short-dump reason'
 no_writes backup-short-overlay
 
 reset_case
 sed -e 's/01c00000 00020000 "overlay"/00e00000 00020000 "overlay"/' proc/mtd >proc/mtd.new
 mv proc/mtd.new proc/mtd
-run 1 'backup with a wrong overlay size in the table'
+run 1 'backup with a wrong overlay size in the table' backup
+grep -q 'overlay 的大小是 00e00000' out || fail 'backup-wrong-overlay-size prints no size reason'
 no_writes backup-wrong-overlay-size
 
 reset_case
 sed -e '/"rootfs_1"/d' proc/mtd >proc/mtd.new
 mv proc/mtd.new proc/mtd
-run 1 'backup on a single-slot table'
+run 1 'backup on a single-slot table' backup
+grep -q '没有 rootfs_1' out || fail 'backup-single-slot prints no refusal reason'
 no_writes backup-single-slot
 
 reset_case
 sed -e 's/^mtd25: 00080000/mtd25: 00040000/' proc/mtd >proc/mtd.new
 mv proc/mtd.new proc/mtd
-run 1 'backup with a wrong bdata size in the table'
+run 1 'backup with a wrong bdata size in the table' backup
+grep -q 'bdata 的大小是 00040000' out || fail 'backup-wrong-bdata-size prints no size reason'
 no_writes backup-wrong-bdata-size
 
 # --- flash --------------------------------------------------------------

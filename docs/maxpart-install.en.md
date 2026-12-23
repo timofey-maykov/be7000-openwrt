@@ -40,6 +40,8 @@ The kernel command line must contain `ubi.mtd=rootfs`. `ubi0` must have exactly 
 
 **A single slot has no automatic rollback.** The upgrade formats the single `rootfs` and restores the settings archive. Files that are not in that archive are removed and are not restored automatically. Back up those files separately. An MTD backup keeps a raw copy, but sysupgrade does not restore those files from it. Save the settings archive and the MTD backup to a computer first. `factory.ubi` and `install-from-stock.sh` are only for the factory dual 40 MiB slots and the Xiaomi U-Boot.
 
+**Stop if you have no verified recovery method.** A backup is not a way back: an interrupted upgrade can leave the only slot unbootable. The Xiaomi dual-slot fallback does not apply here, and this repository does not ship a recovery image for the replacement U-Boot recovery page. Before upgrading, have a verified image and a recovery procedure that you have already checked. If you have none, do not start the upgrade.
+
 The published 1.6.8 image does not contain this branch's maxpart three-volume check. When upgrading with that image, perform the `ubinfo -a` check above by hand.
 
 ## Converting from the factory table
