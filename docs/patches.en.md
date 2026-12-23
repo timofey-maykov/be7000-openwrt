@@ -20,6 +20,10 @@ Before, no flow entering or leaving an access point was offloaded. fw4 built the
 
 On a new install hardware offload of routed flows is on by default. An existing choice, including off, is kept across upgrades. It can still be switched under Network, Hardware offload, or with `be7000-ppe nat on`.
 
+Four ath12k patches from upstream Qualcomm submissions raise Wi-Fi throughput and latency. [RX timer](../scripts/linux738/ath12k-rx-timer.patch) services the receive rings after 200 us instead of 500, which the larger value deferred under sparse traffic. [RXDMA ring](../scripts/linux738/ath12k-rxdma-ring.patch) doubles the receive buffer ring from 4096 to 8192 entries, about 9 to 10 MiB of memory, within the limit the hal declares for this radio. [Congestion control](../scripts/linux738/ath12k-cong-ctrl.patch) sets the firmware MSDU limit to the TX descriptor count, which lifts the drop threshold under many clients. [BA buffer](../scripts/linux738/ath12k-ba-1024.patch) configures the block ack buffer whenever HE is enabled and extends it to 1024 MPDUs on EHT links, 256 otherwise. Qualcomm tested all four on this radio. The [test](../scripts/linux738/test-ath12k-perf.sh) checks the patched tree.
+
+Unlike the kernel patches, these apply to `ath-backports` only. 1.6.9 ships the signed `kmod-ath12k` from the feed, so the patches reach the source archive, not the installed module.
+
 ## 1.6.8 · RC06
 
 **SSH and package builds.** The image includes signed Dropbear 2026.95-r2 with the SSH restart fix. Building the collectd temperature module only pulls iptables libraries when the iptables plugin is enabled. Build logs now include the first errors.

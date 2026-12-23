@@ -20,6 +20,10 @@ Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设�
 
 全新安装时路由流量的硬件加速默认开启，已有的选择，包括关闭，在升级后保留。仍可在 "网络, 硬件加速" 里更改，或运行 `be7000-ppe nat on`。[uci-defaults 脚本](../overlay-files/etc/uci-defaults/93_be7000_flow_offload) 只在选项尚未设置时写入。
 
+四个 ath12k 补丁取自 Qualcomm 提交到上游的修改，提升 Wi-Fi 速率并降低延迟。[RX 定时器](../scripts/linux738/ath12k-rx-timer.patch) 把接收环的服务间隔从 500 微秒改为 200 微秒，较大的值在流量稀疏时会推迟处理。[RXDMA 环](../scripts/linux738/ath12k-rxdma-ring.patch) 把接收缓冲环从 4096 个元素翻倍到 8192 个，约占 9 到 10 MiB 内存，仍在该射频 hal 声明的上限内。[拥塞控制](../scripts/linux738/ath12k-cong-ctrl.patch) 把固件的 MSDU 上限设为 TX 描述符数量，从而抬高客户端很多时的丢弃阈值。[BA 缓冲](../scripts/linux738/ath12k-ba-1024.patch) 在启用 HE 时都会配置块确认缓冲，在 EHT 链路上提高到 1024 个 MPDU，否则为 256。四个补丁均由 Qualcomm 在该射频上测试。[测试](../scripts/linux738/test-ath12k-perf.sh) 检查打过补丁的源码树。
+
+与内核补丁不同，这些只作用于 `ath-backports`。1.6.9 从软件源安装已签名的 `kmod-ath12k`，因此这些补丁进入源码归档，不会进入已安装的模块。
+
 ## 1.6.8 · RC06
 
 **SSH 和软件包构建。** 内置已签名的 Dropbear 2026.95-r2，修复通过 SSH 重启服务的问题。构建 collectd 温度模块时，仅在启用 iptables 插件时引入相关库。构建日志显示最早的错误。
