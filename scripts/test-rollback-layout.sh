@@ -103,6 +103,35 @@ run maxpart-crashlog refuse
 grep -v '"bdata"' proc/mtd >maxpart-nobdata
 cp maxpart-nobdata proc/mtd
 run maxpart-nobdata refuse
+# Geometry and near-miss variants must not match maxpart or fall back to single.
+cat >maxpart <<'MTD'
+mtd17: 00080000 00020000 "0:appsblenv"
+mtd20: 00100000 00020000 "0:art"
+mtd21: 00080000 00020000 "0:training"
+mtd23: 06c80000 00020000 "rootfs"
+mtd24: 00080000 00020000 "bdata"
+mtd25: 00080000 00020000 "crash"
+mtd26: 00040000 00020000 "kf"
+MTD
+unprofiled() { if be7000_partition_profile proc/mtd >/dev/null 2>&1; then fail "$1"; fi; echo "ok reject-$1"; }
+for edit in 's/06c80000/06c60000/' 's/06c80000/06ca0000/' \
+	'/bdata/s/00080000/00020000/' '/crash/s/00080000/00040000/' \
+	'/kf/s/00040000/00020000/' '/0:appsblenv/d' '/0:training/s/00080000/00040000/'; do
+	sed "$edit" maxpart >proc/mtd
+	unprofiled "$edit"
+	run "near-$edit" refuse
+done
+# The same table with another erase block size must not pass either.
+for edit in '/bdata/s/00020000/00040000/' '/kf/s/00020000/00040000/' \
+	'/0:appsblenv/s/00020000/00040000/' '/0:art/s/00020000/00040000/' \
+	'/0:training/s/00020000/00040000/' '/crash/s/00020000/00040000/'; do
+	sed "$edit" maxpart >proc/mtd
+	unprofiled "erase-$edit"
+done
+sed 's/06c80000/06c60000/;/"kf"/d' maxpart >proc/mtd
+unprofiled near-06c60000-nokf
+run near-06c60000-nokf refuse
+cp maxpart proc/mtd
 for part in rootfs rootfs_1 0:APPSBLENV; do
 	grep -v "\"$part\"" stock >proc/mtd
 	run "missing-$part" refuse

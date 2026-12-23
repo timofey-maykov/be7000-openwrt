@@ -3,16 +3,14 @@
 # Use the MIBIB, U-Boot, APPSBLENV, overlay and full bdata dumps saved
 # before the conversion.
 #
-# `nand erase 0x6140000` overwrites a range that still belongs to the
-# maxpart rootfs. Save the current settings and an MTD backup before
-# starting. After that erase, the current firmware slot is damaged.
+# `nand erase 0x6140000 0x80000` overwrites 0x06140000-0x061bffff, a
+# range that still belongs to the maxpart rootfs. Save the current
+# settings and an MTD backup before starting. After that erase, the
+# current firmware slot is damaged.
 #
 # These commands copy and compare only the first 0x20000 bytes of bdata.
 # Restore any omitted tail from the original full bdata dump, not from
 # the already truncated device copy.
-#
-# Stop if `nand bad` lists any block in 0x06140000-0x0615ffff or
-# 0x07dc0000-0x07e3ffff.
 #
 # `md.b` must show text such as SN= and CountryCode=.
 # `cmp.b` must report that 131072 bytes were the same.
@@ -24,8 +22,27 @@
 #   already overwritten. Retrying the bdata copy does not restore that
 #   firmware. Finish the factory MIBIB, U-Boot and firmware restore.
 #   Do not boot the damaged maxpart image.
+# - After the factory MIBIB is uploaded and before the factory U-Boot is
+#   written, the factory table is active while the replacement U-Boot is
+#   still installed. Do not boot either firmware from that state: write
+#   the factory U-Boot next.
+# - After the APPSBLENV dump is written and before the factory MIBIB is
+#   uploaded, the factory environment is already back and the maxpart
+#   table is still active. That state is harmless, continue with the
+#   MIBIB and U-Boot uploads.
 
 nand device 0
+nand bad
+
+# STOP when `nand bad` lists any block in these ranges:
+# STOP RANGE target 0x06140000 0x061bffff
+# STOP RANGE source 0x07dc0000 0x07e3ffff
+#
+# The target range is the whole erase of 0x06140000 0x80000, not only
+# 0x06140000-0x0615ffff. The source range is the maxpart bdata
+# partition that is read back. A block at 0x061c0000 or higher is
+# outside this erase and is fine.
+
 nand read 0x44000000 0x7dc0000 0x20000
 md.b 0x44000004 0x40
 nand erase 0x6140000 0x80000
@@ -33,12 +50,36 @@ nand write 0x44000000 0x6140000 0x20000
 nand read 0x45000000 0x6140000 0x20000
 cmp.b 0x44000000 0x45000000 0x20000
 
+# The factory environment is part of APPSBLENV (0:APPSBLENV, mtd17).
+# The flash script changed boot_wait, uart_en, ipaddr and serverip
+# through nvram, so those four values live in that partition now. The
+# factory values are only in the saved APPSBLENV dump
+# (`mtd17_0APPSBLENV.bin` in /tmp/be7000-backup).
+#
+# `setenv ipaddr ...` plus `saveenv` gives the upload page an address on the
+# factory network. It writes the current environment, which still holds the
+# four values from the flash script. It does not restore the factory values.
 setenv ipaddr 192.168.31.1
 setenv serverip 192.168.31.100
 saveenv
-
-# Then, on the U-Boot web page:
-# 1. Upload the saved factory MIBIB on the partition-table page.
-# 2. Upload the saved factory U-Boot on the U-Boot page.
-# 3. Restore factory firmware with the Xiaomi repair tool.
+#
+# Restore order from here:
+#   1. INCOMPLETE: write the saved APPSBLENV dump back to 0:APPSBLENV,
+#      so boot_wait, uart_en, ipaddr and serverip return to the factory
+#      values together with the slot flags. This repository ships no
+#      validated command for it, see the note below.
+#   2. Upload the saved factory MIBIB on the partition-table page.
+#   3. Upload the saved factory U-Boot on the U-Boot page.
+#   4. Restore factory firmware with the Xiaomi repair tool.
+#   5. Boot the factory firmware and check the environment.
+#
+# Step 1 is incomplete: this repository has no validated write path for
+# 0:APPSBLENV from the replacement U-Boot console, and no validated way
+# to read that partition back before booting. Until both exist, do not
+# treat the environment as restored. After step 3, the factory U-Boot
+# console can be used instead: `printenv boot_wait uart_en ipaddr
+# serverip` must show the factory values saved in the computer copy of
+# the APPSBLENV dump, not boot_wait=on, uart_en=1, ipaddr=192.168.1.1
+# and serverip=192.168.1.10. Skip step 4 until those four match.
+#
 # Never write 0:SBL*, 0:QSEE*, 0:CDT* or 0:ART.

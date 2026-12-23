@@ -1,91 +1,259 @@
 #!/bin/sh
-# 小米 BE7000:在原厂固件的 SSH 里只刷自编 U-Boot(用于换 108.5 MiB 分区表)
+# 小米 BE7000:两步刷自编 U-Boot(用于换 108.5 MiB 分区表)
 #
-# 用法:把本脚本和 openwrt-ipq9574_xiaomi_be7000-u-boot.mbn 上传到 /tmp,
-#     sh /tmp/flash_be7000_uboot.sh
+# 第一步只读备份,不改 NVRAM,也不写任何 mtd:
+#     sh /tmp/flash_be7000_uboot.sh backup
+# 把 /tmp/be7000-backup 拷到电脑,校验以后再刷:
+#     sh /tmp/flash_be7000_uboot.sh flash /tmp/be7000-backup <备份清单 md5>
 #
 # 分区表不在这里写:maxpart 把 bdata 挪进了原厂设置分区所在的位置，
 # 原厂系统正挂着那个分区，只能在 U-Boot 里搬 bdata,再在网页里刷表。
-
-. /lib/functions.sh
 
 UBOOT=/tmp/openwrt-ipq9574_xiaomi_be7000-u-boot.mbn
 UBOOT_MD5=6300d5899ffbb515805758fedf4c71ca
 # 生成 be7000-mibib-maxpart.bin 用的原厂 MIBIB
 STOCK_MIBIB_MD5=56734ba03085ef48a2bad9beddbc1f73
 BK=/tmp/be7000-backup
+# 出厂 MIBIB 里这些分区的大小(十六进制字节)。
+# 0:MIBIB 8 块,APPSBLENV 4 块,APPSBL 和 APPSBL_1 各 8 块,
+# ART 8 块,bdata 4 块,overlay 224 块,每块 0x20000。
+PARTS="0:MIBIB=00100000 0:APPSBLENV=00080000 0:APPSBL=00100000 0:APPSBL_1=00100000 0:ART=00100000 bdata=00080000 overlay=01c00000"
+# 进原厂系统后要核对的四个变量,以及刷机写进去的值
+ENV_KEYS="boot_wait uart_en ipaddr serverip"
+NEW_ENV="boot_wait=on uart_en=1 ipaddr=192.168.1.1 serverip=192.168.1.10"
 
 die() {
 	echo "错误: $*"
 	exit 1
 }
 
-idx() {
-	local i
-	i=$(find_mtd_index "$1")
-	[ -n "$i" ] || die "找不到分区 $1"
-	echo "$i"
-}
-
-[ -f "$UBOOT" ] || die "找不到 $UBOOT"
-[ "$(md5sum "$UBOOT" | cut -d' ' -f1)" = "$UBOOT_MD5" ] || die "U-Boot 文件校验和不对，请重新上传"
-
-mibib=$(idx 0:MIBIB)
-envp=$(idx 0:APPSBLENV)
-uboot=$(idx 0:APPSBL)
-art=$(idx 0:ART)
-bdata=$(idx bdata)
-overlay=$(idx overlay)
-grep -q '"rootfs_1"' /proc/mtd || die "没有 rootfs_1,这不是原厂分区表"
-grep '"0:APPSBL"' /proc/mtd | grep -q " 00100000 " || die "0:APPSBL 不是 1 MiB"
-
-# 重跑时不要覆盖第一次留下的原厂备份
-[ ! -e "$BK" ] || die "备份目录 $BK 已存在。先把它拷到电脑，确认后再决定是否删除。不要用新读出的分区覆盖原厂备份。"
-
-echo "备份关键分区到 $BK ..."
-mkdir -p "$BK"
-for p in "$mibib:0MIBIB" "$envp:0APPSBLENV" "$uboot:0APPSBL" "$art:0ART" "$bdata:bdata" "$overlay:overlay"; do
-	n=${p%%:*}; name=${p#*:}
-	dd if="/dev/mtd$n" of="$BK/mtd${n}_$name.bin" bs=131072 2>/dev/null || die "读 mtd$n 失败"
-done
-(cd "$BK" && md5sum *.bin)
-
-m=$(md5sum < "$BK/mtd${mibib}_0MIBIB.bin" | cut -d' ' -f1)
-if [ "$m" != "$STOCK_MIBIB_MD5" ]; then
-	echo "注意: 这台的原厂 MIBIB($m)和生成 maxpart 用的($STOCK_MIBIB_MD5)不同。"
-	echo "先别继续，把 $BK/mtd${mibib}_0MIBIB.bin 拿回电脑核对。"
-	exit 1
-fi
-grep -q 'CountryCode=' "$BK/mtd${bdata}_bdata.bin" || \
-	die "bdata 里没找到 CountryCode,内容不像 bdata"
-BDATA_MD5=$(md5sum < "$BK/mtd${bdata}_bdata.bin" | cut -d' ' -f1)
-
-nvram set boot_wait=on
-nvram set uart_en=1
-nvram set ipaddr=192.168.1.1
-nvram set serverip=192.168.1.10
-nvram commit || die "nvram commit 失败"
-
-echo "写入 U-Boot 到 /dev/mtd$uboot ..."
-mtd write "$UBOOT" "/dev/mtd$uboot" || {
-	echo "错误: 写入失败。不要重启。"
-	echo "写回原厂 U-Boot: mtd write $BK/mtd${uboot}_0APPSBL.bin /dev/mtd$uboot"
-	echo "写回原厂环境: mtd write $BK/mtd${envp}_0APPSBLENV.bin /dev/mtd$envp"
+usage() {
+	echo "用法: sh $0 backup"
+	echo "      sh $0 flash <备份目录> <备份清单 md5>"
 	exit 1
 }
-len=$(wc -c < "$UBOOT")
-[ "$(head -c "$len" "/dev/mtd$uboot" | md5sum | cut -d' ' -f1)" = "$UBOOT_MD5" ] || {
-	echo "错误: U-Boot 读回不一致。不要重启!"
-	echo "写回原厂 U-Boot: mtd write $BK/mtd${uboot}_0APPSBL.bin /dev/mtd$uboot"
-	echo "写回原厂环境: mtd write $BK/mtd${envp}_0APPSBLENV.bin /dev/mtd$envp"
+
+# 分区名 -> "mtd号 十六进制大小";一个都没有或不止一个都算错
+part() {
+	awk -v name="\"$1\"" '
+		tolower($4) == tolower(name) {
+			sub(/^mtd/, "", $1)
+			sub(/:$/, "", $1)
+			printf "%s %s\n", $1, tolower($2)
+			n++
+		}
+		END { if (n != 1) exit 1 }
+	' /proc/mtd
+}
+
+# 只承认原厂双槽表,并按出厂 MIBIB 核对后面要用到的每个分区
+check_table() {
+	local p info
+	[ "$(awk 'tolower($4) == "\"rootfs_1\"" { n++ } END { print n + 0 }' /proc/mtd)" = 1 ] ||
+		die "没有 rootfs_1,这不是原厂分区表"
+	for p in rootfs rootfs_1; do
+		info=$(part "$p") || die "找不到分区 $p"
+		[ "${info#* }" = 02800000 ] || die "分区 $p 不是 40 MiB,这不是原厂分区表"
+	done
+	for p in $PARTS; do
+		info=$(part "${p%%=*}") || die "找不到分区 ${p%%=*}"
+		[ "${info#* }" = "${p#*=}" ] || die "分区 ${p%%=*} 的大小是 ${info#* },出厂 MIBIB 里是 ${p#*=}"
+	done
+}
+
+file_name() { # mtd号 分区名 -> 备份文件名
+	echo "mtd$1_$(echo "$2" | tr -d ':').bin"
+}
+
+do_backup() {
+	local p name info n size file got want tmp
+	[ "$#" = 0 ] || usage
+	[ ! -e "$BK" ] || die "备份目录 $BK 已存在。先把它拷到电脑,确认后再决定是否删除。不要用新读出的分区覆盖原厂备份。"
+	check_table
+	[ -f "$UBOOT" ] || die "找不到 $UBOOT"
+	[ "$(md5sum "$UBOOT" | cut -d' ' -f1)" = "$UBOOT_MD5" ] || die "U-Boot 文件校验和不对,请重新上传"
+	tmp=$BK.partial
+	rm -rf "$tmp"
+	mkdir -p "$tmp" || die "建不了 $tmp"
+	: > "$tmp/manifest.txt"
+	: > "$tmp/CHECKSUMS.md5"
+	for p in $PARTS; do
+		name=${p%%=*}
+		info=$(part "$name") || die "找不到分区 $name"
+		n=${info%% *}
+		size=${info#* }
+		want=$((0x$size))
+		file=$(file_name "$n" "$name")
+		dd if="/dev/mtd$n" of="$tmp/$file" bs=131072 2>/dev/null || die "读 mtd$n($name)失败"
+		got=$(wc -c < "$tmp/$file" | tr -d ' ')
+		[ "$got" = "$want" ] || die "mtd$n($name)只读到 $got 字节,应为 $want,备份不完整。"
+		printf '%s %s %s %s\n' "$name" "$file" "$size" "$(md5sum "$tmp/$file" | cut -d' ' -f1)" >> "$tmp/manifest.txt"
+		printf '%s  %s\n' "$(md5sum "$tmp/$file" | cut -d' ' -f1)" "$file" >> "$tmp/CHECKSUMS.md5"
+	done
+	mv "$tmp" "$BK" || die "改不了备份目录名"
+	cat "$BK/manifest.txt"
+
+	m=$(awk '$1 == "0:MIBIB" { print $4 }' "$BK/manifest.txt")
+	if [ "$m" != "$STOCK_MIBIB_MD5" ]; then
+		echo "注意: 这台的原厂 MIBIB($m)和生成 maxpart 用的($STOCK_MIBIB_MD5)不同。"
+		echo "先别继续,把 $BK/$(awk '$1 == "0:MIBIB" { print $2 }' "$BK/manifest.txt") 拿回电脑核对。"
+		exit 1
+	fi
+	grep -q 'CountryCode=' "$BK/$(awk '$1 == "bdata" { print $2 }' "$BK/manifest.txt")" ||
+		die "bdata 里没找到 CountryCode,内容不像 bdata"
+	echo
+	echo "备份完成,这一步没有改 NVRAM,也没有写任何 mtd。"
+	echo "先把备份拷回电脑并核对:"
+	echo "    scp -O -r root@<路由器IP>:$BK ."
+	echo "    (cd be7000-backup && md5sum -c CHECKSUMS.md5)"
+	echo "电脑上的备份核对通过以后,再刷:"
+	echo "    sh /tmp/flash_be7000_uboot.sh flash $BK $(md5sum < "$BK/manifest.txt" | cut -d' ' -f1)"
+	echo "最后一个参数是备份清单的 md5。脚本没法判断备份是否真的离开了路由器,靠这一步确认。"
+	exit 0
+}
+
+ORIG_BOOT_WAIT=
+ORIG_UART_EN=
+ORIG_IPADDR=
+ORIG_SERVERIP=
+
+save_orig() {
+	case "$1" in
+	boot_wait) ORIG_BOOT_WAIT=$2 ;;
+	uart_en) ORIG_UART_EN=$2 ;;
+	ipaddr) ORIG_IPADDR=$2 ;;
+	serverip) ORIG_SERVERIP=$2 ;;
+	esac
+}
+
+orig_value() {
+	case "$1" in
+	boot_wait) printf '%s\n' "$ORIG_BOOT_WAIT" ;;
+	uart_en) printf '%s\n' "$ORIG_UART_EN" ;;
+	ipaddr) printf '%s\n' "$ORIG_IPADDR" ;;
+	serverip) printf '%s\n' "$ORIG_SERVERIP" ;;
+	esac
+}
+
+# 改 NVRAM 失败时的恢复提示
+env_fail() {
+	echo "错误: $1"
+	echo "U-Boot 还没有写入,/dev/mtd$UBOOT_MTD 没有被改动。"
+	echo "原来的值: boot_wait=$ORIG_BOOT_WAIT uart_en=$ORIG_UART_EN ipaddr=$ORIG_IPADDR serverip=$ORIG_SERVERIP"
+	if restore_env; then
+		echo "已经把这四项写回原来的值,可以重新刷。"
+	else
+		echo "nvram 回滚也失败了。不要重启,先把原厂环境分区写回去:"
+		echo "    mtd write $ENV_FILE /dev/mtd$ENV_MTD"
+	fi
 	exit 1
 }
-echo "U-Boot 写入并校验通过"
 
-echo
-echo "完成。现在先把备份拷回电脑:"
-echo "    scp -O -r root@<路由器IP>:$BK ."
-echo "bdata 的 md5 是 $BDATA_MD5,最后进新系统核对要用，请记下。"
-echo "转换会改写原厂 overlay 分区。先确认 overlay 备份已经在电脑上。"
-echo "然后断电，按住 RESET 通电 3 秒以上，打开 http://192.168.1.1"
-exit 0
+restore_env() {
+	local k old
+	[ "$ENV_WRITABLE" = 1 ] || return 1
+	for k in $ENV_KEYS; do
+		old=$(orig_value "$k")
+		if [ -n "$old" ]; then
+			nvram set "$k=$old" || return 1
+		else
+			nvram unset "$k" || return 1
+		fi
+	done
+	nvram commit
+}
+
+# 写 U-Boot 失败时的恢复提示
+write_fail() {
+	echo "错误: $1。不要重启。"
+	echo "写回原厂 U-Boot: mtd write $UBOOT_FILE /dev/mtd$UBOOT_MTD"
+	echo "写回原厂环境: mtd write $ENV_FILE /dev/mtd$ENV_MTD"
+	echo "nvram 里已经有新值(boot_wait=on uart_en=1 ipaddr=192.168.1.1 serverip=192.168.1.10)。"
+	echo "只写回 APPSBL 会留下新的环境,进原厂系统前先把 APPSBLENV 也写回去。"
+	exit 1
+}
+
+do_flash() {
+	local dir token name file size md5 got found p k v
+	dir=${1:-}
+	token=${2:-}
+	[ -n "$dir" ] && [ -n "$token" ] && [ "$#" = 2 ] || usage
+	[ -f "$UBOOT" ] || die "找不到 $UBOOT"
+	[ "$(md5sum "$UBOOT" | cut -d' ' -f1)" = "$UBOOT_MD5" ] || die "U-Boot 文件校验和不对,请重新上传"
+	check_table
+	[ -d "$dir" ] || die "找不到备份目录 $dir"
+	[ -f "$dir/manifest.txt" ] || die "找不到 $dir/manifest.txt"
+	[ "$(md5sum < "$dir/manifest.txt" | cut -d' ' -f1)" = "$token" ] ||
+		die "备份清单 md5 不对。确认电脑上有完整备份,再用 backup 打印的那个 md5 重试。"
+	while read -r name file size md5; do
+		[ -f "$dir/$file" ] || die "备份里少了 $file"
+		got=$(wc -c < "$dir/$file" | tr -d ' ')
+		[ "$got" = "$((0x$size))" ] || die "$file 的长度是 $got,清单里是 $((0x$size))"
+		[ "$(md5sum < "$dir/$file" | cut -d' ' -f1)" = "$md5" ] || die "$file 的 md5 和清单不一致"
+	done < "$dir/manifest.txt"
+	for p in $PARTS; do
+		name=${p%%=*}
+		found=$(awk -v n="$name" '$1 == n { c++ } END { print c + 0 }' "$dir/manifest.txt")
+		[ "$found" = 1 ] || die "备份清单里 $name 出现 $found 次,应为 1 次"
+	done
+
+	ENV_FILE=$dir/$(awk '$1 == "0:APPSBLENV" { print $2 }' "$dir/manifest.txt")
+	UBOOT_FILE=$dir/$(awk '$1 == "0:APPSBL" { print $2 }' "$dir/manifest.txt")
+	MIBIB_FILE=$dir/$(awk '$1 == "0:MIBIB" { print $2 }' "$dir/manifest.txt")
+	bdataf=$dir/$(awk '$1 == "bdata" { print $2 }' "$dir/manifest.txt")
+	ENV_MTD=$(part 0:APPSBLENV | cut -d' ' -f1)
+	UBOOT_MTD=$(part 0:APPSBL | cut -d' ' -f1)
+	[ "$(md5sum < "$MIBIB_FILE" | cut -d' ' -f1)" = "$STOCK_MIBIB_MD5" ] ||
+		die "备份里的 MIBIB 不是生成 maxpart 用的那个,不要在它上面继续"
+	grep -q 'CountryCode=' "$bdataf" || die "备份里的 bdata 没有 CountryCode"
+	BDATA_MD5=$(md5sum < "$bdataf" | cut -d' ' -f1)
+
+	ENV_WRITABLE=1
+	for k in $ENV_KEYS; do
+		v=$(nvram get "$k" 2>/dev/null) || ENV_WRITABLE=0
+		save_orig "$k" "$v"
+	done
+
+	for p in $NEW_ENV; do
+		k=${p%%=*}
+		v=${p#*=}
+		nvram set "$k=$v" || env_fail "nvram set $k 失败"
+		got=$(nvram get "$k" 2>/dev/null)
+		[ "$got" = "$v" ] || env_fail "nvram set $k 之后读回 '$got',应为 '$v'"
+	done
+	nvram commit || env_fail "nvram commit 失败"
+	for p in $NEW_ENV; do
+		k=${p%%=*}
+		v=${p#*=}
+		got=$(nvram get "$k" 2>/dev/null)
+		[ "$got" = "$v" ] || env_fail "commit 之后 $k 读回 '$got',应为 '$v'"
+	done
+
+	echo "写入 U-Boot 到 /dev/mtd$UBOOT_MTD ..."
+	mtd write "$UBOOT" "/dev/mtd$UBOOT_MTD" || write_fail "写入失败"
+	len=$(wc -c < "$UBOOT" | tr -d ' ')
+	[ "$(head -c "$len" "/dev/mtd$UBOOT_MTD" | md5sum | cut -d' ' -f1)" = "$UBOOT_MD5" ] ||
+		write_fail "U-Boot 读回不一致"
+	echo "U-Boot 写入并校验通过"
+
+	echo
+	echo "完成。备份目录 $BK 先留在路由器上,不要再跑一次 backup。"
+	echo "bdata 的 md5 是 $BDATA_MD5,最后进新系统核对要用,请记下。"
+	echo "转换会改写原厂 overlay 分区。先确认 overlay 备份已经在电脑上。"
+	echo "然后断电,按住 RESET 通电 3 秒以上,打开 http://192.168.1.1"
+	exit 0
+}
+
+case "${1:-}" in
+backup)
+	shift
+	do_backup "$@"
+	;;
+flash)
+	shift
+	do_flash "$@"
+	;;
+*)
+	usage
+	;;
+esac
