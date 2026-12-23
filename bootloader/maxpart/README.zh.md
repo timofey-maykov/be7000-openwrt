@@ -37,6 +37,8 @@ sh scripts/check-maxpart-kit.sh
 | QWRT 单槽 | 使用已经匹配该分区表的引导程序 |
 | 一个大小为 `06c80000` 的 `rootfs`，保留 `bdata`，没有 `rootfs_1` 和 `overlay` | 必须使用本目录中的替换 U-Boot |
 
+maxpart 这一行是精确的。七个分区都必须各出现一次，大小和 `00020000` 擦除块都与原厂一致：`rootfs` `06c80000`、`bdata` `00080000`、`crash` `00080000`、`kf` `00040000`、`0:appsblenv` `00080000`、`0:art` `00100000`、`0:training` `00080000`。大小不同、擦除块不同、重复、缺少分区，或者 `rootfs` 大小接近但不相等，都会在任何卸载或格式化之前被拒绝。有意接受的名字变体是：`0:appsblenv`、`0:art`、`0:training` 和 `kf` 不区分大小写；`bdata` 可以写成 `bdata` 或 `0:bdata`；`rootfs` 和 `crash` 必须小写。
+
 原厂分区上的 Beam WRT 不需要这个 U-Boot。maxpart 路由器不能走小米原厂启动路径：原厂分区表、旧的 `bdata` 地址和双槽安装程序都不匹配这种布局。
 
 ## 从原厂路由器转换

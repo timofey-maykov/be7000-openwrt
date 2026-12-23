@@ -37,6 +37,8 @@ These files come from the BE7000 ubootmax conversion kit. The SSH unlock tools a
 | QWRT single slot | Use the bootloader that already matches that table |
 | One `rootfs` of `06c80000`, `bdata` present, no `rootfs_1` and no `overlay` | The replacement U-Boot in this directory is required |
 
+The maxpart row is exact. All seven partitions must appear once, with the factory sizes and `00020000` erase blocks: `rootfs` `06c80000`, `bdata` `00080000`, `crash` `00080000`, `kf` `00040000`, `0:appsblenv` `00080000`, `0:art` `00100000`, `0:training` `00080000`. A different size, a different erase block, a duplicate, a missing partition or a near-miss `rootfs` size is refused before any detach or format. The intentionally accepted name variants are case-insensitive matching for `0:appsblenv`, `0:art`, `0:training` and `kf`, and `bdata` written either as `bdata` or as `0:bdata`; `rootfs` and `crash` must be lower case.
+
 A stock Beam WRT image on the factory table does not need this U-Boot. A maxpart router cannot use the factory Xiaomi boot path: the stock table, the old `bdata` address and the dual-slot installer do not match this layout.
 
 ## Convert a factory router
