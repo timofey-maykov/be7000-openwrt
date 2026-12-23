@@ -11,6 +11,19 @@ boot() (
  [ ! -e /rom/etc/be7000-test ] || exit 0
  [ -s "/rom$db/installed" ] && [ -s /rom/etc/be7000-release ] || exit 0
  grep -qx 'KERNEL=57e9df598282deb3ba311cb1ec2638b1' /rom/etc/be7000-release || exit 0
+ if [ -f /rom/usr/share/beam-169/restore-guard ];then
+  touch /tmp/beam-lite.incomplete
+ fi
+ # The maintenance upgrade keeps the same ABI. Run before the ABI fast path.
+ if grep -qx 'VERSION=1.6.10' /rom/etc/be7000-release &&
+    grep -Fxq 'V:7.3.10~57e9df598282deb3ba311cb1ec2638b1-r1' "$db/installed";then
+  sh /rom/usr/share/beam-169/legacy-fixes.sh boot || {
+   logger -t beam-lite "Package migration deferred, check Beam WRT repair"
+   exit 1
+  }
+  rm -f /tmp/beam-lite.incomplete
+  exit 0
+ fi
  grep -q '^V:7.3.8~633d07812d0a02b6c9911f82074f5e29-r1$' "$db/installed" || exit 0
  [ -s /www/luci-static/arrakis/base.css ] || exit 0
  cmp -s /rom/www/luci-static/arrakis/cascade.css /www/luci-static/arrakis/cascade.css || exit 0
@@ -42,6 +55,15 @@ boot() (
  echo luci-theme-arrakis >>"$t/refresh"
  grep -qx kernel "$t/refresh"
  cp "$t/refresh" "$t/replace"
+ # The old hooks cannot run against the new ROM. Keep the files and the
+ # rollback copy, but exclude superseded packages from world and scripts.
+ if grep -Eq '^VERSION=1[.]6[.](9|10)$' /rom/etc/be7000-release; then
+  sh /rom/usr/share/beam-169/legacy-fixes.sh list >"$t/integrated" || {
+   logger -t beam-lite "Cannot verify built-in fixes, keeping their package records"
+   : >"$t/integrated"
+  }
+  cat "$t/integrated" >>"$t/replace"
+ fi
  sed -n 's/^P:\(kmod-.*\)/\1/p' "$t/before" |grep -vxFf "$t/refresh" >"$t/extra" || [ $? = 1 ]
  cat "$t/extra" >>"$t/replace"
  for pair in luci:- luci-light:- luci-ssl:- luci-theme-bootstrap:www/luci-static/bootstrap/cascade.css luci-theme-nimbus:www/luci-static/nimbus/cascade.css luci-theme-maofan:www/luci-static/maofan/cascade.css iperf3:usr/bin/iperf3 libiperf3:usr/lib/libiperf.so.0 ethtool-full:usr/sbin/ethtool; do
@@ -85,5 +107,6 @@ boot() (
  fi
  for f in "$world" "$db/scripts.tar.gz" "$db/installed";do cp "$t$f" "$f.lite-new";done
  for f in "$world" "$db/scripts.tar.gz" "$db/installed";do mv -f "$f.lite-new" "$f";done
+ rm -f /tmp/beam-lite.incomplete
  echo "Beam Lite package database reconciled"
 )

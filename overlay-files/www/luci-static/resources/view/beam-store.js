@@ -9,6 +9,8 @@ function method(name, params) {
 	return rpc.declare({object:'beam-store',method:name,params:params || ['name']});
 }
 var historyList=method('history',[]), forget=method('forget');
+var runningKernel = "";
+var diagnostics=method('diagnostics',[]);
 var search = method('search',['q','feed','page']);
 var actions = {status:method('status'), request:method('request'), prepare:method('prepare'),
 	install:method('install',['name','hash'])};
@@ -27,6 +29,9 @@ var labels = {
 	restricted:_('Автосборка недоступна для этого пакета или платформы'),
 	invalid:_('Проверьте имя пакета или поисковый запрос'),
 	unknown:_('Такого пакета нет в каталоге'), busy:_('Сейчас выполняется другая операция'),
+	invalid_feed:_('Не удалось определить фид прошивки, проверьте FEED в /etc/be7000-release'),
+	invalid_arch:_('Не удалось сопоставить архитектуру ядра со списком /etc/apk/arch'),
+	invalid_profile:_('Не удалось определить фид прошивки и архитектуру пакетов'),
 	profile:_('Для этого фида или ядра пока нет сборщика, доступны пакеты из штатного фида'),
 	conflict:_('Для установки нужно заменить или удалить другие пакеты, операция остановлена'),
 	ram:_('Временного места в /tmp не хватает для скачивания пакетов'),
@@ -118,6 +123,42 @@ function progress(detail,r) {
 	if (Number.isSafeInteger(r.run) && r.run>0)
 		detail.appendChild(E('a',{target:'_blank',rel:'noopener noreferrer',href:'https://github.com/timofey-maykov/be7000-openwrt/actions/runs/'+r.run},text(_('Журнал GitHub'))));
 }
+function showDiagnostics() {
+	return diagnostics().then(function(r) {
+		if (!r || !r.running) throw Error();
+		var report=[
+			'Beam WRT  '+r.version, 'FEED  '+r.feed, 'kernel arch  '+r.arch,
+			'/etc/apk/arch  '+(r.architectures || '-').split('\n').join(', '),
+			'uname -r  '+r.running, 'KERNEL  '+r.abi, 'apk kernel  '+r.kernel
+		].join('\n');
+		var area=E('textarea',{readonly:'readonly',rows:9,'aria-label':_('Данные магазина'),
+			style:'width:100%;box-sizing:border-box;overflow-wrap:anywhere'});
+		area.value=report;
+		var note=E('p',{'aria-live':'polite'},_('Данные остаются на роутере и в браузере, отправьте их в поддержку при необходимости'));
+		var copy=button(_('Скопировать'),async function(){
+			try {
+				if (navigator.clipboard && navigator.clipboard.writeText)
+					await navigator.clipboard.writeText(report);
+				else {
+					area.focus();
+					area.select();
+					if (!document.execCommand('copy')) throw Error();
+				}
+				note.replaceChildren(text(_('Скопировано')));
+			} catch(e) {
+				area.focus();
+				area.select();
+				note.replaceChildren(text(_('Скопируйте выделенный текст вручную')));
+			}
+		},true);
+		var content=[area,note,E('div',{'class':'right'},[button(_('Закрыть'),function(){ui.hideModal();}),text(' '),copy])];
+		if (labels[r.state]) content.unshift(E('p',{},text(labels[r.state])));
+		ui.showModal(_('Диагностика магазина'),content);
+	}).catch(function(){
+		ui.addNotification(null,E('p',{},_('Не удалось прочитать данные магазина на роутере')), 'error');
+	});
+}
+
 function entry(row, auto, remove) {
 	var detail=E('div',{'class':'bs-detail','aria-live':'polite'}), seq=0;
 	var check=button(_('Проверить'),function(){run('status');});
@@ -154,14 +195,19 @@ function entry(row, auto, remove) {
 			if (r.reason==='verify') detail.replaceChildren(text(_('Сборка не прошла проверку зависимостей или подписи')));
 			if (r.dependencies && r.dependencies.length)
 				detail.appendChild(E('small',{},text(_('Зависимости')+' · '+r.dependencies.join(', '))));
-			check.hidden=!['offline','busy','failed','ram','conflict','space','abi'].includes(state);
+			check.hidden=!['profile','invalid_profile','invalid_arch','invalid_feed','offline','busy','failed','ram','conflict','space','abi'].includes(state);
 			if (state==='missing' || (state==='failed' && r.reason && !['abi','incompatible'].includes(r.reason)))
 				detail.appendChild(button(_('Собрать'),function(){run('request');},true));
 			if (['ready','feed','changed','space','conflict'].includes(state) || (state==='failed' && !r.reason))
 				detail.appendChild(button(_('План установки'),function(){run('prepare',null,true);},true));
 			if (state==='unsaved') check.hidden=false;
-			if (stages.includes(state) || ['indexing','working'].includes(state))
-				setTimeout(function(){if(id===seq && detail.isConnected) run('status',null,showPlan);},state==='working' || state==='indexing'?1200:20000);
+			if (state==='indexing') {
+				// The backend has not started this operation yet. Preserve the confirmed hash.
+				setTimeout(function(){if(id===seq && detail.isConnected) run(op,hash,showPlan);},1200);
+				return;
+			}
+			if (stages.includes(state) || state==='working')
+				setTimeout(function(){if(id===seq && detail.isConnected) run('status',null,showPlan);},state==='working'?1200:20000);
 		});
 	}
 	if (auto) setTimeout(function(){ if (!seq && detail.isConnected) run('status'); },0);
@@ -184,7 +230,7 @@ function entry(row, auto, remove) {
 				hide]),check,detail]);
 	}
 	var version = /[<>]/.test(row.version) ? '' : row.version;
-	if (row.name.startsWith('kmod-') && version.includes('~')) version=_('Ядро')+' '+version.split('~')[0];
+	if (row.name.startsWith('kmod-')) version=runningKernel ? _('Ядро')+' '+runningKernel : '';
 	return E('div',{'class':'bs-row'},[
 		E('div',{'class':'bs-label'},[
 			E('strong',{},text(row.name)), E('small',{},text(row.title || row.category)),
@@ -248,7 +294,12 @@ function siteTools() {
 }
 
 return view.extend({
-	render:function() {
+	load:function() {
+		return diagnostics().catch(function(){return {};});
+	},
+	render:function(profile) {
+		// The search catalog is shared across releases. Its ABI is not the running kernel.
+		runningKernel = /^\d+\.\d+\.\d+([.-][a-zA-Z0-9_-]+)*$/.test(profile?.running || '') ? profile.running : '';
 		var page=0, serial=0, timer, mine=false, cataloguePage=0;
 		var catalogue=button(_('Каталог'),function(){switchTab(false);});
 		var builds=button(_('Мои сборки'),function(){switchTab(true);});
@@ -336,7 +387,7 @@ return view.extend({
 		return E('div',{'class':'bs-shop'},[
 			E('style',{},css), E('h2',{},_('Магазин пакетов')),
 			E('div',{'class':'bs-tabs'},[catalogue,builds]),siteTools(),tools,
-			E('div',{'class':'bs-nav'},[info]),list,nav]);
+			E('div',{'class':'bs-nav'},[info,button(_('Диагностика магазина'),showDiagnostics)]),list,nav]);
 	},
 	handleSaveApply:null,handleSave:null,handleReset:null
 });

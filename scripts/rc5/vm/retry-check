@@ -95,7 +95,14 @@ for store in /plain /ext;do
  cmp /rom/lib/modules/7.3.10/qcom-ppe.ko /lib/modules/7.3.10/qcom-ppe.ko
  if true;then
  apk --no-network --repositories-file /dev/null list -I |sort >/tmp/after
- grep -Ev "^(luci-theme-|luci-[0-9]|luci-light-|luci-ssl-|ethtool-full-|iperf3-|libiperf3-|kmod-|kernel-)" /packages >/tmp/expected
+ for p in be7000-addons-fix be7000-mlo-fix beam-fixes luci-app-beam-bdf; do
+  grep -q "^$p-1[.]6[.]8-" /packages
+  ! grep -qx "P:$p" /lib/apk/db/installed || exit 1
+  ! grep -Eq "^$p([<>=~@]|$)" /etc/apk/world || exit 1
+  ! tar -tzf /lib/apk/db/scripts.tar.gz | grep -q "^$p-1[.]6[.]8-" || exit 1
+ done
+ test -z "$(beam-fixes broken)"
+ grep -Ev "^((be7000-addons-fix|be7000-mlo-fix|beam-fixes|luci-app-beam-bdf)-1[.]6[.]8-|luci-theme-|luci-[0-9]|luci-light-|luci-ssl-|ethtool-full-|iperf3-|libiperf3-|kmod-|kernel-)" /packages >/tmp/expected
  grep -Ev "^(luci-theme-|kmod-|kernel-)" /tmp/after >/tmp/current
  sed -n "s/^\(kmod-.*\)-7\.3\.8[^ ]* .*/\1/p" /packages |sort >/tmp/oldmods
  sed -n "s/^\(kmod-.*\)-7\.3\.10[^ ]* .*/\1/p" /tmp/after |sort >/tmp/newmods

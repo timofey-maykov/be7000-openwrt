@@ -1,0 +1,73 @@
+# Only for the 7.3.10 maintenance image. Fail closed on a partial migration.
+restore_ready() {
+    [ ! -e /rom/etc/be7000-test ] &&
+    [ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be7000 ] &&
+    [ "$(uname -r)" = 7.3.10 ] &&
+    [ ! -e /tmp/beam-lite.incomplete ] &&
+    [ "$(kernel_of "$DB_ROM/installed")" = 57e9df598282deb3ba311cb1ec2638b1 ] &&
+    [ "$(kernel_of "$DB/installed")" = 57e9df598282deb3ba311cb1ec2638b1 ] &&
+    awk '
+      /^P:/{p=substr($0,3)}
+      p=="kernel" && /^V:/{if($0!="V:7.3.10~57e9df598282deb3ba311cb1ec2638b1-r1")exit 1; n++}
+      /^f:.*[fsx]/ || /^F:lib\/modules\/7[.]3[.]8(\/|$)/ {exit 1}
+      /^D:/ && /kernel=7[.]3[.]8~/ {exit 1}
+      END{if(n!=1)exit 1}' "$DB/installed" &&
+    ! grep -Eq '633d07812d0a02b6c9911f82074f5e29|^kernel=7[.]3[.]8' "$WORLD" &&
+    grep -Fq '/57e9df598282deb3ba311cb1ec2638b1/packages' /etc/apk/repositories.d/customfeeds.list &&
+    ! grep -Fq '/633d07812d0a02b6c9911f82074f5e29/' /etc/apk/repositories.d/*.list &&
+    [ ! -L "$PENDING" ] || return 1
+    [ ! -s "$PENDING" ] || awk '!/^[a-z0-9][a-zA-Z0-9_.+-]*$/{exit 1}' "$PENDING"
+}
+
+# Only defer plain names already retained in the retry queue. Do not alter
+# constraints, unrelated user selections or the queue on a failed refresh.
+defer_missing_world() (
+    [ -n "$1" ] || exit 0
+    [ -f "$WORLD" ] && [ ! -L "$WORLD" ] || exit 1
+    dir=$(mktemp -d "${WORLD%/*}/.beam-world.XXXXXX") || exit 1
+    trap 'rm -rf "$dir"' EXIT
+    cp -p "$WORLD" "$dir/before" && cp -p "$WORLD" "$dir/next" || exit 1
+    awk -v names="$1" 'BEGIN{n=split(names,a," ");for(i=1;i<=n;i++)skip[a[i]]=1}
+        !($0 in skip)' "$dir/before" >"$dir/next" || exit 1
+    cmp -s "$dir/next" "$dir/before" && exit 0
+    restore_ready && cmp -s "$WORLD" "$dir/before" && mv "$dir/next" "$WORLD"
+)
+
+restore_add() {
+    restore_ready || return 1
+    local plan
+    plan=$(apk --no-progress add --simulate "$@") || return 1
+    # Dependencies must not pull in an obsolete fix, a kernel or a replacement
+    # for an installed package. Allow new installations only.
+    printf '%s\n' "$plan" | awk '
+      /^\( *[0-9]+\/[0-9]+\) / {
+        sub(/^\( +/, "(")
+        if($2!="Installing" || $3~/^(kernel|be7000-addons-fix|be7000-mlo-fix|beam-fixes|luci-app-beam-bdf)$/ ||
+           ($3~/^kmod-/ && $4!~/^\(7[.]3[.]10[.-]/)) exit 1
+        next
+      }
+      /^OK: / {ok=1;next}
+      NF {exit 1}
+      END {if(!ok)exit 1}' || return 1
+    apk add "$@"
+}
+
+# Keep the previous slot's modules in place. Only repair lists which differ
+# from ROM solely by the version prefix, and only for the exact ROM build.
+restore_lists() (
+    work=$(mktemp -d /tmp/beam-lists.XXXXXX) || exit 1
+    trap 'rm -rf "$work"' EXIT
+    restore_ready || exit 1
+    for file in /lib/apk/packages/kmod-*.list;do
+        [ -f "$file" ] && [ -f "/rom$file" ] || continue
+        grep -q '^lib/modules/7[.]3[.]8/' "$file" || continue
+        [ "$(readlink -f "$file")" = "$file" ] || exit 1
+        name=${file##*/}; pkg=${name%.list}
+        awk -v p="$pkg" '/^C:/{h=$0} $0=="P:" p {print h}' "$DB/installed" >"$work/live" || exit 1
+        awk -v p="$pkg" '/^C:/{h=$0} $0=="P:" p {print h}' "$DB_ROM/installed" >"$work/rom" || exit 1
+        [ -s "$work/live" ] && cmp -s "$work/live" "$work/rom" || continue
+        sed 's@^lib/modules/7[.]3[.]8/@lib/modules/7.3.10/@' "$file" |cmp -s - "/rom$file" || continue
+        tmp=$(mktemp "$file.XXXXXX") || exit 1
+        cp -p "/rom$file" "$tmp" && cmp -s "/rom$file" "$tmp" && mv -f "$tmp" "$file" || { rm -f "$tmp";exit 1; }
+    done
+)

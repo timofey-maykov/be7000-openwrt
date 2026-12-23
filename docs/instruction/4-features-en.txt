@@ -3,7 +3,7 @@ What the firmware can do
 Services → Beam WRT Package Store
 Search by name or description and check availability. If the feed lacks a package, select Build for a supported recipe. GitHub Actions builds dependencies too. Your PC can be off. Kernel modules require an exact ABI match. Review the plan and free space before confirming installation.
 
-Beam WRT 1.6.9 Slim runs Linux 7.3.10 with Wi-Fi backports 7.2. Kernel modules require a feed with the same ABI. After a crash, run be7000-last-crash to check for a saved log.
+Beam WRT 1.6.10 Slim runs Linux 7.3.10 with Wi-Fi backports 7.2. Kernel modules require a feed with the same ABI. After a crash, run be7000-last-crash to check for a saved log.
 
 Packages
 

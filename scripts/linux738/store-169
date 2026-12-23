@@ -1,0 +1,33 @@
+#!/bin/sh /etc/rc.common
+# Read by OpenWrt rc.common.
+# shellcheck disable=SC2034
+START=14
+base=/usr/share/beam-store-169
+paths='/usr/libexec/beam-store /www/luci-static/resources/view/beam-store.js'
+
+start() {
+	local path mounted='' prev
+	grep -qx VERSION=1.6.9 /etc/be7000-release || return 0
+	grep -qx KERNEL=57e9df598282deb3ba311cb1ec2638b1 /etc/be7000-release || return 0
+	[ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be7000 ] || return 0
+	# Avoid masking custom files or carrying the fix to another slot.
+	for path in $paths; do
+		[ -f "$base$path" ] && [ "$(readlink -f "$path")" = "$path" ] || return 1
+		[ "$path" -ef "$base$path" ] || cmp -s "$path" "/rom$path" || return 1
+	done
+	for path in $paths; do
+		[ "$path" -ef "$base$path" ] && continue
+		if ! mount -o bind "$base$path" "$path"; then
+			for prev in $mounted; do umount "$prev"; done
+			return 1
+		fi
+		mounted="$path $mounted"
+	done
+	sh /etc/rc.common "$base/warm" start
+}
+stop() {
+	local path
+	for path in $paths; do
+		if [ "$path" -ef "$base$path" ]; then umount "$path" || return 1; fi
+	done
+}

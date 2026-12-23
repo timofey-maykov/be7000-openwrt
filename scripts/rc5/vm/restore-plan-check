@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+. "$(dirname "$0")/../restore-guard"
+restore_ready() { return 0; }
+apk() {
+    case "$1" in
+        --no-progress) printf '%s\n' "$fixture" ;;
+        add) called=yes ;;
+        *) exit 2 ;;
+    esac
+}
+check() {
+    called=no
+    fixture="$1
+OK: 305.2 MiB in 334 packages"
+    if restore_add kmod-veth; then test "$2" = yes; else test "$2" = no; fi
+    test "$called" = "$2"
+}
+check '( 1/26) Installing kmod-veth (7.3.10-r3)' yes
+check '(26/26) Installing kmod-ovpn-backports (7.3.10.7.2.0.2026082800-r3)' yes
+check '(1/1) Installing kmod-veth (7.3.8-r3)' no
+check '( 1/12) Installing beam-fixes (1.6.8-r30)' no
+check '(1/1) Downgrading kernel (7.3.8-r3)' no
+check '(1/2) Installing app (1-r0)
+(2/2) Removing luci (1-r0)' no
+check 'unknown' no
+echo PASS_RESTORE_PLAN
