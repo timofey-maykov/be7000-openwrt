@@ -83,7 +83,7 @@ const api = {
 };
 return view.extend({
  async load(){
-  const url=new URL('../beam-home/home.js?v=8',new URL(L.resource('luci.js'),location.href));
+  const url=new URL('../beam-home/home.js?v=9',new URL(L.resource('luci.js'),location.href));
   const [module]=await Promise.all([import(url.href),localViewer()]);
   return module;
  },
