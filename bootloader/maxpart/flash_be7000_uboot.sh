@@ -224,9 +224,12 @@ do_flash() {
 
 	ENV_WRITABLE=1
 	for k in $ENV_KEYS; do
+		# 读不到原来的值就停在这里,不要改 NVRAM:
+		# 改完以后回滚要靠这四个值,读失败和"原来是空的"不是一回事。
 		v=$(nvram get "$k" 2>/dev/null) || ENV_WRITABLE=0
 		save_orig "$k" "$v"
 	done
+	[ "$ENV_WRITABLE" = 1 ] || die "读不到 nvram 里原来的 boot_wait uart_en ipaddr serverip,没有改 NVRAM,也没有写任何 mtd"
 
 	for p in $NEW_ENV; do
 		k=${p%%=*}

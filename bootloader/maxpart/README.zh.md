@@ -47,13 +47,15 @@ maxpart 这一行是精确的。七个分区都必须各出现一次，大小和
 
 本仓库和当前 1.6.8 发布都不包含经过验证、可供替换 U-Boot 恢复页面使用的首次安装镜像。在该镜像被明确指定并核对之前，不要开始这个过程。`sysupgrade.bin` 用于升级已经在运行的 Beam WRT。原厂 `factory.ubi` 只适用于两个 40 MiB 槽和小米 U-Boot。
 
+擦除 `0x7dc0000` 之后，转换只能向前进行。从这个时刻起没有经过验证的方法退回原厂固件：写回保存的 overlay 转储需要原厂系统能正常启动，替换 U-Boot 无法启动原厂分区表，而从它的控制台恢复 `0:APPSBLENV` 也没有经过验证。如果复制没有完成或没有通过核对，重试可以把转换推进到 maxpart，但不能恢复原厂设置。如果你手里没有这种分区表的已验证恢复镜像和原厂转储，就不要执行擦除。
+
 原厂固件需要 root SSH。原厂地址是 `192.168.31.1`。[原厂 SSH 说明](../../docs/instruction/1-install-zh.txt)
 
 1. 用 `cat /proc/mtd` 确认原厂分区：`rootfs` 和 `rootfs_1` 都是 `02800000`。
-2. 把脚本和 U-Boot 镜像复制到路由器的 `/tmp`。
+2. 把脚本和 U-Boot 镜像复制到路由器的 `/tmp`。在仓库根目录执行，或者先 `cd bootloader/maxpart` 再去掉目录前缀。
 
 ```sh
-scp -O flash_be7000_uboot.sh openwrt-ipq9574_xiaomi_be7000-u-boot.mbn root@192.168.31.1:/tmp/
+scp -O bootloader/maxpart/flash_be7000_uboot.sh bootloader/maxpart/openwrt-ipq9574_xiaomi_be7000-u-boot.mbn root@192.168.31.1:/tmp/
 ssh root@192.168.31.1 'md5sum /tmp/flash_be7000_uboot.sh /tmp/openwrt-ipq9574_xiaomi_be7000-u-boot.mbn'
 ```
 
@@ -65,13 +67,19 @@ U-Boot 的 MD5 必须是 `6300d5899ffbb515805758fedf4c71ca`。
 ssh root@192.168.31.1 'chmod +x /tmp/flash_be7000_uboot.sh && /tmp/flash_be7000_uboot.sh backup'
 ```
 
-脚本会拒绝非原厂双槽分区表，按原厂 MIBIB 核对每个要导出的分区大小，拒绝覆盖已经存在的 `/tmp/be7000-backup`，核对 U-Boot 和原厂 MIBIB 的哈希，并在导出长度不等于分区大小时拒绝继续。`0:APPSBL_1` 包含在备份里。输出的最后一行是第二步的命令，带有备份清单的哈希。
+脚本会拒绝非原厂双槽分区表，按原厂 MIBIB 核对每个要导出的分区大小，拒绝覆盖已经存在的 `/tmp/be7000-backup`，核对 U-Boot 和原厂 MIBIB 的哈希，并在导出长度不等于分区大小时拒绝继续。`0:APPSBL_1` 包含在备份里。输出的最后一行是第二步的命令，带有备份清单的哈希。`overlay` 转储是在原厂系统运行时对活动分区的直接读取，没有卸载也没有快照。长度和 MD5 只能说明字节被完整读出，不能说明其中的文件系统是一致的。
 
 4. 把 `/tmp/be7000-backup` 复制到电脑并在电脑上校验。记下打印出的 `bdata` MD5。电脑上没有这份副本时不要开始第二步。
 
 ```sh
 scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 (cd be7000-backup && md5sum -c CHECKSUMS.md5)
+```
+
+如果主机上没有 `md5sum`，用 `md5` 校验同一份清单：
+
+```sh
+(cd be7000-backup && while read -r want file; do [ "$(md5 -q "$file")" = "$want" ] || { echo "$file FAILED"; exit 1; }; done < CHECKSUMS.md5 && echo "all files OK")
 ```
 
 5. 用第 3 步打印的清单哈希在路由器上运行第二步。
@@ -82,7 +90,7 @@ ssh root@192.168.31.1 '/tmp/flash_be7000_uboot.sh flash /tmp/be7000-backup <mani
 
 脚本会再次核对清单哈希以及每个导出的长度和 MD5，确认 `0:APPSBL` 的 `/dev/mtd` 存在，然后通过 `nvram` 设置 `boot_wait`、`uart_en`、`ipaddr` 和 `serverip`。每次赋值都会检查并回读，`nvram commit` 之后还会再回读全部四项。只有当四个新值都回读正确时才写入 `0:APPSBL` 并检查回读；如果写入或回读失败，不要重启，并写回保存的 APPSBL 和 APPSBLENV，因为只恢复 APPSBL 会留下新的启动环境。赋值失败或回读不一致时绝不会写入引导程序：脚本先把四项原来的值写回、再回读一遍，然后以错误退出。如果这次回读和原来的值不一致，或者读取原值时失败，脚本会要求写回保存的 APPSBLENV 转储，不会把回滚报告为完成。
 6. 关闭路由器，按住 RESET，接通电源，并继续按住 RESET 超过 3 秒。打开 `http://192.168.1.1`。刷写脚本会把恢复地址设成这个值。
-7. 在 U-Boot 控制台执行 `convert-maxpart.txt` 中的命令。如果 `nand bad` 列出 `0x06140000`–`0x0615ffff` 或 `0x07dc0000`–`0x07e3ffff` 中的任何块，请停止。这份命令在 `nand device 0` 之后、第一次读写之前执行 `nand bad`，这两个范围正是它读取和擦除的范围。擦除 `0x7dc0000` 会覆盖原厂 overlay 的一部分。如果过程在这次擦除之后、上传新 MIBIB 之前停止，原厂分区表仍然有效，但这些 overlay 块已经丢失。重新复制 `bdata` 不能恢复它们。再次使用原厂固件之前，请写回保存的 overlay 转储。
+7. 在 U-Boot 控制台执行 `convert-maxpart.txt` 中的命令。如果 `nand bad` 列出 `0x06140000`–`0x0615ffff` 或 `0x07dc0000`–`0x07e3ffff` 中的任何块，请停止。这份命令在 `nand device 0` 之后、第一次读写之前执行 `nand bad`，这两个范围正是它读取和擦除的范围。擦除 `0x7dc0000` 会覆盖原厂 overlay 的一部分。如果过程在这次擦除之后、上传新 MIBIB 之前停止，原厂分区表仍然有效，但这些 overlay 块已经丢失。重新复制 `bdata` 不能恢复它们，从这个时刻起也没有经过验证的方法退回原厂固件，所以请继续把转换推进到 maxpart。擦除之后转换只能向前进行。本仓库目前不包含这个恢复镜像。
 8. 在 U-Boot 的分区表页面上传 `be7000-mibib-maxpart.bin`。继续按住 RESET，让设备回到恢复页面。
 9. 确认只有一个大小为 `0x6c80000` 的 `rootfs`，并且 `bdata` 位于 `0x7dc0000`。
 10. 从替换 U-Boot 的恢复页面写入已经为这种分区核对过的恢复镜像。不要使用原厂的 `factory.ubi` 或 `install-from-stock.sh`。它们只适用于两个 40 MiB 槽和小米 U-Boot。本仓库目前不包含这个恢复镜像。

@@ -330,6 +330,18 @@ run 1 'flash with a missing APPSBL device node' flash tmp/be7000-backup "$token"
 if grep -q '^set' nvram.log; then fail 'a missing device node still changed nvram' </dev/null; fi
 grep -q '找不到 ./dev/mtd18' out || fail 'a missing device node prints no reason'
 
+# A failed read of the original values must stop before the first nvram set,
+# for every key separately: the rollback needs all four.
+for key in boot_wait uart_en ipaddr serverip; do
+	make_ok
+	touch "fail_get_$key"
+	run 1 "flash with a failed original read of $key" flash tmp/be7000-backup "$token"
+	rm -f "fail_get_$key"
+	[ ! -s mtd.log ] || fail "failed original read of $key still wrote MTD"
+	if grep -q '^set' nvram.log; then fail "failed original read of $key still changed nvram" </dev/null; fi
+	grep -q '没有改 NVRAM' out || fail "failed original read of $key prints no refusal reason"
+done
+
 make_ok
 run 1 'flash with no arguments'
 run 1 'backup with a stray argument' backup extra
