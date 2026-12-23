@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Check the U-Boot command lists in bootloader/maxpart against the bad-block ranges.
+
+The two lists are plain U-Boot console commands, so the check is a small simulator
+over the parsed lines. A simulated bad block inside a declared STOP RANGE must stop
+the procedure before the first read or erase; a bad block outside every declared
+range must let the procedure reach its erase.
+"""
+
+import argparse
+import re
+from pathlib import Path
+import sys
+
+HERE = Path(__file__).resolve().parent
+KIT = HERE.parent / "bootloader" / "maxpart"
+
+# Bad-block positions the reviewer asked to simulate for the restore list.
+RESTORE_STOPS = (0x06140000, 0x06160000, 0x06180000, 0x061A0000)
+RESTORE_PROCEEDS = (0x061C0000, 0x061E0000, 0x06200000)
+# The forward conversion only reads the old bdata copy and erases the new one.
+# Its stop ranges are narrower: 0x06160000 onward is outside this step.
+CONVERT_STOPS = (0x06140000, 0x07DC0000, 0x07E20000)
+CONVERT_PROCEEDS = (0x06160000, 0x06180000, 0x061A0000, 0x061C0000)
+
+
+def commands(path):
+    """Return the non-comment lines as (index, text)."""
+    out = []
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        text = line.strip()
+        if text and not text.startswith("#"):
+            out.append((number, text))
+    return out
+
+
+def declared_ranges(path):
+    """Return the STOP RANGE lines as (label, low, high)."""
+    out = []
+    pattern = re.compile(r"#\s*STOP RANGE (\S+) (0x[0-9a-f]+) (0x[0-9a-f]+)$")
+    for line in path.read_text().splitlines():
+        match = pattern.match(line.strip())
+        if match:
+            out.append((match.group(1), int(match.group(2), 16), int(match.group(3), 16)))
+    return out
+
+
+def nand_ranges(path):
+    """Return (erase, read) ranges taken from the actual NAND commands."""
+    erase = []
+    read = []
+    for _, text in commands(path):
+        fields = text.split()
+        if fields[0] != "nand" or len(fields) < 4:
+            continue
+        if fields[1] == "erase":
+            start, length = int(fields[2], 16), int(fields[3], 16)
+            erase.append((start, start + length - 1))
+        elif fields[1] == "read" and len(fields) >= 5:
+            start, length = int(fields[3], 16), int(fields[4], 16)
+            read.append((start, start + length - 1))
+    return erase, read
+
+
+def simulate(path, bad_blocks):
+    """Walk the command list and return the events up to a stop or the erase.
+
+    The console has no loop and no scripting, so a bad block list is read once by
+    `nand bad` and compared with the declared stop ranges by the operator. The
+    simulation encodes exactly that decision at the point `nand bad` runs.
+    """
+    stops = declared_ranges(path)
+    events = []
+    device = False
+    for _, text in commands(path):
+        fields = text.split()
+        if fields[:2] == ["nand", "device"]:
+            device = True
+            events.append("device")
+        elif fields[:2] == ["nand", "bad"]:
+            if not device:
+                return events + ["error:bad-before-device"]
+            hit = [
+                address for address in bad_blocks
+                if any(low <= address <= high for _, low, high in stops)
+            ]
+            events.append("bad")
+            if hit:
+                events.append("stop")
+                return events
+        elif fields[:1] == ["nand"] and fields[1] in ("read", "erase", "write"):
+            events.append(fields[1])
+    return events
+
+
+def order_ok(path):
+    """`nand bad` must follow device selection and precede every read and erase."""
+    seen_device = False
+    seen_bad = False
+    for _, text in commands(path):
+        fields = text.split()
+        if fields[:2] == ["nand", "device"]:
+            seen_device = True
+        elif fields[:2] == ["nand", "bad"]:
+            if not seen_device:
+                return "nand bad before nand device"
+            seen_bad = True
+        elif fields[:1] == ["nand"] and fields[1] in ("read", "erase", "write"):
+            if not seen_bad:
+                return f"{text} before nand bad"
+    if not seen_bad:
+        return "no nand bad"
+    return None
+
+
+def contains(stops, low, high):
+    return any(low >= stop_low and high <= stop_high for _, stop_low, stop_high in stops)
+
+
+def check(path, failures, stop_cases, proceed_cases):
+    name = path.name
+    stops = declared_ranges(path)
+    erase, read = nand_ranges(path)
+    problem = order_ok(path)
+    if problem:
+        failures.append(f"{name}: {problem}")
+    for low, high in erase + read:
+        if not contains(stops, low, high):
+            failures.append(f"{name}: stop ranges do not cover {low:#x}-{high:#x}")
+    for address in stop_cases:
+        events = simulate(path, [address])
+        if "stop" not in events or "erase" in events:
+            failures.append(f"{name}: bad block at {address:#x} does not stop before erase: {events}")
+    for address in proceed_cases:
+        events = simulate(path, [address])
+        if "stop" in events or "erase" not in events:
+            failures.append(f"{name}: bad block at {address:#x} does not reach the erase: {events}")
+    # A clean device must run through every command.
+    clean = simulate(path, [])
+    if "stop" in clean or "erase" not in clean:
+        failures.append(f"{name}: a clean device does not reach the erase: {clean}")
+    return stops, erase, read
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--print-ranges", action="store_true")
+    args = parser.parse_args()
+    failures = []
+
+    restore = KIT / "restore-stock.txt"
+    stops, erase, read = check(restore, failures, RESTORE_STOPS, RESTORE_PROCEEDS)
+    if erase != [(0x06140000, 0x061BFFFF)]:
+        failures.append(f"restore-stock.txt: unexpected erase ranges {erase}")
+    if read != [(0x07DC0000, 0x07DDFFFF), (0x06140000, 0x0615FFFF)]:
+        failures.append(f"restore-stock.txt: unexpected read ranges {read}")
+
+    convert = KIT / "convert-maxpart.txt"
+    convert_stops, erase, read = check(convert, failures, CONVERT_STOPS, CONVERT_PROCEEDS)
+    if erase != [(0x07DC0000, 0x07E3FFFF)]:
+        failures.append(f"convert-maxpart.txt: unexpected erase ranges {erase}")
+    if read != [(0x06140000, 0x0615FFFF), (0x07DC0000, 0x07DDFFFF)]:
+        failures.append(f"convert-maxpart.txt: unexpected read ranges {read}")
+
+    if args.print_ranges:
+        for name, ranges in (("restore-stock.txt", stops), ("convert-maxpart.txt", convert_stops)):
+            for label, low, high in ranges:
+                print(f"{name}: stop {label} {low:#010x}-{high:#010x}")
+    for failure in failures:
+        print(failure, file=sys.stderr)
+    if failures:
+        return 1
+    print("bad-block ranges cover the whole erase and read ranges")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

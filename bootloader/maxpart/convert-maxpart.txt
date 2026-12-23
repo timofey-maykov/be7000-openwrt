@@ -35,6 +35,13 @@
 nand device 0
 nand bad
 
+# STOP when `nand bad` lists any block in these ranges:
+# STOP RANGE old-bdata 0x06140000 0x0615ffff
+# STOP RANGE new-bdata 0x07dc0000 0x07e3ffff
+#
+# The forward conversion never erases 0x06160000-0x061bffff, so a bad block
+# there does not stop this step. Those blocks matter for restore-stock.txt.
+
 nand read 0x44000000 0x6140000 0x20000
 md.b 0x44000004 0x40
 nand erase 0x7dc0000 0x80000

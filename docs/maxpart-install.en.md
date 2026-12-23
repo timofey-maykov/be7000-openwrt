@@ -11,11 +11,16 @@ Run `cat /proc/mtd` on the router. MTD numbers can differ. The sizes in the seco
 | Partition | Size |
 | --- | --- |
 | one `rootfs` | `06c80000` (108.5 MiB) |
+| `0:APPSBLENV` | `00080000` |
+| `0:ART` | `00100000` |
+| `0:TRAINING` | `00080000` |
 | `bdata` | `00080000` |
 | `crash` | `00080000` |
 | `kf` | `00040000` |
 
-The table must not contain `rootfs_1`, a separate `overlay`, or `crash_syslog`. `0:art` stays `00100000`, and `0:training` is still present.
+Every partition in that table must exist exactly once, with erase size `00020000`. The table must not contain `rootfs_1`, a separate `overlay`, or `crash_syslog`. These are the sizes in the supported maxpart MIBIB; no other variant is supported.
+
+The firmware then reports the layout as `maxpart`. A table that looks close to this one but differs in one of those sizes, or that carries `kf` or a moved `bdata` with another `rootfs` size, is rejected before any write instead of being treated as a generic single-slot layout. Those layouts have different UBI volume checks.
 
 Settings live in the UBI volume `rootfs_data` inside that single `rootfs`. No MTD `overlay` partition is required. `bigoverlay` does not move `/overlay` on this layout.
 

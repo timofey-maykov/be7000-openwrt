@@ -12,14 +12,14 @@ be7000_partition_profile() {
 	awk '
 		$4 ~ /^"rootfs"$/   { primary = tolower($2); erase = tolower($3); dev = $1; np++ }
 		$4 ~ /^"rootfs_1"$/ { spare = tolower($2); ns++ }
-		$4 ~ /^"overlay"$/  { overlay = tolower($2); no++ }
-		tolower($4) ~ /^"0:appsblenv"$/ { env++ }
-		tolower($4) == "\"0:art\"" { art++; art_size = $2 }
-		tolower($4) == "\"0:training\"" { training++ }
-		tolower($4) ~ /^"(0:)?bdata"$/ { bdata++ }
-		$4 ~ /^"crash"$/ { crash++ }
+		$4 ~ /^"overlay"$/  { overlay = tolower($2); overlay_erase = tolower($3); no++ }
+		tolower($4) ~ /^"0:appsblenv"$/ { env++; env_size = tolower($2); env_erase = tolower($3) }
+		tolower($4) == "\"0:art\"" { art++; art_size = tolower($2); art_erase = tolower($3) }
+		tolower($4) == "\"0:training\"" { training++; training_size = tolower($2); training_erase = tolower($3) }
+		tolower($4) ~ /^"(0:)?bdata"$/ { bdata++; bdata_size = tolower($2); bdata_erase = tolower($3) }
+		$4 ~ /^"crash"$/ { crash++; crash_size = tolower($2); crash_erase = tolower($3) }
 		$4 ~ /^"crash_syslog"$/ { crashlog++ }
-		tolower($4) == "\"kf\"" { kf++ }
+		tolower($4) == "\"kf\"" { kf++; kf_size = tolower($2); kf_erase = tolower($3) }
 		END {
 			if (np != 1 || ns > 1 || no > 1)
 				exit 1
@@ -37,21 +37,31 @@ be7000_partition_profile() {
 				exit
 			}
 			# ubootmax / maxpart: one 108.5 MiB rootfs, bdata moved after it.
-			# Do not let a conflicting table fall through to generic single.
+			# Counts, sizes and erase blocks follow the supported MIBIB.
 			if (primary == "06c80000") {
-				if (ns || no || bdata != 1 || crash != 1 || crashlog || kf != 1 ||
-				    art != 1 || art_size != "00100000" ||
-				    training != 1 || erase != "00020000" || dev !~ /^mtd[0-9]+:$/)
+				if (ns || no || bdata != 1 || bdata_size != "00080000" || bdata_erase != "00020000" ||
+				    crash != 1 || crash_size != "00080000" || crash_erase != "00020000" || crashlog ||
+				    kf != 1 || kf_size != "00040000" || kf_erase != "00020000" ||
+				    env != 1 || env_size != "00080000" || env_erase != "00020000" ||
+				    art != 1 || art_size != "00100000" || art_erase != "00020000" ||
+				    training != 1 || training_size != "00080000" || training_erase != "00020000" ||
+				    erase != "00020000" || dev !~ /^mtd[0-9]+:$/)
 					exit 1
 				print "maxpart"
 				exit
 			}
+			# The extra partitions kf and the moved bdata belong to maxpart. A table
+			# left with them after an incomplete conversion or a mismatched MIBIB is
+			# not the generic single-slot layout: reject it before any write instead
+			# of skipping the UBI volume checks. QWRT 80 MiB keeps bdata.
+			if (kf || (bdata && primary != "05000000"))
+				exit 1
 			# Equal-width, lower-case hex fields from /proc/mtd.
 			if (ns || length(primary) != 8 || primary ~ /[^0-9a-f]/ ||
 			    ("x" primary) < "x05000000" || ("x" primary) > "x08000000")
 				exit 1
 			if (no == 1) {
-				if (primary != "05000000" || overlay != "01c00000")
+				if (primary != "05000000" || overlay != "01c00000" || overlay_erase != "00020000")
 					exit 1
 				print "single-overlay"
 			} else {

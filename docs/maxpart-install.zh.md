@@ -11,11 +11,16 @@
 | 分区 | 大小 |
 | --- | --- |
 | 一个 `rootfs` | `06c80000`（108.5 MiB） |
+| `0:APPSBLENV` | `00080000` |
+| `0:ART` | `00100000` |
+| `0:TRAINING` | `00080000` |
 | `bdata` | `00080000` |
 | `crash` | `00080000` |
 | `kf` | `00040000` |
 
-表中不能有 `rootfs_1`、独立的 `overlay` 或 `crash_syslog`。`0:art` 仍为 `00100000`，并且仍有 `0:training`。
+表里每个分区都必须只出现一次，擦除块大小为 `00020000`。表中不能有 `rootfs_1`、独立的 `overlay` 或 `crash_syslog`。这些是受支持 maxpart MIBIB 里的大小，不支持其他变体。
+
+固件随后会把这种布局识别为 `maxpart`。大小与上表只差一项的表，或者带 `kf`、带搬移过的 `bdata` 但 `rootfs` 大小不同的表，都会在任何写入之前被拒绝，不会被当成普通单槽布局。那类布局的 UBI 卷检查不一样。
 
 配置保存在这个唯一 `rootfs` 里的 UBI 卷 `rootfs_data`。不需要单独的 MTD `overlay` 分区。`bigoverlay` 在这种布局上不会迁移 `/overlay`。
 
