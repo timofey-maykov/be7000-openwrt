@@ -79,6 +79,18 @@ jobs:
           sparse-checkout: |
             /feed/beam-1.6.0/aarch64_cortex-a73/base/packages.adb
             /feed/beam-1.6.0/aarch64_cortex-a73/base/dropbear-*.apk
+      - name: Fetch pinned migration inputs for 1.6.9
+        if: startsWith(env.VERSION, '1.6.9')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d38f666d61f63ee7c7b7f4642acd8d7a9972f3d9
+          path: compat
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /feed/beam-1.6.0/aarch64_cortex-a73/base/beam-fixes-1.6.8-*.apk
+            /feed/beam-1.6.0/aarch64_cortex-a73/base/be7000-*-fix-1.6.8-*.apk
+            /feed/beam-1.6.0/aarch64_cortex-a73/base/luci-app-beam-*-1.6.8-*.apk
       - name: Prepare native ARM64 tools and verified inputs
         run: |
           sudo apt-get update
@@ -104,6 +116,7 @@ jobs:
           fi
           unset RELEASE_KEY
           sudo env PATH="$TOOLS:$PATH" INPUT="$INPUT" PAGES="$PAGES" SIGN_KEY="$key" \
+            COMPAT_FEED="$GITHUB_WORKSPACE/compat/feed/beam-1.6.0/aarch64_cortex-a73/base" \
             SECURITY_FEED="$GITHUB_WORKSPACE/security-feed/feed" \
             GITHUB_SHA="$GITHUB_SHA" VERSION="$VERSION" bash "$GITHUB_WORKSPACE/repo/scripts/linux738/build.sh"
           grep -E '^(kernel-|luci-theme-|kmod-amneziawg)' firmware.manifest

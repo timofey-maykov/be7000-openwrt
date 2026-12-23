@@ -78,6 +78,7 @@ if [[ $VERSION == 1.6.9* ]]; then
     grep -F 'kmod-ath12k-7.3.8.7.2-r8 ' installed.after
     diff -u <(grep -v '^kmod-ath12k-' before.radio | sort) <(grep -v '^kmod-ath12k-' installed.after | sort)
     cmp root/etc/apk/world world.before
+    bash "$here/stage169.sh"
 fi
 awk '{print $1}' installed.after >firmware.manifest
 grep -Fx "kernel-7.3.8~$abi-r1" firmware.manifest

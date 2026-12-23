@@ -8,8 +8,9 @@ function validId(id) {
 	return id == 'hybrid-failover' || id == 'zapret-manager' || id == 'roamd' || id == 'vantage';
 }
 
-function run(args) {
-	let fd = popen(`${BIN} ${args} 2>&1`, 'r');
+function run(args, quiet) {
+	let redirect = quiet ? "2>/dev/null" : "2>&1";
+	let fd = popen(`${BIN} ${args} ${redirect}`, 'r');
 	let out = fd ? trim(fd.read('all') ?? '') : '';
 	let rc = fd ? fd.close() : -1;
 	return { rc, out };
@@ -23,7 +24,8 @@ return {
 				let id = req.args?.id;
 				if (!validId(id))
 					return { error: 'unknown add-on' };
-				let r = run(`status ${id}`);
+				let r = run(`status ${id}`, true);
+				if (r.rc != 0) return { error: "status failed" };
 				try { return json(r.out); } catch (e) { return { error: r.out }; }
 			}
 		},
