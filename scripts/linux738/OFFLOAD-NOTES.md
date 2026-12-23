@@ -1,0 +1,150 @@
+# Wi-Fi offload and performance work
+
+Branch `feat/wifi-ppe-offload`, PR [#149](https://github.com/timofey-maykov/be7000-openwrt/pull/149).
+This file is the state of the work for whoever picks it up next.
+
+## Goal
+
+Make routed traffic through the Wi-Fi access points reach the PPE, and raise Wi-Fi throughput, on the BE7000 with the mainline `qcom-ppe` stack (no NSS).
+
+## What the investigation found
+
+**fw4 never listed the access points.** The flowtable device list came from the zone physical devices only. netifd creates a wireless interface after the ruleset is written when its radio comes up late, and hostapd creates a BSS only after the DFS channel check. The access point was missing from the list, so `nft_dev_path_info` refused every flow through it. No flow entering or leaving an access point was offloaded at any setting.
+
+**PPE had too few virtual ports.** `PPE_VP_SLOTS` was 8. A wireless device that is a flow endpoint takes one slot. Split 5 GHz plus MLO can present 48 offloadable netdevs, because both drivers cap a radio at 16+1 vdevs.
+
+**Three PPE driver defects, all seen on this hardware.** A flowtable block's flows were left programmed in hardware when the ruleset was replaced, filling the table after a few fw4 reloads. The EDMA transmit queue could stay stopped permanently, and the driver has no `ndo_tx_timeout`, so the queue never recovered. A routed VLAN uplink dropped the C-tag before the CPU, so PPPoE over VLAN could not finish LCP, and the egress frame limit was exactly MTU plus header, dropping full-size frames.
+
+**Upstream moved to the Slim pipeline during this work.** 1.6.9 Slim shipped on Linux 7.3.10 with ath12k r10 and PPE r5, built by `scripts/rc5/*`. Two consequences. `scripts/linux738/maintenance.sh` now returns early for `VERSION == 1.6.9` at line 96, so patch wiring in that file is dead for the released version. And `scripts/rc5/modules` compiles `ath-backports` from source and `scripts/rc5/modules.py` repacks the result into a newly signed `kmod-ath12k`, so the ath12k patches now reach the installed module, which was not true on the 7.3.8 flow.
+
+## What is implemented
+
+Four PPE patches in `patches/linux738/`:
+
+| Patch | Effect |
+| --- | --- |
+| `0925-net-qcom-ppe-wifi-vp-slots.patch` | `PPE_VP_SLOTS` 8 to 64, tunnel pool moved from base 72 to 128 with 128 ids instead of 184 |
+| `0926-net-qcom-ppe-flush-flows-on-block-release.patch` | flush a flowtable block's flows when its last callback releases |
+| `0927-net-qcom-ppe-edma-close-tx-queue-stop-wake-races.patch` | `mb()` on the full-ring recheck, wake independent of carrier, open and close act on every queue |
+| `0928-net-qcom-ppe-keep-uplink-vlan-tag.patch` | keep the C-tag towards the CPU port, add `2 * VLAN_HLEN` of egress headroom |
+
+One firewall4 patch, `scripts/linux738/fw4-wifi-offload.patch`, ports the upstream device resolution into the image's fw4 (firewall4 2025.03.17~b6e51575-r2). It is applied by `scripts/linux738/stage-overlay.sh`, which runs from `maintenance.sh` line 67, before the 1.6.9 early exit, so it does ship in Slim.
+
+`overlay-files/etc/uci-defaults/93_be7000_flow_offload` turns `flow_offloading` and `flow_offloading_hw` on for a new install and keeps a choice already set. Bridge offload stays opt-in.
+
+Four ath12k patches in `scripts/linux738/`, taken from upstream Qualcomm submissions:
+
+| Patch | Effect | Upstream |
+| --- | --- | --- |
+| `ath12k-rx-timer.patch` | RX SRNG timer threshold 500 to 200 us | `6b31c3451b12` |
+| `ath12k-rxdma-ring.patch` | `DP_RXDMA_BUF_RING_SIZE` 4096 to 8192 | `15f7603b69a8` |
+| `ath12k-cong-ctrl.patch` | `supports_cong_ctrl_max_msdus` hw flag, true only on the two QCN9274 entries | `e23d90cfcbe2` |
+| `ath12k-ba-1024.patch` | BA mode for any HE BSS, 1024 MPDUs on EHT, 256 otherwise | `9b4da51a7d78` and `ff4c7359e310` |
+
+The rxdma-ring patch is adapted: the local tree has no `rxdma_buf_ring_size` field, so it raises the constant instead. Verified that the hal maximum entries allow 8192, that nothing else assumes 4096, and that `num_rxdma_per_pdev` is 1 on qcn9274 hw2.0 so the value is not multiplied.
+
+Two items from the research needed no change and were dropped: EHT MCS parsing (`60fb2cf51e77`) and the DELBA TID fix (`4242625f2729`) are already in the local tree. The IRQ steering item (upstream PR 27810) needs no work because `overlay-files/usr/libexec/platform/packet-steering.sh` already clears `rps_cpus` on the qcom_ppe queues and `patches/port/0002` balances IRQs across four CPUs. robinleblon 0523 and 0524 are duplicates of local 0912 and 0906.
+
+## Where the patches are wired
+
+**Slim, the live path.** `scripts/rc5/kernel-source.sh`, inside the existing `if [[ $VERSION == 1.6.9* ]]` block: 0925 first, then 0926, 0927, 0928 in a loop, and the ath12k loop extended from `ppdu regulatory` to `ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024`. Order is forced: `wifi.patch` and `ath12k-roam.patch` are applied later in the same file, and our four still apply `--fuzz=0` after them, but the reverse order is not tested.
+
+**Legacy 7.3.8.** `scripts/linux738/maintenance.sh` carries the same block. It is reachable only through `1.6.9-rc1` in `.github/workflows/linux738.yml`, because the early exit matches the exact string `1.6.9`. Upstream duplicates its own `ppdu regulatory` loop across both files, so the duplication is kept.
+
+**Tests registered in `scripts/rc5/validate`:** `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ath12k-perf.sh`. The two firewall4 tests run in the image chroot from `scripts/linux738/image.sh`, which the Slim `pack` stage also calls.
+
+## Verification done
+
+All static. Nothing was compiled: there is no cross toolchain on the development machine.
+
+Fresh extraction of the pinned `beam-wrt-v1.6.4-linux7.3.8-source.tar.zst` (sha256 `2b705b79...`, matches `scripts/linux738/maintenance.sha256`), then the exact chain from the edited `kernel-source.sh`: 0924, `ppe-unwind.sh` reverse and forward, 0925, 0926, 0927, 0928, the six ath12k patches, then `wifi.patch` and `ath12k-roam.patch`. Every patch applied `--fuzz=0`, zero `.rej` files, and the 28 `.orig` files are pre-existing in the archive.
+
+Tests passing on that patched tree: `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ppe-tx-stats.py`, `test-ppe-unwind.py`, `test-ath12k-perf.sh`, `scripts/rc5/test-ppe-vp-gso.py`. Baselines: `test-ppe-perf.py` and `test-ath12k-perf.sh` fail on pristine. `test-ppe-vp-slots.py` is a bounds check and passes on both, since the unpatched 8 slots fit the tables as well; do not claim it proves the patch.
+
+`bash -n` clean on `scripts/rc5/kernel-source.sh` and `scripts/rc5/validate`. `scripts/check-owner-only-policy.sh` PASS.
+
+To reproduce the chain check without a compiler:
+
+```sh
+W=$PWD
+mkdir -p /tmp/slimcheck && cd /tmp/slimcheck
+curl -fsSL -o source.tar.zst \
+  https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst
+sha256sum -c <<< "2b705b7978cf1a5b4b6a90e8f63cb50b02f52169a6866412f106ca600a262941  source.tar.zst"
+tar --zstd -xf source.tar.zst
+patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$W/patches/linux738/0924-esmt-qpic-readid.patch"
+(cd src && patch --batch --fuzz=0 -R -d linux-7.3.8 -p1 < replay/0902-net-qcom-ppe-fix-port-unwind.patch \
+  && patch --batch --fuzz=0 -N -d linux-7.3.8 -p1 < "$W/patches/0902-net-qcom-ppe-fix-port-unwind.patch")
+patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$W/patches/linux738/0925-net-qcom-ppe-wifi-vp-slots.patch"
+for ppe in 0926-net-qcom-ppe-flush-flows-on-block-release \
+           0927-net-qcom-ppe-edma-close-tx-queue-stop-wake-races \
+           0928-net-qcom-ppe-keep-uplink-vlan-tag; do
+  patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$W/patches/linux738/$ppe.patch"
+done
+for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024; do
+  patch --batch --fuzz=0 -d src/ath-backports -p1 < "$W/scripts/linux738/ath12k-$fix.patch"
+done
+patch -d src/ath-backports -p1 -F0 --batch < "$W/scripts/rc5/wifi.patch"
+patch -d src/ath-backports -p1 -F0 --batch < "$W/scripts/linux738/ath12k-roam.patch"
+find src -name '*.rej'   # must be empty
+python3 "$W/scripts/linux738/test-ppe-vp-slots.py" src/linux-7.3.8
+python3 "$W/scripts/linux738/test-ppe-perf.py" src/linux-7.3.8
+python3 "$W/scripts/linux738/test-ppe-tx-stats.py" src/linux-7.3.8
+python3 "$W/scripts/linux738/test-ppe-unwind.py" src/linux-7.3.8
+bash "$W/scripts/linux738/test-ath12k-perf.sh" src/ath-backports
+python3 -B "$W/scripts/rc5/test-ppe-vp-gso.py" src/linux-7.3.8
+```
+
+Target directories are the pre-increment tree, `src/linux-7.3.8` and `src/ath-backports`, before `kernel-source.sh` renames and patches them further. A pre-extracted tree already exists at `$JCODE_SCRATCH_DIR/slimfinal` from this session.
+
+## Open risk: the kernel ABI will change
+
+`scripts/rc5/modules.py` derives the kernel ABI by hashing `.config` options plus `edma_tx.c` and `ppe_port.c`. Patches 0927 and 0928 change both files, so the ABI will differ from the published `7.3.10~57e9df598282deb3ba311cb1ec2638b1`.
+
+Most of Slim reads the ABI at build time and follows automatically: `scripts/rc5/root` reads `abi` and substitutes it into `be7000-release`, `customfeeds.list`, `beam-fixes` and `beam-rescue`, and `verify-candidate.sh` checks `KERNEL=$(cat /out/abi)`. `modules.py` writes `abi` and derives the package version `7.3.10~<abi>-r1`.
+
+One place does not follow. `scripts/rc5/migrate` line 13 hard-codes `grep -qx 'KERNEL=57e9df598282deb3ba311cb1ec2638b1' /rom/etc/be7000-release || exit 0`, and nothing rewrites that string during the build. That gate is what makes the 1.6.8 to 1.6.9 APK database reconciliation run. With a new ABI the gate fails, the script exits 0, and the upgrade from 1.6.8 silently skips reconciliation. That is a real behaviour change to fix in the same release as the rebased patches, either by regenerating the constant from `abi` in `scripts/rc5/root` or by relaxing the gate to match any `7.3.10` ABI. It cannot be tested without a build, so treat it as an open item, not a proven bug.
+
+`scripts/rc5/vm/volna-check` and friends grep `kmod-qcom-ppe-7.3.10-r5` and `kmod-ath12k-7.3.10.7.2-r10`. Those revisions come from the explicit assignments in `scripts/rc5/modules.py` lines 91 and 92, not from the ABI, so they are unaffected.
+
+`scripts/package-request/kernels.json` and `scripts/package-request/test.mjs` carry the 1.6.9 ABI as the shipped-release entry. They describe the published 1.6.9 image, not a new build, so they should stay as they are.
+
+No exported symbol is touched by any of the seven patches, so `Module.symvers` CRCs are unchanged.
+
+## Next steps
+
+**1. Compile the patched tree.** This is the only thing that can still catch a build error. Two routes:
+
+- Slim candidate, which is what actually exercises 7.3.10: `.github/workflows/slim169.yml` on the upstream repository, gated on `github.repository == 'timofey-maykov/be7000-openwrt'` and `github.actor == github.repository_owner`, on a self-hosted macOS ARM64 runner with `vars.BEAM_LAB_LABEL`, `vars.BEAM_LAB` and `vars.BEAM_KERNEL_INPUTS`.
+- Legacy 7.3.8 on a GitHub-hosted ARM64 runner: `.github/workflows/linux738.yml` with `version=1.6.9-rc1`. Its inputs download themselves from public URLs (`scripts/linux738/tools.sh`), the two pinned refs exist, and the fork's `gh-pages` carries the needed feed paths. It compiles the same seven patches through `maintenance.sh`, on 7.3.8 and ath12k r8.
+
+**2. Why the Slim workflow cannot simply be copied into the fork.** The candidate job needs private lab fixtures that are not derivable from public sources: `LAB/compat`, `LAB/../pr33-b8eacc79/{security/feed,tools,inputs,pages}`, `LAB/../shared-deps-168/feed`, `LAB/../optional168/vm`, `LAB/rescue`, the Docker images `local/beam168-check:1` and `local/manager168-patch` (no Dockerfile in the repo), the volume `beam-rc2-go`, and `inc9.xz`/`inc10.xz` in `scripts/rc5/increments.sha256`, which are not plain kernel.org patches (their sha256 differs from `patch-7.3.9.xz` and `patch-7.3.10.xz`). The fork currently has zero self-hosted runners and zero repository variables. Copying the YAML would fail at `test -d "${LAB:?}/compat"`.
+
+**3. After a green build.** Run `scripts/rc5/verify-candidate.sh` with `release`, then `test-all.sh` and `test-home.sh`. Check that the ABI from the build is what `scripts/rc5/root` writes into `be7000-release`, and that migration from 1.6.8 still matches. Resolve the `scripts/rc5/migrate` ABI gate described above once the real ABI is known.
+
+**4. Optional, not done.** robinleblon 0527 (frame limits at port creation) was not ported and may be needed if the egress headroom change in 0928 turns out to be insufficient.
+
+**5. Release notes and changelog are deliberately untouched.** Upstream writes those only in the owner's release commits and has no "Unreleased" section. The 1.6.9 notes were rewritten from our version to the owner's when the rebase hit the add/add conflict, and our changelog entries for a "1.6.9 Universal" that no longer exists were dropped.
+
+## Preserved artifacts from the rebase
+
+In `$JCODE_SCRATCH_DIR/rebase149/`, not committed:
+
+- `our-v169-notes.md`, the 1.6.9 notes text from before the rebase
+- `changelog-en-9aedb80f.diff`, `changelog-ru-9aedb80f.diff`, `changelog-zh-9aedb80f.diff`
+- `changelog-605cc930.diff`
+- `pr-body.md`, the current text of PR 149
+
+`backup/pre-rebase-149` still points at the pre-rebase tip `605cc930`.
+
+## File inventory of the branch
+
+Commits on top of `upstream/main`, oldest first: `b6d1ce97`, `2def738d`, `6c9cb001`, `2bb54400`, `6f5acdd2`, `363a02a6`.
+
+Added by `b6d1ce97`: the fw4 patch, 0925, the uci-defaults script, the two firewall4 tests, `test-ppe-vp-slots.py`, the `stage-overlay.sh`, `rootfs.sh`, `image.sh` and `maintenance.sh` wiring, and the feature and patch docs in three languages. `2def738d` and `6c9cb001` only adjust those two firewall4 tests: one drops a BQL dependency, the other adds the access point scenario.
+
+Added by `2bb54400`: the four ath12k patches, `test-ath12k-perf.sh`, `maintenance.sh` wiring, docs.
+
+Added by `6f5acdd2`: 0926, 0927, 0928, `test-ppe-perf.py`, `maintenance.sh` wiring, docs.
+
+Added by `363a02a6`: the Slim wiring in `scripts/rc5/kernel-source.sh` and `scripts/rc5/validate`, and the doc corrections (ath12k now built from source, stale `1.6.9` heading prefixes dropped).
