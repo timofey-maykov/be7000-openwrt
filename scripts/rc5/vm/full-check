@@ -69,8 +69,8 @@ for store in /plain /ext;do
  test ! -e /etc/beam-home.first
  sha256sum -c /keep
  apk --no-network --repositories-file /dev/null list -I >/tmp/versions
- grep "^kmod-ath12k-7.3.10.7.2-r10 " /tmp/versions
- grep "^kmod-qcom-ppe-7.3.10-r5 " /tmp/versions
+ grep "^kmod-ath12k-7.3.10.7.2-r11 " /tmp/versions
+ grep "^kmod-qcom-ppe-7.3.10-r6 " /tmp/versions
  cmp /rom/lib/modules/7.3.10/qcom-ppe.ko /lib/modules/7.3.10/qcom-ppe.ko
  if true;then
  apk --no-network --repositories-file /dev/null list -I |sort >/tmp/after

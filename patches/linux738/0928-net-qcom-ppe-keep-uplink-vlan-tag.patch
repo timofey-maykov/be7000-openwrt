@@ -17,9 +17,10 @@ both measured on IPQ9574 with the same PPE offload series:
    untagged and missed the VLAN device above the port, so PPPoE over
    a VLAN could not finish LCP. Assign the VSI only: keep the tag
    towards the CPU port so the VLAN device sees it, and set the
-   egress tag mode of the VSI to unmodified on the uplink port so a
-   hardware-forwarded flow does not carry a second copy of the tag
-   out. The mode is restored to untouched on slot release.
+   egress tag mode of the VSI to unmodified on the CPU port and the
+   uplink port so a hardware-forwarded flow does not carry a second
+   copy of the tag out. Both fields are restored to untouched on
+   slot release.
 
 2. The VLAN tag pushed by the next hop of a hardware-forwarded flow
    counts against the port's egress frame limit, which
@@ -57,8 +58,8 @@ both measured on IPQ9574 with the same PPE offload series:
  					     ppe_ft_vlan_xlt(i));
  		err |= ppe_vsi_l3_if_set(ft->ppe_dev, ppe_ft_vlan_vsi(i), -1);
 +		err |= ppe_vsi_eg_mode_set(ft->ppe_dev, ppe_ft_vlan_vsi(i),
-+					   PPE_EG_VLAN_MODE_UNTOUCHED <<
-+					   (PPE_EG_VSI_TAG_PORT_MODE_BITMAP / 2));
++					   PPE_EG_VLAN_MODE_UNTOUCHED << (port * 2) |
++					   PPE_EG_VLAN_MODE_UNTOUCHED);
  		if (err) {
  			want.ref.refcnt = 1;
  			want.poisoned = true;
@@ -67,8 +68,8 @@ both measured on IPQ9574 with the same PPE offload series:
  	if (!ret)
  		ret = err;
 +	err = ppe_vsi_eg_mode_set(ft->ppe_dev, ppe_ft_vlan_vsi(index),
-+				   PPE_EG_VLAN_MODE_UNTOUCHED <<
-+				   (PPE_EG_VSI_TAG_PORT_MODE_BITMAP / 2));
++				   PPE_EG_VLAN_MODE_UNTOUCHED << (slot->port * 2) |
++				   PPE_EG_VLAN_MODE_UNTOUCHED);
 +	if (!ret)
 +		ret = err;
  

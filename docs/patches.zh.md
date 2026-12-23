@@ -14,11 +14,11 @@ Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设�
 
 路由流量的硬件加速现在覆盖 Wi-Fi 接入点。[0925](../patches/linux738/0925-net-qcom-ppe-wifi-vp-slots.patch) 把 PPE 用于无线设备的虚拟端口从 8 个增加到 64 个，并把隧道池移到它之上：起始编号从 72 改为 128，184 个标识符缩减为 128 个，每个隧道仍然占一个。作为流量端点的无线设备占用一个 VP 槽位，而分频 5 GHz 加上 MLO 的完整配置最多可出现 48 个可加速的 netdev，因为两个驱动都限制每个射频 16+1 个 vdev。
 
-[firewall4 补丁](../scripts/linux738/fw4-wifi-offload.patch) 把上游的设备解析移植到固件的 fw4（firewall4 2025.03.17~b6e51575-r2）。flowtable 设备列表现在还包含区域网络的无线接口名称、hostapd 为 4 地址站点端口使用的名称前缀、来自 vlan_file 的站点 VLAN 名称，以及区域网络的 L3 设备。与前缀重合的名称会被去掉，内核不接受这样的列表。
+[firewall4 补丁](../scripts/linux738/fw4-wifi-offload.patch) 把上游的设备解析移植到固件的 fw4（firewall4 2025.03.17~b6e51575-r2）。flowtable 设备列表现在还包含区域网络的无线接口名称、hostapd 为 4 地址站点端口使用的名称前缀、来自 vlan_file 的站点 VLAN 名称、区域网络的 L3 设备，以及尚未出现的网桥端口名称：设备出现时钩子自动绑定。与前缀重合的名称会被去掉，内核不接受这样的列表。
 
-此前经过接入点的任何流量都不会被加速。fw4 只从区域的物理设备生成设备列表，而射频启动慢时 netifd 在规则写完之后才创建无线接口，hostapd 又要等 DFS 信道检查完成后才创建 BSS，接入点因此不在列表里，nft_dev_path_info 拒绝经过它的每个流量。[fw4 测试](../scripts/linux738/test-fw4-offload.sh) 用固件自己的 fw4.uc 跑五个场景，[VP 槽位测试](../scripts/linux738/test-ppe-vp-slots.py) 检查内核表边界。
+此前经过接入点的任何流量都不会被加速。fw4 只从区域的物理设备生成设备列表，而射频启动慢时 netifd 在规则写完之后才创建无线接口，hostapd 又要等 DFS 信道检查完成后才创建 BSS，接入点因此不在列表里，nft_dev_path_info 拒绝经过它的每个流量。[fw4 测试](../scripts/linux738/test-fw4-offload.sh) 用固件自己的 fw4.uc 跑十个场景，[VP 槽位测试](../scripts/linux738/test-ppe-vp-slots.py) 检查内核表边界。
 
-全新安装时路由流量的硬件加速默认开启，已有的选择，包括关闭，在升级后保留。仍可在 "网络, 硬件加速" 里更改，或运行 `be7000-ppe nat on`。[uci-defaults 脚本](../overlay-files/etc/uci-defaults/93_be7000_flow_offload) 只在选项尚未设置时写入。
+全新安装时路由流量的硬件加速默认开启：固件自带写入两个选项的 [/etc/config/firewall](../overlay-files/etc/config/firewall)，1.6.9 及以上。升级时 sysupgrade 会把保存的用户配置恢复到镜像之上，已有的选择（关闭、软件或硬件）因此保留。PPE 未接管的流量仍走处理器上的软件加速。可在 "网络, 硬件加速" 里更改，或运行 `/usr/libexec/be7000-ppe nat on`。LAN 口在 PPE 里的网桥是单独的设置，默认关闭，重启后生效。
 
 三个 PPE 驱动修正解决了该硬件上出现过的故障。[0926](../patches/linux738/0926-net-qcom-ppe-flush-flows-on-block-release.patch) 在接管的最后一个 callback 释放时清除该 flowtable 块的流。替换规则集时会先注销 flowtable hook，内核的删除命令因此找不到 callback，所有硬件表项一直保留，几次 fw4 重载后表就被填满。[0927](../patches/linux738/0927-net-qcom-ppe-edma-close-tx-queue-stop-wake-races.patch) 关闭 EDMA 发送队列的停止与唤醒竞态：满环重检现在用 `mb()` 与完成路径排序，完成路径不再检查 carrier，open 与 close 作用于所有队列。此前队列可能永久停住，而驱动没有发送超时。[0928](../patches/linux738/0928-net-qcom-ppe-keep-uplink-vlan-tag.patch) 在路由型 VLAN 上行口上把已分类的 C-tag 保留到 CPU 方向，使 VLAN 上的 PPPoE 能走完 LCP，并给出口帧上限留出标签空间：原上限正好是 MTU 加帧头，会丢弃满尺寸帧。[测试](../scripts/linux738/test-ppe-perf.py) 检查打过补丁的内核源码。
 

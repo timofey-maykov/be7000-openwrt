@@ -153,7 +153,7 @@ The factory flash layout has two slots. System, Slots shows what each one holds,
 
 ## Hardware offload
 
-Offload is turned on at Network, Hardware offload. The PPE network engine can take over NAT and routing, and the LAN port bridge too. The feature is tested and works, and it is off by default. The page explains what is offloaded and what it does not mix with, for example SQM.
+Offload is turned on at Network, Hardware offload. The PPE network engine can take over NAT and routing, and the LAN port bridge too. On a fresh install NAT offload is on by default, and an upgrade keeps the choice you made, including off. The LAN port bridge is a separate setting, off by default, and applies after a reboot. The page explains what is offloaded and what it does not mix with, for example SQM.
 
 From the console it is turned on like this.
 
@@ -168,6 +168,30 @@ This command shows how many connections go through the PPE now.
 ```
 grep -c HW_OFFLOAD /proc/net/nf_conntrack
 ```
+
+### How to check the offload on your router
+
+Run one routed stream, for example an `iperf3` download from the internet to a wireless client, and compare the three settings under Network, Hardware offload: off, software and hardware. Ping alone proves nothing, a ping is one small flow.
+
+While the stream runs, check that the access points are in the flowtable.
+
+```
+nft list flowtable inet fw4 ft
+```
+
+Check the stream's own connection.
+
+```
+grep HW_OFFLOAD /proc/net/nf_conntrack
+```
+
+The count of connections through the PPE and the debug counters should grow while the stream runs.
+
+```
+cat /sys/kernel/debug/ppe/flows /sys/kernel/debug/ppe/reason_counters
+```
+
+If the numbers do not move, or move only when the stream restarts, the PPE is not taking the flow. Repeat the same check after a radio restart and after a client reconnects over MLO. Traffic of a VPN set up on the router itself is not offloaded, so check with the VPN switched off. If you use policy routing or select queues by marks, check that such connections still go where they should.
 
 ## Updating
 

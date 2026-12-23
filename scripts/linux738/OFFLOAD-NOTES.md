@@ -30,7 +30,7 @@ Four PPE patches in `patches/linux738/`:
 
 One firewall4 patch, `scripts/linux738/fw4-wifi-offload.patch`, ports the upstream device resolution into the image's fw4 (firewall4 2025.03.17~b6e51575-r2). It is applied by `scripts/linux738/stage-overlay.sh`, which runs from `maintenance.sh` line 67, before the 1.6.9 early exit, so it does ship in Slim.
 
-`overlay-files/etc/uci-defaults/93_be7000_flow_offload` turns `flow_offloading` and `flow_offloading_hw` on for a new install and keeps a choice already set. Bridge offload stays opt-in.
+The shipped `overlay-files/etc/config/firewall` carries `flow_offloading` and `flow_offloading_hw` on for a new install; the uci-defaults script from earlier revisions is gone. An upgrade restores the saved firewall config, so a choice already made is kept. `stage-overlay.sh` installs it and the fw4 patch only for `VERSION == 1.6.9*`. Bridge offload stays opt-in.
 
 Four ath12k patches in `scripts/linux738/`, taken from upstream Qualcomm submissions:
 
@@ -49,7 +49,7 @@ Two items from the research needed no change and were dropped: EHT MCS parsing (
 
 **Slim, the live path.** `scripts/rc5/kernel-source.sh`, inside the existing `if [[ $VERSION == 1.6.9* ]]` block: 0925 first, then 0926, 0927, 0928 in a loop, and the ath12k loop extended from `ppdu regulatory` to `ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024`. Order is forced: `wifi.patch` and `ath12k-roam.patch` are applied later in the same file, and our four still apply `--fuzz=0` after them, but the reverse order is not tested.
 
-**Legacy 7.3.8.** `scripts/linux738/maintenance.sh` carries the same block. It is reachable only through `1.6.9-rc1` in `.github/workflows/linux738.yml`, because the early exit matches the exact string `1.6.9`. Upstream duplicates its own `ppdu regulatory` loop across both files, so the duplication is kept.
+**Legacy 7.3.8.** `scripts/linux738/maintenance.sh` applies the same four PPE patches, but only `ppdu regulatory` from the ath12k set. The legacy route never builds `ath-backports`: it copies the published `kmod-ath12k` out of the copied feed, and `make modules` builds only `src/linux-7.3.8`, so the four performance patches would be applied and then unused. Dropping them also drops the `test-ath12k-perf.sh` call, which asserts those four patches. The four files stay copied into the source tar through `cp -a "$here/." src/replay/linux738/`. The route is reachable only through `1.6.9-rc1` in `.github/workflows/linux738.yml`, because the early exit matches the exact string `1.6.9`. Upstream duplicates its own `ppdu regulatory` loop across both files, so the duplication is kept.
 
 **Tests registered in `scripts/rc5/validate`:** `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ath12k-perf.sh`. The two firewall4 tests run in the image chroot from `scripts/linux738/image.sh`, which the Slim `pack` stage also calls.
 
@@ -62,6 +62,10 @@ Fresh extraction of the pinned `beam-wrt-v1.6.4-linux7.3.8-source.tar.zst` (sha2
 Tests passing on that patched tree: `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ppe-tx-stats.py`, `test-ppe-unwind.py`, `test-ath12k-perf.sh`, `scripts/rc5/test-ppe-vp-gso.py`. Baselines: `test-ppe-perf.py` and `test-ath12k-perf.sh` fail on pristine. `test-ppe-vp-slots.py` is a bounds check and passes on both, since the unpatched 8 slots fit the tables as well; do not claim it proves the patch.
 
 `bash -n` clean on `scripts/rc5/kernel-source.sh` and `scripts/rc5/validate`. `scripts/check-owner-only-policy.sh` PASS.
+
+The firewall4 patch was applied to the pristine 1.6.4 `fw4.uc` (sha256 `148ded17...`) with `--fuzz=0` and both firewall4 tests ran in the extracted image chroot through `docker run --platform linux/arm64 alpine:3.20 chroot`, which is the same busybox and ucode the image carries. `test-fw4-offload.sh` passes on the patched file over ten scenarios and fails on the pristine one at the first scenario, so the test is not vacuous. `test-fw4-offload-default.sh` passes against the shipped config and fails against the stock config. The ubus stub in that test takes the real three argument `bus.call(obj, method, params)` signature; an earlier two argument stub made the absent-port lookup return an empty object and hid the VLAN suffix strip.
+
+The absent-VLAN case follows upstream: netifd reports an absent VLAN port with its type, so the suffix is stripped and the device below is listed, or the name that remains when it is present. A port that netifd never reports with a type keeps its own name.
 
 To reproduce the chain check without a compiler:
 
@@ -103,9 +107,9 @@ Target directories are the pre-increment tree, `src/linux-7.3.8` and `src/ath-ba
 
 Most of Slim reads the ABI at build time and follows automatically: `scripts/rc5/root` reads `abi` and substitutes it into `be7000-release`, `customfeeds.list`, `beam-fixes` and `beam-rescue`, and `verify-candidate.sh` checks `KERNEL=$(cat /out/abi)`. `modules.py` writes `abi` and derives the package version `7.3.10~<abi>-r1`.
 
-One place does not follow. `scripts/rc5/migrate` line 13 hard-codes `grep -qx 'KERNEL=57e9df598282deb3ba311cb1ec2638b1' /rom/etc/be7000-release || exit 0`, and nothing rewrites that string during the build. That gate is what makes the 1.6.8 to 1.6.9 APK database reconciliation run. With a new ABI the gate fails, the script exits 0, and the upgrade from 1.6.8 silently skips reconciliation. That is a real behaviour change to fix in the same release as the rebased patches, either by regenerating the constant from `abi` in `scripts/rc5/root` or by relaxing the gate to match any `7.3.10` ABI. It cannot be tested without a build, so treat it as an open item, not a proven bug.
+One place did not follow. `scripts/rc5/migrate` line 13 hard-codes `grep -qx 'KERNEL=57e9df598282deb3ba311cb1ec2638b1' /rom/etc/be7000-release || exit 0`, which is the gate that makes the 1.6.8 to 1.6.9 APK database reconciliation run. With a new ABI the gate would fail, the script would exit 0, and the upgrade from 1.6.8 would silently skip reconciliation. Fixed by the `sed -i "s/57e9df598282deb3ba311cb1ec2638b1/$abi/" etc/init.d/beam-lite` added to `scripts/rc5/root`: `beam-lite` is what installs as that init script, `scripts/rc5/root` runs after it in both the lab and finish phases, and the build ABI therefore reaches the gate. The 7.3.8 `1.6.8` DB marker in the same file is untouched. This is static only, so confirm it on a real 1.6.8 to new-ABI image.
 
-`scripts/rc5/vm/volna-check` and friends grep `kmod-qcom-ppe-7.3.10-r5` and `kmod-ath12k-7.3.10.7.2-r10`. Those revisions come from the explicit assignments in `scripts/rc5/modules.py` lines 91 and 92, not from the ABI, so they are unaffected.
+`scripts/rc5/vm/volna-check` and friends grep `kmod-qcom-ppe-7.3.10-r6` and `kmod-ath12k-7.3.10.7.2-r11`. Those revisions come from the explicit assignments in `scripts/rc5/modules.py` lines 91 and 92, not from the ABI, so they are unaffected.
 
 `scripts/package-request/kernels.json` and `scripts/package-request/test.mjs` carry the 1.6.9 ABI as the shipped-release entry. They describe the published 1.6.9 image, not a new build, so they should stay as they are.
 
@@ -116,11 +120,11 @@ No exported symbol is touched by any of the seven patches, so `Module.symvers` C
 **1. Compile the patched tree.** This is the only thing that can still catch a build error. Two routes:
 
 - Slim candidate, which is what actually exercises 7.3.10: `.github/workflows/slim169.yml` on the upstream repository, gated on `github.repository == 'timofey-maykov/be7000-openwrt'` and `github.actor == github.repository_owner`, on a self-hosted macOS ARM64 runner with `vars.BEAM_LAB_LABEL`, `vars.BEAM_LAB` and `vars.BEAM_KERNEL_INPUTS`.
-- Legacy 7.3.8 on a GitHub-hosted ARM64 runner: `.github/workflows/linux738.yml` with `version=1.6.9-rc1`. Its inputs download themselves from public URLs (`scripts/linux738/tools.sh`), the two pinned refs exist, and the fork's `gh-pages` carries the needed feed paths. It compiles the same seven patches through `maintenance.sh`, on 7.3.8 and ath12k r8.
+- Legacy 7.3.8 on a GitHub-hosted ARM64 runner: `.github/workflows/linux738.yml` with `version=1.6.9-rc1`. Its inputs download themselves from public URLs (`scripts/linux738/tools.sh`), the two pinned refs exist, and the fork's `gh-pages` carries the needed feed paths. It compiles the four PPE patches through `maintenance.sh`, on 7.3.8. It does not compile the four ath12k patches. The workflow is gated on repository and actor as well, so on this fork only the owner can dispatch it.
 
 **2. Why the Slim workflow cannot simply be copied into the fork.** The candidate job needs private lab fixtures that are not derivable from public sources: `LAB/compat`, `LAB/../pr33-b8eacc79/{security/feed,tools,inputs,pages}`, `LAB/../shared-deps-168/feed`, `LAB/../optional168/vm`, `LAB/rescue`, the Docker images `local/beam168-check:1` and `local/manager168-patch` (no Dockerfile in the repo), the volume `beam-rc2-go`, and `inc9.xz`/`inc10.xz` in `scripts/rc5/increments.sha256`, which are not plain kernel.org patches (their sha256 differs from `patch-7.3.9.xz` and `patch-7.3.10.xz`). The fork currently has zero self-hosted runners and zero repository variables. Copying the YAML would fail at `test -d "${LAB:?}/compat"`.
 
-**3. After a green build.** Run `scripts/rc5/verify-candidate.sh` with `release`, then `test-all.sh` and `test-home.sh`. Check that the ABI from the build is what `scripts/rc5/root` writes into `be7000-release`, and that migration from 1.6.8 still matches. Resolve the `scripts/rc5/migrate` ABI gate described above once the real ABI is known.
+**3. After a green build.** Run `scripts/rc5/verify-candidate.sh` with `lab` for a Slim candidate, because that workflow signs with a disposable key. `release` mode needs the offline production-signing procedure in `scripts/rc5/README.md` first: the isolated `RC_SIGNER_VOLUME` key volume on the authorized signing host. Then run `test-all.sh` and `test-home.sh`. Check that the ABI from the build is what `scripts/rc5/root` writes into `be7000-release`, and that migration from 1.6.8 still matches. `scripts/rc5/root` rewrites the ABI constant in `etc/init.d/beam-lite`, which is what `scripts/rc5/migrate` gates on, so the 1.6.8 reconciliation now follows the new ABI; confirm it on the real image.
 
 **4. Optional, not done.** robinleblon 0527 (frame limits at port creation) was not ported and may be needed if the egress headroom change in 0928 turns out to be insufficient.
 
@@ -141,7 +145,7 @@ In `$JCODE_SCRATCH_DIR/rebase149/`, not committed:
 
 Commits on top of `upstream/main`, oldest first: `b6d1ce97`, `2def738d`, `6c9cb001`, `2bb54400`, `6f5acdd2`, `363a02a6`.
 
-Added by `b6d1ce97`: the fw4 patch, 0925, the uci-defaults script, the two firewall4 tests, `test-ppe-vp-slots.py`, the `stage-overlay.sh`, `rootfs.sh`, `image.sh` and `maintenance.sh` wiring, and the feature and patch docs in three languages. `2def738d` and `6c9cb001` only adjust those two firewall4 tests: one drops a BQL dependency, the other adds the access point scenario.
+Added by `b6d1ce97`: the fw4 patch, 0925, the uci-defaults script, the two firewall4 tests, `test-ppe-vp-slots.py`, the `stage-overlay.sh`, `rootfs.sh`, `image.sh` and `maintenance.sh` wiring, and the feature and patch docs in three languages. `2def738d` and `6c9cb001` only adjust those two firewall4 tests: one drops a BQL dependency, the other adds the access point scenario. This branch replaces the uci-defaults seeding with the shipped firewall config, ports the upstream absent-bridge-port resolution into the fw4 patch, gates the patch, the firewall config and both firewall4 tests to `VERSION == 1.6.9*`, and extends `test-fw4-offload.sh` with the absent VLAN, refused hardware probe, shared MLO name and offload-disabled scenarios.
 
 Added by `2bb54400`: the four ath12k patches, `test-ath12k-perf.sh`, `maintenance.sh` wiring, docs.
 

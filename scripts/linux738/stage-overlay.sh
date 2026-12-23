@@ -19,7 +19,10 @@ HASHES
 )
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/beam-wifi5g.patch"
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/mlo-clients.patch"
-patch --batch --forward --fuzz=0 --no-backup-if-mismatch -d root -p1 < "$repo/scripts/linux738/fw4-wifi-offload.patch"
+if [[ $VERSION == 1.6.9* ]]; then
+    # Only 1.6.9 resolves the wireless and absent bridge ports for the PPE.
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -d root -p1 < "$repo/scripts/linux738/fw4-wifi-offload.patch"
+fi
 patch --batch --forward --fuzz=0 --no-backup-if-mismatch -d root -p1 < "$repo/scripts/linux738/qwrt111.patch"
 # Verify the packaged menu, never overwrite files tracked by apk.
 cmp "$repo/luci-theme-nimbus/htdocs/luci-static/resources/menu-nimbus.js" root/www/luci-static/resources/menu-nimbus.js
@@ -28,7 +31,6 @@ for path in www/luci-static/resources/view/status/include/05_be7000.js lib/funct
     usr/share/rpcd/ucode/be7000-addons usr/share/rpcd/acl.d/luci-app-be7000-addons.json \
     usr/libexec/be7000-addons usr/libexec/be7000-ppe usr/share/rpcd/ucode/be7000-ppe \
     www/luci-static/resources/view/be7000-addons/addons.js www/luci-static/resources/view/be7000-ppe/offload.js \
-    etc/uci-defaults/93_be7000_flow_offload \
     etc/init.d/beam-store-sync etc/init.d/bigoverlay lib/functions/be7000-factory-reset-guard.sh \
     lib/preinit/79_be7000_extroot_seed lib/preinit/79_be7000_stale_modules usr/sbin/be7000-extroot usr/sbin/be7000-docker \
     www/luci-static/resources/view/be7000-docker/stacks.js \
@@ -37,6 +39,13 @@ for path in www/luci-static/resources/view/status/include/05_be7000.js lib/funct
     install -m "$mode" "$repo/overlay-files/$path" "root/$path"
     cmp "$repo/overlay-files/$path" "root/$path"
 done
+
+# The offload default is a firewall config file, not a uci-defaults script:
+# uci-defaults merge with whatever sysupgrade restored on top of the image.
+if [[ $VERSION == 1.6.9* ]]; then
+    install -m644 "$repo/overlay-files/etc/config/firewall" root/etc/config/firewall
+    cmp "$repo/overlay-files/etc/config/firewall" root/etc/config/firewall
+fi
 
 ln -sfn ../init.d/beam-store-sync root/etc/rc.d/S11beam-store-sync
 

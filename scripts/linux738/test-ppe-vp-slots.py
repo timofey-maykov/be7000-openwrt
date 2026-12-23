@@ -45,6 +45,12 @@ assert num_ports_match, "PPE_PORT_MAX not found"
 num_ports = int(num_ports_match.group(1))
 
 last = base + slots - 1
+
+# Explicit layout expectations of the 0925 VP slot patch; wrong values
+# (slots 8, tunnel base 72, tunnel count 184) must fail here, not pass silently.
+assert slots == 64, f"expected 64 VP slots, got {slots}"
+assert base == 64, f"expected VP base 64, got {base}"
+
 assert last < l2_entries, f"L2_VP_PORT_TBL overflow: port id {last} >= {l2_entries}"
 assert last < mru_entries, f"MRU_MTU_CTRL_TBL overflow: port id {last} >= {mru_entries}"
 assert last < rx_cnt_entries, f"PORT_RX_CNT_TBL overflow: port id {last} >= {rx_cnt_entries}"
@@ -62,6 +68,10 @@ assert vp_l3_if_end <= in_l3_entries, (
 tunnel_base = define((ppe / "ppe_tunnel.h").read_text(), "PPE_TUNNEL_VP_BASE")
 tunnel_count = define(main_h, "PPE_TUNNEL_VP_COUNT")
 tunnel_entries = define(regs_h, "PPE_TUNNEL_ENTRIES")
+
+# Explicit expectations: the pool sits at 128 with one VP per tunnel entry.
+assert tunnel_base == 128, f"expected tunnel VP base 128, got {tunnel_base}"
+assert tunnel_count == 128, f"expected tunnel VP count 128, got {tunnel_count}"
 
 # ppe_flowtable.c takes one tunnel VP per tunnel entry, so a pool smaller than
 # the tunnel table would leave tunnels without a VP.

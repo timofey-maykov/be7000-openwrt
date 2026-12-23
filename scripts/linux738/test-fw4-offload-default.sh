@@ -10,33 +10,19 @@
 set -eu
 test -f /tmp/beam-image-test && test ! -e /proc/self || exit 1
 test -x /usr/libexec/be7000-ppe
-test -x /etc/uci-defaults/93_be7000_flow_offload
 mkdir -p /tmp/.uci /tmp/run /tmp/lock /dev
 touch /dev/null
 
-# The shipped firewall has no offload choice yet.
-test -z "$(uci -q get firewall.@defaults[0].flow_offloading)"
-test -z "$(uci -q get firewall.@defaults[0].flow_offloading_hw)"
-
-# Run the script exactly as uci-defaults runs it in /etc/init.d/boot.
-run_defaults() { ( cd /etc/uci-defaults && . ./93_be7000_flow_offload ); }
-
-run_defaults
+# The default comes from the shipped firewall config, not from a script that
+# merges into whatever is on the router.
+test ! -e /etc/uci-defaults/93_be7000_flow_offload
 test "$(uci -q get firewall.@defaults[0].flow_offloading)" = 1
 test "$(uci -q get firewall.@defaults[0].flow_offloading_hw)" = 1
 
-# A second run changes nothing.
-cp /etc/config/firewall /tmp/firewall.before
-run_defaults
-cmp /etc/config/firewall /tmp/firewall.before
-
-# An explicit user 0 survives; only the unset option takes the default.
-uci set firewall.@defaults[0].flow_offloading=0
-uci delete firewall.@defaults[0].flow_offloading_hw
+# An option LuCI deleted must read as off, not fall back to enabled.
+uci delete firewall.@defaults[0].flow_offloading
 uci commit firewall
-run_defaults
-test "$(uci -q get firewall.@defaults[0].flow_offloading)" = 0
-test "$(uci -q get firewall.@defaults[0].flow_offloading_hw)" = 1
+test -z "$(uci -q get firewall.@defaults[0].flow_offloading)"
 
 # The LuCI page sees the applied defaults through be7000-ppe status.
 sed 's|/sys/module/qcom_ppe/parameters|/tmp/params|g' /usr/libexec/be7000-ppe >/tmp/ppe
@@ -56,4 +42,4 @@ uci commit firewall
 result=$(/bin/sh /tmp/ppe status)
 test "$(jsonfilter -s "$result" -e '@.nat')" = false
 
-echo 'PASS flow offload defaults, kept user 0, idempotent, nat status'
+echo 'PASS shipped firewall defaults, deleted option reads off, nat status'

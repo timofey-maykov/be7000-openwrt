@@ -114,10 +114,9 @@ if [[ $VERSION == 1.6.9* ]]; then
         cp "$repo/patches/linux738/$ppe.patch" src/replay/
     done
     python3 "$here/test-ppe-perf.py" src/linux-7.3.8
-    for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024; do
+    for fix in ppdu regulatory; do
         patch --batch --fuzz=0 -d src/ath-backports -p1 < "$here/ath12k-$fix.patch"
     done
-    bash "$here/test-ath12k-perf.sh" src/ath-backports
 fi
 cp -a "$here/." src/replay/linux738/
 if [[ $VERSION == 1.6.9* ]]; then

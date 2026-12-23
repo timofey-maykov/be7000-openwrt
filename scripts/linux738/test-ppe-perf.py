@@ -79,6 +79,15 @@ assert re.search(r"ppe_ing_xlt_rule_set\(ft->ppe_dev,\s*ppe_ft_vlan_xlt\(i\),\s*
     "ingress translation still deletes the classified C-tag")
 assert "PPE_EG_VLAN_MODE_UNMODIFIED << (port * 2)" in vlan_get, (
     "uplink VSI does not keep the tag unmodified on egress")
+assert "PPE_EG_VLAN_MODE_UNTOUCHED << (port * 2)" in vlan_get, (
+    "failed acquisition does not undo its egress mode fields")
+vlan_put = body(ft_c, "static void ppe_ft_vlan_put(")
+assert "PPE_EG_VLAN_MODE_UNTOUCHED << (slot->port * 2)" in vlan_put, (
+    "slot release does not undo its egress mode fields")
+# The whole bitmap is one field, so shifting by bitmap/2 is a shift by
+# 0xffff/2 = 32767: undefined behavior, and it stomps the other ports.
+assert "PPE_EG_VSI_TAG_PORT_MODE_BITMAP / 2" not in ft_c, (
+    "egress mode reset uses the bitmap mask as a shift")
 maxframe = body(ppe_port_c, "int ppe_port_set_maxframe(")
 assert "maxframe_size += ETH_HLEN;" in maxframe, "frame size no longer adds the header"
 assert "2 * VLAN_HLEN" in maxframe, "egress limit has no room for the VLAN tags"
