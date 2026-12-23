@@ -1,0 +1,7 @@
+{
+  "package": "kmod-tcp-bbr",
+  "state": "ready",
+  "dependencies": [],
+  "size": 13176,
+  "kernel": "7.3.10~57e9df598282deb3ba311cb1ec2638b1-r1"
+}
