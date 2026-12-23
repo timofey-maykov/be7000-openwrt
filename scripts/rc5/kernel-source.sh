@@ -33,6 +33,8 @@ patch -d "$bp" -p1 -F0 --batch <"$repo"/scripts/rc5/wifi.patch
 patch -d "$bp" -p1 -F0 --batch <"$here/ath12k-roam.patch"
 cp "$repo"/scripts/rc5/config.be7000 .config
 cp "$repo"/scripts/rc5/config.wifi "$bp/.config"
-make olddefconfig
+# Kbuild sets these in its Makefile, so environment variables alone are insufficient.
+tools=(RUSTC=/nonexistent/rustc BINDGEN=/nonexistent/bindgen PAHOLE=/nonexistent/pahole)
+make "${tools[@]}" olddefconfig
 diff -u "$repo"/scripts/rc5/config.be7000 .config
-make -j"${kernel_jobs:-14}" Image modules
+make "${tools[@]}" -j"${kernel_jobs:-14}" Image modules

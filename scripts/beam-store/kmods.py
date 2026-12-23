@@ -124,7 +124,8 @@ def build(shop,name,log,tmp):
     for pkg,(flag,rel,deps) in wanted.items():
         folder = tmp/pkg
         shutil.copytree(kernel/rel.parent,folder,ignore=shutil.ignore_patterns('*.o','*.ko','.*.cmd','Module.symvers'))
-        run('make','-j4','M='+str(folder),'KBUILD_EXTRA_SYMBOLS='+' '.join(extra),
+        run('make','-j4','RUSTC=/nonexistent/rustc','BINDGEN=/nonexistent/bindgen',
+            'PAHOLE=/nonexistent/pahole','M='+str(folder),'KBUILD_EXTRA_SYMBOLS='+' '.join(extra),
             *[f+'=m' for f in flags],rel.name)
         if (folder/'Module.symvers').stat().st_size and default.get(flag)!='m':
             extra.append(str(folder/'Module.symvers'))
