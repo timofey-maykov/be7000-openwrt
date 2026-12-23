@@ -1,0 +1,15 @@
+#!/bin/sh
+[ -f /beam-home-ram-test ] || exit 1
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mount -t tmpfs tmpfs /tmp
+mkdir -p /tmp/run/ubus /tmp/lock /tmp/sysinfo /tmp/log /tmp/state
+ip link set lo up
+echo xiaomi,be7000 >/tmp/sysinfo/board_name
+ubusd &
+sleep 1
+/check
+echo "VM_EXIT=$?"
+poweroff -f

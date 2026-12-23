@@ -1,0 +1,102 @@
+#!/bin/sh
+set -eu
+[ "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 ] || exit 1
+mkdir -p /etc/config
+cat >/etc/config/network <<'EOF'
+config interface 'wan'
+ option proto 'dhcp'
+ option device 'wan'
+config interface 'lan'
+ option proto 'static'
+ option device 'br-lan'
+ option ipaddr '192.168.31.1'
+ option netmask '255.255.255.0'
+EOF
+cat >/etc/config/system <<'EOF'
+config system
+ option hostname 'Beam'
+EOF
+cat >/etc/config/dhcp <<'EOF'
+config dhcp 'lan'
+ option interface 'lan'
+EOF
+cat >/etc/config/firewall <<'EOF'
+config zone 'wan'
+ option name 'wan'
+ list network 'wan'
+config zone 'lan'
+ option name 'lan'
+ list network 'lan'
+EOF
+echo '0 02:00:00:00:00:01 192.168.31.14 phone *' >/tmp/dhcp.leases
+: >/etc/config/wireless
+for id in 0 1; do
+ band=2g; [ "$id" = 0 ] || band=5g
+ cat >>/etc/config/wireless <<EOF
+config wifi-device 'radio$id'
+ option band '$band'
+config wifi-iface 'main$id'
+ option mode 'ap'
+ option device 'radio$id'
+ option network 'lan'
+ option ssid 'Home'
+ option encryption 'psk2'
+ option key 'example-for-vm-only'
+EOF
+done
+# Exercise the real first-boot guards. Never rely on a manually created marker.
+test -x /etc/rc.d/S08beam-home
+test "$(grep -c '^/etc/beam-home.done$' /etc/sysupgrade.conf)" = 1
+rm -f /etc/.be7000_stock_imported /etc/.be7000_stock_auto_done /etc/beam-home.first /etc/beam-home.done
+mkdir -p /etc/backup
+touch /etc/backup/installed_packages.txt
+/usr/sbin/be7000-stock-import auto
+test ! -f /etc/beam-home.first
+rm -f /etc/.be7000_stock_auto_done /etc/backup/installed_packages.txt
+touch /etc/.be7000_secure_defaults
+/usr/sbin/be7000-stock-import auto
+test ! -f /etc/beam-home.first
+rm -f /etc/.be7000_stock_auto_done /etc/.be7000_secure_defaults
+/usr/sbin/be7000-stock-import auto
+test -f /etc/beam-home.first
+echo 'PASS retained config, upgrade and first boot guards'
+touch /etc/.be7000_secure_defaults
+echo 'wifi_2g=yes' >/etc/.be7000_stock_imported
+# The virt guest has no production firewall or forwarding. Model only the
+# readiness probe. Rules, DHCP and client isolation are checked in actual UCI.
+cat >/usr/sbin/nft <<'END'
+#!/bin/sh
+[ "$*" = "list chain inet fw4 input" ] && [ -f /tmp/fixture-fw4 ]
+END
+chmod +x /usr/sbin/nft
+touch /tmp/fixture-fw4
+cat >/etc/config/hybrid-failover <<'EOF'
+config settings 'settings'
+ option enabled '1'
+config section 'HomeVPN'
+ option connection_type 'vpn'
+ option enabled '1'
+ option password 'test-field-not-for-frontend'
+EOF
+touch /etc/init.d/hybrid-failover
+mkdir -p /usr/share/rpcd/ucode
+cat >/usr/share/rpcd/ucode/home-mesh <<'EOF'
+'use strict';
+return {roamd:{
+ mesh_status:{call:function(){return {controller_name:'Test hub',self_aps:[{bssid:'00:11:22:33:44:55'}],members:[
+ {id:'A',name:'Office',online:true,via:'00:11:22:33:44:55',aps:[{bssid:'02:11:22:33:44:56'}]},
+ {id:'B',name:'Living room',online:true,via:'02:11:22:33:44:56'},
+ {id:'C',name:'Unused',online:false}]};}},
+ mesh_clients:{call:function(){return {clients:[{mac:'02:00:00:00:00:01',node:'B',state:'online'}]};}}
+}};
+EOF
+rpcd &
+sleep 1
+sid=$(ubus call session login '{"username":"root","password":""}'|jsonfilter -e '@.ubus_rpc_session')
+[ -n "$sid" ]
+call(){
+ payload=$(printf '{"ubus_rpc_session":"%s","data":"%s"}' "$sid" "$(printf %s "$2"|sed 's/"/\\"/g')")
+ ubus call beam-home "$1" "$payload"
+}
+status(){ ubus call beam-home status "{\"ubus_rpc_session\":\"$sid\"}"; }
+value(){ jsonfilter -e "@.$1"; }

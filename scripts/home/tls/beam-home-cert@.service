@@ -1,0 +1,14 @@
+[Unit]
+Description=Renew Beam Home certificate for %i
+Wants=network-online.target
+After=network-online.target nginx.service
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/var/lib/beam-home-cert/%i/issue %i
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=full
+ReadWritePaths=/etc/letsencrypt
+TimeoutStartSec=300

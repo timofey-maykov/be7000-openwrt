@@ -9,7 +9,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-[[ $VERSION == 1.6.6 || $VERSION == 1.6.6-test || $VERSION == 1.6.7 || $VERSION == 1.6.7-rc[12] || $VERSION == 1.6.8 || $VERSION == 1.6.8-rc1 || $VERSION == 1.6.9 || $VERSION == 1.6.9-rc1 ]]
+[[ $VERSION == 1.6.6 || $VERSION == 1.6.6-test || $VERSION == 1.6.7 || $VERSION == 1.6.7-rc[12] || $VERSION == 1.6.8 || $VERSION == 1.6.8-rc1 || $VERSION == 1.6.9 || $VERSION == 1.6.9-rc[1237] ]]
 [[ $GITHUB_SHA =~ ^[0-9a-f]{40}$ && $(uname -m) == aarch64 ]]
 (cd "$INPUT"; sha256sum -c "$here/maintenance.sha256")
 export SYS_BASE="$INPUT/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-universal-sysupgrade.bin"
@@ -78,6 +78,11 @@ if [[ $VERSION == 1.6.9* ]]; then
     grep -F 'kmod-ath12k-7.3.8.7.2-r8 ' installed.after
     diff -u <(grep -v '^kmod-ath12k-' before.radio | sort) <(grep -v '^kmod-ath12k-' installed.after | sort)
     cmp root/etc/apk/world world.before
+    bash "$here/stage169.sh"
+    bash "$here/beam-home.sh"
+    bash "$here/../home/lan/build.sh" "$PWD/home-lan"
+    install -Dm755 home-lan/beam-home-lan root/usr/libexec/beam-home-lan
+    install -Dm755 home-lan/init root/etc/init.d/beam-home-lan
 fi
 awk '{print $1}' installed.after >firmware.manifest
 grep -Fx "kernel-7.3.8~$abi-r1" firmware.manifest
@@ -88,6 +93,7 @@ sed -i -e "s/^VERSION=.*/VERSION=$VERSION/" -e "s/^TAG=.*/TAG=v$VERSION/" \
     -e "s/^DATE=.*/DATE=$(date -u +%FT%TZ)/" root/etc/be7000-release
 sed -i "s/Beam WRT 1\.6\.4/Beam WRT $VERSION/g" root/etc/openwrt_release root/usr/lib/os-release
 grep -Fx "VERSION=$VERSION" root/etc/be7000-release
+if [[ $VERSION == 1.6.9 ]]; then exit 0; fi
 tar --zstd -xf "$INPUT/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst"
 grep -Fx c8c38896fae8c7282443349a759355748b2b8e6c src/replay/revision
 if [[ $VERSION == 1.6.[789]* ]]; then
@@ -103,6 +109,10 @@ if [[ $VERSION == 1.6.9* ]]; then
     done
 fi
 cp -a "$here/." src/replay/linux738/
+if [[ $VERSION == 1.6.9* ]]; then
+    mkdir -p src/replay/home
+    cp -a "$here/../home/lan" src/replay/home/
+fi
 cp -a "$repo/overlay-files" src/replay/
 mkdir -p src/replay/extra-packages src/replay/patches/feeds/packages
 cp -a "$pkg" src/replay/extra-packages/

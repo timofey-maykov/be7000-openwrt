@@ -293,8 +293,9 @@ cmd_list_json() {
 cmd_status_json() {
 	local dev total avail uuid enabled
 	dev="$(current_overlay_device || true)"
-	set -- $(df -kP "$(be7000_overlay_path || echo /)" | tail -1)
-	total="$2"; avail="$4"
+	read -r total avail <<EOF
+$(df -kP "$(be7000_overlay_path || echo /)" | awk 'END {print $2, $4}')
+EOF
 	uuid="$(uci -q get fstab.extroot.uuid || true)"
 	enabled="$(uci -q get fstab.extroot.enabled || true)"
 	[ -n "$enabled" ] || enabled=""
@@ -430,7 +431,7 @@ live_extroot_matches() {
 # slot's rootfs_data anew, and with it goes the extroot entry fstools reads:
 # the router then comes up on the shared volume and the disk sits unused,
 # although the live settings still name it. Put the entry back from the live
-# settings, and reboot once onto the disk if it is plugged in. When the entry
+# settings, and reboot once only if NAND is still in use. When the entry
 # is already there nothing changes, so this cannot loop.
 cmd_boot_sync() {
 	local rd cur mnt="" dir="" uuid en rd_uuid rd_en kver changed=0 marker bigdev bigen extuuid exten useful _w
@@ -537,12 +538,22 @@ cmd_boot_sync() {
 			set fstab.@global[0].delay_root='15'
 			commit fstab
 		EOT
-		logger -t be7000-extroot "rootfs_data had no extroot entry for UUID $uuid (after an upgrade), put it back"
-		changed=1
+		if [ "${en:-1}" != 1 ] || verify_extroot_config "$dir/upper/etc/config" "$uuid"; then
+			logger -t be7000-extroot "restored extroot entry in rootfs_data"
+			changed=1
+		else
+			logger -t be7000-extroot "extroot entry did not persist, skipping restart"
+		fi
 	fi
 	sync
 	[ -n "$mnt" ] && { umount "$mnt"; rmdir "$mnt"; }
 
+	# Preinit can mount USB from the sysupgrade seed before NAND has fstab.
+	# A reboot here would abandon a healthy one-shot slot before confirmation.
+	case "$cur" in
+		/dev/ubi*) ;;
+		*) return 0 ;;
+	esac
 	if [ "$changed" = 1 ] && [ "${en:-1}" = 1 ] && block info 2>/dev/null | grep -q "UUID=\"$uuid\""; then
 		logger -t be7000-extroot "the disk is here, rebooting once to put /overlay on it"
 		. /lib/functions/be7000-bootcount.sh && be7000_bootcount_clear

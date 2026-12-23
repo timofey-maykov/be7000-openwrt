@@ -1,0 +1,7 @@
+{
+ "luci-app-beam-home":{
+  "description":"Beam Home local dashboard and guarded network setup",
+  "read":{"ubus":{"beam-home":["status","diagnose","deviceNames"]}},
+  "write":{"ubus":{"beam-home":["renameDevice","preview","apply","confirm","cancel","finish","guestKey","homeTLS","installManager","checkFixes","updateStatus"]}}
+ }
+}

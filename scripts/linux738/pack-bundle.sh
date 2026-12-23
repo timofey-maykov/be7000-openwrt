@@ -12,7 +12,7 @@ set -eu
 [ "$#" -ge 7 ] && [ "$#" -le 29 ] && [ "$(($# % 2))" -eq 1 ] || exit 2
 release=$1 id=$2 revision=$3 reboot=$4 dest=$5
 shift 5
-case "$release" in 1.6.8|1.6.9|1.6.9-rc1) ;; *) exit 2;; esac
+case "$release" in 1.6.8|1.6.9|1.6.9-rc[123]) ;; *) exit 2;; esac
 case "$reboot" in 0|1) ;; *) exit 2;; esac
 case "$id$revision" in *[!a-z0-9.-]*) exit 2;; esac
 printf '%s\n' "$id@$revision" | grep -Eq '^bundle-[a-z0-9][a-z0-9-]{0,23}@[0-9]{1,6}[.][0-9]{1,6}-r[1-9][0-9]{0,5}$'

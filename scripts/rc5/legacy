@@ -1,0 +1,10 @@
+set -euo pipefail
+# Superseded radio modules are handled by APK migration, never by file bind mounts.
+cd /build/root
+test -f lib/modules/7.3.10/ath12k.ko
+test ! -d lib/modules/7.3.8
+file=usr/share/beam-169/legacy
+sed -i '\|^lib/modules/7\.3\.8/ath12k\.ko |d' "$file"
+while read -r f hashes; do
+    test -f "$f" && test "$(readlink -f "$f")" = "$PWD/$f" || { echo "Invalid legacy destination $f"; exit 1; }
+done < "$file"

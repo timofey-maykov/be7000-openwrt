@@ -1,0 +1,10 @@
+set -eu
+export R=$1
+sed "s@/vm/pluscheck@/vm/$R-check@g;s@/vm/plus.img@/vm/$R.img@g;s@extplus.img@ext$R.img@g" vm/mkplus >vm/$R-mk
+sed "s@extplus.img@ext$R.img@" vm/plusboot >vm/$R-boot
+bash vm/prep /work/vm/$R-mk >vm/$R-build.log 2>&1
+bash vm/$R-boot
+cp vm/$R.log vm/$R-first.log
+grep 'END rc=0' vm/$R.log
+bash vm/$R-boot
+grep 'END rc=0' vm/$R.log

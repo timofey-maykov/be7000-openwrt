@@ -2,6 +2,10 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
+**[1.6.9 Slim](docs/release-notes/v1.6.9.md)**
+
+新增 Beam Home 手机设置向导，内核升级到 7.3.10，更新了 Wi-Fi 驱动。精简版仅内置 Arrakis 一款 LuCI 主题。
+
 **[1.6.8 Universal](docs/release-notes/v1.6.8.md)**
 
 - **系统 → Beam WRT。** LuCI 将设备信息、账户绑定和安装统计集中在同一页面。概览页可直接打开[项目网站](https://beamwrt.cc/)。

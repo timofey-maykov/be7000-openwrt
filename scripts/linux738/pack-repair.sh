@@ -12,7 +12,7 @@ set -eu
 : "${KEYS:?}" "${RESCUE_KEY:?}"
 [ "$#" = 3 ] || exit 2
 release=$1 rules=$2 dest=$3
-case "$release" in 1.6.8|1.6.9|1.6.9-rc1) ;; *) exit 2;; esac
+case "$release" in 1.6.8|1.6.9|1.6.9-rc[123]) ;; *) exit 2;; esac
 abi=633d07812d0a02b6c9911f82074f5e29
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

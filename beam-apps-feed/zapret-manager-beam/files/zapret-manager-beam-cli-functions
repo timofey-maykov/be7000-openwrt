@@ -15,10 +15,7 @@ install_Zapret() {
 
 install_zapret2() {
 	update_packages || return 1
-	$INSTALL zapret2 luci-app-zapret2 || return 1
-	_beam_manager_data zapret2 || return 1
-	/etc/init.d/zapret2 enable >/dev/null 2>&1 || true
-	/etc/init.d/zapret2 restart >/dev/null 2>&1 || true
+	_beam_install_zapret2 || return 1
 	echo -e "${GREEN}Zapret2 установлен из фида Beam WRT${NC}\n"
 	PAUSE
 }

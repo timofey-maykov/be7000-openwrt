@@ -7,6 +7,14 @@
 
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+kver=7.3.8
+ppe=r4
+ath=r8
+if [[ $VERSION == 1.6.9 ]]; then
+    kver=7.3.10
+    ppe=r5
+    ath=r10
+fi
 device=openwrt-qualcommbe-ipq95xx-xiaomi_be7000
 sys=out/$device-squashfs-sysupgrade.bin
 factory=out/$device-squashfs-factory.ubi
@@ -21,8 +29,8 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     trap 'rm -rf "$tmp"' EXIT
     unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
     if [[ $VERSION == 1.6.[89]* ]]; then
-        cmp ppe.check "$tmp/check/lib/modules/7.3.8/qcom-ppe.ko"
-        grep -Fx 'kmod-qcom-ppe-7.3.8-r4' firmware.manifest
+        cmp ppe.check "$tmp/check/lib/modules/$kver/qcom-ppe.ko"
+        grep -Fx "kmod-qcom-ppe-$kver-$ppe" firmware.manifest
     fi
     bash "$here/dropbear.sh" "$tmp/check"
     test -x "$tmp/check/usr/libexec/beam-store"
@@ -32,7 +40,14 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     test -s "$tmp/check/www/luci-static/resources/beam-rc06.svg"
     test ! -e "$tmp/check/www/luci-static/resources/view/beam-installs.js"
     if [[ $VERSION == 1.6.9* ]]; then
-        grep -Fx 'kmod-ath12k-7.3.8.7.2-r8' firmware.manifest
+        for file in etc/rc.d/S08beam-home usr/libexec/rpcd/beam-home usr/libexec/beam-home-lan usr/sbin/beam-fixes usr/sbin/beam-check-now; do
+            test -x "$tmp/check/$file"
+        done
+        test ! -e "$tmp/check/etc/rc.d/S98beam-home-lan"
+        cmp "$here/../../overlay-files/www/luci-static/beam-home/home.js" "$tmp/check/www/luci-static/beam-home/home.js"
+        grep -Fxq /etc/beam-home.done "$tmp/check/etc/sysupgrade.conf"
+        chroot "$tmp/check" /usr/bin/ucode -c -o /tmp/beam-home.uc /usr/libexec/beam-home.uc
+        grep -Fx "kmod-ath12k-$kver.7.2-$ath" firmware.manifest
         for view in be7000-addons/addons.js be7000-credits/credits.js; do
             file=www/luci-static/resources/view/$view
             cmp "$here/../../overlay-files/$file" "$tmp/check/$file"
@@ -96,7 +111,11 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     cp "$here/test-wifi5g.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-wifi5g.sh
 )
-bash "$here/test-themes.sh"
+if [[ $VERSION == 1.6.9 ]]; then
+    bash "$here/../rc5/test-themes.sh"
+else
+    bash "$here/test-themes.sh"
+fi
 bash "$here/test-romsync.sh"
 bash "$here/test-crash-autostart.sh"
 fwtool -i base.meta "$SYS_BASE"
@@ -133,7 +152,11 @@ cp "$here/../repair-extroot.sh" out/
 if [[ ${BASE_VERSION:-} == 1.6.4 ]]; then
     # Maintenance builds reuse a verified feed. Preserve even the path spelling.
     (cd feed; sha256sum --quiet -c sha256sums.txt)
-    diff -qr feed "$PAGES/feed/targets/qualcommbe/ipq95xx/$(cat abi)/packages"
+    if [[ $VERSION == 1.6.9 ]]; then
+        diff -qr feed /result/feed
+    else
+        diff -qr feed "$PAGES/feed/targets/qualcommbe/ipq95xx/$(cat abi)/packages"
+    fi
 else
     (cd feed; sha256sum ./*.apk ./packages.adb > sha256sums.txt)
 fi

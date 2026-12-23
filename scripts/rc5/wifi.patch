@@ -1,0 +1,989 @@
+--- a/drivers/net/wireless/ath/ath11k/ahb.c
++++ b/drivers/net/wireless/ath/ath11k/ahb.c
+@@ -1343,14 +1343,16 @@
+ {
+ 	struct ath11k_base *ab = platform_get_drvdata(pdev);
+ 
+-	if (test_bit(ATH11K_FLAG_QMI_FAIL, &ab->dev_flags)) {
++	ath11k_ahb_remove_prepare(ab);
++
++	if (!test_bit(ATH11K_FLAG_REGISTERED, &ab->dev_flags)) {
+ 		ath11k_ahb_power_down(ab, false);
+ 		ath11k_debugfs_soc_destroy(ab);
+ 		ath11k_qmi_deinit_service(ab);
++		ath11k_core_pm_notifier_unregister(ab);
+ 		goto qmi_fail;
+ 	}
+ 
+-	ath11k_ahb_remove_prepare(ab);
+ 	ath11k_core_deinit(ab);
+ 
+ qmi_fail:
+@@ -1402,5 +1404,6 @@
+ 
+ module_platform_driver(ath11k_ahb_driver);
+ 
++MODULE_SOFTDEP("pre: qrtr_smd");
+ MODULE_DESCRIPTION("Driver support for Qualcomm Technologies 802.11ax WLAN AHB devices");
+ MODULE_LICENSE("Dual BSD/GPL");
+--- a/drivers/net/wireless/ath/ath11k/ce.c
++++ b/drivers/net/wireless/ath/ath11k/ce.c
+@@ -325,7 +325,7 @@
+ 	dma_addr_t paddr;
+ 	int ret = 0;
+ 
+-	if (!(pipe->dest_ring || pipe->status_ring))
++	if (!pipe->dest_ring || !pipe->status_ring)
+ 		return 0;
+ 
+ 	spin_lock_bh(&ab->ce.ce_lock);
+--- a/drivers/net/wireless/ath/ath11k/core.c
++++ b/drivers/net/wireless/ath/ath11k/core.c
+@@ -1419,9 +1419,6 @@
+ 	if (ab->actual_pm_policy == ATH11K_PM_WOW)
+ 		return 0;
+ 
+-	ath11k_hif_irq_disable(ab);
+-	ath11k_hif_ce_irq_disable(ab);
+-
+ 	ath11k_hif_power_down(ab, true);
+ 
+ 	return 0;
+@@ -2477,17 +2474,9 @@
+ 	int ret;
+ 
+ 	mutex_lock(&ab->core_lock);
++	ath11k_hif_irq_disable(ab);
++	ath11k_hif_ce_irq_disable(ab);
+ 	ath11k_thermal_unregister(ab);
+-
+-	/*
+-	 * ath11k_core_reset() already disabled the interrupts on the reset
+-	 * path; only the firmware crash path reaches here with them live.
+-	 */
+-	if (!ab->is_reset) {
+-		ath11k_hif_irq_disable(ab);
+-		ath11k_hif_ce_irq_disable(ab);
+-	}
+-
+ 	ath11k_dp_pdev_free(ab);
+ 	ath11k_cfr_deinit(ab);
+ 	ath11k_spectral_deinit(ab);
+@@ -2603,8 +2592,7 @@
+ 		complete(&ar->thermal.wmi_sync);
+ 
+ 		wake_up(&ar->dp.tx_empty_waitq);
+-		idr_for_each(&ar->txmgmt_idr,
+-			     ath11k_mac_tx_mgmt_pending_free, ar);
++		ath11k_mac_tx_mgmt_pending_free(ar);
+ 		idr_destroy(&ar->txmgmt_idr);
+ 		wake_up(&ar->txmgmt_empty_waitq);
+ 
+@@ -2749,9 +2737,6 @@
+ 	time_left = wait_for_completion_timeout(&ab->recovery_start,
+ 						ATH11K_RECOVER_START_TIMEOUT_HZ);
+ 
+-	ath11k_hif_irq_disable(ab);
+-	ath11k_hif_ce_irq_disable(ab);
+-
+ 	ath11k_hif_power_down(ab, false);
+ 	ath11k_hif_power_up(ab);
+ 
+--- a/drivers/net/wireless/ath/ath11k/dp.c
++++ b/drivers/net/wireless/ath/ath11k/dp.c
+@@ -313,6 +313,7 @@
+ 	case HAL_RXDMA_DIR_BUF:
+ 		break;
+ 	default:
++		ath11k_dp_srng_cleanup(ab, ring);
+ 		ath11k_warn(ab, "Not a valid ring type in dp :%d\n", type);
+ 		return -EINVAL;
+ 	}
+@@ -324,6 +325,7 @@
+ 
+ 	ret = ath11k_hal_srng_setup(ab, type, ring_num, mac_id, &params);
+ 	if (ret < 0) {
++		ath11k_dp_srng_cleanup(ab, ring);
+ 		ath11k_warn(ab, "failed to setup srng: %d ring_id %d\n",
+ 			    ret, ring_num);
+ 		return ret;
+--- a/drivers/net/wireless/ath/ath11k/dp_rx.c
++++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
+@@ -925,6 +925,9 @@
+ 	struct ath11k_base *ab = dp->ab;
+ 	struct dp_rx_tid *rx_tid = ctx;
+ 	struct dp_reo_cache_flush_elem *elem, *tmp;
++	struct list_head flush_list;
++
++	INIT_LIST_HEAD(&flush_list);
+ 
+ 	if (status == HAL_REO_CMD_DRAIN) {
+ 		goto free_desc;
+@@ -946,23 +949,25 @@
+ 	list_add_tail(&elem->list, &dp->reo_cmd_cache_flush_list);
+ 	dp->reo_cmd_cache_flush_count++;
+ 
+-	/* Flush and invalidate aged REO desc from HW cache */
++	/* identify aged REO desc that needs removal */
+ 	list_for_each_entry_safe(elem, tmp, &dp->reo_cmd_cache_flush_list,
+ 				 list) {
+ 		if (dp->reo_cmd_cache_flush_count > DP_REO_DESC_FREE_THRESHOLD ||
+ 		    time_after(jiffies, elem->ts +
+ 			       msecs_to_jiffies(DP_REO_DESC_FREE_TIMEOUT_MS))) {
+-			list_del(&elem->list);
++			list_move_tail(&elem->list, &flush_list);
+ 			dp->reo_cmd_cache_flush_count--;
+-			spin_unlock_bh(&dp->reo_cmd_lock);
+-
+-			ath11k_dp_reo_cache_flush(ab, &elem->data);
+-			kfree(elem);
+-			spin_lock_bh(&dp->reo_cmd_lock);
+ 		}
+ 	}
+ 	spin_unlock_bh(&dp->reo_cmd_lock);
+ 
++	/* remove aged REO desc from HW */
++	list_for_each_entry_safe(elem, tmp, &flush_list, list) {
++		ath11k_dp_reo_cache_flush(ab, &elem->data);
++		list_del(&elem->list);
++		kfree(elem);
++	}
++
+ 	return;
+ free_desc:
+ 	dma_free_noncoherent(ab->dev, rx_tid->unaligned_size,
+--- a/drivers/net/wireless/ath/ath11k/mac.c
++++ b/drivers/net/wireless/ath/ath11k/mac.c
+@@ -6150,25 +6150,27 @@
+ 	ath11k_mgmt_over_wmi_tx_drop(ar, msdu);
+ }
+ 
+-int ath11k_mac_tx_mgmt_pending_free(int buf_id, void *skb, void *ctx)
++void ath11k_mac_tx_mgmt_pending_free(struct ath11k *ar)
+ {
+-	struct ath11k *ar = ctx;
+-
+-	ath11k_mac_tx_mgmt_free(ar, buf_id);
++	struct sk_buff *msdu;
++	int buf_id;
+ 
+-	return 0;
++	idr_for_each_entry(&ar->txmgmt_idr, msdu, buf_id)
++		ath11k_mac_tx_mgmt_free(ar, buf_id);
+ }
+ 
+-static int ath11k_mac_vif_txmgmt_idr_remove(int buf_id, void *skb, void *ctx)
++static void ath11k_mac_vif_txmgmt_cleanup(struct ath11k *ar,
++					  struct ieee80211_vif *vif)
+ {
+-	struct ieee80211_vif *vif = ctx;
+-	struct ath11k_skb_cb *skb_cb = ATH11K_SKB_CB((struct sk_buff *)skb);
+-	struct ath11k *ar = skb_cb->ar;
+-
+-	if (skb_cb->vif == vif)
+-		ath11k_mac_tx_mgmt_free(ar, buf_id);
++	struct ath11k_skb_cb *skb_cb;
++	struct sk_buff *skb;
++	int buf_id;
+ 
+-	return 0;
++	idr_for_each_entry(&ar->txmgmt_idr, skb, buf_id) {
++		skb_cb = ATH11K_SKB_CB(skb);
++		if (skb_cb->vif == vif)
++			ath11k_mac_tx_mgmt_free(ar, buf_id);
++	}
+ }
+ 
+ static int ath11k_mac_mgmt_tx_wmi(struct ath11k *ar, struct ath11k_vif *arvif,
+@@ -6699,6 +6701,7 @@
+ 	ar->num_started_vdevs = 0;
+ 	ar->num_created_vdevs = 0;
+ 	ar->num_peers = 0;
++	ar->num_stations = 0;
+ 	ar->allocated_vdev_map = 0;
+ 
+ 	/* Configure monitor status ring with default rx_filter to get rx status
+@@ -7399,8 +7402,7 @@
+ 
+ 	ath11k_peer_cleanup(ar, arvif->vdev_id);
+ 
+-	idr_for_each(&ar->txmgmt_idr,
+-		     ath11k_mac_vif_txmgmt_idr_remove, vif);
++	ath11k_mac_vif_txmgmt_cleanup(ar, vif);
+ 
+ 	for (i = 0; i < ab->hw_params.hal_params->num_tx_rings; i++) {
+ 		spin_lock_bh(&ab->dp.tx_ring[i].tx_idr_lock);
+@@ -10424,7 +10426,7 @@
+ 
+ 	ieee80211_unregister_hw(ar->hw);
+ 
+-	idr_for_each(&ar->txmgmt_idr, ath11k_mac_tx_mgmt_pending_free, ar);
++	ath11k_mac_tx_mgmt_pending_free(ar);
+ 	idr_destroy(&ar->txmgmt_idr);
+ 
+ 	kfree(ar->mac.sbands[NL80211_BAND_2GHZ].channels);
+--- a/drivers/net/wireless/ath/ath11k/mac.h
++++ b/drivers/net/wireless/ath/ath11k/mac.h
+@@ -162,7 +162,7 @@
+ 
+ void ath11k_mac_drain_tx(struct ath11k *ar);
+ void ath11k_mac_peer_cleanup_all(struct ath11k *ar);
+-int ath11k_mac_tx_mgmt_pending_free(int buf_id, void *skb, void *ctx);
++void ath11k_mac_tx_mgmt_pending_free(struct ath11k *ar);
+ u8 ath11k_mac_bw_to_mac80211_bw(u8 bw);
+ enum nl80211_he_gi ath11k_mac_he_gi_to_nl80211_he_gi(u8 sgi);
+ enum nl80211_he_ru_alloc ath11k_mac_phy_he_ru_to_nl80211_he_ru_alloc(u16 ru_phy);
+--- a/drivers/net/wireless/ath/ath11k/wmi.c
++++ b/drivers/net/wireless/ath/ath11k/wmi.c
+@@ -5118,6 +5118,9 @@
+ 	return 0;
+ 
+ err:
++	kfree(svc_rdy_ext.mac_phy_caps);
++	kfree(ab->reg_info_store);
++	ab->reg_info_store = NULL;
+ 	ath11k_wmi_free_dbring_caps(ab);
+ 	return ret;
+ }
+--- a/drivers/net/wireless/ath/ath12k/ahb.c
++++ b/drivers/net/wireless/ath/ath12k/ahb.c
+@@ -175,6 +175,26 @@
+ 	}
+ }
+ 
++static void ath12k_ahb_free_napi_for_group(struct ath12k_ext_irq_grp *irq_grp)
++{
++	netif_napi_del(&irq_grp->napi);
++	free_netdev(irq_grp->napi_ndev);
++	irq_grp->napi_ndev = NULL;
++}
++
++static void ath12k_ahb_free_napi(struct ath12k_base *ab, int num_ext_irq_grp)
++{
++	int i;
++
++	for (i = 0; i < num_ext_irq_grp; i++)
++		ath12k_ahb_free_napi_for_group(&ab->ext_irq_grp[i]);
++}
++
++static void ath12k_ahb_free_ext_napi(struct ath12k_base *ab)
++{
++	ath12k_ahb_free_napi(ab, ATH12K_EXT_IRQ_GRP_NUM_MAX);
++}
++
+ static void ath12k_ahb_ext_grp_enable(struct ath12k_ext_irq_grp *irq_grp)
+ {
+ 	int i;
+@@ -537,8 +557,8 @@
+ 
+ 	work_done = ath12k_dp_service_srng(dp, irq_grp, budget);
+ 	if (work_done < budget) {
+-		napi_complete_done(napi, work_done);
+-		ath12k_ahb_ext_grp_enable(irq_grp);
++		if (likely(napi_complete_done(napi, work_done)))
++			ath12k_ahb_ext_grp_enable(irq_grp);
+ 	}
+ 
+ 	if (work_done > budget)
+@@ -554,9 +574,10 @@
+ 	/* last interrupt received for this group */
+ 	irq_grp->timestamp = jiffies;
+ 
+-	ath12k_ahb_ext_grp_disable(irq_grp);
+-
+-	napi_schedule(&irq_grp->napi);
++	if (napi_schedule_prep(&irq_grp->napi)) {
++		ath12k_ahb_ext_grp_disable(irq_grp);
++		__napi_schedule(&irq_grp->napi);
++	}
+ 
+ 	return IRQ_HANDLED;
+ }
+@@ -577,8 +598,10 @@
+ 		irq_grp->grp_id = i;
+ 
+ 		irq_grp->napi_ndev = alloc_netdev_dummy(0);
+-		if (!irq_grp->napi_ndev)
+-			return -ENOMEM;
++		if (!irq_grp->napi_ndev) {
++			ret = -ENOMEM;
++			goto free_napi_ndev;
++		}
+ 
+ 		netif_napi_add(irq_grp->napi_ndev, &irq_grp->napi,
+ 			       ath12k_ahb_ext_grp_napi_poll);
+@@ -630,12 +653,19 @@
+ 					       ath12k_ahb_ext_interrupt_handler,
+ 					       IRQF_TRIGGER_RISING,
+ 					       irq_name[irq_idx], irq_grp);
+-			if (ret)
++			if (ret) {
+ 				ath12k_warn(ab, "failed request_irq for %d\n", irq);
++				ath12k_ahb_free_napi_for_group(irq_grp);
++				goto free_napi_ndev;
++			}
+ 		}
+ 	}
+ 
+ 	return 0;
++
++free_napi_ndev:
++	ath12k_ahb_free_napi(ab, i);
++	return ret;
+ }
+ 
+ static int ath12k_ahb_config_irq(struct ath12k_base *ab)
+@@ -1105,7 +1135,7 @@
+ 	ret = ab_ahb->device_family_ops->arch_init(ab);
+ 	if (ret) {
+ 		ath12k_err(ab, "AHB arch_init failed %d\n", ret);
+-		goto err_rproc_deconfigure;
++		goto err_free_ext_napi;
+ 	}
+ 
+ 	ret = ath12k_core_init(ab);
+@@ -1119,6 +1149,9 @@
+ err_deinit_arch:
+ 	ab_ahb->device_family_ops->arch_deinit(ab);
+ 
++err_free_ext_napi:
++	ath12k_ahb_free_ext_napi(ab);
++
+ err_rproc_deconfigure:
+ 	ath12k_ahb_deconfigure_rproc(ab);
+ 
+@@ -1159,6 +1192,7 @@
+ 	struct platform_device *pdev = ab->pdev;
+ 	struct ath12k_ahb *ab_ahb = ath12k_ab_to_ahb(ab);
+ 
++	ath12k_ahb_free_ext_napi(ab);
+ 	ath12k_hal_srng_deinit(ab);
+ 	ath12k_ce_free_pipes(ab);
+ 	ath12k_ahb_resource_deinit(ab);
+--- a/drivers/net/wireless/ath/ath12k/core.c
++++ b/drivers/net/wireless/ath/ath12k/core.c
+@@ -1573,8 +1573,7 @@
+ 			complete_all(&ar->thermal.wmi_sync);
+ 
+ 			wake_up(&ar->dp.tx_empty_waitq);
+-			idr_for_each(&ar->txmgmt_idr,
+-				     ath12k_mac_tx_mgmt_pending_free, ar);
++			ath12k_mac_tx_mgmt_pending_free(ar);
+ 			idr_destroy(&ar->txmgmt_idr);
+ 			wake_up(&ar->txmgmt_empty_waitq);
+ 
+@@ -2092,7 +2091,8 @@
+ 		goto invalid_group;
+ 	}
+ 
+-	ab->device_id = ag->num_probed++;
++	ag->num_probed++;
++	ab->device_id = wsi->index;
+ 	ag->ab[ab->device_id] = ab;
+ 	ab->ag = ag;
+ 
+--- a/drivers/net/wireless/ath/ath12k/debugfs_htt_stats.c
++++ b/drivers/net/wireless/ath/ath12k/debugfs_htt_stats.c
+@@ -6190,7 +6190,7 @@
+ 	const int size = 32;
+ 	int num_args;
+ 
+-	if (count > size)
++	if (count >= size)
+ 		return -EINVAL;
+ 
+ 	char *buf __free(kfree) = kzalloc(size, GFP_KERNEL);
+--- a/drivers/net/wireless/ath/ath12k/dp.c
++++ b/drivers/net/wireless/ath/ath12k/dp.c
+@@ -1008,10 +1008,11 @@
+ 				if (!skb)
+ 					continue;
+ 
+-				dma_unmap_single(ab->dev,
+-						 ATH12K_SKB_RXCB(skb)->paddr,
+-						 skb->len + skb_tailroom(skb),
+-						 DMA_FROM_DEVICE);
++				if (!ATH12K_SKB_RXCB(skb)->unmapped)
++					dma_unmap_single(ab->dev,
++							 ATH12K_SKB_RXCB(skb)->paddr,
++							 skb->len + skb_tailroom(skb),
++							 DMA_FROM_DEVICE);
+ 				dev_kfree_skb_any(skb);
+ 			}
+ 
+--- a/drivers/net/wireless/ath/ath12k/dp_mon.c
++++ b/drivers/net/wireless/ath/ath12k/dp_mon.c
+@@ -190,7 +190,7 @@
+ }
+ 
+ static void ath12k_dp_mon_rx_msdus_set_payload(struct ath12k_base *ab,
+-					       struct sk_buff *head_msdu,
++					       struct sk_buff *msdu,
+ 					       struct sk_buff *tail_msdu)
+ {
+ 	u32 rx_pkt_offset, l2_hdr_offset, total_offset;
+@@ -204,7 +204,7 @@
+ 	else
+ 		total_offset = rx_pkt_offset + l2_hdr_offset;
+ 
+-	skb_pull(head_msdu, total_offset);
++	skb_pull(msdu, total_offset);
+ }
+ 
+ struct sk_buff *
+@@ -265,7 +265,7 @@
+ 		head_frag_list = NULL;
+ 
+ 		while (msdu) {
+-			ath12k_dp_mon_rx_msdus_set_payload(ab, head_msdu, tail_msdu);
++			ath12k_dp_mon_rx_msdus_set_payload(ab, msdu, tail_msdu);
+ 
+ 			if (!head_frag_list)
+ 				head_frag_list = msdu;
+@@ -300,7 +300,7 @@
+ 		msdu = head_msdu;
+ 
+ 		while (msdu) {
+-			ath12k_dp_mon_rx_msdus_set_payload(ab, head_msdu, tail_msdu);
++			ath12k_dp_mon_rx_msdus_set_payload(ab, msdu, tail_msdu);
+ 			if (qos_pkt) {
+ 				dest = skb_push(msdu, sizeof(__le16));
+ 				if (!dest)
+--- a/drivers/net/wireless/ath/ath12k/mac.c
++++ b/drivers/net/wireless/ath/ath12k/mac.c
+@@ -3360,6 +3360,7 @@
+ 	u32 *rx_mcs, *tx_mcs;
+ 	u16 *eht_mcs_mask;
+ 	u8 max_nss = 0;
++	u8 mcs15;
+ 
+ 	lockdep_assert_wiphy(ath12k_ar_to_hw(ar)->wiphy);
+ 
+@@ -3410,6 +3411,16 @@
+ 	memcpy(arg->peer_eht_cap_phy, eht_cap->eht_cap_elem.phy_cap_info,
+ 	       sizeof(eht_cap->eht_cap_elem.phy_cap_info));
+ 
++	/*
++	 * Firmware rate control enables EHT-MCS15 based only on the peer's
++	 * MCS15 support bits, so keep only the ones we support ourselves.
++	 */
++	mcs15 = u8_get_bits(eht_cap->eht_cap_elem.phy_cap_info[6] &
++			    own_eht_cap->eht_cap_elem.phy_cap_info[6],
++			    IEEE80211_EHT_PHY_CAP6_MCS15_SUPP_MASK);
++	u8p_replace_bits(&((u8 *)arg->peer_eht_cap_phy)[6], mcs15,
++			 IEEE80211_EHT_PHY_CAP6_MCS15_SUPP_MASK);
++
+ 	rx_mcs = arg->peer_eht_rx_mcs_set;
+ 	tx_mcs = arg->peer_eht_tx_mcs_set;
+ 
+@@ -7849,7 +7860,7 @@
+ 				ath12k_hw_warn(ah, "failed to verify assoc link setting with link id %u\n",
+ 					       link_id);
+ 				ret = -EINVAL;
+-				goto exit;
++				goto free_unassign_link;
+ 			}
+ 
+ 			arsta->is_assoc_link = true;
+@@ -7907,7 +7918,7 @@
+ 
+ 			if (old_state == IEEE80211_STA_NOTEXIST &&
+ 			    new_state == IEEE80211_STA_NONE)
+-				goto peer_delete;
++				goto free_unassign_link;
+ 			else
+ 				goto exit;
+ 		}
+@@ -7947,6 +7958,8 @@
+ 	ret = 0;
+ 	goto exit;
+ 
++free_unassign_link:
++	ath12k_mac_free_unassign_link_sta(ah, ahsta, link_id);
+ peer_delete:
+ 	ath12k_dp_peer_delete(&ah->dp_hw, sta->addr, sta);
+ ml_peer_id_clear:
+@@ -9196,25 +9209,27 @@
+ 	ath12k_mgmt_over_wmi_tx_drop(ar, msdu);
+ }
+ 
+-int ath12k_mac_tx_mgmt_pending_free(int buf_id, void *skb, void *ctx)
++void ath12k_mac_tx_mgmt_pending_free(struct ath12k *ar)
+ {
+-	struct ath12k *ar = ctx;
+-
+-	ath12k_mac_tx_mgmt_free(ar, buf_id);
++	struct sk_buff *msdu;
++	int buf_id;
+ 
+-	return 0;
++	idr_for_each_entry(&ar->txmgmt_idr, msdu, buf_id)
++		ath12k_mac_tx_mgmt_free(ar, buf_id);
+ }
+ 
+-static int ath12k_mac_vif_txmgmt_idr_remove(int buf_id, void *skb, void *ctx)
++static void ath12k_mac_vif_txmgmt_cleanup(struct ath12k *ar,
++					  struct ieee80211_vif *vif)
+ {
+-	struct ieee80211_vif *vif = ctx;
+-	struct ath12k_skb_cb *skb_cb = ATH12K_SKB_CB(skb);
+-	struct ath12k *ar = skb_cb->ar;
+-
+-	if (skb_cb->vif == vif)
+-		ath12k_mac_tx_mgmt_free(ar, buf_id);
++	struct ath12k_skb_cb *skb_cb;
++	struct sk_buff *skb;
++	int buf_id;
+ 
+-	return 0;
++	idr_for_each_entry(&ar->txmgmt_idr, skb, buf_id) {
++		skb_cb = ATH12K_SKB_CB(skb);
++		if (skb_cb->vif == vif)
++			ath12k_mac_tx_mgmt_free(ar, buf_id);
++	}
+ }
+ 
+ static int ath12k_mac_mgmt_tx_wmi(struct ath12k *ar, struct ath12k_link_vif *arvif,
+@@ -10975,8 +10990,7 @@
+ 	ath12k_peer_cleanup(ar, arvif->vdev_id);
+ 	ath12k_ahvif_put_link_cache(ahvif, arvif->link_id);
+ 
+-	idr_for_each(&ar->txmgmt_idr,
+-		     ath12k_mac_vif_txmgmt_idr_remove, vif);
++	ath12k_mac_vif_txmgmt_cleanup(ar, vif);
+ 
+ 	ath12k_mac_vif_unref(ath12k_ab_to_dp(ab), vif);
+ 
+@@ -14781,7 +14795,7 @@
+ 
+ static void ath12k_mac_cleanup_unregister(struct ath12k *ar)
+ {
+-	idr_for_each(&ar->txmgmt_idr, ath12k_mac_tx_mgmt_pending_free, ar);
++	ath12k_mac_tx_mgmt_pending_free(ar);
+ 	idr_destroy(&ar->txmgmt_idr);
+ 
+ 	kfree(ar->mac.sbands[NL80211_BAND_2GHZ].channels);
+--- a/drivers/net/wireless/ath/ath12k/mac.h
++++ b/drivers/net/wireless/ath/ath12k/mac.h
+@@ -173,7 +173,7 @@
+ void ath12k_mac_drain_tx(struct ath12k *ar);
+ void ath12k_mac_peer_cleanup_all(struct ath12k *ar);
+ void ath12k_mac_dp_peer_cleanup(struct ath12k_hw *ah);
+-int ath12k_mac_tx_mgmt_pending_free(int buf_id, void *skb, void *ctx);
++void ath12k_mac_tx_mgmt_pending_free(struct ath12k *ar);
+ enum rate_info_bw ath12k_mac_bw_to_mac80211_bw(enum ath12k_supported_bw bw);
+ enum ath12k_supported_bw ath12k_mac_mac80211_bw_to_ath12k_bw(enum rate_info_bw bw);
+ enum hal_encrypt_type ath12k_dp_tx_get_encrypt_type(u32 cipher);
+--- a/drivers/net/wireless/ath/ath12k/wifi7/hal_qcc2072.c
++++ b/drivers/net/wireless/ath/ath12k/wifi7/hal_qcc2072.c
+@@ -402,32 +402,32 @@
+ 	rx_desc_data->is_last_msdu = ath12k_hal_rx_desc_get_last_msdu_qcc2072(ldesc);
+ 	rx_desc_data->l3_pad_bytes = ath12k_hal_rx_desc_get_l3_pad_bytes_qcc2072(ldesc);
+ 	rx_desc_data->enctype = ath12k_hal_rx_desc_get_encrypt_type_qcc2072(rx_desc);
+-	rx_desc_data->decap_type = ath12k_hal_rx_desc_get_decap_type_qcc2072(rx_desc);
++	rx_desc_data->decap_type = ath12k_hal_rx_desc_get_decap_type_qcc2072(ldesc);
+ 	rx_desc_data->mesh_ctrl_present =
+-				ath12k_hal_rx_desc_get_mesh_ctl_qcc2072(rx_desc);
++				ath12k_hal_rx_desc_get_mesh_ctl_qcc2072(ldesc);
+ 	rx_desc_data->seq_ctl_valid =
+ 				ath12k_hal_rx_desc_get_mpdu_seq_ctl_vld_qcc2072(rx_desc);
+ 	rx_desc_data->fc_valid = ath12k_hal_rx_desc_get_mpdu_fc_valid_qcc2072(rx_desc);
+ 	rx_desc_data->seq_no = ath12k_hal_rx_desc_get_mpdu_start_seq_no_qcc2072(rx_desc);
+ 	rx_desc_data->msdu_len = ath12k_hal_rx_desc_get_msdu_len_qcc2072(ldesc);
+-	rx_desc_data->sgi = ath12k_hal_rx_desc_get_msdu_sgi_qcc2072(rx_desc);
+-	rx_desc_data->is_from_ds = ath12k_wifi7_hal_rx_h_from_ds_qcc2072(rx_desc);
+-	rx_desc_data->is_to_ds = ath12k_wifi7_hal_rx_h_to_ds_qcc2072(rx_desc);
+-	rx_desc_data->rate_mcs = ath12k_hal_rx_desc_get_msdu_rate_mcs_qcc2072(rx_desc);
+-	rx_desc_data->bw = ath12k_hal_rx_desc_get_msdu_rx_bw_qcc2072(rx_desc);
+-	rx_desc_data->phy_meta_data = ath12k_hal_rx_desc_get_msdu_freq_qcc2072(rx_desc);
+-	rx_desc_data->pkt_type = ath12k_hal_rx_desc_get_msdu_pkt_type_qcc2072(rx_desc);
+-	rx_desc_data->nss = hweight8(ath12k_hal_rx_desc_get_msdu_nss_qcc2072(rx_desc));
++	rx_desc_data->sgi = ath12k_hal_rx_desc_get_msdu_sgi_qcc2072(ldesc);
++	rx_desc_data->is_from_ds = ath12k_wifi7_hal_rx_h_from_ds_qcc2072(ldesc);
++	rx_desc_data->is_to_ds = ath12k_wifi7_hal_rx_h_to_ds_qcc2072(ldesc);
++	rx_desc_data->rate_mcs = ath12k_hal_rx_desc_get_msdu_rate_mcs_qcc2072(ldesc);
++	rx_desc_data->bw = ath12k_hal_rx_desc_get_msdu_rx_bw_qcc2072(ldesc);
++	rx_desc_data->phy_meta_data = ath12k_hal_rx_desc_get_msdu_freq_qcc2072(ldesc);
++	rx_desc_data->pkt_type = ath12k_hal_rx_desc_get_msdu_pkt_type_qcc2072(ldesc);
++	rx_desc_data->nss = hweight8(ath12k_hal_rx_desc_get_msdu_nss_qcc2072(ldesc));
+ 	rx_desc_data->tid = ath12k_hal_rx_desc_get_mpdu_tid_qcc2072(rx_desc);
+ 	rx_desc_data->peer_id = ath12k_hal_rx_desc_get_mpdu_peer_id_qcc2072(rx_desc);
+ 	rx_desc_data->addr2_present = ath12k_hal_rx_desc_mac_addr2_valid_qcc2072(rx_desc);
+ 	rx_desc_data->addr2 = ath12k_hal_rx_desc_mpdu_start_addr2_qcc2072(rx_desc);
+-	rx_desc_data->is_mcbc = ath12k_hal_rx_desc_is_da_mcbc_qcc2072(rx_desc);
++	rx_desc_data->is_mcbc = ath12k_hal_rx_desc_is_da_mcbc_qcc2072(ldesc);
+ 	rx_desc_data->msdu_done = ath12k_hal_rx_h_msdu_done_qcc2072(ldesc);
+-	rx_desc_data->l4_csum_fail = ath12k_hal_rx_h_l4_cksum_fail_qcc2072(rx_desc);
+-	rx_desc_data->ip_csum_fail = ath12k_hal_rx_h_ip_cksum_fail_qcc2072(rx_desc);
+-	rx_desc_data->is_decrypted = ath12k_hal_rx_h_is_decrypted_qcc2072(rx_desc);
+-	rx_desc_data->err_bitmap = ath12k_hal_rx_h_mpdu_err_qcc2072(rx_desc);
++	rx_desc_data->l4_csum_fail = ath12k_hal_rx_h_l4_cksum_fail_qcc2072(ldesc);
++	rx_desc_data->ip_csum_fail = ath12k_hal_rx_h_ip_cksum_fail_qcc2072(ldesc);
++	rx_desc_data->is_decrypted = ath12k_hal_rx_h_is_decrypted_qcc2072(ldesc);
++	rx_desc_data->err_bitmap = ath12k_hal_rx_h_mpdu_err_qcc2072(ldesc);
+ }
+ 
+ static int ath12k_hal_srng_create_config_qcc2072(struct ath12k_hal *hal)
+--- a/drivers/net/wireless/ath/ath12k/wifi7/hal_qcn9274.c
++++ b/drivers/net/wireless/ath/ath12k/wifi7/hal_qcn9274.c
+@@ -922,32 +922,32 @@
+ 	rx_desc_data->is_last_msdu = ath12k_hal_rx_desc_get_last_msdu_qcn9274(ldesc);
+ 	rx_desc_data->l3_pad_bytes = ath12k_hal_rx_desc_get_l3_pad_bytes_qcn9274(ldesc);
+ 	rx_desc_data->enctype = ath12k_hal_rx_desc_get_encrypt_type_qcn9274(rx_desc);
+-	rx_desc_data->decap_type = ath12k_hal_rx_desc_get_decap_type_qcn9274(rx_desc);
++	rx_desc_data->decap_type = ath12k_hal_rx_desc_get_decap_type_qcn9274(ldesc);
+ 	rx_desc_data->mesh_ctrl_present =
+-		ath12k_hal_rx_desc_get_mesh_ctl_qcn9274(rx_desc);
++		ath12k_hal_rx_desc_get_mesh_ctl_qcn9274(ldesc);
+ 	rx_desc_data->seq_ctl_valid =
+ 		ath12k_hal_rx_desc_get_mpdu_seq_ctl_vld_qcn9274(rx_desc);
+ 	rx_desc_data->fc_valid = ath12k_hal_rx_desc_get_mpdu_fc_valid_qcn9274(rx_desc);
+-	rx_desc_data->is_from_ds = ath12k_wifi7_hal_rx_h_from_ds_qcn9274(rx_desc);
+-	rx_desc_data->is_to_ds = ath12k_wifi7_hal_rx_h_to_ds_qcn9274(rx_desc);
++	rx_desc_data->is_from_ds = ath12k_wifi7_hal_rx_h_from_ds_qcn9274(ldesc);
++	rx_desc_data->is_to_ds = ath12k_wifi7_hal_rx_h_to_ds_qcn9274(ldesc);
+ 	rx_desc_data->seq_no = ath12k_hal_rx_desc_get_mpdu_start_seq_no_qcn9274(rx_desc);
+ 	rx_desc_data->msdu_len = ath12k_hal_rx_desc_get_msdu_len_qcn9274(ldesc);
+-	rx_desc_data->sgi = ath12k_hal_rx_desc_get_msdu_sgi_qcn9274(rx_desc);
+-	rx_desc_data->rate_mcs = ath12k_hal_rx_desc_get_msdu_rate_mcs_qcn9274(rx_desc);
+-	rx_desc_data->bw = ath12k_hal_rx_desc_get_msdu_rx_bw_qcn9274(rx_desc);
+-	rx_desc_data->phy_meta_data = ath12k_hal_rx_desc_get_msdu_freq_qcn9274(rx_desc);
+-	rx_desc_data->pkt_type = ath12k_hal_rx_desc_get_msdu_pkt_type_qcn9274(rx_desc);
+-	rx_desc_data->nss = hweight8(ath12k_hal_rx_desc_get_msdu_nss_qcn9274(rx_desc));
+-	rx_desc_data->tid = ath12k_hal_rx_desc_get_mpdu_tid_qcn9274(rx_desc);
++	rx_desc_data->sgi = ath12k_hal_rx_desc_get_msdu_sgi_qcn9274(ldesc);
++	rx_desc_data->rate_mcs = ath12k_hal_rx_desc_get_msdu_rate_mcs_qcn9274(ldesc);
++	rx_desc_data->bw = ath12k_hal_rx_desc_get_msdu_rx_bw_qcn9274(ldesc);
++	rx_desc_data->phy_meta_data = ath12k_hal_rx_desc_get_msdu_freq_qcn9274(ldesc);
++	rx_desc_data->pkt_type = ath12k_hal_rx_desc_get_msdu_pkt_type_qcn9274(ldesc);
++	rx_desc_data->nss = hweight8(ath12k_hal_rx_desc_get_msdu_nss_qcn9274(ldesc));
++	rx_desc_data->tid = ath12k_hal_rx_desc_get_mpdu_tid_qcn9274(ldesc);
+ 	rx_desc_data->peer_id = ath12k_hal_rx_desc_get_mpdu_peer_id_qcn9274(rx_desc);
+ 	rx_desc_data->addr2_present = ath12k_hal_rx_desc_mac_addr2_valid_qcn9274(rx_desc);
+ 	rx_desc_data->addr2 = ath12k_hal_rx_desc_mpdu_start_addr2_qcn9274(rx_desc);
+-	rx_desc_data->is_mcbc = ath12k_hal_rx_desc_is_da_mcbc_qcn9274(rx_desc);
++	rx_desc_data->is_mcbc = ath12k_hal_rx_desc_is_da_mcbc_qcn9274(ldesc);
+ 	rx_desc_data->msdu_done = ath12k_hal_rx_h_msdu_done_qcn9274(ldesc);
+-	rx_desc_data->l4_csum_fail = ath12k_hal_rx_h_l4_cksum_fail_qcn9274(rx_desc);
+-	rx_desc_data->ip_csum_fail = ath12k_hal_rx_h_ip_cksum_fail_qcn9274(rx_desc);
+-	rx_desc_data->is_decrypted = ath12k_hal_rx_h_is_decrypted_qcn9274(rx_desc);
+-	rx_desc_data->err_bitmap = ath12k_hal_rx_h_mpdu_err_qcn9274(rx_desc);
++	rx_desc_data->l4_csum_fail = ath12k_hal_rx_h_l4_cksum_fail_qcn9274(ldesc);
++	rx_desc_data->ip_csum_fail = ath12k_hal_rx_h_ip_cksum_fail_qcn9274(ldesc);
++	rx_desc_data->is_decrypted = ath12k_hal_rx_h_is_decrypted_qcn9274(ldesc);
++	rx_desc_data->err_bitmap = ath12k_hal_rx_h_mpdu_err_qcn9274(ldesc);
+ }
+ 
+ const struct ath12k_hw_hal_params ath12k_hw_hal_params_qcn9274 = {
+--- a/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c
++++ b/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c
+@@ -604,32 +604,32 @@
+ 	rx_desc_data->is_last_msdu = ath12k_hal_rx_desc_get_last_msdu_wcn7850(ldesc);
+ 	rx_desc_data->l3_pad_bytes = ath12k_hal_rx_desc_get_l3_pad_bytes_wcn7850(ldesc);
+ 	rx_desc_data->enctype = ath12k_hal_rx_desc_get_encrypt_type_wcn7850(rx_desc);
+-	rx_desc_data->decap_type = ath12k_hal_rx_desc_get_decap_type_wcn7850(rx_desc);
++	rx_desc_data->decap_type = ath12k_hal_rx_desc_get_decap_type_wcn7850(ldesc);
+ 	rx_desc_data->mesh_ctrl_present =
+-		ath12k_hal_rx_desc_get_mesh_ctl_wcn7850(rx_desc);
++		ath12k_hal_rx_desc_get_mesh_ctl_wcn7850(ldesc);
+ 	rx_desc_data->seq_ctl_valid =
+ 		ath12k_hal_rx_desc_get_mpdu_seq_ctl_vld_wcn7850(rx_desc);
+ 	rx_desc_data->fc_valid = ath12k_hal_rx_desc_get_mpdu_fc_valid_wcn7850(rx_desc);
+ 	rx_desc_data->seq_no = ath12k_hal_rx_desc_get_mpdu_start_seq_no_wcn7850(rx_desc);
+ 	rx_desc_data->msdu_len = ath12k_hal_rx_desc_get_msdu_len_wcn7850(ldesc);
+-	rx_desc_data->sgi = ath12k_hal_rx_desc_get_msdu_sgi_wcn7850(rx_desc);
+-	rx_desc_data->is_from_ds = ath12k_wifi7_hal_rx_h_from_ds_wcn7850(rx_desc);
+-	rx_desc_data->is_to_ds = ath12k_wifi7_hal_rx_h_to_ds_wcn7850(rx_desc);
+-	rx_desc_data->rate_mcs = ath12k_hal_rx_desc_get_msdu_rate_mcs_wcn7850(rx_desc);
+-	rx_desc_data->bw = ath12k_hal_rx_desc_get_msdu_rx_bw_wcn7850(rx_desc);
+-	rx_desc_data->phy_meta_data = ath12k_hal_rx_desc_get_msdu_freq_wcn7850(rx_desc);
+-	rx_desc_data->pkt_type = ath12k_hal_rx_desc_get_msdu_pkt_type_wcn7850(rx_desc);
+-	rx_desc_data->nss = hweight8(ath12k_hal_rx_desc_get_msdu_nss_wcn7850(rx_desc));
++	rx_desc_data->sgi = ath12k_hal_rx_desc_get_msdu_sgi_wcn7850(ldesc);
++	rx_desc_data->is_from_ds = ath12k_wifi7_hal_rx_h_from_ds_wcn7850(ldesc);
++	rx_desc_data->is_to_ds = ath12k_wifi7_hal_rx_h_to_ds_wcn7850(ldesc);
++	rx_desc_data->rate_mcs = ath12k_hal_rx_desc_get_msdu_rate_mcs_wcn7850(ldesc);
++	rx_desc_data->bw = ath12k_hal_rx_desc_get_msdu_rx_bw_wcn7850(ldesc);
++	rx_desc_data->phy_meta_data = ath12k_hal_rx_desc_get_msdu_freq_wcn7850(ldesc);
++	rx_desc_data->pkt_type = ath12k_hal_rx_desc_get_msdu_pkt_type_wcn7850(ldesc);
++	rx_desc_data->nss = hweight8(ath12k_hal_rx_desc_get_msdu_nss_wcn7850(ldesc));
+ 	rx_desc_data->tid = ath12k_hal_rx_desc_get_mpdu_tid_wcn7850(rx_desc);
+ 	rx_desc_data->peer_id = ath12k_hal_rx_desc_get_mpdu_peer_id_wcn7850(rx_desc);
+ 	rx_desc_data->addr2_present = ath12k_hal_rx_desc_mac_addr2_valid_wcn7850(rx_desc);
+ 	rx_desc_data->addr2 = ath12k_hal_rx_desc_mpdu_start_addr2_wcn7850(rx_desc);
+-	rx_desc_data->is_mcbc = ath12k_hal_rx_desc_is_da_mcbc_wcn7850(rx_desc);
++	rx_desc_data->is_mcbc = ath12k_hal_rx_desc_is_da_mcbc_wcn7850(ldesc);
+ 	rx_desc_data->msdu_done = ath12k_hal_rx_h_msdu_done_wcn7850(ldesc);
+-	rx_desc_data->l4_csum_fail = ath12k_hal_rx_h_l4_cksum_fail_wcn7850(rx_desc);
+-	rx_desc_data->ip_csum_fail = ath12k_hal_rx_h_ip_cksum_fail_wcn7850(rx_desc);
+-	rx_desc_data->is_decrypted = ath12k_hal_rx_h_is_decrypted_wcn7850(rx_desc);
+-	rx_desc_data->err_bitmap = ath12k_hal_rx_h_mpdu_err_wcn7850(rx_desc);
++	rx_desc_data->l4_csum_fail = ath12k_hal_rx_h_l4_cksum_fail_wcn7850(ldesc);
++	rx_desc_data->ip_csum_fail = ath12k_hal_rx_h_ip_cksum_fail_wcn7850(ldesc);
++	rx_desc_data->is_decrypted = ath12k_hal_rx_h_is_decrypted_wcn7850(ldesc);
++	rx_desc_data->err_bitmap = ath12k_hal_rx_h_mpdu_err_wcn7850(ldesc);
+ }
+ 
+ int ath12k_hal_srng_create_config_wcn7850(struct ath12k_hal *hal)
+--- a/net/mac80211/cfg.c
++++ b/net/mac80211/cfg.c
+@@ -158,6 +158,15 @@
+ 	return 0;
+ }
+ 
++static void ieee80211_clear_ap_mbssid_options(struct ieee80211_bss_conf *link_conf)
++{
++	RCU_INIT_POINTER(link_conf->tx_bss_conf, NULL);
++	link_conf->bssid_index = 0;
++	link_conf->nontransmitted = false;
++	link_conf->ema_ap = false;
++	link_conf->bssid_indicator = 0;
++}
++
+ static int ieee80211_set_ap_mbssid_options(struct ieee80211_sub_if_data *sdata,
+ 					   struct cfg80211_mbssid_config *params,
+ 					   struct ieee80211_bss_conf *link_conf)
+@@ -1077,6 +1086,10 @@
+ 		sdata = wiphy_dereference(wiphy, local->monitor_sdata);
+ 		if (!sdata)
+ 			goto done;
++	} else if (!dev) {
++		return -EOPNOTSUPP;
++	} else if (!ieee80211_sdata_running(sdata)) {
++		return -ENETDOWN;
+ 	}
+ 
+ 	if (rcu_access_pointer(sdata->deflink.conf->chanctx_conf) &&
+@@ -1087,8 +1100,11 @@
+ 	ieee80211_link_release_channel(&sdata->deflink);
+ 	ret = ieee80211_link_use_channel(&sdata->deflink, &chanreq,
+ 					 IEEE80211_CHANCTX_SHARED);
+-	if (ret)
++	if (ret) {
++		memset(&sdata->vif.bss_conf.chanreq, 0,
++		       sizeof(sdata->vif.bss_conf.chanreq));
+ 		return ret;
++	}
+ done:
+ 	local->monitor_chanreq = chanreq;
+ 	return 0;
+@@ -1811,6 +1827,7 @@
+ 		ieee80211_link_copy_chanctx_to_vlans(link, false);
+ 	if (err) {
+ 		link_conf->beacon_int = prev_beacon_int;
++		ieee80211_clear_ap_mbssid_options(link_conf);
+ 		return err;
+ 	}
+ 
+@@ -1930,6 +1947,7 @@
+ 
+ error:
+ 	ieee80211_link_release_channel(link);
++	ieee80211_clear_ap_mbssid_options(link_conf);
+ 
+ 	return err;
+ }
+--- a/net/mac80211/driver-ops.c
++++ b/net/mac80211/driver-ops.c
+@@ -597,6 +597,7 @@
+ 	might_sleep();
+ 	lockdep_assert_wiphy(local->hw.wiphy);
+ 
++	sdata = get_bss_sdata(sdata);
+ 	if (!check_sdata_in_driver(sdata))
+ 		return -EIO;
+ 
+--- a/net/mac80211/driver-ops.h
++++ b/net/mac80211/driver-ops.h
+@@ -1769,7 +1769,7 @@
+ 
+ 	might_sleep();
+ 	if (!check_sdata_in_driver(sdata))
+-		return -EIO;
++		return NEG_TTLM_RES_REJECT;
+ 
+ 	trace_drv_can_neg_ttlm(local, sdata, neg_ttlm);
+ 	if (local->ops->can_neg_ttlm)
+--- a/net/mac80211/iface.c
++++ b/net/mac80211/iface.c
+@@ -272,6 +272,7 @@
+ 	struct sockaddr *sa = addr;
+ 	bool check_dup = true;
+ 	bool live = false;
++	u8 old_addr[ETH_ALEN];
+ 	int ret;
+ 
+ 	if (ieee80211_sdata_running(sdata)) {
+@@ -279,6 +280,15 @@
+ 		if (ret)
+ 			return ret;
+ 
++		/*
++		 * The driver may have refused to add the interface back
++		 * after a previous address change, e.g. because the device
++		 * disappeared. In that case the interface is not in the
++		 * driver, so don't try to remove/add it again.
++		 */
++		if (!(sdata->flags & IEEE80211_SDATA_IN_DRIVER))
++			return -ENODEV;
++
+ 		live = true;
+ 	}
+ 
+@@ -290,8 +300,10 @@
+ 	if (ret)
+ 		return ret;
+ 
+-	if (live)
++	if (live) {
++		ether_addr_copy(old_addr, sdata->dev->dev_addr);
+ 		drv_remove_interface(local, sdata);
++	}
+ 	ret = eth_mac_addr(sdata->dev, sa);
+ 
+ 	if (ret == 0) {
+@@ -300,10 +312,30 @@
+ 	}
+ 
+ 	/* Regardless of eth_mac_addr() return we still want to add the
+-	 * interface back. This should not fail...
++	 * interface back, but the driver may refuse, e.g. if the device
++	 * disappeared in the meantime.
+ 	 */
+-	if (live)
+-		WARN_ON(drv_add_interface(local, sdata));
++	if (live) {
++		int err = drv_add_interface(local, sdata);
++
++		if (err && !ret) {
++			struct sockaddr old_sa = {
++				.sa_family = sdata->dev->type,
++			};
++
++			/*
++			 * Undo the address update, the change didn't happen.
++			 * This also makes sure that a retry with the same
++			 * address reaches us again instead of being filtered
++			 * out by netif_set_mac_address().
++			 */
++			ether_addr_copy(old_sa.sa_data, old_addr);
++			eth_mac_addr(sdata->dev, &old_sa);
++			memcpy(sdata->vif.addr, old_addr, ETH_ALEN);
++			ether_addr_copy(sdata->vif.bss_conf.addr, old_addr);
++			ret = err;
++		}
++	}
+ 
+ 	return ret;
+ }
+@@ -755,6 +787,8 @@
+ 			break;
+ 
+ 		ieee80211_link_release_channel(&sdata->deflink);
++		memset(&sdata->vif.bss_conf.chanreq, 0,
++		       sizeof(sdata->vif.bss_conf.chanreq));
+ 		fallthrough;
+ 	default:
+ 		if (!going_down)
+--- a/net/mac80211/parse.c
++++ b/net/mac80211/parse.c
+@@ -690,12 +690,11 @@
+ 						IEEE80211_PARSE_ERR_BAD_ELEM_SIZE;
+ 			}
+ 
+-			subelem = cfg80211_find_ext_elem(WLAN_EID_TX_POWER_ENVELOPE,
+-							 pos, elen);
+-			if (subelem)
++			for_each_element_id(subelem, WLAN_EID_TX_POWER_ENVELOPE,
++					    pos, elen)
+ 				ieee80211_parse_tpe(&elems->csa_tpe,
+-						    subelem->data + 1,
+-						    subelem->datalen - 1);
++						    subelem->data,
++						    subelem->datalen);
+ 			break;
+ 		case WLAN_EID_COUNTRY:
+ 			elems->country_elem = pos;
+--- a/net/mac80211/pm.c
++++ b/net/mac80211/pm.c
+@@ -150,8 +150,12 @@
+ 			continue;
+ 		switch (sdata->vif.type) {
+ 		case NL80211_IFTYPE_AP_VLAN:
+-		case NL80211_IFTYPE_MONITOR:
+ 			continue;
++		case NL80211_IFTYPE_MONITOR:
++			ieee80211_link_release_channel(&sdata->deflink);
++			if (!ieee80211_hw_check(hw, NO_VIRTUAL_MONITOR))
++				continue;
++			break;
+ 		case NL80211_IFTYPE_STATION:
+ 			ieee80211_mgd_quiesce(sdata);
+ 			break;
+--- a/net/mac80211/tx.c
++++ b/net/mac80211/tx.c
+@@ -1517,6 +1517,13 @@
+ 	INIT_LIST_HEAD(&txqi->schedule_order);
+ 
+ 	txqi->txq.vif = &sdata->vif;
++	if (sta && sdata->vif.type == NL80211_IFTYPE_AP_VLAN) {
++		struct ieee80211_sub_if_data *ap;
++
++		ap = container_of(sdata->bss,
++				  struct ieee80211_sub_if_data, u.ap);
++		txqi->txq.vif = &ap->vif;
++	}
+ 
+ 	if (!sta) {
+ 		txqi->txq.tid = tid;
+--- a/net/mac80211/util.c
++++ b/net/mac80211/util.c
+@@ -1726,6 +1726,30 @@
+ 	}
+ }
+ 
++static void ieee80211_reconfig_monitors(struct ieee80211_local *local)
++{
++	struct ieee80211_sub_if_data *sdata;
++
++	lockdep_assert_wiphy(local->hw.wiphy);
++
++	list_for_each_entry(sdata, &local->interfaces, list) {
++		struct ieee80211_chan_req chanreq = sdata->vif.bss_conf.chanreq;
++
++		if (sdata->vif.type != NL80211_IFTYPE_MONITOR ||
++		    !chanreq.oper.chan ||
++		    rcu_access_pointer(sdata->deflink.conf->chanctx_conf))
++			continue;
++
++		if (!ieee80211_link_use_channel(&sdata->deflink, &chanreq,
++						IEEE80211_CHANCTX_SHARED))
++			continue;
++
++		sdata_info(sdata, "failed to restore monitor channel\n");
++		memset(&sdata->vif.bss_conf.chanreq, 0,
++		       sizeof(sdata->vif.bss_conf.chanreq));
++	}
++}
++
+ static void ieee80211_reconfig_stations(struct ieee80211_sub_if_data *sdata)
+ {
+ 	struct ieee80211_local *local = sdata->local;
+@@ -1778,7 +1802,7 @@
+ 	}
+ 
+ 	kfree(funcs);
+-	return res;
++	return 0;
+ }
+ 
+ static int ieee80211_reconfig_nan(struct ieee80211_sub_if_data *sdata)
+@@ -2360,6 +2384,8 @@
+ 	    local->virt_monitors == local->open_count)
+ 		ieee80211_add_virtual_monitor(local, NULL);
+ 
++	ieee80211_reconfig_monitors(local);
++
+ 	if (!suspended)
+ 		return 0;
+ 

@@ -1,0 +1,23 @@
+set -euo pipefail
+test "$VERSION" = 1.6.9
+case "${RC_PHASE:-lab}" in
+    lab) stages="kernel userspace feed root pack" ;;
+    prepare) stages="kernel userspace feed" ;;
+    finish)
+        cd /build
+        mkdir /tmp/production
+        cp root/etc/apk/keys/beam-1.6.0-local.pem /tmp/production/
+        (cd /result/signed; sha256sum -c sha256sums.txt >/dev/null
+         /tools/apk --keys-dir /tmp/production verify packages.adb ./*.apk >/dev/null)
+        mv feed provisional
+        mv /result/feed /result/provisional
+        mv /result/signed /result/feed
+        cp -a /result/feed feed
+        rm root/etc/apk/keys/rc5.pem rc5.key /result/rc5.pem
+        stages="root pack" ;;
+    *) exit 1 ;;
+esac
+for stage in $stages; do
+ echo "Slim stage $stage"
+ bash "/repo/scripts/rc5/$stage"
+done

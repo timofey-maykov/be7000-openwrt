@@ -1,0 +1,9 @@
+# Disposable VM only, no netifd. Simulate its interface status for network.sh.
+export __NETWORK_CACHE='{"interface":[{"interface":"lan","device":"eth0","l3_device":"eth0","ipv4-address":[{"address":"10.0.2.15"}]}]}'
+openssl rand -hex 24 >/tmp/ram-pass
+{ cat /tmp/ram-pass; cat /tmp/ram-pass; } | passwd root >/dev/null
+/etc/init.d/beam-home-lan start
+sleep 1
+ubus call service list '{"name":"beam-home-lan"}'
+test "$(ubus call service list '{"name":"beam-home-lan"}' | jsonfilter -e '@["beam-home-lan"].instances.*.running')" = true
+echo 'PASS packaged LAN carrier running under procd'

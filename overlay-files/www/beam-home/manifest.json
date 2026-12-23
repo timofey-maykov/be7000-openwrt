@@ -1,0 +1,16 @@
+{
+ "id":"/beam-home/",
+ "name":"Beam Home",
+ "short_name":"Beam Home",
+ "description":"Manage your home network locally with Beam WRT",
+ "start_url":"/beam-home/",
+ "scope":"/",
+ "display":"standalone",
+ "theme_color":"#0b1939",
+ "background_color":"#0b1939",
+ "icons":[
+  {"src":"icon-192.png","sizes":"192x192","type":"image/png"},
+  {"src":"icon-512.png","sizes":"512x512","type":"image/png"},
+  {"src":"mask-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+ ]
+}

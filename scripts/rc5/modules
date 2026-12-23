@@ -1,0 +1,11 @@
+source /repo/scripts/rc5/env
+for d in "$E"/{crashstash-src,gpio,mtdconcat,mdio-netlink-*/kernel,amneziawg-*/src,nat46-*/nat46/modules}; do
+    make -C "$K" -j"$jobs" M="$d" modules
+done
+make -C "$K" -j"$jobs" M="$K/drivers/net/ovpn" CONFIG_OVPN=m modules
+make -C "$K" -j"$jobs" M="$K/drivers/usb/class" CONFIG_USB_PRINTER=m modules
+make -C "$bp" -j"$jobs" KLIB_BUILD="$K" KLIB="$PWD/kmodstage" KERNEL_SUBLEVEL=3 \
+    MODPROBE=true EXTRA_CFLAGS="-I$bp/include" KBUILD_LDFLAGS_MODULE_PREREQ= modules </dev/null
+ath="$bp/drivers/net/wireless/ath/ath12k"
+grep -aq 'ath12k_dp_tx_complete_txbuf' "$ath/ath12k.ko"
+grep -aq 'ieee80211_next_txq' "$ath/wifi7/ath12k_wifi7.ko"

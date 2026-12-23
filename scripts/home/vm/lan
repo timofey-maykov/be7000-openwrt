@@ -1,0 +1,6 @@
+[ "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 ] || exit 1
+cat /etc/openwrt_release
+openssl req -newkey rsa:2048 -nodes -x509 -days 2 -subj /CN=router -keyout /tmp/test.key -out /tmp/test.crt 2>/dev/null
+openssl x509 -in /tmp/test.crt -outform DER | openssl dgst -sha256 -binary | openssl base64
+/usr/sbin/uhttpd -h /www -x /cgi-bin -u /ubus -s 127.0.0.1:443 -C /tmp/test.crt -K /tmp/test.key -k 30 -t 60 -T 90
+/lan eth0 10.0.2.15 &

@@ -1,0 +1,8 @@
+source /repo/scripts/rc5/env
+export INPUT=/inputs PAGES=/pages BASE_VERSION=1.6.4 SYS_BASE=/inputs/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-universal-sysupgrade.bin VERSION=1.6.9 SECURITY_FEED=/updates
+mkdir out
+bash /repo/scripts/linux738/image.sh
+test "$(wc -l <firmware.manifest)" = 260
+sha256sum root.squashfs kernel.fit > /result/components.sha256
+mkdir -p /result/release
+cp out/* /result/release/

@@ -11,7 +11,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 : "${INPUT:?}" "${PAGES:?}" "${VERSION:?}" "${GITHUB_SHA:?}"
 test "$(uname -m)" = aarch64
 case "$VERSION" in
-    1.6.6|1.6.6-test|1.6.7|1.6.7-rc[12]|1.6.8|1.6.8-rc1|1.6.9|1.6.9-rc1) exec bash "$here/maintenance.sh" ;;
+    1.6.9) exec bash "$here/../rc5/build" ;;
+    1.6.6|1.6.6-test|1.6.7|1.6.7-rc[12]|1.6.8|1.6.8-rc1|1.6.9-rc[123]) exec bash "$here/maintenance.sh" ;;
 esac
 export ARCH=arm64 LOCALVERSION='' KBUILD_BUILD_USER=beam-build KBUILD_BUILD_HOST=github KBUILD_BUILD_VERSION=1
 jobs=${JOBS:-$(nproc)}

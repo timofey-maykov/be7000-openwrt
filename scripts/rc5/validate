@@ -1,0 +1,14 @@
+source /repo/scripts/rc5/env
+grep '^CONFIG_CC_OPTIMIZE_FOR_PERFORMANCE=y' "$K/.config"
+grep -Fx 'CONFIG_BQL=y' "$K/.config"
+grep -Fx 'CONFIG_HW_RANDOM_QCOM=y' "$K/.config"
+test ! -e root/lib/modules/7.3.8
+test -z "$(find src -name '*.rej' -print -quit)"
+test "$(find feed -name '*.apk'|wc -l)" = 186
+apk --keys-dir "$PWD/root/etc/apk/keys" verify feed/packages.adb feed/*.apk >/result/signed.log
+cmp root/lib/modules/7.3.10/qcom-ppe.ko ppe.check
+for ko in root/lib/modules/7.3.10/*.ko;do grep -aq 'vermagic=7.3.10 ' "$ko";done
+test -z "$(grep -rIl 'BEGIN .*PRIVATE KEY' root 2>/dev/null || :)"
+echo PASS_MODULES
+python3 -B /repo/scripts/rc5/test-ppe-vp-gso.py "$K"
+for n in tx-stats unwind;do python3 -B /repo/scripts/linux738/test-ppe-$n.py "$K";done

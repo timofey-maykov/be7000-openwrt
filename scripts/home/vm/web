@@ -1,0 +1,17 @@
+[ "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 ] || exit 1
+echo '0 02:00:00:00:00:02 192.168.31.15 tablet *' >>/tmp/dhcp.leases
+mkdir -p /lib/modules/$(uname -r); cp /*.ko /lib/modules/$(uname -r)/
+for module in virtio_mmio failover net_failover virtio_net;do insmod /$module.ko || :; done
+ip link set eth0 up
+ip addr add 10.0.2.15/24 dev eth0
+# This HTTP fixture has no HTTPS listener on the browser host. Do not
+# advertise the firmware's 443 to the standard LuCI login discovery probe.
+uci -q delete uhttpd.main.listen_https || :
+uci commit uhttpd
+uci set luci.main.lang=ru
+uci commit luci
+# QEMU user networking may reset reused HTTP sockets under concurrent test loads.
+# Keep each virtual HTTP request independent. No change to firmware defaults.
+/usr/sbin/uhttpd -h /www -x /cgi-bin -u /ubus -p 0.0.0.0:80 -k 0 -A 0 -n 3 -N 100 -t 60 -T 30
+echo WEB_READY
+sleep 1600

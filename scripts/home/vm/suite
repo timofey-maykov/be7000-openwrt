@@ -1,0 +1,242 @@
+[ "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 ] || exit 1
+set -e
+ucode -c -o /tmp/check /usr/libexec/beam-home.uc
+eq() { if [ "$1" != "$2" ];then echo "FAIL $1 != $2"; exit 1;fi; }
+echo "BEGIN VM"
+ucode -S /usr/libexec/beam-home.uc sample
+test -s /tmp/beam-home-metrics/state
+cat >/tmp/sample.uc <<'END'
+'use strict';
+import {record} from 'beamhome';
+let r={dev:'wan',ts:1800000000,day:'2027-01-15',rx:100,tx:100,devices:[{mac:'one',state:'wifi'}]};
+let a=record({},r);
+if(length(a.events)||a.hours[0].rx!=0)die('baseline');
+push(r.devices,{name:'Tablet',mac:'two',state:'lan'});
+r.ts+=30;r.rx+=400;r.tx+=50;
+a=record(a,r);
+if(length(a.events)!=1 || a.days[0].rx!=400 || a.days[0].tx!=50)die('deltas');
+r.ts+=30;r.rx=10;r.tx=1;
+a=record(a,r);
+if(a.hours[0].tx!=50||length(a.events)!=1)die('reset');
+for(let n=0;n<40;n++){
+ r.ts+=86400; r.day='date'+sprintf('%02d',n);
+ a=record(a,r);
+}
+if(length(a.days)!=30||length(a.hours)!=1)die('retention');
+r.ts+=31*86400;r.day='later';r.dev=null;
+a=record(a,r);
+if(length(a.days)||length(a.hours))die('long offline gap');
+print('PASS local meter, retention, interface reset, first sighting\n');
+END
+ucode -S /tmp/sample.uc
+
+
+orig=$(sha256sum /etc/config/wireless /etc/config/network /etc/config/firewall /etc/config/system /etc/config/dhcp)
+clean(){ eq "$(sha256sum /etc/config/wireless /etc/config/network /etc/config/firewall /etc/config/system /etc/config/dhcp)" "$orig"; }
+rev=$(status|value revision)
+call apply '{"revision":"'"$rev"'","wifi":{"name":"Test"}}'|grep password
+ubus call luci setPassword '{"username":"root","password":"only-for-this-vm"}'|grep true
+ubus call beam-home apply '{"data":"{}"}'|grep denied
+eq "$(status|value needsPassword)" false
+eq "$(status|value admin)" true
+eq "$(status|value first)" true
+touch /etc/be7000-stock-wifi.pending
+eq "$(status|value preparing)" true
+rm /etc/be7000-stock-wifi.pending
+mkdir /tmp/be7000-5g-split.running
+call preview '{"revision":"'"$rev"'"}'|grep dirty
+rmdir /tmp/be7000-5g-split.running
+# Fallback to a single band must never create an extra radio or enable MLO.
+uci set wireless.radio1.disabled=1
+uci commit wireless
+single=$(status|value revision)
+call preview '{"revision":"'"$single"'","wifi":{"name":"Single"}}' | grep true
+call preview '{"revision":"'"$single"'","wifi":{"name":"Split","second":"Other","split":true}}' | grep invalid
+uci delete wireless.radio1.disabled
+uci commit wireless
+orig=$(sha256sum /etc/config/wireless /etc/config/network /etc/config/firewall /etc/config/system /etc/config/dhcp)
+rev=$(status|value revision)
+eq "$(status|value 'mesh.nodes[0].parent')" controller
+eq "$(status|value 'mesh.nodes[1].parent')" A
+eq "$(status|value 'mesh.nodes[2].online')" false
+eq "$(status|value 'clients[0].state')" wifi
+echo "PASS roamd fixture, reported parent, relay and offline node"
+echo "PASS admin + read"
+plan(){ call "$1" '{"revision":"'"$rev"'",'"$2"'}'; }
+wifi='"wifi":{"name":"Test","key":"home-output-test"}'
+plan preview "$wifi"|grep true
+clean
+call apply '{"revision":"old","wifi":{"name":"Test"}}'|grep stale
+plan apply '"wifi":{"name":"Test","key":"123"}' |grep invalid
+plan preview '"wan":{"mode":"static","ip":"192.168.31.3","mask":"255.255.255.0","gateway":"192.168.31.2","dns":"1.1.1.1"}'|grep subnet
+plan preview '"wan":{"mode":"dhcp","vlan":"4095"}'|grep invalid
+mkdir -p /var/run/rpcd/uci-test
+echo dirty >/var/run/rpcd/uci-test/network
+plan apply "$wifi"|grep dirty
+rm /var/run/rpcd/uci-test/network
+clean
+plan preview '"wan":{"mode":"ap","ip":"1.1.1.1","gateway":"1.1.1.2","mask":"255.255.255.0"}'|grep invalid
+plan preview '"wan":{"mode":"static","ip":"10.0.0.0","mask":"255.255.255.0","gateway":"10.0.0.1","dns":"1.1.1.1"}'|grep subnet
+rm /tmp/fixture-fw4
+eq "$(status|value guestAvailable)" false
+plan apply '"guest":{"name":"Guests","key":"guest-key-home"}'|grep firewall
+touch /tmp/fixture-fw4
+eq "$(status|value guestAvailable)" true
+echo "PASS firewall probe, reject disabled guest isolation"
+echo "PASS validate"
+apply(){ res=$(plan apply "$1"); echo "$res"; id=$(echo "$res"|value pending.id); test -n "$id"; }
+endjob(){ if [ "$1" = confirm ]; then sleep 7; fi; call "$1" '{"id":"'"$id"'"}'|grep true; }
+apply "$wifi"
+eq "$(uci get wireless.main1.ssid)" Test
+plan apply "$wifi"|grep busy
+call confirm '{"id":"other"}'|grep expired
+call confirm '{"id":"'"$id"'"}'|grep busy
+endjob cancel
+clean
+echo "PASS cancel"
+apply '"wan":{"mode":"dhcp","vlan":"100"}'
+eq "$(uci get network.wan.device)" wan.100
+endjob cancel
+clean
+echo "PASS DHCP with VLAN"
+apply '"wan":{"mode":"pppoe","username":"demo","password":"sample","vlan":"25"},"region":"KZ","wifi":{"name":"First","second":"Second","split":true}'
+eq "$(uci get network.wan.device)" wan.25
+eq "$(uci get wireless.main1.ssid)" Second
+eq "$(uci get wireless.radio0.country)" KZ
+eq "$(uci get network.wan.proto)" pppoe
+/usr/libexec/beam-home-guard boot
+clean
+echo "PASS boot restore"
+apply '"wan":{"mode":"ap","ip":"192.168.1.23","mask":"255.255.255.0","gateway":"192.168.1.1"}'
+eq "$(uci get dhcp.lan.ignore)" 1
+endjob cancel
+clean
+echo "PASS lan-ap"
+apply '"wan":{"mode":"static","ip":"10.15.0.2","mask":"255.255.255.0","gateway":"10.15.0.1","dns":"1.1.1.1"}'
+eq "$(uci get network.wan.ipaddr)" 10.15.0.2
+endjob cancel
+clean
+echo "PASS static"
+phone='02:00:00:00:00:01'
+rule=bh_020000000001
+eq "$(status|value accessControl)" true
+eq "$(status|value 'clients[0].local')" true
+plan preview '"client":{"mac":"02:00:00:00:00:02","mode":"pause"}'|grep stale
+plan preview '"client":{"mac":"02:00:00:00:00:01","mode":"bind","ip":"192.168.31.1"}'|grep stale
+plan preview '"resolver":{"servers":["1.0.0.1","1.0.0.1"]}'|grep invalid
+apply '"resolver":{"servers":["10.0.0.1","10.0.0.2"]}'
+eq "$(uci get network.wan.dns)" '10.0.0.1 10.0.0.2'
+eq "$(uci get network.wan.peerdns)" 0
+endjob cancel
+clean
+apply '"client":{"mac":"02:00:00:00:00:01","mode":"bind","ip":"192.168.31.14"}'
+eq "$(uci get dhcp.$rule.ip)" '192.168.31.14'
+eq "$(status|value 'clients[0].bound')" true
+endjob cancel
+clean
+apply '"client":{"mac":"02:00:00:00:00:01","mode":"pause"}'
+eq "$(uci get firewall.$rule.target)" REJECT
+eq "$(uci get firewall.$rule.src_mac)" "$phone"
+eq "$(status|value 'clients[0].access.mode')" pause
+endjob cancel
+clean
+plan preview '"client":{"mac":"02:00:00:00:00:01","mode":"schedule","start":"24:00","end":"07:00"}'|grep invalid
+apply '"client":{"mac":"02:00:00:00:00:01","mode":"schedule","start":"22:00","end":"07:00"}'
+eq "$(status|value 'clients[0].access.mode')" schedule
+eq "$(uci get firewall.$rule.start_time)" 22:00:00
+eq "$(uci get firewall.${rule}_night.stop_time)" 07:00:00
+fw4 print >/tmp/live.nft 2>/tmp/fw-error
+grep -F 'meta hour >= "22:00:00" counter jump reject_to_wan' /tmp/live.nft
+grep -F 'meta hour <= "07:00:00" counter jump reject_to_wan' /tmp/live.nft
+endjob cancel
+clean
+apply '"client":{"mode":"schedule","mac":"02:00:00:00:00:01","days":"1000100","start":"22:00","end":"07:00"}'
+eq "$(uci get firewall.$rule.weekdays)" 'Monday Friday'
+eq "$(uci get firewall.bh_020000000001_night.weekdays)" 'Tuesday Saturday'
+eq "$(status|value 'clients[0].access.days')" 1000100
+fw4 print >/tmp/week.nft 2>/tmp/fw-error
+grep 'meta day' /tmp/week.nft |grep '22:00:00'
+grep 'meta day' /tmp/week.nft |grep '07:00:00'
+endjob cancel
+clean
+echo "PASS weekly and cross-midnight shift"
+echo "PASS client policies, DNS, DHCP and rollback"
+cp /tmp/dhcp.leases /tmp/leases.before
+echo '0 02:00:00:00:00:02 192.168.31.15 tablet *' >>/tmp/dhcp.leases
+targets='"macs":["02:00:00:00:00:01","02:00:00:00:00:02"]'
+plan apply '"client":{"mode":"bind",'"$targets"'}' | grep invalid
+plan apply '"client":{"mode":"pause","macs":["02:00:00:00:00:01","02:00:00:00:00:01"]}' | grep invalid
+plan apply '"client":{"mode":"pause","macs":["02:00:00:00:00:01","02:00:00:00:00:03"]}' | grep stale
+clean
+apply '"client":{"mode":"schedule","start":"21:30","end":"06:15",'"$targets"'}'
+for name in bh_020000000001 bh_020000000002; do
+ eq "$(uci get firewall.$name.start_time)" 21:30:00
+ eq "$(uci get firewall.${name}_night.stop_time)" 06:15:00
+done
+endjob cancel
+clean
+mv /tmp/leases.before /tmp/dhcp.leases
+echo "PASS family transaction, partial failure and duplicate rejection, group undo"
+apply "$wifi"
+echo WAIT_FOR_TIMEOUT
+sleep 124
+clean
+echo "PASS timeout"
+apply '"guest":{"name":"Guests","key":"guest-key-home"}'
+eq "$(uci get firewall.bwguest.input)" REJECT
+eq "$(uci get wireless.bwguest.isolate)" 1
+endjob confirm
+rev=$(status|value revision)
+call guestKey '{}'|grep -q guest-key-home
+apply '"guest":{"remove":true}'
+endjob confirm
+! uci -q get wireless.bwguest
+echo "PASS guest"
+uci set wireless.main1.be7000_mlo=1
+uci commit wireless
+rev=$(status|value revision)
+plan apply "$wifi"|grep complex
+eq "$(status|value editable)" false
+call finish '{}'|grep true
+eq "$(status|value first)" false
+apply '"client":{"mac":"02:00:00:00:00:01","mode":"schedule","start":"08:05","end":"10:20"}'
+endjob confirm
+rev=$(status|value revision)
+apply '"client":{"mac":"02:00:00:00:00:01","mode":"allow"}'
+endjob confirm
+eq "$(status|value 'clients[0].access.mode')" allow
+rev=$(status|value revision)
+apply '"client":{"mac":"02:00:00:00:00:01","mode":"bind","ip":"192.168.31.14"}'
+endjob confirm
+rev=$(status|value revision)
+if status|grep test-field-not-for-frontend;then exit 1;fi
+eq "$(status|value 'vpn.sections[0]')" HomeVPN
+plan apply '"route":{"mac":"02:00:00:00:00:01","ip":"192.168.31.14","mode":"full_route","section":"Missing"}'|grep custom
+apply '"route":{"mac":"02:00:00:00:00:01","ip":"192.168.31.14","mode":"full_route","section":"HomeVPN"}'
+eq "$(uci get hybrid-failover.$rule.section)" HomeVPN
+eq "$(status|value 'clients[0].route.mode')" full_route
+endjob cancel
+apply '"route":{"mac":"02:00:00:00:00:01","ip":"192.168.31.14","mode":"exclude"}'
+eq "$(uci get hybrid-failover.$rule.mode)" exclude
+endjob cancel
+uci set hybrid-failover.manual=client_rule
+uci set hybrid-failover.manual.ip='192.168.31.0/24'
+uci set hybrid-failover.manual.mode=include
+uci commit hybrid-failover
+rev=$(status|value revision)
+plan apply '"route":{"mac":"02:00:00:00:00:01","ip":"192.168.31.14","mode":"exclude"}'|grep custom
+uci delete hybrid-failover.manual
+uci commit hybrid-failover
+rev=$(status|value revision)
+echo "PASS HF rule, CIDR overlap and rollback"
+apply '"client":{"mac":"02:00:00:00:00:01","mode":"release"}'
+endjob confirm
+eq "$(status|value 'clients[0].bound')" false
+uci set firewall.$rule=rule
+uci set firewall.$rule.target=DROP
+uci commit firewall
+rev=$(status|value revision)
+plan apply '"client":{"mac":"02:00:00:00:00:01","mode":"allow"}'|grep custom
+eq "$(uci get firewall.$rule.target)" DROP
+echo "PASS day schedule, remove, unbind, preserve manual rule"
+echo VM_PASS
