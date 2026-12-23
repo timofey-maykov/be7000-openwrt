@@ -156,6 +156,36 @@ if (scenario == "l3") {
 	];
 }
 
+// Case "ap": the steady state of a router used as an access point. Both
+// radios carry an access point, and both are bridge ports of br-lan next to
+// the wired ports. A flow from a wireless client to the internet resolves,
+// on its way back, to the access point as the egress device, so the access
+// point itself must be in the list; the routed direction resolves to the
+// upstream port, which is already there.
+if (scenario == "ap") {
+	devices = {
+		"br-lan": { uevent: "DEVTYPE=bridge\n", lower: [ "eth0", "phy0-ap0", "phy1-ap0" ] },
+		"eth0": { uevent: "DEVTYPE=\n", lower: [] },
+		"phy0-ap0": { uevent: "DEVTYPE=wlan\n", lower: [] },
+		"phy1-ap0": { uevent: "DEVTYPE=wlan\n", lower: [] },
+	};
+	devstatus = {
+		"br-lan": { present: true, devtype: "bridge", "bridge-members": [ "eth0", "phy0-ap0", "phy1-ap0" ] },
+		"eth0": { present: true, devtype: "ethernet" },
+		"phy0-ap0": { present: true, devtype: "wlan" },
+		"phy1-ap0": { present: true, devtype: "wlan" },
+	};
+	wireless = {
+		radio0: { interfaces: [ { ifname: "phy0-ap0", config: { network: [ "lan" ], mode: "ap" } } ] },
+		radio1: { interfaces: [ { ifname: "phy1-ap0", config: { network: [ "lan" ], mode: "ap" } } ] },
+	};
+	networks = { lan: { device: "br-lan", physdev: "br-lan" } };
+	zones = [
+		{ name: "lan", network: [ { invert: false, device: "lan" } ],
+		  related_physdevs: [ "br-lan" ], related_l3devs: [], device: null },
+	];
+}
+
 let fs = require("fs");
 fs.readfile = (path) => {
 	let m = match(path, /^\/sys\/class\/net\/([^\/]+)\/uevent$/);
@@ -248,5 +278,9 @@ check vlan "eth0,phy0-ap0,phy0-ap0.*"
 check loop "eth0"
 # The layer 3 device of a zone network is listed as well.
 check l3 "eth0,wg0"
+# A router used as an access point: both access points are bridge ports of
+# br-lan, and a wireless client's routed flow resolves to its access point on
+# the way back, so each access point is in the list.
+check ap "eth0,phy0-ap0,phy0-ap0.sta*,phy1-ap0,phy1-ap0.sta*"
 
-echo 'PASS wireless interfaces listed for offload, absent names, station VLANs, bridge loop, layer 3 device'
+echo 'PASS wireless interfaces listed for offload, access point mode, absent names, station VLANs, bridge loop, layer 3 device'
