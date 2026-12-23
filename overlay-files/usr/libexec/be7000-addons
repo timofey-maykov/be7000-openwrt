@@ -24,7 +24,7 @@ running() {
 }
 
 ver_installed() {
-	apk list --installed --manifest "$1" 2>/dev/null | awk -v name="$1" '$1 == name {print $2; exit}'
+	apk --no-network --repositories-file /dev/null list --installed --manifest "$1" 2>/dev/null | awk -v name="$1" '$1 == name {print $2; exit}'
 }
 
 # All cards request status concurrently. Only the background worker
@@ -80,10 +80,10 @@ status_hf() {
 	[ -z "$inst" ] && [ -x /usr/sbin/hybrid-failover ] && manual=true
 	printf '{"id":"hybrid-failover","installed":"%s","feed":"%s","bot":%s,"manual":%s,"panel":%s,"newer":%s,"indexing":%s,"running":%s,"service":%s}\n' \
 		"$inst" "$feed" \
-		$([ -n "$bot" ] && echo true || echo false) \
+		"$([ -n "$bot" ] && echo true || echo false)" \
 		$manual $panel $newer \
-		$indexing $(running && echo true || echo false) \
-		$(pgrep -x hybrid-failover >/dev/null 2>&1 && echo true || echo false)
+		$indexing "$(running && echo true || echo false)" \
+		"$(pgrep -x hybrid-failover >/dev/null 2>&1 && echo true || echo false)"
 }
 
 status_zm() {
@@ -165,9 +165,9 @@ status_roamd() {
 	fi
 	printf '{"id":"roamd","installed":"%s","feed":"%s","panel":%s,"newer":%s,"indexing":%s,"running":%s,"service":%s,"mlo":%s}\n' \
 		"$inst" "$feed" "$panel" "$newer" \
-		$indexing $(running && echo true || echo false) \
-		$(pidof roamd >/dev/null 2>&1 && echo true || echo false) \
-		$(uci -q show wireless | grep -q "\.mlo='1'" && echo true || echo false)
+		$indexing "$(running && echo true || echo false)" \
+		"$(pidof roamd >/dev/null 2>&1 && echo true || echo false)" \
+		"$(uci -q show wireless | grep -q "\.mlo='1'" && echo true || echo false)"
 }
 
 # roamd and its LuCI page with the Russian translation. The package enables

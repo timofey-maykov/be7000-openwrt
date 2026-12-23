@@ -1,0 +1,78 @@
+#!/bin/sh
+exec >/dev/console 2>&1
+set -eu
+[ "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 ]
+test "$(cat /proc/1/comm)" = procd
+trap 'echo VM_EXIT=$?; poweroff -f' EXIT
+cd /
+# QEMU uses a disposable initramfs as /, unlike the router's persistent overlay.
+# Override RAM-only persistence checks here. APK trust and dependencies stay enabled.
+apk_local() { apk --force-non-repository --no-network --repositories-file /dev/null "$@"; }
+pkg=luci-app-beam-home
+file=/luci-app-beam-home.apk
+sleep 1
+/etc/init.d/rpcd start
+sleep 1
+snap() { sha256sum /etc/config/* /etc/sysupgrade.conf /usr/sbin/be7000-stock-import | sort; }
+sha256sum /usr/share/ucode/luci/runtime.uc >/runtime.before
+snap >/before
+if [ -e /beam-home-previous.apk ]; then
+ apk_local verify /beam-home-previous.apk
+ apk_local add /beam-home-previous.apk
+ sleep 2
+ test -s /tmp/beam-home-metrics/state
+ test ! -L /etc/rc.d/S98beam-home-lan
+ echo 'PASS original release installed before upgrade'
+fi
+apk_local verify "$file"
+apk_local --simulate add "$file"
+install_check() {
+ apk_local add "$file"
+ sleep 2
+ apk_local info -e "$pkg"
+ test -x /etc/rc.d/S08beam-home
+ test -x /etc/rc.d/S98beam-home-monitor
+ test -x /etc/rc.d/S99beam-home-https
+ test -s /www/luci-static/resources/view/beam-devices.js
+ test -s /www/luci-static/resources/preload/beam-names.js
+ test -s /www/beam-home/manifest.json
+ test "$(grep -c "^// BEGIN beam-home presentation" /usr/share/ucode/luci/runtime.uc)" = 1
+ test -x /usr/libexec/beam-home-enroll
+ test -x /usr/libexec/beam-home-lan
+ test ! -L /etc/rc.d/S98beam-home-lan
+ test -z "$(ubus call service list '{"name":"beam-home-lan"}' | jsonfilter -e '@["beam-home-lan"].instances.*.running')"
+ test -s /www/beam-home/apple-180.png
+ test -s /www/beam-home/sw.js
+ test -z "$(ubus call service list '{"name":"beam-home-https"}' | jsonfilter -e '@["beam-home-https"].instances.*.running')"
+ test ! -e /etc/beam-home.first
+ test ! -e /etc/beam-home.revert
+ test ! -e /www/luci-static/resources/preload/beam-home.js
+ test -s /tmp/beam-home-metrics/state
+ test "$(ubus call service list '{"name":"beam-home-monitor"}' | jsonfilter -e '@["beam-home-monitor"].instances.*.running')" = true
+ test "$(ubus call beam-home status | jsonfilter -e '@.first')" = false
+ test "$(ubus call beam-home status | jsonfilter -e '@.version')" = 1.6.8
+ test "$(ubus call beam-home status | jsonfilter -e '@.api')" = 1
+ snap | cmp - /before
+ echo 'PASS APK, procd service, rpcd hot reload, existing configuration'
+}
+install_check
+apk_local del "$pkg"
+sleep 2
+sha256sum -c /runtime.before
+test ! -e /usr/libexec/beam-home-lan
+test ! -e /etc/init.d/beam-home-lan
+test ! -e /usr/libexec/rpcd/beam-home
+test ! -e /www/luci-static/beam-home/home.js
+test ! -e /www/beam-home/manifest.json
+test ! -L /etc/rc.d/S99beam-home-https
+test ! -L /etc/rc.d/S08beam-home
+test ! -L /etc/rc.d/S98beam-home-monitor
+test -z "$(ubus list beam-home 2>/dev/null || :)"
+test -z "$(ubus call service list '{"name":"beam-home-monitor"}' | jsonfilter -e '@["beam-home-monitor"].instances.*.running')"
+snap | cmp - /before
+echo 'PASS removal, original network, system, importer and sysupgrade'
+install_check
+/sbin/logd &
+sleep 1
+logger -t beam-home-vm 'test-log <i>literal</i>'
+echo VM_PASS

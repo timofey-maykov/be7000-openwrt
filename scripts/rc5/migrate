@@ -1,0 +1,89 @@
+#!/bin/sh /etc/rc.common
+# Read by /etc/rc.common
+# shellcheck disable=SC2034
+START=12
+# One-time adjustment for 1.6.8 to RC5 full images with a persisted APK database.
+# A test slot must never change the other slot's package DB.
+boot() (
+ set -eu
+ db=/lib/apk/db
+ world=/etc/apk/world
+ [ ! -e /rom/etc/be7000-test ] || exit 0
+ [ -s "/rom$db/installed" ] && [ -s /rom/etc/be7000-release ] || exit 0
+ grep -qx 'KERNEL=57e9df598282deb3ba311cb1ec2638b1' /rom/etc/be7000-release || exit 0
+ grep -q '^V:7.3.8~633d07812d0a02b6c9911f82074f5e29-r1$' "$db/installed" || exit 0
+ [ -s /www/luci-static/arrakis/base.css ] || exit 0
+ cmp -s /rom/www/luci-static/arrakis/cascade.css /www/luci-static/arrakis/cascade.css || exit 0
+ t=$(mktemp -d /tmp/beam-lite.XXXXXX)
+ trap 'rm -rf "$t"' EXIT
+ mkdir -p "$t$db" "$t/etc/apk" "$t/hooks"
+ cp "$db/installed" "$t/before"
+ cp "$world" "$t/before.world"
+ cp /etc/apk/arch "$t/etc/apk/"
+ # Only forget missing components of the old ROM. Never remove user files.
+ # Keep the matching signed CSS package for installed third-party themes.
+ if grep -qx 'P:luci-theme-volna' "$db/installed" && [ ! -s /www/luci-static/bootstrap/cascade.css ];then
+  mkdir "$t/theme"
+  apk --keys-dir /rom/etc/apk/keys --no-network extract --destination "$t/theme" /rom/usr/share/beam-169/bootstrap.apk
+  (cd "$t/theme"
+   find . \( -type f -o -type l \) | while read -r item;do
+    dst="/${item#./}"
+    [ ! -e "$dst" ] && [ ! -L "$dst" ] || continue
+    dir="${dst%/*}"
+    mkdir -p "$dir"
+    [ "$(readlink -f "$dir")" = "$dir" ] || exit 1
+    cp -a "$item" "$dst"
+   done
+  )
+  test -s /www/luci-static/bootstrap/cascade.css
+ fi
+ # Use the ROM records for all kernel packages, including newly added dependencies.
+ sed -n -e 's/^P:\(kmod-.*\)/\1/p' -e 's/^P:\(kernel\)$/\1/p' "/rom$db/installed" >"$t/refresh"
+ echo luci-theme-arrakis >>"$t/refresh"
+ grep -qx kernel "$t/refresh"
+ cp "$t/refresh" "$t/replace"
+ sed -n 's/^P:\(kmod-.*\)/\1/p' "$t/before" |grep -vxFf "$t/refresh" >"$t/extra" || [ $? = 1 ]
+ cat "$t/extra" >>"$t/replace"
+ for pair in luci:- luci-light:- luci-ssl:- luci-theme-bootstrap:www/luci-static/bootstrap/cascade.css luci-theme-nimbus:www/luci-static/nimbus/cascade.css luci-theme-maofan:www/luci-static/maofan/cascade.css iperf3:usr/bin/iperf3 libiperf3:usr/lib/libiperf.so.0 ethtool-full:usr/sbin/ethtool; do
+  name=${pair%%:*}; path=${pair#*:}
+  [ ! -e "/$path" ] || continue
+  grep -qxF "P:$name" "/rom$db/installed" && continue
+  echo "$name" >>"$t/replace"
+ done
+ awk 'NR==FNR{drop[$1]=1;next} {n=$0;sub(/[=<>~].*/,"",n);if(!(n in drop))print}' "$t/replace" "$world" >"$t$world"
+ grep -E '^(kernel=|kmod-|luci-theme-arrakis)' "/rom$world" >>"$t$world"
+ cat "$t/extra" >>"$t$world"
+ sort -u "$t$world" >"$t/world"; mv "$t/world" "$t$world"
+ awk -v RS='' 'NR==1{split($0,names,"\n");for(i in names)d[names[i]]=1;next}
+ {split($0,a,"\n");for(i in a)if(a[i]~/^P:/){p=substr(a[i],3);if(!(p in d))print $0 "\n";break}}' "$t/replace" "$db/installed" >"$t$db/installed"
+ while read -r pkg;do
+  awk -v RS='' -v p="$pkg" 'index($0,"\nP:" p "\n"){print $0 "\n"}' "/rom$db/installed" >>"$t$db/installed"
+ done <"$t/refresh"
+ cp "$db/triggers" "$t$db/"
+ tar -tzf "$db/scripts.tar.gz" |awk 'NR==FNR{a[$1]=1;next}
+ /^[a-zA-Z0-9_~.+-]+$/ {for(p in a)if(index($0,p "-")==1 && substr($0,length(p)+2,1)~/[0-9]/)next;print}' "$t/replace" - >"$t/keep"
+ tar -tzf "/rom$db/scripts.tar.gz"|awk 'NR==FNR{a[$1]=1;next}
+ {for(p in a)if(index($0,p "-")==1 && substr($0,length(p)+2,1)~/[0-9]/){print;next}}' "$t/refresh" - >"$t/add"
+ tar -xzf "$db/scripts.tar.gz" -C "$t/hooks" -T "$t/keep"
+ tar -xzf "/rom$db/scripts.tar.gz" -C "$t/hooks" -T "$t/add"
+ (cd "$t/hooks"; tar -czf "$t$db/scripts.tar.gz" *)
+ if [ -s "$t/extra" ];then
+  # Keep an explicit retry list until the signed module repository is reachable.
+  if [ -s /etc/be7000-reinstall ];then cat /etc/be7000-reinstall >>"$t/extra";fi
+  sort -u "$t/extra" >/etc/be7000-reinstall.rc5-new
+  mv /etc/be7000-reinstall.rc5-new /etc/be7000-reinstall
+ else
+  apk --root "$t" --no-network --repositories-file /dev/null add --simulate --no-scripts
+ fi
+ cmp -s "$db/installed" "$t/before"
+ cmp -s "$world" "$t/before.world"
+ backup=/etc/beam-rc5-before
+ if [ ! -d "$backup" ];then
+  b=$(mktemp -d /etc/beam-lite-old.XXXXXX)
+  cp -p "$db/installed" "$db/scripts.tar.gz" "$db/triggers" "$world" "$b/"
+  mv "$b" "$backup"
+ fi
+ for f in "$world" "$db/scripts.tar.gz" "$db/installed";do cp "$t$f" "$f.lite-new";done
+ for f in "$world" "$db/scripts.tar.gz" "$db/installed";do mv -f "$f.lite-new" "$f";done
+ echo "Beam Lite package database reconciled"
+)

@@ -1,0 +1,42 @@
+#!/bin/bash
+set -eu
+# Run in a disposable container, with the unpacked root mounted read-only.
+p=$(mktemp -d)
+cd "$p"
+sed -e 's@\. /lib/functions/be7000-layout.sh@:@' -e 's@/proc/cmdline@cmdline@g' -e 's@/etc/fw_env.config@config@g' -e 's@/rom/etc/be7000-test@trial@g' /build/root/etc/init.d/be7000-bootconfirm > service
+source ./service
+be7000_layout(){ echo "$layout"; }
+logger(){ :; }
+fw_printenv(){ cat "$2"; }
+fw_setenv(){ echo "$1" >>writes; echo "${2:-}" > "$1"; }
+touch config trial writes
+layout=stock
+echo 1 >flag_boot_rootfs
+echo ubi.mtd=rootfs_1 >cmdline
+start
+test ! -s writes
+rm trial
+layout=other
+start
+test ! -s writes
+layout=stock
+echo unknown >cmdline
+start
+test ! -s writes
+for i in 0 1;do
+ part=rootfs
+ if [ "$i" = 1 ];then part=rootfs_1;fi
+ echo "ubi.mtd=$part ubi.mtd=overlay" >cmdline
+ echo 1 >flag_ota_reboot
+ echo 0 >flag_boot_success
+ echo 4 >flag_try_sys1_failed
+ echo 3 >flag_try_sys2_failed
+ start
+ test "$(cat flag_last_success)" = "$i"
+ test "$(cat flag_boot_success)" = 1
+ test "$(cat flag_ota_reboot flag_try_sys1_failed flag_try_sys2_failed|tr -d '\n')" = 000
+ : >writes
+ start
+ test ! -s writes
+done
+echo PASS mock boot confirmation, trial, unknown layout, both slots and repeat

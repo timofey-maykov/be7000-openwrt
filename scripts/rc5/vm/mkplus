@@ -1,0 +1,17 @@
+set -eu
+mkdir -p /vtest; cd /vtest; tar xf /vm/root.tar
+mkdir old new merged ext plain feed
+tar -C old -xf /vm/root.tar
+PATH=/tools:$PATH unsquashfs -quiet -no-progress -f -d new /build/root.squashfs
+cp /vm/init .;  cp /work/vm/pluscheck check; chmod +x init check
+cp -a /deps/. feed/
+cp /compat/{beam-fixes-1.6.8-r28,be7000-addons-fix-1.6.8-r15,be7000-mlo-fix-1.6.8-r3,luci-app-beam-bdf-1.6.8-r8,luci-app-beam-quick-1.6.8-r4,beam-remote-1.0-r2,luci-app-beam-remote-1.0-r2,roamd-1.2.0_p1-r4}.apk /lab/socat-*.apk feed/
+mkdir -p feed/extra-test;cp /compat/{luci-theme-volna-*,beam-fixes-1.6.8-r3,beam-fixes-1.6.8-r9,be7000-addons-fix-1.6.8-r9,luci-app-vantage-*,luci-theme-vantage-*,luci-i18n-vantage-*}.apk feed/extra-test/
+cp /lab/test-catalog feed/fixes-v1.txt;cp /lab/fakecurl feed/; chmod +x feed/fakecurl
+if [ "$R" = full ]; then
+ mkdir -p feed/production
+ cp /compat/{beam-fixes-1.6.8-r30,kmod-ath12k-7.3.8.7.2-r9}.apk feed/production/
+fi
+mkdir -p feed/new;cp -a /build/feed/. feed/new/;if test -f /build/root/etc/apk/keys/rc5.pem;then cp /build/root/etc/apk/keys/rc5.pem feed/new/;fi;sed -i "2i mount -t proc proc /proc;mount -t sysfs sysfs /sys" init
+truncate -s 1G /tmp/d; mkfs.ext4 -q -d . /tmp/d; cp /tmp/d /work/vm/plus.img
+truncate -s 768M /work/vm/extplus.img; mkfs.ext4 -q /work/vm/extplus.img

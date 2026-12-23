@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1939">
+<meta name="robots" content="noindex,nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Beam Home">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Beam Home</title>
+<link rel="apple-touch-icon" sizes="180x180" href="apple-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="launch.css">
+<script src="launch.js" defer></script>
+</head>
+<body>
+<main>
+ <div class="signal"><img src="apple-180.png" width="88" height="88" alt=""></div>
+ <h1>Beam <span>Home</span></h1>
+ <p id="info" role="status"></p>
+ <div id="actions">
+  <button id="install" hidden>Установить приложение</button>
+  <p id="steps" hidden></p>
+  <a id="open" href="/cgi-bin/luci/admin/status/beam-home">Открыть панель</a>
+ </div>
+ <button id="retry" hidden>Повторить</button>
+</main>
+</body>
+</html>

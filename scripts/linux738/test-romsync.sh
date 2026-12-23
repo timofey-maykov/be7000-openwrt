@@ -14,7 +14,11 @@ trap 'rm -rf "$tmp"' EXIT
 unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
 cp -a feed "$tmp/check/tmp/driver-feed"
 cd "$tmp/check"
-cmp "$repo/overlay-files/etc/init.d/be7000-romsync" etc/init.d/be7000-romsync
+if [[ ${VERSION:-} == 1.6.9 ]]; then
+    cmp "$repo/scripts/rc5/romsync" etc/init.d/be7000-romsync
+else
+    cmp "$repo/overlay-files/etc/init.d/be7000-romsync" etc/init.d/be7000-romsync
+fi
 test -x etc/rc.d/S13be7000-romsync
 mkdir -p rom/lib/apk rom/etc/apk rom/usr/sbin dev
 touch dev/null tmp/empty.list
@@ -33,6 +37,8 @@ for theme in first second broken incompatible; do
         --script pre-deinstall:../hook --output "tmp/luci-theme-$theme-1-r1.apk"
 done
 chroot . /bin/sh -es <<'SH'
+module_release=$(ls /lib/modules)
+case $module_release in 7.3.8|7.3.10) ;; *) exit 1 ;; esac
 logger() { echo "$*"; }
 . /etc/init.d/be7000-romsync
 apk --no-network --repositories-file /tmp/empty.list add --no-scripts /tmp/*.apk
@@ -119,7 +125,7 @@ wait
 test ! -s "$PENDING" || { cat /tmp/be7000-reinstall.log; exit 1; }
 for fs in ntfs3 exfat; do
     apk info -e "kmod-fs-$fs"
-    test -s "/lib/modules/7.3.8/$fs.ko"
+    test -s "/lib/modules/$module_release/$fs.ko"
 done
 test "$(cat /tmp/actions)" = "$(printf 'load ntfs3\nload exfat\nblock mount')"
 : >/tmp/actions
@@ -171,19 +177,19 @@ grep -qx original /etc/config/dhcp
 test ! -e "$DNS_BACKUP"
 echo 'PASS Hybrid Failover DNS backup on copy failure, delayed startup and successful restore'
 
-uname() { echo 7.3.8; }
+uname() { echo "$module_release"; }
 stale=/lib/modules.stale-825a9d3c0166c5993030446b09619906
-mkdir -p "$stale/7.3.8" /lib/modules/6.18.52
-cp /lib/modules/7.3.8/ntfs3.ko "$stale/7.3.8/"
-echo old >"$stale/7.3.8/exfat.ko"
+mkdir -p "$stale/$module_release" /lib/modules/6.18.52
+cp /lib/modules/$module_release/ntfs3.ko "$stale/$module_release/"
+echo old >"$stale/$module_release/exfat.ko"
 echo old >/lib/modules/6.18.52/ntfs3.ko
 echo kmod-fs-exfat >"$PENDING"
 dedup_stale_modules
-test -s "$stale/7.3.8/ntfs3.ko"
+test -s "$stale/$module_release/ntfs3.ko"
 rm -f "$PENDING"
 dedup_stale_modules
-test ! -e "$stale/7.3.8/ntfs3.ko"
-test -s "$stale/7.3.8/exfat.ko"
+test ! -e "$stale/$module_release/ntfs3.ko"
+test -s "$stale/$module_release/exfat.ko"
 test -s /lib/modules/6.18.52/ntfs3.ko
 echo 'PASS stale duplicates only, previous kernel and pending restore preserved'
 SH

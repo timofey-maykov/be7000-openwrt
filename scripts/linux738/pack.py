@@ -7,6 +7,7 @@
 
 """Create the multilingual RC06 archive without duplicating the universal image."""
 import hashlib
+import json
 import os
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -18,7 +19,17 @@ out = Path('out')
 archive = out / f'be7000-openwrt-v{version}.zip'
 with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
     for path in [*sorted((repo / 'docs/instruction').glob('*.txt')), here / 'UNIVERSAL-RC06.txt']:
-        z.writestr(path.name, path.read_text().replace('1.6.8', version))
+        text = path.read_text().replace('1.6.8', version)
+        if version == '1.6.9' and path.name.startswith('4-features'):
+            intro, theme = json.loads((repo / 'scripts/rc5/features.json').read_text())[path.name]
+            lines = text.splitlines(keepends=True)
+            for marker, replacement in [('Linux 7.3.8', intro), ('Arrakis', theme)]:
+                i, = [i for i,line in enumerate(lines) if marker in line]
+                lines[i] = replacement.format(version=version) + '\n'
+            text = ''.join(lines)
+            if 'Nimbus' in text or 'Linux 7.3.10' not in text:
+                raise ValueError(path.name)
+        z.writestr(path.name, text)
     for name in ['install-from-stock.sh', 'install-from-openwrt.sh', 'rollback-to-stock.sh']:
         z.write(repo / 'scripts' / name, name)
     sums = ''

@@ -1,0 +1,4 @@
+set -eu
+. ./volume
+d=../../pr33-b8eacc79
+docker run -e R="$R" --rm --network none --tmpfs /vtest:rw,exec,size=1800m -v "$d/tools:/tools:ro" -v "$PWD/../compat:/compat:ro" -v "$PWD/..:/lab:ro" -v "$PWD:/work" -v "$PWD/../../shared-deps-168/feed:/deps:ro" -v "$PWD/../../optional168/vm:/vm:ro" -v "$VOLUME:/build:ro" --entrypoint bash local/beam168-check:1 "$1"

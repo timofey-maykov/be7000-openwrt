@@ -1,0 +1,15 @@
+#!/bin/sh
+uci set luci.themes.Arrakis=/luci-static/arrakis
+for option in Bootstrap BootstrapDark BootstrapLight Maofan Nimbus; do
+ path=$(uci -q get "luci.themes.$option") || continue
+ case "$path" in
+  /luci-static/bootstrap|/luci-static/bootstrap-dark|/luci-static/bootstrap-light|/luci-static/maofan|/luci-static/nimbus)
+   [ -s "/www$path/cascade.css" ] || uci -q delete "luci.themes.$option" ;;
+ esac
+done
+current=$(uci -q get luci.main.mediaurlbase || :)
+if [ "$current" = /luci-static/vantage ] && [ -s /www/luci-static/vantage/vantage.css ];then
+ :
+elif [ -z "$current" ] || [ ! -s "/www$current/cascade.css" ]; then
+ uci set luci.main.mediaurlbase=/luci-static/arrakis
+fi

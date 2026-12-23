@@ -1,0 +1,34 @@
+[ "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 ] || exit 1
+echo "Device names on $(head -1 /etc/be7000-release)"
+ucode -c -o /tmp/check /usr/libexec/beam-home.uc
+ubus call luci setPassword '{"username":"root","password":"only-for-this-vm"}'|grep true
+call finish '{}'|grep true
+printf "config device\n option mac '02:00:00:00:00:01'\n option alias 'Desk'\n" >/etc/config/roamd
+snapshot_names(){ sha256sum /etc/config/dhcp /etc/config/firewall /etc/config/hybrid-failover /etc/config/roamd; }
+uci add_list hybrid-failover.settings.routing_excluded_ips=192.168.31.44
+uci set hybrid-failover.example=client_rule
+uci set hybrid-failover.example.ip=192.168.31.44
+uci set hybrid-failover.example.mode=exclude
+uci commit hybrid-failover
+snapshot_names >/tmp/orig
+rename_test(){ call renameDevice '{"mac":"02:00:00:00:00:01","name":"'"$1"'"}'; }
+ubus call beam-home renameDevice '{"data":"{}"}'|grep denied
+call renameDevice '{"mac":"FF:FF:FF:FF:FF:FF","name":"bad"}'|grep invalid
+call renameDevice '{"mac":"aA:BB:CC:DD:EE:FF","name":"TV"}'|grep true
+test "$(uci get beam_names.bh_aabbccddeeff.alias)" = TV
+call renameDevice '{"mac":"aa:bb:cc:dd:ee:ff","name":""}'|grep true
+rename_test '<img>'|grep invalid
+rename_test '1234567890123456789012345678901234567890123456789'|grep invalid
+rename_test '  Телефон 手机  '|grep true
+status |grep '"name": "Телефон 手机"'
+call renameDevice '{"mac":"02:00:00:00:00:01","name":"stale","previous":""}'|grep stale
+sed -i 's/31.14 /31.44 /' /tmp/dhcp.leases
+status |grep '"name": "Телефон 手机"'
+mv /tmp/dhcp.leases /tmp/saved
+status |grep '"name": "Телефон 手机"'
+mv /tmp/saved /tmp/dhcp.leases
+rename_test ''|grep true
+status |grep '"name": "Desk"'
+snapshot_names >/tmp/after
+cmp /tmp/orig /tmp/after
+echo PASS_DEVICE_NAMES

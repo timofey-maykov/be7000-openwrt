@@ -1,0 +1,14 @@
+{
+  "4-features.txt": [
+    "Beam WRT {version} Slim работает на Linux 7.3.10 с Wi-Fi backports 7.2. Для модулей ядра нужен фид с тем же ABI. После аварийной перезагрузки проверьте журнал командой be7000-last-crash.",
+    "В образ входит одна тема LuCI, Arrakis. При первом запуске Beam Home поможет задать пароль администратора, настроить интернет и Wi-Fi или перенести настройки Wi-Fi с Xiaomi. В конце мастера можно проверить обновления."
+  ],
+  "4-features-en.txt": [
+    "Beam WRT {version} Slim runs Linux 7.3.10 with Wi-Fi backports 7.2. Kernel modules require a feed with the same ABI. After a crash, run be7000-last-crash to check for a saved log.",
+    "Arrakis is the only LuCI theme included. On first launch, Beam Home helps you set the administrator password, configure internet access and set up Wi-Fi or import Xiaomi Wi-Fi settings. You can check for updates at the end of setup."
+  ],
+  "4-features-zh.txt": [
+    "Beam WRT {version} Slim 使用 Linux 7.3.10 和 Wi-Fi backports 7.2。安装内核模块时需要使用 ABI 匹配的软件源。如果路由器因故障重启，请运行 be7000-last-crash 查看日志。",
+    "固件仅内置 Arrakis 这一款 LuCI 主题。首次启动时，Beam Home 会引导你设置管理员密码、配置上网方式、新建 Wi-Fi 或导入小米路由器的 Wi-Fi 设置。设置完成后可以检查更新。"
+  ]
+}

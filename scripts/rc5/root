@@ -1,0 +1,24 @@
+source /repo/scripts/rc5/env
+export VERSION=1.6.9
+bash /repo/scripts/linux738/fit.sh
+dumpimage -T flat_dt -p 0 -o check.lzma kernel.fit
+xz -dc --format=lzma check.lzma |cmp - "$K/arch/arm64/boot/Image"
+strip --strip-debug "$K/drivers/net/ethernet/qualcomm/ppe/qcom-ppe.ko" -o ppe.check
+test -L root
+unlink root
+mv userspace/root .
+abi=$(cat abi)
+cp -a feed root/tmp/kmods
+cd root
+echo /tmp/kmods/packages.adb >tmp/kmods.list
+chroot . /usr/bin/apk --repositories-file /tmp/kmods.list --no-network add --no-scripts --upgrade "kernel=7.3.10~$abi-r1" $(sed -n 's/^P:\(kmod-.*\)/\1/p' lib/apk/db/installed)
+rm -r tmp/kmods tmp/kmods.list
+test ! -d lib/modules/7.3.8
+sed -i "s/633d07812d0a02b6c9911f82074f5e29/$abi/g;s/linux7.3.8/linux7.3.10/" etc/be7000-release etc/apk/repositories.d/customfeeds.list
+sed -i "/1[.]6[.]9[^0-9-]/s/633d07812d0a02b6c9911f82074f5e29/$abi/g" usr/sbin/beam-fixes usr/share/beam-rescue/clean/usr/sbin/beam-fixes
+sed -i "s/633d07812d0a02b6c9911f82074f5e29/$abi/g" usr/sbin/beam-rescue
+sha256sum usr/sbin/beam-fixes usr/share/beam-fixes/mlo-compat >usr/share/beam-rescue/installed.sha256
+(cd usr/share/beam-rescue/clean;sha256sum -c ../installed.sha256)
+cd ..
+bash /repo/scripts/rc5/legacy
+bash /repo/scripts/rc5/validate

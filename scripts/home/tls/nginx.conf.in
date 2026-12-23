@@ -1,0 +1,24 @@
+# Only ACME validation and the public certificate chain. Never proxy to a LAN.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name @FQDN@;
+    access_log off;
+    root /var/lib/beam-home-cert/@FQDN@/public;
+    location ^~ /.well-known/acme-challenge/ { try_files $uri =404; }
+    location = /fullchain.pem {
+        default_type application/pem-certificate-chain;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+    location / { return 404; }
+}
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name @FQDN@;
+    ssl_reject_handshake on;
+    access_log off;
+    return 444;
+}

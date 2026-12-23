@@ -7,6 +7,7 @@
 
 set -euo pipefail
 K=$PWD/src/linux-7.3.8
+if [[ ${VERSION:-} == 1.6.9 ]]; then K=$PWD/src/linux-7.3.10; fi
 export PATH="$K/scripts/dtc:$PATH"
 for sym in qcom_rng_probe clk_rcg2_fm_prepare_ops trial_handoff_show; do
     grep -q " $sym\$" "$K/System.map"
@@ -41,8 +42,18 @@ if [[ ${VERSION:-} == 1.6.[789]* ]]; then
     compile_board be7000.dts be7000
     python3 "$(dirname "$0")/verify-rc06.py" "$K" be7000.dump
 fi
+if [[ ${VERSION:-} == 1.6.9 ]]; then
+    sed 's|/out/||g;s/Image.gz/Image.lzma/;s/compression = "gzip"/compression = "lzma"/;s/7\.3\.8/7.3.10/g' src/replay/kernel.its > kernel.its
+    python3 - <<'LZMA'
+import lzma,struct,pathlib
+image=pathlib.Path("src/linux-7.3.10/arch/arm64/boot/Image").read_bytes()
+packed=lzma.compress(image,format=lzma.FORMAT_ALONE,preset=6)
+pathlib.Path("Image.lzma").write_bytes(packed[:5]+struct.pack("<Q",len(image))+packed[13:])
+LZMA
+else
 gzip -n -9 -c "$K/arch/arm64/boot/Image" > Image.gz
 sed 's|/out/||g' src/replay/kernel.its > kernel.its
+fi
 mkimage -f kernel.its kernel.fit > fit.log
 grep -F 'config@al02-c6' fit.log
 test "$(grep -c 'Configuration [0-9]' fit.log)" = 5

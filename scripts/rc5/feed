@@ -1,0 +1,11 @@
+source /repo/scripts/rc5/env
+ln -s userspace/root root
+ln -s /pages/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages old
+export SIGN_KEY=/build/rc5.key
+(umask 077;openssl ecparam -name prime256v1 -genkey -noout -out "$SIGN_KEY")
+openssl ec -in "$SIGN_KEY" -pubout -out root/etc/apk/keys/rc5.pem
+python3 -B /repo/scripts/rc5/modules.py
+cp abi manifest.json /result/
+(cd feed;sha256sum ./*.apk ./packages.adb >sha256sums.txt)
+cp -a feed /result/
+cp root/etc/apk/keys/rc5.pem /result/

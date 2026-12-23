@@ -1,0 +1,28 @@
+set -eu
+mkdir /tmp/packages /tmp/release /tmp/staging
+cp /sign/owrt/public-key.pem /tmp/release/beam-1.6.0-local.pem
+echo 'a073fa69738defc4e8618be782b9da998f9d0232eca41e7c33f94b6f52435b6b  /tmp/release/beam-1.6.0-local.pem' | sha256sum -c -
+cp /lab.pem /tmp/staging/
+cd /in
+sha256sum -c sha256sums.txt >/dev/null
+set -- ./*.apk
+test "$#" = 186
+apk --keys-dir /tmp/staging verify packages.adb "$@" >/dev/null
+for pkg; do
+    test -f "$pkg" && test ! -L "$pkg" || exit 1
+    case "$pkg" in ./kernel-7.3.10~*-r1.apk|./kmod-*.apk) ;; *) exit 1;; esac
+    cp "$pkg" /tmp/packages/
+done
+cd /tmp/packages
+key=/sign/owrt/private-key.pem
+# Verify the private tmpfs copy before resetting signatures. apk 3.0.11
+# otherwise rejects the intermediate archive after removing its signature.
+apk --keys-dir /tmp/staging verify "$@" >/dev/null
+for pkg; do
+    apk adbsign --allow-untrusted --reset-signatures --sign-key "$key" "$pkg"
+done
+apk --keys-dir /tmp/release verify "$@"
+apk --keys-dir /tmp/release mkndx --sign-key "$key" -o packages.adb "$@"
+apk --keys-dir /tmp/release verify packages.adb "$@" >/dev/null
+sha256sum "$@" ./packages.adb >sha256sums.txt
+cp "$@" packages.adb sha256sums.txt /out/

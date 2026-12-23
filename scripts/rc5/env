@@ -1,0 +1,7 @@
+set -euo pipefail
+cd /build
+export PATH=/tools:$PATH ARCH=arm64 LOCALVERSION='' KBUILD_BUILD_USER=beam-build KBUILD_BUILD_HOST=github KBUILD_BUILD_VERSION=1
+K=/build/src/linux-7.3.10
+E=/build/src/external-modules
+bp=/build/src/ath-backports
+jobs=10

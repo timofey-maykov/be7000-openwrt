@@ -1,0 +1,22 @@
+# Exercise the actual deferred importer, without a Xiaomi flash partition.
+test "$(cat /beam-home-ram-test)" = beam-home-disposable-v1
+cat >/etc/be7000-stock-wifi.pending <<'CONFIG'
+wifi_2G_ssid='Casa'
+wifi_2G_key='vm-example-band-two'
+wifi_2G_encryption='psk2'
+wifi_2G_hidden=0
+wifi_2G_disabled=0
+wifi_5G_ssid='Casa 5G'
+wifi_5G_key='vm-example-band-five'
+wifi_5G_encryption='psk2'
+wifi_5G_hidden=0
+wifi_5G_disabled=0
+CONFIG
+/usr/sbin/be7000-stock-import wifi-pending
+test ! -e /etc/be7000-stock-wifi.pending
+test "$(uci get wireless.main0.ssid)" = Casa
+test "$(uci get wireless.main1.ssid)" = 'Casa 5G'
+test "$(uci get wireless.main0.key)" = vm-example-band-two
+test "$(uci get wireless.main1.key)" = vm-example-band-five
+printf 'wifi_2g=yes\nwifi_5g=yes\nwan=dhcp\n' >/etc/.be7000_stock_imported
+echo 'PASS Xiaomi deferred Wi-Fi import with distinct credentials'

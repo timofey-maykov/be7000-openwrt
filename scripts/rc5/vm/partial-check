@@ -1,0 +1,94 @@
+#!/bin/sh
+exec >/dev/console 2>&1
+set -ex
+trap 'echo END rc=$?;sync;poweroff -f' EXIT
+mkdir -p "/lib/modules/$(uname -r)" /tmp/etc
+uname -r |grep -x 7.3.10
+mount -t ext4 /dev/vda /ext
+for store in /plain /ext;do
+ mkdir -p $store/upper $store/work
+ for lower in old new;do
+ [ ! -e $store/done ] || [ "$lower" = new ] || continue
+ mount -t overlay overlay -o lowerdir=/$lower,upperdir=$store/upper,workdir=$store/work /merged
+ mkdir -p /merged/rom /merged/matrix
+ mount -o bind /$lower /merged/rom
+ for f in tmp dev proc sys;do mount -o bind /$f /merged/$f;done
+ mount -o bind /feed /merged/matrix
+ if [ "$lower" = old ];then
+ chroot /merged /bin/sh -ec '
+ touch /etc/.be7000_secure_defaults
+ uci set luci.main.mediaurlbase=/luci-static/maofan;uci set luci.themes.Maofan=/luci-static/maofan;uci commit luci
+ echo wifi_2g=yes >/etc/.be7000_stock_imported
+ echo "config wifi-device radio0" > /etc/config/wireless
+ echo "config interface lan" >/etc/config/network
+ mkdir -p /opt/data; echo keep >/opt/data/marker
+ if [ "$1" != /none ];then
+ sed "s@https://timofey-maykov.github.io/be7000-openwrt/feed@/matrix@g" /etc/apk/repositories.d/* >/tmp/repositories
+ apk --no-network --repositories-file /tmp/repositories add /matrix/beam-fixes-*.apk /matrix/luci-app-beam-quick-*.apk
+ fi
+ if [ "$1" = /full ];then
+ echo "config openvpn lab" >/etc/config/openvpn
+ echo " option enabled 0" >>/etc/config/openvpn
+ mkdir -p /opt/docker/volumes/sample/_data
+ echo persistent >/opt/docker/volumes/sample/_data/test
+ sha256sum /etc/apk/world /opt/docker/volumes/sample/_data/test /usr/sbin/openvpn /usr/bin/docker > /optional
+ fi
+ sha256sum /etc/config/network /etc/config/wireless /opt/data/marker > /keep
+ for i in /etc/config/dockerd /etc/config/openvpn /etc/config/*hybrid*;do if [ -f "$i" ];then sha256sum "$i" >> /keep;fi;done
+ apk --no-network --repositories-file /dev/null list -I |sort >/packages
+ ' sh $store
+ else
+ mount -o bind /feed/fakecurl /merged/usr/bin/curl
+ chroot /merged /bin/sh -exc '
+ grep -Fx "VERSION=1.6.9" /etc/be7000-release
+ /etc/init.d/beam-169 boot
+ . /etc/uci-defaults/35-arrakis; uci commit luci; test "$(uci get luci.main.mediaurlbase)" = /luci-static/arrakis
+ cp /rom/etc/apk/repositories.d/customfeeds.list /tmp/feeds-rc5
+ sed -e "s@https://timofey-maykov.github.io/be7000-openwrt/feed@/matrix@g" -e "s@^/matrix/targets/.*@/matrix/new/packages.adb@" /tmp/feeds-rc5 >/tmp/repo4
+ /etc/init.d/beam-lite boot
+ . /etc/init.d/be7000-romsync
+ reconcile
+ if [ -s /etc/be7000-reinstall ];then
+ echo PENDING;cat /etc/be7000-reinstall
+ grep -v "^kmod-" /etc/be7000-reinstall && exit 1
+ apk() { /usr/bin/apk --no-network --repositories-file /tmp/repo4 "$@"; }
+ ip() { echo default; }
+ sleep() { :; }
+ reinstall_pending
+ wait
+ unset -f ip sleep apk
+ cat /tmp/be7000-reinstall.log
+ test ! -s /etc/be7000-reinstall
+ fi
+ /etc/init.d/beam-lite boot
+ /etc/init.d/beam-lite boot
+ /usr/sbin/be7000-stock-import auto
+ test ! -e /etc/beam-home.first
+ sha256sum -c /keep
+ apk --no-network --repositories-file /dev/null list -I >/tmp/versions
+ grep "^kmod-ath12k-7.3.10.7.2-r10 " /tmp/versions
+ grep "^kmod-qcom-ppe-7.3.10-r5 " /tmp/versions
+ cmp /rom/lib/modules/7.3.10/qcom-ppe.ko /lib/modules/7.3.10/qcom-ppe.ko
+ if [ "$1" != /none ];then
+ apk --no-network --repositories-file /dev/null list -I |sort >/tmp/after
+
+ grep "^kmod-ath12k-" /tmp/after
+ cmp /lib/modules/7.3.10/ath12k.ko /rom/lib/modules/7.3.10/ath12k.ko
+ apk --no-network --repositories-file /dev/null add --simulate --no-scripts
+ grep -q "^luci-theme-arrakis-" /tmp/after
+ ! grep -q "^luci-theme-bootstrap-" /tmp/after || exit 1
+ test -x /usr/sbin/beam-fixes
+ else
+ cmp /rom/etc/apk/world /etc/apk/world
+ fi
+ cmp /rom/usr/sbin/beam-fixes /usr/sbin/beam-fixes
+ beam-fixes check
+ cat /tmp/beam-fixes/status
+ grep -q "^\[\]" /tmp/beam-fixes/status
+ ' sh $store
+ echo PASS_$store
+ touch $store/done
+ fi
+ umount -l /merged
+ done
+done

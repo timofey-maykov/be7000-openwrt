@@ -1,0 +1,63 @@
+# Never run this on a device. This is the isolated QEMU-only RAM image.
+[ "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 ] || exit 1
+set -e
+name=bh-000000000001.beamwrt.cc
+ip addr add 192.168.31.1/32 dev lo
+# No netifd in this VM. Supply the LAN address through the standard network.sh cache.
+export __NETWORK_CACHE='{"interface":[{"interface":"lan","device":"lo","l3_device":"lo","ipv4-address":[{"address":"192.168.31.1"}]}]}'
+mkdir /tmp/test-ca
+cd /tmp/test-ca
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -keyout ca.key -days 120 -out ca.pem -subj /CN=beam-home-ram-test
+cat ca.pem >>/etc/ssl/cert.pem
+/sh-request "$name" > request.pem
+test -s request.pem
+printf '127.0.0.1\n' > /etc/beam-home-tls/server
+issue() {
+ openssl x509 -req -in request.pem -CA ca.pem -CAkey ca.key -set_serial "$1" -days "$2" -copy_extensions copy -out leaf.pem
+ cat leaf.pem ca.pem >fullchain.pem
+}
+issue 1 50
+cp fullchain.pem old.pem
+/usr/sbin/uhttpd -f -h /tmp/test-ca -p 127.0.0.1:80 &
+issuer=$!
+sleep 1
+/usr/libexec/beam-home-cert refresh
+/usr/libexec/beam-home-cert check
+/etc/init.d/beam-home-https start
+sleep 2
+test "$(cat /tmp/hosts/beam-home)" = "192.168.31.1 $name"
+test "$(ubus call service list '{"name":"beam-home-https"}'|jsonfilter -e '@["beam-home-https"].instances.home.running')" = true
+carrier_check() {
+ test "$(ubus call service list '{"name":"beam-home-https"}' | jsonfilter -e '@["beam-home-https"].instances.carrier.running')" = true
+ for origin in https://beamwrt.cc https://example.org; do
+  status=$(curl --noproxy '*' --interface 192.168.31.1 --resolve "$name:18787:192.168.31.1" --max-time 5 -sS -X OPTIONS -H "Origin: $origin" -o /dev/null -w '%{http_code}' "https://$name:18787/open")
+  if [ "$origin" = https://beamwrt.cc ]; then test "$status" = 204; else test "$status" = 403; fi
+ done
+ echo 'PASS HTTPS carrier with trusted hostname and rejected foreign origin'
+}
+endpoint() {
+ if grep -q '^root:[$]' /etc/shadow; then
+  carrier_check
+ else
+  test -z "$(ubus call service list '{"name":"beam-home-https"}' | jsonfilter -e '@["beam-home-https"].instances.carrier.running')"
+ fi
+ curl -fsS --noproxy '*' --max-time 5 --resolve "$name:8445:192.168.31.1" "https://$name:8445/beam-home/manifest.json" | grep -q standalone
+}
+endpoint
+echo 'PASS isolated LAN HTTPS, signed leaf and public manifest'
+issue 2 90
+/usr/libexec/beam-home-cert refresh
+endpoint
+check=/etc/beam-home-tls/fullchain.pem
+test "$(openssl x509 -in "$check" -noout -serial)" = serial=02
+cp old.pem fullchain.pem
+if /usr/libexec/beam-home-cert refresh; then exit 1; fi
+printf 'invalid\n' > fullchain.pem
+if /usr/libexec/beam-home-cert refresh 2>/dev/null; then exit 1; fi
+test "$(openssl x509 -in "$check" -noout -serial)" = serial=02
+endpoint
+/etc/init.d/beam-home-https stop
+test ! -f /tmp/hosts/beam-home
+kill "$issuer"
+echo 'PASS renewal, stale and invalid certificate rejection, HTTPS stop'
+cd /
