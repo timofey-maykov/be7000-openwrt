@@ -169,7 +169,12 @@ jobs:
       package: ${{ steps.pick.outputs.package }}
       profile: ${{ steps.pick.outputs.profile }}
       runner: ${{ steps.pick.outputs.runner }}
+      kernel: ${{ steps.pick.outputs.kernel }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/package-request
       - id: pick
         env:
           KEY: ${{ secrets.BEAM_QUEUE_KEY }}
@@ -181,7 +186,10 @@ jobs:
           [[ $pkg =~ ^[a-zA-Z0-9][a-zA-Z0-9+_.-]{0,95}$ ]]
           profile=main-d958caf/aarch64_cortex-a73
           if [[ $pkg == kmod-* ]]; then
-            profile+=/7.3.8~633d07812d0a02b6c9911f82074f5e29-r1
+            kernel=$(jq -er '.profile | split("/") | last' <<<"$data")
+            jq -e --arg k "$kernel" 'has($k)' scripts/package-request/kernels.json >/dev/null
+            profile+="/$kernel"
+            echo "kernel=$kernel" >>"$GITHUB_OUTPUT"
             echo runner=ubuntu-24.04-arm >>"$GITHUB_OUTPUT"
           else
             profile+=/userspace
@@ -201,6 +209,7 @@ jobs:
         github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository))
     env:
       PKG: ${{ needs.store-claim.outputs.package }}
+      BEAM_KERNEL: ${{ needs.store-claim.outputs.kernel }}
       CCACHE_MAXSIZE: 384M
       CCACHE_COMPILERCHECK: content
     runs-on: ${{ needs.store-claim.outputs.runner || 'ubuntu-24.04' }}
@@ -422,6 +431,9 @@ jobs:
             *) exit 1 ;;
           esac
           jq -e --arg n "$PKG" '.state=="ready" and (.package==$n or ((.package|startswith($n)) and (.package[($n|length):]|test("^-?[0-9]"))))' in/info.json
+          if [[ $PKG == kmod-* ]]; then
+            jq -e --arg k "${PROFILE##*/}" '.kernel==$k' in/info.json
+          fi
           jq '{package,state,dependencies,size,kernel}' in/info.json >out/info.json
           cp in/*.apk out/
           docker run --rm --network none -v "$PWD/out:/out" -v "$key:/key.pem:ro" -v "$PWD/keys:/keys:ro" -v "$PWD/trusted/scripts/beam-store/keys:/release-keys:ro" -e PROFILE alpine@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83 sh -ec '

@@ -2,12 +2,16 @@ import {wake} from './dispatch.mjs';
 // Public metadata only. No URLs, targets or build flags come from the client.
 import rows from './catalogue.json' with {type:'json'};
 const feed='main-d958caf/aarch64_cortex-a73/';
-const kernel='7.3.8~633d07812d0a02b6c9911f82074f5e29-r1';
+import kernels from './kernels.json' with {type:'json'};
 const index=new Map(rows.map(r=>[r[0],r]));
 const names=rows.map(([n,t,c])=>(n+' '+t+' '+c).toLowerCase());
 const json=(obj,status=200)=>Response.json(obj,{status,headers:{'Cache-Control':'no-store'}});
 const error=(state,status)=>json({state},status);
-const profileFor=n=>feed+(n.startsWith('kmod-')?kernel:'userspace');
+const validProfile=(name,profile)=>{
+  if(!profile.startsWith(feed))return false;
+  const key=profile.slice(feed.length);
+  return name.startsWith('kmod-')?Object.hasOwn(kernels,key):key==='userspace';
+};
 function search(params) {
   const q=(params.get('q')||'').trim().toLowerCase(), f=params.get('feed')||'';
   const page=Number(params.get('page')||0);
@@ -38,7 +42,7 @@ export async function store(req,env,ctx){
         WHERE id=(SELECT id FROM store_jobs WHERE state='queued' ORDER BY created,id LIMIT 1)
         RETURNING name,profile`,now,now,run).first();
       if(!row)return json({});
-      if(!index.get(row.name)?.[5]||row.profile!==profileFor(row.name))return error('invalid',400);
+      if(!index.get(row.name)?.[5]||!validProfile(row.name,row.profile))return error('invalid',400);
       return json(row);
     }
     if(!['building','signing','publishing','ready','failed'].includes(op))return error('invalid',400);
@@ -49,8 +53,8 @@ export async function store(req,env,ctx){
     return result.meta.changes?error(op):error('stale',409);
   }
   if(p==='/v2/search' && req.method==='GET')return search(u.searchParams);
-  const name=p.split('/').pop(),profile=profileFor(name);
-  if(!['GET','POST'].includes(req.method)||p!=='/v2/'+profile+'/'+name)return error('profile');
+  const name=p.split('/').pop(),profile=p.slice(4,-name.length-1);
+  if(!['GET','POST'].includes(req.method)||!validProfile(name,profile)||p!=='/v2/'+profile+'/'+name)return error('profile');
   if(!index.has(name))return error('unknown');
   if(!index.get(name)[5])return error('restricted');
   const id=profile+'/'+name;

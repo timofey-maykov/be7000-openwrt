@@ -223,3 +223,18 @@ try {
   console.log('PASS ready image catalog, deferred selection, filtering and cleanup');
   console.log('PASS image validation, dispatch deduplication, run and artifact binding, expiration');
 } finally { globalThis.fetch=savedFetch; }
+
+const slim='7.3.10~57e9df598282deb3ba311cb1ec2638b1-r1';
+const bbr=base+slim+'/kmod-tcp-bbr';
+const prior=base+'7.3.8~633d07812d0a02b6c9911f82074f5e29-r1/kmod-tcp-bbr';
+assert.equal((await v2(bbr.replace('7.3.10','7.3.8'),'POST')).state,'profile');
+assert.equal((await v2(base+slim+'/adguardhome','POST')).state,'profile');
+assert.equal((await v2(base+'constructor/kmod-tcp-bbr','POST')).state,'profile');
+db.exec('DELETE FROM store_jobs');
+assert.equal((await v2(bbr,'POST')).state,'queued');
+assert.equal((await v2(prior)).state,'missing');
+assert.equal((await v2(bbr,'POST')).position,1);
+assert.equal(JSON.parse(await ci('store/claim',41)).profile,base+slim);
+assert.equal((await v2(prior,'POST')).state,'queued');
+assert.equal(JSON.parse(await ci('store/claim',42)).profile,prior.slice(0,prior.lastIndexOf('/')));
+console.log('PASS independent BBR queues and incompatible profiles');
