@@ -153,7 +153,7 @@ bundle_apply() (
     guarded=0
     if [ "$release" = 1.6.8 ] && grep -q '^kmod-ath12k ' plan; then
         [ "$(wc -l <plan)" -eq 1 ] || exit 1
-        read -r driver previous target digest backup <plan
+        read -r _driver previous target digest backup <plan
         [ "$previous" != - ] || exit 1
         sh /etc/init.d/beam-ath-trial arm "$previous" "$target" "$backup" || exit 1
         guarded=1

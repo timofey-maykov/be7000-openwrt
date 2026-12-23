@@ -1,5 +1,7 @@
 #!/bin/sh /etc/rc.common
 # One boot only. The signed package and state must survive /tmp being cleared.
+# /etc/rc.common reads START when enabling the service.
+# shellcheck disable=SC2034
 START=01
 state=/etc/beam-ath-trial
 service=/etc/init.d/beam-ath-trial
