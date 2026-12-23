@@ -36,6 +36,7 @@ grep -q '\[ ! -e "$BK" \]' "$kit/flash_be7000_uboot.sh"
 grep -q '0:APPSBL_1' "$kit/flash_be7000_uboot.sh"
 grep -q '0:APPSBLENV' "$kit/flash_be7000_uboot.sh"
 python3 "$root/scripts/check-maxpart-nand-ranges.py"
+sh "$root/scripts/test-maxpart-nand-ranges.sh"
 sh -n "$kit/flash_be7000_uboot.sh"
 
 echo "maxpart U-Boot kit checks passed"

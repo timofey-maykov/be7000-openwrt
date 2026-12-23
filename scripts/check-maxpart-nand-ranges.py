@@ -139,8 +139,90 @@ def check_restore_gate(path, failures):
         failures.append(f"{name}: the gate does not name the missing APPSBLENV write path")
     if "only reports the difference" not in text and "cannot\n# repair it" not in text and "cannot set them back" not in text:
         failures.append(f"{name}: the gate does not say a later check cannot repair the environment")
-    if "cmp.b" not in text or "Do not upload the factory MIBIB" not in text:
-        failures.append(f"{name}: the bdata copy is not required before the MIBIB upload")
+    if "Do not upload the factory MIBIB" not in text:
+        failures.append(f"{name}: no warning that the MIBIB upload waits for the bdata copy")
+
+
+def sequence_problems(path):
+    """Require the copy, read-back and compare commands in the right order.
+
+    Only non-comment lines count: a comment that mentions cmp.b must not satisfy
+    the check.
+    """
+    name = path.name
+    events = [(number, text.split(), text) for number, text in commands(path)]
+    problems = []
+
+    erase_index = next(
+        (index for index, (_, fields, _) in enumerate(events) if fields[:2] == ["nand", "erase"]),
+        None,
+    )
+    if erase_index is None:
+        return [f"{name}: no nand erase command"]
+    erase_start = int(events[erase_index][1][2], 16)
+
+    source_read = None
+    for index in range(erase_index):
+        _, fields, _ = events[index]
+        if fields[:2] == ["nand", "read"] and len(fields) >= 5:
+            source_read = (index, int(fields[2], 16), int(fields[3], 16), int(fields[4], 16))
+    if source_read is None:
+        problems.append(f"{name}: no nand read of the bdata source before the erase")
+    else:
+        source_index = source_read[0]
+        if not any(events[i][1][:1] == ["md.b"] for i in range(source_index + 1, erase_index)):
+            problems.append(f"{name}: no md.b on the source copy before the erase")
+
+    write_index = next(
+        (index for index, (_, fields, _) in enumerate(events)
+         if index > erase_index and fields[:2] == ["nand", "write"] and len(fields) >= 5),
+        None,
+    )
+    if write_index is None:
+        problems.append(f"{name}: no nand write after the erase")
+        return problems
+
+    _, write_fields, _ = events[write_index]
+    write_buffer = int(write_fields[2], 16)
+    write_dest = int(write_fields[3], 16)
+    if write_dest != erase_start:
+        problems.append(f"{name}: nand write target {write_dest:#x} is not the erased range {erase_start:#x}")
+    if source_read and write_buffer != source_read[1]:
+        problems.append(f"{name}: nand write does not use the buffer the source read filled")
+
+    readback_index = next(
+        (index for index, (_, fields, _) in enumerate(events)
+         if index > write_index and fields[:2] == ["nand", "read"] and len(fields) >= 5),
+        None,
+    )
+    if readback_index is None:
+        problems.append(f"{name}: no nand read of the destination after the write")
+        return problems
+
+    _, readback_fields, _ = events[readback_index]
+    readback_buffer = int(readback_fields[2], 16)
+    if int(readback_fields[3], 16) != erase_start:
+        problems.append(f"{name}: read-back does not start at the erased range")
+
+    compare_index = next(
+        (index for index, (_, fields, _) in enumerate(events)
+         if index > readback_index and fields[:1] == ["cmp.b"]),
+        None,
+    )
+    if compare_index is None:
+        problems.append(f"{name}: no cmp.b command after the read-back")
+        return problems
+
+    compare = events[compare_index][1]
+    if len(compare) < 4:
+        problems.append(f"{name}: cmp.b has no buffer and length arguments")
+        return problems
+    compared = {int(compare[1], 16), int(compare[2], 16)}
+    if compared != {write_buffer, readback_buffer}:
+        problems.append(f"{name}: cmp.b does not compare the written buffer with the read-back")
+    if int(compare[3], 16) != int(readback_fields[4], 16):
+        problems.append(f"{name}: cmp.b length does not match the read-back length")
+    return problems
 
 
 def check(path, failures, stop_cases, proceed_cases):
@@ -150,6 +232,7 @@ def check(path, failures, stop_cases, proceed_cases):
     problem = order_ok(path)
     if problem:
         failures.append(f"{name}: {problem}")
+    failures.extend(sequence_problems(path))
     for low, high in erase + read:
         if not contains(stops, low, high):
             failures.append(f"{name}: stop ranges do not cover {low:#x}-{high:#x}")
