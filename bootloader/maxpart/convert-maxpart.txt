@@ -27,10 +27,18 @@
 # - After that erase, and before the maxpart MIBIB is uploaded, the
 #   stock table is still active, but the erased overlay blocks and the
 #   new bdata location are already overwritten. Retrying the bdata copy
-#   does not restore the overlay. Write the saved overlay dump back, or
-#   continue only after confirming the bdata compare.
+#   does not restore the overlay.
 # - After the maxpart MIBIB is uploaded, do not boot the old firmware.
 #   Write a verified recovery image for this layout.
+#
+# This conversion is forward-only after the erase of 0x7dc0000. There is
+# no validated way to abort back to the stock firmware from that point:
+# writing the saved overlay dump back needs a working stock boot, the
+# replacement U-Boot cannot boot the stock table, and restoring
+# 0:APPSBLENV from its console is not validated. Going forward needs a
+# verified maxpart recovery image and the rest of this procedure. Do not
+# run the erase unless you already hold that recovery image and the
+# factory dumps, and are prepared to finish the move to maxpart.
 
 nand device 0
 nand bad

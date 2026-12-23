@@ -48,4 +48,4 @@ ubinfo -a
 
 本仓库和当前 1.6.8 发布都不包含经过验证、可供替换 U-Boot 恢复页面使用的首次安装镜像。在该镜像被明确指定并核对之前，不要开始转换。`sysupgrade.bin` 是给已经在运行的 Beam WRT 使用的 tar 包。原厂 `factory.ubi` 只适用于两个 40 MiB 槽和小米 U-Boot。
 
-把原厂路由器改成 maxpart 需要更换引导程序并写入新的分区表。固件镜像不会执行这一步。所需的 U-Boot 镜像、maxpart MIBIB、刷写脚本和转换命令在 [`bootloader/maxpart/`](../bootloader/maxpart/README.zh.md)。请先备份完整的 `bdata` 分区、原厂 `overlay`、MIBIB、两份 U-Boot 和环境分区。转换时的擦除会覆盖原厂 overlay 的一部分。转换完成后核对本页的分区表。已经在运行的 Beam WRT 之后再用 sysupgrade 升级。
+把原厂路由器改成 maxpart 需要更换引导程序并写入新的分区表。固件镜像不会执行这一步。所需的 U-Boot 镜像、maxpart MIBIB、刷写脚本和转换命令在 [`bootloader/maxpart/`](../bootloader/maxpart/README.zh.md)。请先备份完整的 `bdata` 分区、原厂 `overlay`、MIBIB、两份 U-Boot 和环境分区。转换时的擦除会覆盖原厂 overlay 的一部分。这次擦除之后没有经过验证的方法退回原厂固件，所以把转换当作只能向前的一步，只有在手里已有这种分区表的已验证恢复镜像和原厂转储时才动手。转换完成后核对本页的分区表。已经在运行的 Beam WRT 之后再用 sysupgrade 升级。
