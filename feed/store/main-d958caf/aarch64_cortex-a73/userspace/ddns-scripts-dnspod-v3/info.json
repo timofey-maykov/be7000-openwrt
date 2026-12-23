@@ -1,0 +1,11 @@
+{
+  "package": "ddns-scripts-dnspod-v3",
+  "state": "ready",
+  "dependencies": [
+    "ddns-scripts",
+    "ddns-scripts-services",
+    "ip-full"
+  ],
+  "size": 630170,
+  "kernel": null
+}
