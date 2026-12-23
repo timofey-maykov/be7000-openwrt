@@ -37,8 +37,15 @@ cp .config ../shop/profile
 openssl genrsa -out private-key.pem 2048
 openssl rsa -in private-key.pem -pubout -out public-key.pem
 cd ..
-url=https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5
+release=v1.6.5
+digest=de6de69c805d3e014594eb31d1139cb4f7fdaa560aba7b561fdc560cdc766a5e
+if [[ -n ${BEAM_KERNEL:-} ]]; then
+    registry=repo/scripts/package-request/kernels.json
+    release=$(jq -er --arg k "$BEAM_KERNEL" '.[$k].release' "$registry")
+    digest=$(jq -er --arg k "$BEAM_KERNEL" '.[$k].image' "$registry")
+fi
+url=https://github.com/timofey-maykov/be7000-openwrt/releases/download/$release
 curl -fsSL --retry 3 "$url/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin" -o sys.bin
-echo 'de6de69c805d3e014594eb31d1139cb4f7fdaa560aba7b561fdc560cdc766a5e  sys.bin' | sha256sum -c -
+echo "$digest  sys.bin" | sha256sum -c -
 tar xfO sys.bin sysupgrade-xiaomi_be7000/root >rom.sq
 unsquashfs -quiet -no-progress -d root rom.sq etc/apk etc/be7000-release lib/apk/db lib/modules

@@ -103,7 +103,11 @@ class ReleaseTest(unittest.TestCase):
     def test_signer_checks_release_key_and_abi(self):
         workflow = (Path(__file__).resolve().parents[2]/'.github/workflows/package-request.yml').read_text()
         self.assertIn('apk verify --keys-dir /release-keys "$a"',workflow)
-        self.assertIn('abi='+kmods.VERSION,workflow)
+        self.assertIn('abi='+kmods.LEGACY,workflow)
+        self.assertIn('abi=${PROFILE##*/}',workflow)
+        self.assertIn('grep -Fx "    - kernel=$abi"',workflow)
+        self.assertIn('BEAM_KERNEL: ${{ needs.store-claim.outputs.kernel }}',workflow)
+        self.assertIn('scripts/package-request/kernels.json',workflow)
         self.assertNotIn('kmod-inet-diag-',workflow)
 
     def test_incomplete_snapshot(self):
