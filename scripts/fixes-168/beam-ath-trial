@@ -1,0 +1,107 @@
+#!/bin/sh /etc/rc.common
+# One boot only. The signed package and state must survive /tmp being cleared.
+# /etc/rc.common reads START when enabling the service.
+# shellcheck disable=SC2034
+START=01
+state=/etc/beam-ath-trial
+service=/etc/init.d/beam-ath-trial
+result=/etc/beam-ath-result
+umask 077
+
+version() {
+    awk '/^P:/{p=$0} p=="P:kmod-ath12k" && /^V:/{print substr($0,3);exit}' /lib/apk/db/installed
+}
+identity_ok() {
+    grep -qx 'xiaomi,be7000' /tmp/sysinfo/board_name &&
+    grep -Eq '^VERSION=v?1\.6\.8$' /etc/be7000-release &&
+    grep -qx 'KERNEL=633d07812d0a02b6c9911f82074f5e29' /etc/be7000-release
+}
+bands() {
+    radios=$(iw dev) || return 1
+    for iface in $(printf '%s\n' "$radios" | awk '$1=="Interface"{print $2}'); do
+        info=$(ubus -t 2 call "hostapd.$iface" get_status 2>/dev/null) || continue
+        [ "$(jsonfilter -s "$info" -e @.status)" = ENABLED ] || continue
+        case "$(jsonfilter -s "$info" -e @.freq)" in
+            24[0-9][0-9]) echo 24 ;;
+            5[0-9][0-9][0-9]) echo 5 ;;
+        esac
+    done
+    return 0
+}
+finish_trial() {
+    echo "$1" >"$result.tmp" && mv "$result.tmp" "$result" || return 1
+    rm -f /etc/rc.d/S01beam-ath-trial
+    rm -rf "$state"
+    sync
+    logger -t beam-ath-trial "$1" || :
+}
+arm() {
+    identity_ok && [ ! -e "$state" ] && [ "$(version)" = "$1" ] || return 1
+    d=$(mktemp -d /etc/.beam-ath.XXXXXX) || return 1
+    trap 'rm -rf "$d"' EXIT
+    bands >"$d/bands" || return 1
+    # No active AP means there is no Wi-Fi health criterion to test.
+    if [ ! -s "$d/bands" ]; then
+        iw dev | grep -Eq 'type AP$' && return 1
+        return 0
+    fi
+    mkdir "$d/keys" && cp /etc/apk/keys/beam-1.6.0-local.pem "$d/keys/" &&
+    cp "$3.apk" "$d/old.apk" && echo "$3  old.apk" >"$d/sum" &&
+    echo "$1" >"$d/old" && echo "$2" >"$d/new" &&
+    touch "$d/armed" && (cd "$d" && sha256sum -c sum && apk --keys-dir "$PWD/keys" verify old.apk) &&
+    "$service" enable && test -x /etc/rc.d/S01beam-ath-trial &&
+    mv "$d" "$state" && sync
+}
+restore() (
+    cd "$state" || exit 1
+    identity_ok && [ "$(version)" = "$(cat new)" ] || exit 1
+    sha256sum -c sum && apk --keys-dir "$PWD/keys" verify old.apk || exit 1
+    rollback_apk() {
+        apk --keys-dir "$PWD/keys" --no-network --repositories-file /dev/null --no-scripts --no-commit-hooks add "$@" ./old.apk
+    }
+    rollback_apk --simulate >changes || exit 1
+    awk -v v="$(cat old)" '/^\(/ {n++; if ($2!="Downgrading" || $3!="kmod-ath12k" || $NF!=v ")") bad=1}
+        END{exit (bad || n!=1)}' changes || exit 1
+    cp -p /etc/apk/world /etc/apk/world.beam-ath || exit 1
+    rollback_apk && [ "$(version)" = "$(cat old)" ] &&
+    mv /etc/apk/world.beam-ath /etc/apk/world || exit 1
+    cd /
+    finish_trial restored
+)
+watch() {
+    echo "$$" >/tmp/beam-ath-watch
+    while [ "$(cut -d. -f1 /proc/uptime)" -lt 200 ]; do
+        if bands >/tmp/beam-ath-bands && [ -s /tmp/beam-ath-bands ] &&
+           awk 'NR==FNR{seen[$1]=1;next} !($1 in seen){missing=1} END{exit missing}' /tmp/beam-ath-bands "$state/bands" &&
+           [ "$(version)" = "$(cat "$state/new")" ]; then
+            finish_trial confirmed
+            return
+        fi
+        sleep 2
+    done
+    if restore; then
+        reboot
+    else
+        echo failed >"$result"
+        logger -t beam-ath-trial 'Rollback failed, keeping backup without reboot'
+    fi
+}
+boot() {
+    [ -f "$state/armed" ] || [ -f "$state/running" ] || return 0
+    identity_ok || return 0
+    if [ "$(version)" != "$(cat "$state/new")" ]; then finish_trial superseded; return; fi
+    if [ -f "$state/armed" ]; then
+        mv "$state/armed" "$state/running" || return 1
+        sync
+        start-stop-daemon -S -b -m -p /tmp/beam-ath.pid -x /bin/sh -- "$service" watch
+        sleep 1
+        [ -f /tmp/beam-ath-watch ] && return 0
+    fi
+    # A reset before confirmation: restore before S10boot loads the modules.
+    restore || echo failed >"$result"
+}
+case "$1" in
+    arm) shift; arm "$@"; exit $? ;;
+    watch) watch; exit $? ;;
+    cancel) [ ! -f "$state/armed" ] || finish_trial cancelled; exit $? ;;
+esac
