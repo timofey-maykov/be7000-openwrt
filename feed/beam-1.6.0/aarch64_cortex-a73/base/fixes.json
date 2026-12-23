@@ -234,5 +234,30 @@
     "installedOnly": true,
     "reboot": false,
     "sha256": "92e56ebf72d2a0ad627471690cc5cd355578933d31da8734797f86650e5089d5"
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.8",
+    "abi": "633d07812d0a02b6c9911f82074f5e29",
+    "pkg": "bundle-ath12k",
+    "version": "1.0-r9",
+    "title": [
+      "Драйвер Wi-Fi 5 ГГц · ath12k r9",
+      "5 GHz Wi-Fi driver · ath12k r9",
+      "5 GHz Wi-Fi 驱动 · ath12k r9"
+    ],
+    "summary": [
+      "Переход с 5 на 2,4 ГГц",
+      "Roaming from 5 to 2.4 GHz",
+      "从 5 GHz 切换到 2.4 GHz"
+    ],
+    "text": [
+      "Драйвер обрабатывает оставшиеся в очереди пакеты отключившегося клиента и записывает диагностику TXSTA в журнал ядра. После установки перезагрузите роутер. Если за 200 секунд не запустятся ранее работавшие диапазоны, роутер вернёт r8 и перезагрузится.",
+      "The driver handles queued packets for a departing client and logs TXSTA diagnostics. Reboot after installation. If any previously active band fails to start within 200 seconds, the router restores r8 and reboots.",
+      "驱动处理已断开客户端的待发送数据包并记录 TXSTA 诊断信息。安装后请重启路由器。如果原本启用的任一频段在 200 秒内未启动，将恢复 r8 并重启。"
+    ],
+    "installedOnly": true,
+    "reboot": true,
+    "sha256": "8774f08f71771916186f68643547d29e3a7ed2567f7c20c61ced671c826d7ea7"
   }
 ]
