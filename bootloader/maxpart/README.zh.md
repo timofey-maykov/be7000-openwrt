@@ -78,7 +78,7 @@ scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 ssh root@192.168.31.1 '/tmp/flash_be7000_uboot.sh flash /tmp/be7000-backup <manifest md5>'
 ```
 
-脚本会再次核对清单哈希以及每个导出的长度和 MD5，然后通过 `nvram` 设置 `boot_wait`、`uart_en`、`ipaddr` 和 `serverip`。每次赋值都会检查并回读，`nvram commit` 之后还会再回读全部四项。赋值失败或回读不一致都会在写入引导程序之前停止，并尝试写回这四项原来的值。只有这些都通过之后才写入 `0:APPSBL` 并检查回读。如果写入或回读失败，不要重启。请写回保存的 APPSBL 和 APPSBLENV。只恢复 APPSBL 会留下新的启动环境。
+脚本会再次核对清单哈希以及每个导出的长度和 MD5，确认 `0:APPSBL` 的 `/dev/mtd` 存在，然后通过 `nvram` 设置 `boot_wait`、`uart_en`、`ipaddr` 和 `serverip`。每次赋值都会检查并回读，`nvram commit` 之后还会再回读全部四项。赋值失败或回读不一致都会在写入引导程序之前停止，并把四项原来的值写回、再回读一遍。如果这次回读和原来的值不一致，脚本会要求写回保存的 APPSBLENV 转储，不会把回滚报告为完成。只有在回滚通过核对之后才写入 `0:APPSBL` 并检查回读。如果写入或回读失败，不要重启。请写回保存的 APPSBL 和 APPSBLENV。只恢复 APPSBL 会留下新的启动环境。
 6. 关闭路由器，按住 RESET，接通电源，并继续按住 RESET 超过 3 秒。打开 `http://192.168.1.1`。刷写脚本会把恢复地址设成这个值。
 7. 在 U-Boot 控制台执行 `convert-maxpart.txt` 中的命令。如果 `nand bad` 列出 `0x06140000`–`0x0615ffff` 或 `0x07dc0000`–`0x07e3ffff` 中的任何块，请停止。这份命令在 `nand device 0` 之后、第一次读写之前执行 `nand bad`，这两个范围正是它读取和擦除的范围。擦除 `0x7dc0000` 会覆盖原厂 overlay 的一部分。如果过程在这次擦除之后、上传新 MIBIB 之前停止，原厂分区表仍然有效，但这些 overlay 块已经丢失。重新复制 `bdata` 不能恢复它们。再次使用原厂固件之前，请写回保存的 overlay 转储。
 8. 在 U-Boot 的分区表页面上传 `be7000-mibib-maxpart.bin`。继续按住 RESET，让设备回到恢复页面。

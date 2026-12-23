@@ -88,6 +88,10 @@ get)
 		echo "stale-$2"
 		exit 0
 	fi
+	if [ -f lie_restore ] && [ -f lie_committed ]; then
+		echo "stale-$2"
+		exit 0
+	fi
 	awk -F= -v k="$2" '$1 == k { sub(/^[^=]*=/, ""); print; found = 1 } END { if (!found) exit 1 }' nvram.state
 	;;
 set)
@@ -108,6 +112,7 @@ unset)
 commit)
 	[ ! -f fail_commit ] || exit 1
 	: >committed
+	[ ! -f lie_restore ] || : >lie_committed
 	;;
 *)
 	exit 1
@@ -288,6 +293,23 @@ run 1 'flash with a failed MTD write' flash tmp/be7000-backup "$token"
 rm -f fail_mtd_write
 grep -q 'mtd write .*mtd18' out || fail 'write failure prints no recovery step'
 grep -q 'mtd write .*mtd17' out || fail 'write failure does not mention the environment dump'
+
+# The rollback itself must be verified by readback: a commit that returns 0
+# without storing the old value must not be reported as a successful restore.
+make_ok
+touch postcommit_lie_boot_wait lie_restore
+run 1 'flash with a rollback whose readback is wrong' flash tmp/be7000-backup "$token"
+rm -f postcommit_lie_boot_wait lie_restore
+[ ! -s mtd.log ] || fail 'a bad rollback still wrote MTD'
+grep -q '回滚失败或读回' out || fail 'a bad rollback prints no restore-failed step'
+
+# Before any NVRAM change, the APPSBL device node must exist.
+make_ok
+rm -f dev/mtd18
+run 1 'flash with a missing APPSBL device node' flash tmp/be7000-backup "$token"
+[ ! -s mtd.log ] || fail 'a missing device node still wrote MTD'
+if grep -q '^set' nvram.log; then fail 'a missing device node still changed nvram' </dev/null; fi
+grep -q '找不到 ./dev/mtd18' out || fail 'a missing device node prints no reason'
 
 make_ok
 run 1 'flash with no arguments'

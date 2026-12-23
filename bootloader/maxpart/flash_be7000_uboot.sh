@@ -141,16 +141,16 @@ env_fail() {
 	echo "U-Boot 还没有写入,/dev/mtd$UBOOT_MTD 没有被改动。"
 	echo "原来的值: boot_wait=$ORIG_BOOT_WAIT uart_en=$ORIG_UART_EN ipaddr=$ORIG_IPADDR serverip=$ORIG_SERVERIP"
 	if restore_env; then
-		echo "已经把这四项写回原来的值,可以重新刷。"
+		echo "已经把这四项写回原来的值,并读回核对通过,可以重新刷。"
 	else
-		echo "nvram 回滚也失败了。不要重启,先把原厂环境分区写回去:"
+		echo "nvram 回滚失败或读回和原来的值不一致。不要重启,先把原厂环境分区写回去:"
 		echo "    mtd write $ENV_FILE /dev/mtd$ENV_MTD"
 	fi
 	exit 1
 }
 
 restore_env() {
-	local k old
+	local k old got p
 	[ "$ENV_WRITABLE" = 1 ] || return 1
 	for k in $ENV_KEYS; do
 		old=$(orig_value "$k")
@@ -160,7 +160,18 @@ restore_env() {
 			nvram unset "$k" || return 1
 		fi
 	done
-	nvram commit
+	nvram commit || return 1
+	# 只认读回的值:commit 返回 0 也可能没写进去,或者写进去的是别的值。
+	for p in $ENV_KEYS; do
+		old=$(orig_value "$p")
+		got=$(nvram get "$p" 2>/dev/null)
+		if [ -n "$old" ]; then
+			[ "$got" = "$old" ] || return 1
+		else
+			[ -z "$got" ] || return 1
+		fi
+	done
+	return 0
 }
 
 # 写 U-Boot 失败时的恢复提示
@@ -203,6 +214,8 @@ do_flash() {
 	bdataf=$dir/$(awk '$1 == "bdata" { print $2 }' "$dir/manifest.txt")
 	ENV_MTD=$(part 0:APPSBLENV | cut -d' ' -f1)
 	UBOOT_MTD=$(part 0:APPSBL | cut -d' ' -f1)
+	# 改 NVRAM 之前先确认要写的设备节点真的在
+	[ -e "/dev/mtd$UBOOT_MTD" ] || die "找不到 /dev/mtd$UBOOT_MTD,没有改 NVRAM"
 	[ "$(md5sum < "$MIBIB_FILE" | cut -d' ' -f1)" = "$STOCK_MIBIB_MD5" ] ||
 		die "备份里的 MIBIB 不是生成 maxpart 用的那个,不要在它上面继续"
 	grep -q 'CountryCode=' "$bdataf" || die "备份里的 bdata 没有 CountryCode"
