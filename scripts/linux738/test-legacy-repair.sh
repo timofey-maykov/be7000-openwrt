@@ -8,7 +8,7 @@ set -eu
 [ -f /keep ] && [ -d /rom/usr/share/beam-169 ]
 test "$(beam-fixes broken | sort)" = "$(printf '%s\n' be7000-addons-fix be7000-mlo-fix beam-fixes luci-app-beam-bdf | sort)"
 waitjob(){
- for i in $(seq 1 25);do grep -q ' running ' /tmp/beam-rescue/state || break;sleep 1;done
+ for _ in $(seq 1 25);do grep -q ' running ' /tmp/beam-rescue/state || break;sleep 1;done
  cd /tmp/beam-rescue
  cat events state diagnostic
  test ! -s private.log || echo "See private.log in guest"

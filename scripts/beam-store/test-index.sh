@@ -21,9 +21,9 @@ test ! -f "$TEST_ROOT/offline"
 APK
 chmod +x "$dir/apk"
 burst() {
- for n in 1 2 3 4 5 6 7 8; do sh "$dir/client" refresh & done
+ for _ in 1 2 3 4 5 6 7 8; do sh "$dir/client" refresh & done
  wait
- for n in 1 2 3 4 5 6 7 8; do
+ for _ in 1 2 3 4 5 6 7 8; do
   if flock -n "$dir/cache/index-lock" true; then return; fi
   sleep 1
  done

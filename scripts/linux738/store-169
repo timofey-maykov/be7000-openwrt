@@ -1,4 +1,6 @@
 #!/bin/sh /etc/rc.common
+# Read by OpenWrt rc.common.
+# shellcheck disable=SC2034
 START=14
 base=/usr/share/beam-store-169
 paths='/usr/libexec/beam-store /www/luci-static/resources/view/beam-store.js'
