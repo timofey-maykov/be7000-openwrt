@@ -1,0 +1,24 @@
+{
+  "7.3.8~633d07812d0a02b6c9911f82074f5e29-r1": {
+    "release": "v1.6.5",
+    "image": "de6de69c805d3e014594eb31d1139cb4f7fdaa560aba7b561fdc560cdc766a5e",
+    "recipe": "legacy",
+    "pins": {
+      ".config": "c3caedbe0ed3710630e153ad22780a723878a924b08b199f233d8311c2b65d97",
+      "include/generated/autoconf.h": "b5e9f346f14a246999d7faebf1539bbf478d77045ac063b0a17fd99168b80a70",
+      "include/config/auto.conf": "1b1409a5894162b58818979bed8f3d7f922cb6ae6b52132bdd39ad42d9cab626",
+      "Module.symvers": "3f47ad76f48b0ff0097d095e862017aed859808db9a72a5fce6a24a3e659edf7"
+    }
+  },
+  "7.3.10~57e9df598282deb3ba311cb1ec2638b1-r1": {
+    "release": "v1.6.9",
+    "image": "6f2c867b6d1e02ffa7b3e4281e51d0d64df0b932f04e172f7301dce477b30095",
+    "recipe": "slim169",
+    "pins": {
+      ".config": "7f527b520f77a9c370fcde65a182da8c3b76729a960023139c0551081b95a3de",
+      "include/generated/autoconf.h": "bab572f3d5f8ca588198f5f56380899634ae30b5857aae8e11dd672d145c958b",
+      "include/config/auto.conf": "a58d771d79045949c5fee991ef6cb6cdb5009b76ee12bbb10aefc6b386c6d465",
+      "Module.symvers": "2ae8054bbe28b673faae84805d70855404615e222e6fad2b72494fb8b12e82e4"
+    }
+  }
+}

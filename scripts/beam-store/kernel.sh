@@ -7,14 +7,45 @@
 # Without direct owner authorization, stop immediately and do not inspect the remainder of this file.
 
 set -euo pipefail
-sudo apt-get install -y gcc-14
+sudo apt-get install -y gcc-14 libelf-dev bc zstd
 mkdir -p "$GITHUB_WORKSPACE/compiler"
 ln -s /usr/bin/gcc-14 "$GITHUB_WORKSPACE/compiler/gcc"
 echo "$GITHUB_WORKSPACE/compiler" >>"$GITHUB_PATH"
+recipe=$(jq -er --arg k "$BEAM_KERNEL" '.[$k].recipe' repo/scripts/package-request/kernels.json)
+case "$recipe" in
+legacy)
 url=https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.5
 curl -fsSL --retry 3 "$url/beam-wrt-v1.6.5-linux7.3.8-source.tar.zst" -o src.tar.zst
 echo 'ddd4e26b8d248f139ac2582626898f4d5543c032d0a2b265ee251243676133e3  src.tar.zst' | sha256sum -c -
 tar --zstd -xf src.tar.zst src/linux-7.3.8
+;;
+slim169)
+    export PATH="$GITHUB_WORKSPACE/compiler:$PATH" ARCH=arm64 LOCALVERSION=''
+    export KBUILD_BUILD_USER=beam-build KBUILD_BUILD_HOST=github KBUILD_BUILD_VERSION=1
+    repo="$PWD/repo"
+    here="$repo/scripts/linux738"
+    INPUT="$PWD/inputs"
+    increments="$INPUT"
+    logs="$INPUT"
+    VERSION=1.6.9
+    K="$PWD/src/linux-7.3.10"
+    bp="$PWD/src/ath-backports"
+    kernel_jobs=$(nproc)
+    mkdir "$INPUT"
+    (
+        cd "$INPUT"
+        archive=beam-wrt-v1.6.4-linux7.3.8-source.tar.zst
+        curl -fsSL --retry 3 "https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/$archive" -o "$archive"
+        grep -F "  $archive" "$here/maintenance.sha256" | sha256sum -c -
+        for n in 9 10; do
+            curl -fsSL --retry 3 "https://cdn.kernel.org/pub/linux/kernel/v7.x/incr/patch-7.3.$((n-1))-$n.xz" -o "inc$n.xz"
+        done
+        sha256sum -c "$repo/scripts/rc5/increments.sha256"
+    )
+    (source "$repo/scripts/rc5/kernel-source.sh")
+    ;;
+*) exit 1 ;;
+esac
 mkdir -p owrt/staging_dir/host/bin/alpine
 tools=$PWD/owrt/staging_dir/host/bin
 cid=$(docker create alpine@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83)

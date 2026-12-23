@@ -11,6 +11,7 @@ from collections import deque
 import re
 import os
 import shutil
+import kmods
 from store import Shop, NAME
 
 name = os.environ['PKG']
@@ -18,7 +19,7 @@ if not NAME.fullmatch(name):
     raise SystemExit('invalid name')
 base = Path.cwd()
 shop = Shop(base/'owrt', base/'shop', base/'root',
-            base/'src/linux-7.3.8' if name.startswith('kmod-') else None)
+            base/'src'/('linux-'+kmods.LINUX) if name.startswith('kmod-') else None)
 if shop.status(name, False)['state'] != 'missing':
     raise SystemExit('not a supported recipe')
 shop.build(name)
