@@ -376,6 +376,7 @@ reinstall_pending() {
 		if [ -f /rom/usr/share/beam-169/restore-guard ];then
             restore_ready || exit 1
             retry="$retry $gone"
+            defer_missing_world "$retry" || exit 1
         else
         local stale=""
 		for p in $(names_of "$WORLD"); do

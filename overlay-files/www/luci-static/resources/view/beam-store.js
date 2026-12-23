@@ -201,8 +201,13 @@ function entry(row, auto, remove) {
 			if (['ready','feed','changed','space','conflict'].includes(state) || (state==='failed' && !r.reason))
 				detail.appendChild(button(_('План установки'),function(){run('prepare',null,true);},true));
 			if (state==='unsaved') check.hidden=false;
-			if (stages.includes(state) || ['indexing','working'].includes(state))
-				setTimeout(function(){if(id===seq && detail.isConnected) run('status',null,showPlan);},state==='working' || state==='indexing'?1200:20000);
+			if (state==='indexing') {
+				// The backend has not started this operation yet. Preserve the confirmed hash.
+				setTimeout(function(){if(id===seq && detail.isConnected) run(op,hash,showPlan);},1200);
+				return;
+			}
+			if (stages.includes(state) || state==='working')
+				setTimeout(function(){if(id===seq && detail.isConnected) run('status',null,showPlan);},state==='working'?1200:20000);
 		});
 	}
 	if (auto) setTimeout(function(){ if (!seq && detail.isConnected) run('status'); },0);

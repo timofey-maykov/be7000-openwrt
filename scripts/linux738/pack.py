@@ -19,7 +19,7 @@ out = Path('out')
 archive = out / f'be7000-openwrt-v{version}.zip'
 with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
     for path in [*sorted((repo / 'docs/instruction').glob('*.txt')), here / 'UNIVERSAL-RC06.txt']:
-        text = path.read_text().replace('1.6.8', version)
+        text = path.read_text().replace('1.6.10', version)
         if version in ('1.6.9', '1.6.10') and path.name.startswith('4-features'):
             intro, theme = json.loads((repo / 'scripts/rc5/features.json').read_text())[path.name]
             lines = text.splitlines(keepends=True)

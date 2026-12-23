@@ -27,10 +27,11 @@ cd root
 for f in usr/sbin/{beam-fixes,beam-profile,beam-rescue} usr/libexec/beam-bdf{,24} usr/share/rpcd/ucode/beam-profile www/luci-static/resources/view/{beam-bdf/profile,beam-rescue}.js usr/share/beam-rescue/{installed.sha256,clean/usr/sbin/beam-fixes};do
     printf '%s %s\n' "$f" "$(sha256sum "$f" | cut -d' ' -f1)" >>usr/share/beam-169/legacy
 done
-# Signed Dashboard r1/r3 overrides on shared extroot.
+# Include the helper shipped by this source tree as well as previous builds.
+printf 'usr/share/beam-rescue/dashboard-repair.sh %s\n' "$(sha256sum "$src/dashboard-repair.sh" | cut -d' ' -f1)" >>usr/share/beam-169/legacy
 cat >>usr/share/beam-169/legacy <<'LEGACY'
 usr/sbin/beam-rescue 56ae6803e7b6d08a491b56a65375e18eb3b92a3aa9882a99aa2d8e7b4d3843ad,ea3f2eed667d77cc281622e3f8ee117bb818c0732e6b01bb1f25388346c46d2d
-usr/share/beam-rescue/dashboard-repair.sh 675f550208418b779c994fadb64a3d209f7fbf7002465a909b62c59a7af1bb2d
+usr/share/beam-rescue/dashboard-repair.sh 675f550208418b779c994fadb64a3d209f7fbf7002465a909b62c59a7af1bb2d,da69ba90af80e2945227edf871b79f119b27e39c0a903436314af51d1610bed3
 www/luci-static/resources/view/beam-rescue.js e932b3460b0b7402985215135a8ed8fc18294a925aeb546cd4c5e70b09bcdcce
 LEGACY
 # The 1.6.9-only store hotfix disables itself on upgrade.

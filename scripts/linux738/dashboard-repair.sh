@@ -39,10 +39,14 @@ matches
 [ "$(uci -q get luci.main.mediaurlbase || :)" = "$theme" ]
 pending=$(uci changes luci)
 [ -z "$pending" ]
-case "$(uci -q get luci.main.mediaurlbase || :)" in
-    /luci-static/maofan|/luci-static/bootstrap|'')
-        uci set luci.main.mediaurlbase=/luci-static/arrakis
-        uci commit luci ;;
+case "$theme" in
+    /luci-static/maofan|'') switch=1 ;;
+    /luci-static/bootstrap) switch=0; [ -s /www/luci-static/bootstrap/cascade.css ] || switch=1 ;;
+    *) switch=0 ;;
 esac
+if [ "$switch" = 1 ]; then
+    uci set luci.main.mediaurlbase=/luci-static/arrakis
+    uci commit luci
+fi
 rm "$menu"
 rm -f /tmp/luci-indexcache.*

@@ -73,9 +73,17 @@ for store in /plain /ext;do
  sha256sum -c /tmp/db-before
  mv /tmp/repo4-ok /tmp/repo4
  echo PASS_OFFLINE
+ echo beam-test-missing >>/etc/be7000-reinstall
+ echo beam-test-missing >>/etc/apk/world
  fi
  reinstall_pending
  wait
+ if [ -f /rom/usr/share/beam-169/restore-guard ];then
+ test "$(cat /etc/be7000-reinstall)" = beam-test-missing
+ ! grep -qx beam-test-missing /etc/apk/world || exit 1
+ rm /etc/be7000-reinstall
+ echo PASS_MISSING_RETRY
+ fi
  unset -f ip sleep apk
  cat /tmp/be7000-reinstall.log
  test ! -s /etc/be7000-reinstall

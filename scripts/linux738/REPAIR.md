@@ -82,7 +82,7 @@ signed recipe digest. Rebuild and bump both package and bundle revisions
 when changing the recipe. Stage all three signed descriptors and the payload before replacing the
 Dashboard entries in fixes.json. Add bundle-dashboard for absent packages and
 bundle-dashboard-upgrade for installed r1 and bundle-dashboard-r3 for installed r3,
-each at 1.0-r4. Preserve the old payloads for rollback. Compare the generated catalog with dashboard.row. Never publish test signatures.
+using the exact revisions in dashboard.row (currently 1.0-r5). Preserve the old payloads for rollback. Compare the generated catalog with dashboard.row. Never publish test signatures.
 
 The stock client displays a conditional check even on a healthy router.
 The detector filters that plan before confirmation. Both paths recognize
