@@ -309,5 +309,30 @@
     "installedOnly": true,
     "reboot": false,
     "sha256": "2e66a8b9fb1eec04a9483f5616deefe776f0f93ee031c99f0122092f07fe7d76"
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.9",
+    "abi": "57e9df598282deb3ba311cb1ec2638b1",
+    "pkg": "bundle-store",
+    "version": "1.0-r1",
+    "title": [
+      "Магазин пакетов",
+      "Package store",
+      "软件包商店"
+    ],
+    "summary": [
+      "Версия ядра роутера и обновление списков пакетов",
+      "Router kernel version and automatic package list refresh",
+      "显示路由器内核版本并自动更新软件包列表"
+    ],
+    "text": [
+      "Магазин показывает версию ядра работающего роутера. После установки исправления и при запуске роутера списки пакетов обновляются в фоне, когда появляется сеть. Обновите страницу LuCI и дождитесь окончания проверки. Пакеты устанавливаются только после подтверждения.",
+      "The store shows the kernel running on your router. Package lists refresh in the background when the network is available after installation and on startup. Reload LuCI and wait for the check to finish. Packages still require confirmation.",
+      "商店会显示路由器当前运行的内核版本。安装修复后和每次启动时，联网后会在后台自动更新软件包列表。请刷新 LuCI 页面并等待检查完成。安装软件包仍需确认。"
+    ],
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "06edba4e98407d07b855415f3288623ff5b75fd5a0d76c56c379890512bdde65"
   }
 ]
