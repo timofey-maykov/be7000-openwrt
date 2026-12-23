@@ -2,6 +2,10 @@
 
 [Русский](storage.md) · [English](storage.en.md)
 
+**1.6.9 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+
+请备份设置和软件包列表。如曾切换 Wi-Fi 配置，请将两个频段恢复为 Beam WRT 配置。保持 extroot 存储设备连接。在 LuCI 系统 → 备份与升级中选择 sysupgrade.bin 并勾选保留配置。重启后检查 /overlay、两个 Wi-Fi 频段和互联网连接。请更换 1.6.8 的第三方内核模块。LuCI 不会自动回滚固件。
+
 ## 1.6.8 · USB
 
 **Extroot 和 USB。** 启动时延长已连接 USB 存储的等待时间，设备未就绪时保留原分区 UUID。启动脚本通过校验值识别 extroot 上的旧版商店文件，优先使用固件中的新版，保留磁盘文件及自定义地址。

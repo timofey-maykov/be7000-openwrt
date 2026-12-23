@@ -1,21 +1,25 @@
 <p align="center"><img src="docs/img/beam-wrt-logo.svg" width="60" height="60" alt=""></p>
 <h1 align="center">Beam WRT</h1>
 <p align="center"><strong>OpenWrt для Xiaomi BE7000 RC06</strong><br>
-Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
+Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.8"><strong>Скачать 1.6.8 Universal</strong></a> ·
-  <a href="docs/release-notes/v1.6.8.md">Что нового</a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.9"><strong>Скачать 1.6.9 Slim</strong></a> ·
+  <a href="docs/release-notes/v1.6.9.md">Что нового</a> ·
   <a href="#какой-файл-скачать">Установка</a> ·
   <a href="#документация">Документация</a>
 </p>
 
 <p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a> · <a href="README.zh.md">中文</a></p>
 
-**Система → Beam WRT.** В LuCI появился единый раздел с информацией о роутере, привязкой к профилю и настройкой статистики. С обзора можно сразу открыть [сайт проекта](https://beamwrt.cc/).
+**[Beam Home на телефоне](docs/beam-home.md)**
 
-**1.6.8** · [Удалённое управление роутером · SSH / LuCI](docs/remote-management.md)
+В 1.6.9 Slim можно настроить роутер с телефона, перенести Wi-Fi с Xiaomi и проверить обновления. В образе одна тема LuCI, Arrakis.
 
-**1.6.8** · [Службы → Магазин пакетов Beam WRT](docs/store.md)
+Обновили Linux до 7.3.10, драйвер Wi-Fi ath12k до r10, PPE до r5. Имена устройств по MAC видны в LuCI, Beam Home и списках исключений.
+
+**1.6.9** · [Удалённое управление роутером · SSH / LuCI](docs/remote-management.md)
+
+**1.6.9** · [Службы → Магазин пакетов Beam WRT](docs/store.md)
 
 <details><summary>Поиск и сборка пакетов в LuCI</summary>
 
@@ -23,7 +27,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 </details>
 
-> Если у вас 1.6.2 или 1.6.3, обновитесь до 1.6.8. Обе версии сняты с публикации из-за утечки памяти в PPE. Отключение BQL её не устраняет.
+> Если у вас 1.6.2 или 1.6.3, обновитесь до 1.6.9. Обе версии сняты с публикации из-за утечки памяти в PPE. Отключение BQL её не устраняет.
 
 **BQL включён по умолчанию.** Он ограничивает объём данных в очереди Ethernet и может снизить задержку под нагрузкой. В LuCI откройте **Сеть → Аппаратная разгрузка → Очередь Ethernet (BQL)**. Карточка показывает, что работает сейчас и что изменится после перезагрузки. До перезагрузки выбор можно отменить. Настройки аппаратного NAT и моста LAN менять не нужно.
 
@@ -34,26 +38,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
   <a href="docs/support.md#crypto"><img src="docs/img/support/crypto.svg" height="28" alt="Криптовалюта · USDT, ETH, SOL, BTC"></a>
 </p>
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<a href="docs/themes.md#nimbus"><picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/themes/nimbus-dark.webp">
-  <img src="docs/img/themes/nimbus.gif" width="576" alt="Встроенная тема с поиском по меню и режимом OLED.">
-</picture></a>
-<br><strong><a href="docs/themes.md#nimbus">Nimbus</a></strong> · Встроенная тема с поиском по меню и режимом OLED.
-</td>
-<td width="50%" valign="top">
-<a href="docs/themes.md#arrakis"><picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/arrakis/overview.jpg">
-  <img src="docs/img/themes/arrakis.gif" width="576" alt="По умолчанию после установки или сброса. Четыре панорамы и песчаная буря.">
-</picture></a>
-<br><strong><a href="docs/themes.md#arrakis">Arrakis</a></strong> · По умолчанию после установки или сброса. Четыре панорамы и песчаная буря.
-</td>
-</tr>
-</table>
-
-<p align="center"><a href="docs/themes.md">Сравнить темы и посмотреть, как их установить</a></p>
+<p align="center"><a href="docs/beam-home.md"><img src="docs/img/home/ru-dashboard.png" width="260" alt="Beam Home"></a> <a href="docs/beam-home.md"><img src="docs/img/home/ru-updates.png" width="260" alt="Beam Home"></a></p>
+[Arrakis](docs/arrakis.md) · [LuCI](docs/themes.md)
 
 ## Какой файл скачать
 
@@ -61,8 +47,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 | Что стоит сейчас | Что делать |
 | --- | --- |
-| **Beam WRT** | Штатный обновлятор LuCI или [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) для поддерживаемых разметок<br>[Обновление](docs/instruction/2-update.txt) |
-| **Сток Xiaomi** | Распакуйте [be7000-openwrt-v1.6.8.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/be7000-openwrt-v1.6.8.zip) и откройте `instruction.txt`<br>[Первая установка](docs/instruction/1-install.txt) |
+| **Beam WRT** | Штатный обновлятор LuCI или [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) для поддерживаемых разметок<br>[Обновление](docs/instruction/2-update.txt) |
+| **Сток Xiaomi** | Распакуйте [be7000-openwrt-v1.6.9.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/be7000-openwrt-v1.6.9.zip) и откройте `instruction.txt`<br>[Первая установка](docs/instruction/1-install.txt) |
 | **QWRT и другие** | Проверьте загрузчик и разделы до установки. Скрипт для стока не подходит.<br>[Проверка разметки](docs/qwrt-install.md) |
 
 Один sysupgrade.bin подходит для заводских двух слотов, QWRT 80 + 28 МиБ и тестовой Beam WRT 1.6.5 из #10 на 111 МиБ. На 111 МиБ проверьте BUILD=qwrt111-local-test и три тома ubi0 в порядке kernel, rootfs, rootfs_data. На одном слоте автоотката нет. Factory.ubi только для заводской разметки. [Как проверить разметку](docs/qwrt-install.md)
@@ -70,11 +56,11 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>Почему в релизе два sysupgrade.bin и как проверить файл</summary>
 
-Для ручного обновления используйте файл ниже. Копия с окончанием `-universal-sysupgrade.bin` нужна обновлятору 1.6.0. Оба файла в 1.6.8 одинаковые, достаточно одного.
+Для ручного обновления используйте файл ниже. Копия с окончанием `-universal-sysupgrade.bin` нужна обновлятору 1.6.0. Оба файла в 1.6.9 одинаковые, достаточно одного.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-Сверьте SHA-256 с [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/sha256sums.txt). При ошибке проверки не используйте `-F`.
+Сверьте SHA-256 с [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/sha256sums.txt). При ошибке проверки не используйте `-F`.
 
 </details>
 
@@ -87,7 +73,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 | Накопитель | USB extroot для настроек и пакетов, установка Docker на диск |
 | Диагностика | Журнал загрузки и [лог после сбоя](docs/crash-reports.md), отправка отчётов по умолчанию выключена |
 
-После `apk update` доступны Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover и пакеты для USB-принтеров. У модулей свой подписанный фид под ABI ядра 7.3.8, в нём 185 пакетов, включая AmneziaWG, WireGuard, ath11k, ath12k и PPE. [Индекс модулей](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/633d07812d0a02b6c9911f82074f5e29/packages/packages.adb)
+После `apk update` доступны Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover и пакеты для USB-принтеров. У модулей свой подписанный фид под ABI ядра 7.3.10, в нём 186 пакетов, включая AmneziaWG, WireGuard, ath11k, ath12k и PPE. [Индекс модулей](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/57e9df598282deb3ba311cb1ec2638b1/packages/packages.adb)
 
 ## Документация
 
@@ -128,7 +114,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>Что в образе</summary>
 
-OpenWrt main r20260929-d958caf, ядро 7.3.8, драйверы Wi-Fi из backports 7.2, архитектура aarch64_cortex-a73, пакеты APK. Список установленных пакетов и архив исходников ядра и модулей приложены к релизу.
+OpenWrt main r20260929-d958caf · Linux 7.3.10 · Wi-Fi backports 7.2 · aarch64_cortex-a73 · APK · [Сборка и проверка](scripts/rc5/README.md)
 
 Из заметного в образе есть модуль qcom-ppe с ускорением PPE, firewall4 и nftables, PPPoE, dnsmasq-full, WireGuard и AmneziaWG, tc и ifb для шейпинга, драйверы ath11k (2.4 ГГц) и ath12k (5 ГГц) с прошивками, полный wpad, LuCI с https, русским и китайским языком, поддержка USB-накопителей, iperf3. Пакета kmod-ath11k-ahb в профиле порта не было, я его добавил, без него встроенный радиомодуль 2.4 ГГц остаётся без драйвера.
 

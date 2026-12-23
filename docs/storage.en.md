@@ -2,6 +2,10 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
+**1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
+
+Back up your settings and package list. Restore the Beam WRT Wi-Fi profile on both bands if you changed it. Keep the extroot drive connected. In LuCI open System → Backup / Flash Firmware, select sysupgrade.bin and keep settings. After reboot check /overlay, both Wi-Fi bands and internet access. Replace third-party kernel modules from 1.6.8 with compatible builds. LuCI does not automatically roll back the firmware.
+
 ## 1.6.8 · USB
 
 **Extroot and USB.** Boot waits longer for connected USB storage and preserves the configured UUID if the drive is late. Known older stock store files on extroot no longer shadow the new image. The startup script checks hashes and preserves files on disk and custom endpoints.

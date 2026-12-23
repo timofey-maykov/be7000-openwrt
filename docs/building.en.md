@@ -2,6 +2,10 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
+**1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
+
+[Build and verification](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 186 APK
+
 ## Beam WRT 1.6.8 · GitHub Actions · Linux 7.3.8
 
 **SSH and package builds.** The image includes signed Dropbear 2026.95-r2 with the SSH restart fix. Building the collectd temperature module only pulls iptables libraries when the iptables plugin is enabled. Build logs now include the first errors.

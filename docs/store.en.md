@@ -2,7 +2,7 @@
 
 [Русский](store.md) · [English](store.en.md) · [中文](store.zh.md)
 
-Open **Services → Магазин пакетов Beam WRT** in 1.6.8 or follow the store link under Add-ons. Internet access is required. You can turn off your PC once a request is accepted.
+Open **Services → Магазин пакетов Beam WRT** in 1.6.9 or follow the store link under Add-ons. Internet access is required. You can turn off your PC once a request is accepted.
 
 **Package store.** The primary endpoint is now api.beamwrt.cc. The store retries on a backup endpoint if the connection fails and uses the corresponding package index for installation. No manual URL changes are needed.
 

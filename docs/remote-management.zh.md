@@ -2,6 +2,10 @@
 
 [Beam WRT · 我的路由器](https://beamwrt.cc/zh/#routers)
 
+**1.6.9 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+
+要在外网使用 Beam Home，请按以下说明配置远程访问。
+
 请先连接家庭网络。运行 Beam WRT 1.6.8 的小米 BE7000 可单独安装软件包，无需刷机或开放入站端口。截图使用测试数据，密钥和指纹已缩短，点击可放大。
 
 ## 远程访问如何受到保护

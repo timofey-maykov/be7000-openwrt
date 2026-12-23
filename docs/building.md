@@ -2,6 +2,10 @@
 
 [English](building.en.md) · [中文](building.zh.md)
 
+**1.6.9 Slim** · [Beam Home на телефоне](beam-home.md)
+
+[Сборка и проверка](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 186 APK
+
 **Перед следующей сборкой** проверьте [порядок выпуска Dropbear 2026.95](dropbear.md). Для базового образа со старой версией требуется подписанное обновление из фида Beam.
 
 ## Beam WRT 1.6.8 · GitHub Actions · Linux 7.3.8

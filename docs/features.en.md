@@ -2,15 +2,19 @@
 
 [Русский](features.md) · [中文](features.zh.md)
 
+**1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
+
+With 1.6.9 Slim you can set up the router from your phone, import Xiaomi Wi-Fi settings and check for updates. Arrakis is the only bundled LuCI theme. Updated Linux to 7.3.10, ath12k to r10 and PPE to r5. Device names assigned by MAC appear in LuCI, Beam Home and exclusion lists.
+
 [LuCI themes, screenshots and setup](themes.en.md)
 
 Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 ## How Beam WRT differs from other firmware
 
-**Kernel and Wi-Fi.** Beam WRT 1.6.8 uses Linux 7.3.8 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
+**Kernel and Wi-Fi.** Beam WRT 1.6.9 uses Linux 7.3.10 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
 
-**Sources.** The repository contains the OpenWrt overlays and patches. The release archive contains the prepared Linux 7.3.8 and Wi-Fi source trees. [Release 1.6.8](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.8)
+[Build and verification](../scripts/rc5/README.md)
 
 **Its own package feed.** More than 600 packages install with apk right on the router. Among them are modem drivers, Docker, tcpdump, htop and much more. AmneziaWG is already built into the firmware. hybrid-failover lives in a separate feed and updates itself there as soon as a new version is out. It installs with one button on the Services, Add-ons page, which also explains what it is and why.
 

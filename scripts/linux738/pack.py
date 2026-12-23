@@ -23,7 +23,7 @@ with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
         if version == '1.6.9' and path.name.startswith('4-features'):
             intro, theme = json.loads((repo / 'scripts/rc5/features.json').read_text())[path.name]
             lines = text.splitlines(keepends=True)
-            for marker, replacement in [('Linux 7.3.8', intro), ('Arrakis', theme)]:
+            for marker, replacement in [('Linux 7.3.10', intro), ('Arrakis', theme)]:
                 i, = [i for i,line in enumerate(lines) if marker in line]
                 lines[i] = replacement.format(version=version) + '\n'
             text = ''.join(lines)

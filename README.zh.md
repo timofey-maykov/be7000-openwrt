@@ -1,21 +1,25 @@
 <p align="center"><img src="docs/img/beam-wrt-logo.svg" width="60" height="60" alt=""></p>
 <h1 align="center">Beam WRT</h1>
 <p align="center"><strong>适用于小米 BE7000 RC06 的 OpenWrt 固件</strong><br>
-Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
+Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.8"><strong>下载 1.6.8 Universal</strong></a> ·
-  <a href="docs/release-notes/v1.6.8.md#中文">更新内容</a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.9"><strong>下载 1.6.9 Slim</strong></a> ·
+  <a href="docs/release-notes/v1.6.9.md#中文">更新内容</a> ·
   <a href="#该下载哪个文件">安装</a> ·
   <a href="#文档">文档</a>
 </p>
 
 <p align="center"><a href="README.md">Русский</a> · <a href="README.en.md">English</a> · <strong>中文</strong></p>
 
-**系统 → Beam WRT。** LuCI 将设备信息、账户绑定和安装统计集中在同一页面。概览页可直接打开[项目网站](https://beamwrt.cc/)。
+**[在手机上使用 Beam Home](docs/beam-home.zh.md)**
 
-**1.6.8** · [远程管理路由器 · SSH / LuCI](docs/remote-management.zh.md)
+1.6.9 Slim 支持用手机设置路由器、导入小米 Wi-Fi 配置及检查更新。固件只内置 Arrakis 主题。
 
-**1.6.8** · [服务 → Beam WRT 软件包商店](docs/store.zh.md)
+Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设置的设备名称会显示在 LuCI、Beam Home 和排除列表中。
+
+**1.6.9** · [远程管理路由器 · SSH / LuCI](docs/remote-management.zh.md)
+
+**1.6.9** · [服务 → Beam WRT 软件包商店](docs/store.zh.md)
 
 <details><summary>在 LuCI 中搜索和构建软件包</summary>
 
@@ -23,7 +27,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 </details>
 
-> 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.8。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
+> 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.9。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
 
 **以太网 BQL 默认开启。** 它限制发送队列中的字节数，有助于降低网络繁忙时的延迟。在 LuCI 的 **网络 → 硬件加速 → 以太网队列 (BQL)** 中可以查看当前状态和下次启动时的设置，重启前可撤销更改。无需更改硬件 NAT 或 LAN 桥接设置。
 
@@ -34,26 +38,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
   <a href="docs/support.md#crypto"><img src="docs/img/support/crypto.svg" height="28" alt="加密货币 · USDT, ETH, SOL, BTC"></a>
 </p>
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<a href="docs/themes.zh.md#nimbus"><picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/themes/nimbus-dark.webp">
-  <img src="docs/img/themes/nimbus.gif" width="576" alt="内置主题，支持菜单搜索和 OLED 模式。">
-</picture></a>
-<br><strong><a href="docs/themes.zh.md#nimbus">Nimbus</a></strong> · 内置主题，支持菜单搜索和 OLED 模式。
-</td>
-<td width="50%" valign="top">
-<a href="docs/themes.zh.md#arrakis"><picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/arrakis/overview.jpg">
-  <img src="docs/img/themes/arrakis.gif" width="576" alt="全新安装或重置后的默认主题，包含四种全景背景和沙暴效果。">
-</picture></a>
-<br><strong><a href="docs/themes.zh.md#arrakis">Arrakis</a></strong> · 全新安装或重置后的默认主题，包含四种全景背景和沙暴效果。
-</td>
-</tr>
-</table>
-
-<p align="center"><a href="docs/themes.zh.md">对比主题并查看安装方法</a></p>
+<p align="center"><a href="docs/beam-home.zh.md"><img src="docs/img/home/zh-dashboard.png" width="260" alt="Beam Home"></a> <a href="docs/beam-home.zh.md"><img src="docs/img/home/zh-updates.png" width="260" alt="Beam Home"></a></p>
+[Arrakis](docs/arrakis.md) · [LuCI](docs/themes.zh.md)
 
 ## 该下载哪个文件
 
@@ -61,8 +47,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 | 当前固件 | 操作 |
 | --- | --- |
-| **Beam WRT** | 受支持的布局都可使用 LuCI 在线更新或 [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin)<br>[升级](docs/instruction/2-update-zh.txt) |
-| **小米原厂固件** | 解压 [be7000-openwrt-v1.6.8.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/be7000-openwrt-v1.6.8.zip)，打开 `instruction-zh.txt`<br>[首次安装](docs/instruction/1-install-zh.txt) |
+| **Beam WRT** | 受支持的布局都可使用 LuCI 在线更新或 [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin)<br>[升级](docs/instruction/2-update-zh.txt) |
+| **小米原厂固件** | 解压 [be7000-openwrt-v1.6.9.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/be7000-openwrt-v1.6.9.zip)，打开 `instruction-zh.txt`<br>[首次安装](docs/instruction/1-install-zh.txt) |
 | **QWRT 或其他固件** | 先确认引导程序与分区大小，请勿运行原厂安装脚本<br>[检查分区](docs/qwrt-install.md) |
 
 同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB 及 #10 中的 111 MiB Beam WRT 1.6.5 测试版。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。单槽无法自动回退。factory.ubi 仅用于原厂分区。 [检查分区](docs/qwrt-install.md)
@@ -70,11 +56,11 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>为什么有两个 sysupgrade 文件，如何校验</summary>
 
-手动升级请使用下方文件。1.6.0 更新器使用以 `-universal-sysupgrade.bin` 结尾的副本。1.6.8 中两个文件内容完全相同，使用其中一个即可。
+手动升级请使用下方文件。1.6.0 更新器使用以 `-universal-sysupgrade.bin` 结尾的副本。1.6.9 中两个文件内容完全相同，使用其中一个即可。
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-请将 SHA-256 与以下文件中的值进行核对 [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/sha256sums.txt)。校验失败时请勿使用 `-F` 强制升级。
+请将 SHA-256 与以下文件中的值进行核对 [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/sha256sums.txt)。校验失败时请勿使用 `-F` 强制升级。
 
 </details>
 
@@ -87,7 +73,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 | 存储 | USB extroot 保存配置和软件包，可将 Docker 安装到磁盘 |
 | 诊断 | 启动日志与[崩溃报告](docs/crash-reports.md)，默认不上传 |
 
-运行 `apk update` 后可安装 Zapret、Zapret 2、Zapret Manager、Steer、Hybrid Failover 和 USB 打印机软件包。Linux 7.3.8 有单独签名的软件源，包含 185 个内核模块软件包，包括 AmneziaWG、WireGuard、ath11k、ath12k 和 PPE。[模块索引](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/633d07812d0a02b6c9911f82074f5e29/packages/packages.adb)
+运行 `apk update` 后可安装 Zapret、Zapret 2、Zapret Manager、Steer、Hybrid Failover 和 USB 打印机软件包。Linux 7.3.10 有单独签名的软件源，包含 186 个内核模块软件包，包括 AmneziaWG、WireGuard、ath11k、ath12k 和 PPE。[模块索引](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/57e9df598282deb3ba311cb1ec2638b1/packages/packages.adb)
 
 ## 文档
 
@@ -128,7 +114,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>镜像里有什么</summary>
 
-OpenWrt main r20260929-d958caf，Linux 7.3.8，Wi-Fi backports 7.2，aarch64_cortex-a73 架构，使用 APK 软件包。发布页附带软件包清单及内核和模块源码压缩包。
+OpenWrt main r20260929-d958caf · Linux 7.3.10 · Wi-Fi backports 7.2 · aarch64_cortex-a73 · APK · [构建与验证](scripts/rc5/README.md)
 
 镜像里值得一提的有带 PPE 加速的 qcom-ppe 模块、firewall4 和 nftables、PPPoE、dnsmasq-full、WireGuard 和 AmneziaWG、用于限速的 tc 和 ifb、ath11k (2.4 GHz) 和 ath12k (5 GHz) 驱动及其固件、完整版 wpad、带 https 以及俄文和中文的 LuCI、USB 存储支持、iperf3。移植的配置里原本没有 kmod-ath11k-ahb 软件包，是我加上的。没有它，内置的 2.4 GHz 射频就没有驱动。
 

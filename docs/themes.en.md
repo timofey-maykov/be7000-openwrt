@@ -2,6 +2,10 @@
 
 # LuCI themes
 
+**1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
+
+With 1.6.9 Slim you can set up the router from your phone, import Xiaomi Wi-Fi settings and check for updates. Arrakis is the only bundled LuCI theme.
+
 Beam WRT 1.6.8 includes Arrakis and Nimbus. A fresh install or reset selects Arrakis. An upgrade that keeps settings preserves the selected theme.
 
 Beam WRT 1.6.1 includes Nimbus. Install Arrakis alongside it from the package feed. The active LuCI theme is a router setting. Each browser remembers its own Nimbus color mode and Arrakis effects. No firmware flash or reboot is needed.
