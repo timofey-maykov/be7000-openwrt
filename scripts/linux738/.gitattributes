@@ -1,0 +1,2 @@
+# Unified diff context preserves upstream tabs and blank lines.
+ath12k-roam.patch whitespace=-blank-at-eol,-space-before-tab

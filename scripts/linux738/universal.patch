@@ -1,0 +1,61 @@
+--- a/usr/sbin/beam-fixes
++++ b/usr/sbin/beam-fixes
+@@ -72,0 +73 @@
++    bundles=0
+@@ -78,0 +80,16 @@
++        case "$pkg" in
++            addon-bundle-*)
++                pkg=${pkg#addon-}
++                [ -z "$extra" ] && [ "$bundles" -lt 8 ] || exit 1
++                bundles=$((bundles+1))
++                printf '%s\n' "$pkg@$target" | grep -Eq '^bundle-[a-z0-9][a-z0-9-]{0,23}@[0-9]{1,6}[.][0-9]{1,6}-r[1-9][0-9]{0,5}$'
++                case "$seen" in *" $pkg "*) exit 1;; esac
++                seen="$seen$pkg "
++                case "$restart" in 1) reboot=true;; 0) reboot=false;; *) exit 1;; esac
++                current=$(bundle_check "$pkg" "$target" "$restart")
++                [ "$current" != skip ] || continue
++                applied="${applied}${applied:+,}\"pending-${pkg}@${target}\""
++                printf '%s{"pkg":"%s","current":"%s","version":"%s","reboot":%s,"bundle":true}' "$comma" "$pkg" "$current" "$target" "$reboot" >>"$dir/result.$$"
++                comma=,
++                continue ;;
++        esac
+@@ -208,0 +226,12 @@
++    case "$requested" in
++        bundle-*)
++            printf '%s\n' "$requested" | grep -Eq '^bundle-[a-z0-9][a-z0-9-]{0,23}$'
++            row="@[@.pkg='$requested']"
++            [ "$(jsonfilter -i snapshot -e "$row.version")" = "$expected" ] || exit 1
++            restart=0
++            if [ "$(jsonfilter -i snapshot -e "$row.reboot")" = true ]; then restart=1; fi
++            bundle_apply "$requested" "$expected" "$restart"
++            if [ "$restart" = 1 ]; then touch "$dir/reboot"; fi
++            "$0" check
++            return ;;
++    esac
+@@ -212 +241 @@
+-        case "$name" in beam-fixes|kmod-ath12k|be7000-mlo-fix|be7000-addons-fix|luci-app-beam-bdf|beam-remote|luci-app-beam-remote|luci-app-beam-quick|roamd|zapret-manager-beam|zapret2|luci-app-zapret2) ;; *) exit 1;; esac
++        case "$name" in bundle-*) continue;; beam-fixes|kmod-ath12k|be7000-mlo-fix|be7000-addons-fix|luci-app-beam-bdf|beam-remote|luci-app-beam-remote|luci-app-beam-quick|roamd|zapret-manager-beam|zapret2|luci-app-zapret2) ;; *) exit 1;; esac
+--- a/usr/share/rpcd/ucode/beam-profile
++++ b/usr/share/rpcd/ucode/beam-profile
+@@ -83 +83 @@
+-    if (n != 'beam-remote' && n != 'zapret-manager-beam' && n != 'zapret2' && n != 'luci-app-zapret2' && n != 'beam-fixes' && n != 'kmod-ath12k' && n != 'be7000-addons-fix' && n != 'be7000-mlo-fix' && n != 'luci-app-beam-bdf' && n != 'luci-app-beam-remote' && n != 'luci-app-beam-quick') return {ok:false};
++    if (!match(n,/^bundle-[a-z0-9][a-z0-9-]{0,23}$/) && n != 'beam-remote' && n != 'zapret-manager-beam' && n != 'zapret2' && n != 'luci-app-zapret2' && n != 'beam-fixes' && n != 'kmod-ath12k' && n != 'be7000-addons-fix' && n != 'be7000-mlo-fix' && n != 'luci-app-beam-bdf' && n != 'luci-app-beam-remote' && n != 'luci-app-beam-quick') return {ok:false};
+--- a/www/luci-static/resources/view/beam-profile.js
++++ b/www/luci-static/resources/view/beam-profile.js
+@@ -158 +158 @@
+-  const fixName=pkg=>({
++  const fixName=pkg=>pkg==='bundle-ath12k'?t('Драйвер Wi-Fi 5 ГГц','5 GHz Wi-Fi driver','5 GHz 无线驱动'):pkg.startsWith('bundle-')?t('Исправление','Fix','修复')+' · '+pkg.slice(7).replace(/-/g,' '):({
+@@ -318 +318 @@
+-   const fixes=data.fixes;
++   const fixes=data.fixes.filter(f=>!f.bundle);
+@@ -427 +427 @@
+-      actions.replaceChildren(E('strong',{},label+' '+fixName(f.pkg)+' '+f.version+'?'),
++      actions.replaceChildren(E('strong',{},label+' '+fixName(f.pkg)+' '+f.version+'?'+(f.bundle?' '+f.current:'')),
+@@ -435 +435 @@
+-    E('div',{},[E('strong',{},fixName(f.pkg)),E('p',{},mlo && (mloBlocked(data)||data.fixMlo==='legacy')?mloWarning(data):f.repairBdf?f.version+' · '+t('Установите профили Wi-Fi повторно, отдельно от других исправлений.','Reinstall Wi-Fi profiles separately.','单独重装 Wi-Fi 配置软件包。'):repair?f.version+' · '+t('APK отметил ошибку установки MLO. Пакет будет переустановлен отдельно.','APK flagged a failed MLO installation. The package will be reinstalled separately.','APK 报告 MLO 安装失败。将单独重新安装此软件包。'):(f.current||t('Не установлен','Not installed','未安装'))+' → '+f.version)]),
++    E('div',{},[E('strong',{},fixName(f.pkg)),E('p',{},f.bundle?f.current:mlo && (mloBlocked(data)||data.fixMlo==='legacy')?mloWarning(data):f.repairBdf?f.version+' · '+t('Установите профили Wi-Fi повторно, отдельно от других исправлений.','Reinstall Wi-Fi profiles separately.','单独重装 Wi-Fi 配置软件包。'):repair?f.version+' · '+t('APK отметил ошибку установки MLO. Пакет будет переустановлен отдельно.','APK flagged a failed MLO installation. The package will be reinstalled separately.','APK 报告 MLO 安装失败。将单独重新安装此软件包。'):(f.current||t('Не установлен','Not installed','未安装'))+' → '+f.version)]),
+@@ -451,2 +451,2 @@
+-    ...(canWrite && fixes.length && !data.fixBroken?.split(/, */).includes('luci-app-beam-bdf') && !mloBlocked(data) && !bdfBlocked(data) && !needsMloRepair(data) && !data.fixError && data.fixJob!=='busy'?[button(allLabel,()=>confirmAll(data),true)]:[]),
+-    ...(bdfBlocked(data)?[bdfWarning(data)]:[]),notice,...fixes.map(f=>fixRow(f,data)));
++    ...(canWrite && fixes.some(f=>!f.bundle) && !data.fixBroken?.split(/, */).includes('luci-app-beam-bdf') && !mloBlocked(data) && !bdfBlocked(data) && !needsMloRepair(data) && !data.fixError && data.fixJob!=='busy'?[button(fixes.some(f=>f.bundle)?t('Установить обычные исправления','Install standard fixes','安装常规修复'):allLabel,()=>confirmAll(data),true)]:[]),
++    ...(fixes.some(f=>f.bundle)?[E('p',{},t('Подписанные наборы устанавливаются отдельно. Перед установкой проверьте состав по ссылке «Подробнее».','Install signed bundles individually. Review Details first.','签名修复包需单独安装，请先查看详情。'))]:[]),...(bdfBlocked(data)?[bdfWarning(data)]:[]),notice,...fixes.map(f=>fixRow(f,data)));
