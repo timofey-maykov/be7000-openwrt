@@ -72,6 +72,7 @@ bash "$repo/scripts/linux738/stage-overlay.sh"
 install -m755 "$repo/overlay-files/etc/init.d/be7000-romsync" root/etc/init.d/
 test -L root/etc/rc.d/S13be7000-romsync
 install -m755 "$repo/overlay-files/etc/uci-defaults/95_be7000_crash_autostart" root/etc/uci-defaults/
+install -m755 "$repo/overlay-files/etc/uci-defaults/93_be7000_flow_offload" root/etc/uci-defaults/
 for link in S50be7000-crash K10be7000-crash; do
     cp -aT "$repo/overlay-files/etc/rc.d/$link" "root/etc/rc.d/$link"
 done

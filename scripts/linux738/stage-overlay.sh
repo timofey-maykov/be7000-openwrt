@@ -8,16 +8,18 @@
 # Run from a private build directory on ARM64. root/ is a fresh squashfs extraction.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-# The two pinned bases carry the same LuCI, hostapd and netifd files.
+# The two pinned bases carry the same LuCI, hostapd, netifd and firewall4 files.
 # Check each input before applying the exact-line patch.
 (cd root && sha256sum -c - <<'HASHES'
 56df2b06e51fd630443958da12cfcd6172094b2557af0137d8b90f32506d9b6e  usr/share/hostap/hostapd.uc
 00e952186aaa31a16a29d4868e9192552f57c42d98fcdd3f1ff0b97e838a0e7d  lib/netifd/wireless/mac80211.sh
 d7c80e628945bec0fb7fc99a2011ffb0d2b30b6756e40c00f97250ce564d2653  www/luci-static/resources/view/network/wireless.js
+148ded17db6a8984e97875c8e60ed7e4ab4c475fbd84a31bba6b543190b4e524  usr/share/ucode/fw4.uc
 HASHES
 )
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/beam-wifi5g.patch"
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/mlo-clients.patch"
+patch --batch --forward --fuzz=0 --no-backup-if-mismatch -d root -p1 < "$repo/scripts/linux738/fw4-wifi-offload.patch"
 patch --batch --forward --fuzz=0 --no-backup-if-mismatch -d root -p1 < "$repo/scripts/linux738/qwrt111.patch"
 # Verify the packaged menu, never overwrite files tracked by apk.
 cmp "$repo/luci-theme-nimbus/htdocs/luci-static/resources/menu-nimbus.js" root/www/luci-static/resources/menu-nimbus.js
@@ -26,6 +28,7 @@ for path in www/luci-static/resources/view/status/include/05_be7000.js lib/funct
     usr/share/rpcd/ucode/be7000-addons usr/share/rpcd/acl.d/luci-app-be7000-addons.json \
     usr/libexec/be7000-addons usr/libexec/be7000-ppe usr/share/rpcd/ucode/be7000-ppe \
     www/luci-static/resources/view/be7000-addons/addons.js www/luci-static/resources/view/be7000-ppe/offload.js \
+    etc/uci-defaults/93_be7000_flow_offload \
     etc/init.d/beam-store-sync etc/init.d/bigoverlay lib/functions/be7000-factory-reset-guard.sh \
     lib/preinit/79_be7000_extroot_seed lib/preinit/79_be7000_stale_modules usr/sbin/be7000-extroot usr/sbin/be7000-docker \
     www/luci-static/resources/view/be7000-docker/stacks.js \

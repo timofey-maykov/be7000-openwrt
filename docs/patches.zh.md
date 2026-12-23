@@ -10,6 +10,16 @@ Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设�
 
 [仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.8 的实际代码，请下载 [beam-wrt-v1.6.8-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/beam-wrt-v1.6.8-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
 
+## 1.6.9 · Wi-Fi 硬件加速
+
+路由流量的硬件加速现在覆盖 Wi-Fi 接入点。[0925](../patches/linux738/0925-net-qcom-ppe-wifi-vp-slots.patch) 把 PPE 用于无线设备的虚拟端口从 8 个增加到 64 个，并把隧道池移到它之上：起始编号从 72 改为 128，184 个标识符缩减为 128 个，每个隧道仍然占一个。作为流量端点的无线设备占用一个 VP 槽位，而分频 5 GHz 加上 MLO 的完整配置最多可出现 48 个可加速的 netdev，因为两个驱动都限制每个射频 16+1 个 vdev。
+
+[firewall4 补丁](../scripts/linux738/fw4-wifi-offload.patch) 把上游的设备解析移植到固件的 fw4（firewall4 2025.03.17~b6e51575-r2）。flowtable 设备列表现在还包含区域网络的无线接口名称、hostapd 为 4 地址站点端口使用的名称前缀、来自 vlan_file 的站点 VLAN 名称，以及区域网络的 L3 设备。与前缀重合的名称会被去掉，内核不接受这样的列表。
+
+此前经过接入点的任何流量都不会被加速。fw4 只从区域的物理设备生成设备列表，而射频启动慢时 netifd 在规则写完之后才创建无线接口，hostapd 又要等 DFS 信道检查完成后才创建 BSS，接入点因此不在列表里，nft_dev_path_info 拒绝经过它的每个流量。[fw4 测试](../scripts/linux738/test-fw4-offload.sh) 用固件自己的 fw4.uc 跑五个场景，[VP 槽位测试](../scripts/linux738/test-ppe-vp-slots.py) 检查内核表边界。
+
+全新安装时路由流量的硬件加速默认开启，已有的选择，包括关闭，在升级后保留。仍可在 "网络, 硬件加速" 里更改，或运行 `be7000-ppe nat on`。[uci-defaults 脚本](../overlay-files/etc/uci-defaults/93_be7000_flow_offload) 只在选项尚未设置时写入。
+
 ## 1.6.8 · RC06
 
 **SSH 和软件包构建。** 内置已签名的 Dropbear 2026.95-r2，修复通过 SSH 重启服务的问题。构建 collectd 温度模块时，仅在启用 iptables 插件时引入相关库。构建日志显示最早的错误。

@@ -104,6 +104,9 @@ if [[ $VERSION == 1.6.[89]* ]]; then
     bash "$here/ppe-unwind.sh"
 fi
 if [[ $VERSION == 1.6.9* ]]; then
+    patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$repo/patches/linux738/0925-net-qcom-ppe-wifi-vp-slots.patch"
+    cp "$repo/patches/linux738/0925-net-qcom-ppe-wifi-vp-slots.patch" src/replay/
+    python3 "$here/test-ppe-vp-slots.py" src/linux-7.3.8
     for fix in ppdu regulatory; do
         patch --batch --fuzz=0 -d src/ath-backports -p1 < "$here/ath12k-$fix.patch"
     done

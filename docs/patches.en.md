@@ -10,6 +10,16 @@ Beam WRT 1.6.8 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. 
 
 The [repository](../patches) tracks the port and OpenWrt patches. To inspect the code shipped in 1.6.8, use [beam-wrt-v1.6.8-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/beam-wrt-v1.6.8-linux7.3.8-source.tar.zst). It includes the prepared `linux-7.3.8/` and `ath-backports/` trees. Do not reapply the patches from `replay/` to these trees. [Build notes](building.en.md)
 
+## 1.6.9 · Wi-Fi offload
+
+Hardware offload of routed flows now includes the Wi-Fi access points. [0925](../patches/linux738/0925-net-qcom-ppe-wifi-vp-slots.patch) raises the number of PPE virtual ports for wireless devices from 8 to 64 and moves the tunnel pool above it, from base 72 to 128 with 128 ids instead of 184, still one per tunnel. A wireless device that is a flow endpoint takes one VP slot, and a fully used configuration with split 5 GHz and MLO can present 48 offloadable netdevs, because both drivers cap a radio at 16+1 vdevs.
+
+[The firewall4 patch](../scripts/linux738/fw4-wifi-offload.patch) ports the upstream device resolution into the image's fw4 (firewall4 2025.03.17~b6e51575-r2). The flowtable device list now also contains the wireless interfaces of the zone networks by name, the name prefix hostapd uses for the port of a 4-address station, the station VLAN names from vlan_file and the layer 3 device of a zone network. Names a listed prefix covers are dropped, the kernel refuses such a list.
+
+Before, no flow entering or leaving an access point was offloaded. fw4 built the device list from the zone physical devices only, netifd creates a wireless interface after the ruleset was written when its radio comes up late, and hostapd creates a BSS only after the DFS channel check. The access point was missing from the list and nft_dev_path_info refused every flow through it. The [fw4 test](../scripts/linux738/test-fw4-offload.sh) runs the image's own fw4.uc through five scenarios, the [VP slot test](../scripts/linux738/test-ppe-vp-slots.py) checks the kernel table bounds.
+
+On a new install hardware offload of routed flows is on by default. An existing choice, including off, is kept across upgrades. It can still be switched under Network, Hardware offload, or with `be7000-ppe nat on`.
+
 ## 1.6.8 · RC06
 
 **SSH and package builds.** The image includes signed Dropbear 2026.95-r2 with the SSH restart fix. Building the collectd temperature module only pulls iptables libraries when the iptables plugin is enabled. Build logs now include the first errors.
