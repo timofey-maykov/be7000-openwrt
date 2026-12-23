@@ -20,6 +20,9 @@ echo 'ddd4e26b8d248f139ac2582626898f4d5543c032d0a2b265ee251243676133e3  src.tar.
 tar --zstd -xf src.tar.zst src/linux-7.3.8
 ;;
 slim169)
+    # Hosted runners ship optional tools absent from the release build.
+    export RUSTC=/nonexistent/rustc BINDGEN=/nonexistent/bindgen PAHOLE=/nonexistent/pahole
+    printf '%s\n' "RUSTC=$RUSTC" "BINDGEN=$BINDGEN" "PAHOLE=$PAHOLE" >>"$GITHUB_ENV"
     export PATH="$GITHUB_WORKSPACE/compiler:$PATH" ARCH=arm64 LOCALVERSION=''
     export KBUILD_BUILD_USER=beam-build KBUILD_BUILD_HOST=github KBUILD_BUILD_VERSION=1
     repo="$PWD/repo"
