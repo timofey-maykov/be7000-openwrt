@@ -17,7 +17,8 @@ The example upgrades an existing app and adds one missing dependency. Replace th
 
 From a build directory the packer automatically reads root/etc/be7000-release and firmware.manifest when present.
 Explicit FIRMWARE_ROOT or FIRMWARE_MANIFEST paths disable this directory lookup.
-Use the unpacked target root, including etc/be7000-release and, when present, lib/apk/db/installed.
+Use the unpacked target root, including etc/be7000-release and lib/apk/db/installed.
+If the installed database is absent, also set FIRMWARE_MANIFEST. An ABI alone cannot identify the kernel revision.
 The packer checks VERSION against RELEASE and KERNEL against the installed kernel record.
 Alternatively, set FIRMWARE_MANIFEST to the target build's firmware.manifest (kernel-VERSION~ABI-rN).
 A module-only build can infer the kernel from signed APK dependencies without either file.

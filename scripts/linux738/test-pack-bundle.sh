@@ -44,7 +44,17 @@ ok() {
     build "$@" >/dev/null
     mkdir extracted
     apk --keys-dir "$KEYS" extract --destination extracted "$descriptor" >/dev/null
-    [ "$(head -1 extracted/plan)" = "beam-plan-v1 xiaomi,be7000 $rel $abi bundle-test 1.0-r1 $1" ]
+    {
+        echo "beam-plan-v1 xiaomi,be7000 $rel $abi bundle-test 1.0-r1 $1"
+        digest=$(sha256sum "$3" | cut -d' ' -f1)
+        if [ "$2" = - ]; then
+            echo "test-app - 1.0-r1 $digest -"
+        else
+            previous=$(sha256sum "$2" | cut -d' ' -f1)
+            echo "kmod-test 1.0-r1 1.0-r2 $digest $previous"
+        fi
+    } >expected
+    cmp expected extracted/plan
     rm -rf extracted out
 }
 reject() {
@@ -73,6 +83,13 @@ ok 0 - app.apk
 printf 'P:kernel\nV:8.12.5~aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-r1\n' >root/lib/apk/db/installed
 reject 0 - app.apk
 rm root/lib/apk/db/installed
+reject 0 - app.apk
+reject 1 old.apk new.apk
+echo "kernel-$kernel" >manifest
+export FIRMWARE_MANIFEST="$PWD/manifest"
+ok 1 old.apk new.apk
+ok 0 - app.apk
+unset FIRMWARE_MANIFEST
 printf 'VERSION=2.0.1\nKERNEL=%s\n' "$abi" >root/etc/be7000-release
 reject 1 old.apk new.apk
 printf 'VERSION=%s\nKERNEL=bad\n' "$rel" >root/etc/be7000-release

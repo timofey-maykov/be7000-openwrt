@@ -52,6 +52,9 @@ fi
 if [ -n "${FIRMWARE_MANIFEST:-}" ]; then
     check_kernel "$(sed -n 's/^kernel-\([0-9].*\)$/\1/p' "$FIRMWARE_MANIFEST")" "$FIRMWARE_MANIFEST"
 fi
+if [ -n "${FIRMWARE_ROOT:-}" ] && [ -z "$kernel" ]; then
+    fail "Target root requires an installed kernel record or FIRMWARE_MANIFEST"
+fi
 dest="$dest/fixes/$release"
 mkdir -p "$dest"
 file="$dest/$id-$revision.apk"
