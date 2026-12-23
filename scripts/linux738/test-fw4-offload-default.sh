@@ -40,6 +40,8 @@ test "$(uci -q get firewall.@defaults[0].flow_offloading_hw)" = 1
 
 # The LuCI page sees the applied defaults through be7000-ppe status.
 sed 's|/sys/module/qcom_ppe/parameters|/tmp/params|g' /usr/libexec/be7000-ppe >/tmp/ppe
+# test-bql.sh leaves /tmp/params behind, its own fake parameter directory.
+rm -rf /tmp/params
 mkdir /tmp/params
 echo N >/tmp/params/bridge_offload
 echo N >/tmp/params/tx_bql
