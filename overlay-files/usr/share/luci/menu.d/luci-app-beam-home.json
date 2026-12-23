@@ -1,0 +1,28 @@
+{
+ "admin/status/beam-home": {
+  "title": "Beam Home",
+  "order": 2,
+  "action": {
+   "type": "view",
+   "path": "beam-home"
+  },
+  "depends": {
+   "acl": [
+    "luci-app-beam-home"
+   ]
+  }
+ },
+ "admin/status/beam-devices": {
+  "title": "Devices",
+  "order": 3,
+  "action": {
+   "type": "view",
+   "path": "beam-devices"
+  },
+  "depends": {
+   "acl": [
+    "luci-app-beam-home"
+   ]
+  }
+ }
+}

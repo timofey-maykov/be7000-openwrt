@@ -2,15 +2,19 @@
 
 [Русский](features.md) · [English](features.en.md)
 
+**1.6.9 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+
+1.6.9 Slim 支持用手机设置路由器、导入小米 Wi-Fi 配置及检查更新。固件只内置 Arrakis 主题。 Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设置的设备名称会显示在 LuCI、Beam Home 和排除列表中。
+
 [LuCI 主题、截图与安装](themes.zh.md)
 
 Beam WRT 是适用于小米 BE7000 RC06 的 OpenWrt 固件。
 
 ## Beam WRT 和其他固件的区别
 
-**内核与无线驱动。** Beam WRT 1.6.8 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。原厂固件使用 Linux 5.4.164。
+**内核与无线驱动。** Beam WRT 1.6.9 使用 Linux 7.3.10 和 Wi-Fi backports 7.2。原厂固件使用 Linux 5.4.164。
 
-**源码。** 本仓库包含 OpenWrt 的补丁和覆盖文件。发布包包含已准备好的 Linux 7.3.8 与无线源码树。[1.6.8 发布页](https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.8)
+[构建与验证](../scripts/rc5/README.md)
 
 **自己的软件源。** 有 600 多个软件包，可以直接在路由器上用 apk 安装。其中有调制解调器驱动、Docker、tcpdump、htop 等等。AmneziaWG 已经内置在固件里。hybrid-failover 放在单独的软件源里，新版本一出就会自动更新。在 "服务, 扩展程序" 页面一键就能安装，页面上也说明了它是什么、有什么用。
 

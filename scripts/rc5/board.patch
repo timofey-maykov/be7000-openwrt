@@ -1,0 +1,189 @@
+--- a/drivers/clk/qcom/clk-rcg2.c
++++ b/drivers/clk/qcom/clk-rcg2.c
+@@ -290,13 +290,14 @@
+ 	unsigned long rate_diff, best_rate_diff = ULONG_MAX;
+ 	const struct freq_conf *conf, *best_conf = NULL;
+ 	struct clk_rcg2 *rcg = to_clk_rcg2(hw);
++	bool no_reparent = clk_hw_get_flags(hw) & CLK_SET_RATE_NO_REPARENT;
+ 	const char *name = clk_hw_get_name(hw);
+ 	unsigned long parent_rate, rate;
+ 	struct clk_hw *p;
+ 	int index, i;
+ 
+ 	/* Exit early if only one config is defined */
+-	if (f->num_confs == 1) {
++	if (f->num_confs == 1 && !no_reparent) {
+ 		best_conf = f->confs;
+ 		goto exit;
+ 	}
+@@ -310,6 +311,8 @@
+ 		p = clk_hw_get_parent_by_index(hw, index);
+ 		if (!p)
+ 			continue;
++		if (no_reparent && p != clk_hw_get_parent(hw))
++			continue;
+ 
+ 		parent_rate = clk_hw_get_rate(p);
+ 		rate = calc_rate(parent_rate, conf->n, conf->m, conf->n, conf->pre_div);
+@@ -326,6 +329,9 @@
+ 		}
+ 	}
+ 
++	if (!best_conf && no_reparent)
++		return ERR_PTR(-EINVAL);
++
+ 	/*
+ 	 * Very unlikely. Warn if we couldn't find a correct config
+ 	 * due to parent not found in every config.
+--- a/drivers/clk/qcom/nsscc-qca8k.c
++++ b/drivers/clk/qcom/nsscc-qca8k.c
+@@ -313,6 +313,7 @@
+ 		.name = "nss_cc_mac1_tx_clk_src",
+ 		.parent_data = nss_cc_uniphy1_rx_tx312p5m_data,
+ 		.num_parents = ARRAY_SIZE(nss_cc_uniphy1_rx_tx312p5m_data),
++		.flags = CLK_SET_RATE_NO_REPARENT,
+ 		.ops = &clk_rcg2_fm_prepare_ops,
+ 	},
+ };
+@@ -569,6 +570,7 @@
+ 		.name = "nss_cc_mac2_tx_clk_src",
+ 		.parent_data = nss_cc_uniphy1_rx_tx312p5m_data,
+ 		.num_parents = ARRAY_SIZE(nss_cc_uniphy1_rx_tx312p5m_data),
++		.flags = CLK_SET_RATE_NO_REPARENT,
+ 		.ops = &clk_rcg2_fm_prepare_ops,
+ 	},
+ };
+@@ -807,6 +809,7 @@
+ 		.name = "nss_cc_mac3_tx_clk_src",
+ 		.parent_data = nss_cc_uniphy1_rx_tx312p5m_data,
+ 		.num_parents = ARRAY_SIZE(nss_cc_uniphy1_rx_tx312p5m_data),
++		.flags = CLK_SET_RATE_NO_REPARENT,
+ 		.ops = &clk_rcg2_fm_prepare_ops,
+ 	},
+ };
+@@ -1087,6 +1090,7 @@
+ 		.name = "nss_cc_mac4_tx_clk_src",
+ 		.parent_data = nss_cc_uniphy0_rx_uniphy1_rx_tx312p5m_data,
+ 		.num_parents = ARRAY_SIZE(nss_cc_uniphy0_rx_uniphy1_rx_tx312p5m_data),
++		.flags = CLK_SET_RATE_NO_REPARENT,
+ 		.ops = &clk_rcg2_fm_prepare_ops,
+ 	},
+ };
+@@ -1243,6 +1247,7 @@
+ 		.name = "nss_cc_mac4_rx_clk_src",
+ 		.parent_data = nss_cc_uniphy0_tx_uniphy1_tx312p5m_data,
+ 		.num_parents = ARRAY_SIZE(nss_cc_uniphy0_tx_uniphy1_tx312p5m_data),
++		.flags = CLK_SET_RATE_NO_REPARENT,
+ 		.ops = &clk_rcg2_fm_prepare_ops,
+ 	},
+ };
+--- a/drivers/net/ethernet/qualcomm/ppe/edma.c
++++ b/drivers/net/ethernet/qualcomm/ppe/edma.c
+@@ -427,6 +427,14 @@
+ 			goto txcmpl_ring_intr_req_fail;
+ 		}
+ 
++		/* Each Tx completion ring serves the Tx descriptor ring of one
++		 * core (see edma_cfg_tx_fill_per_port_tx_map()), so steer its
++		 * interrupt to that core instead of leaving them all on the
++		 * boot CPU.
++		 */
++		irq_set_affinity_and_hint(edma_ctx->intr_info.intr_txcmpl[i],
++					  cpumask_of(i % num_possible_cpus()));
++
+ 		pr_debug("TXCMPL ring: %d IRQ:%d request success: %s\n",
+ 			 txcmpl->ring_start + i,
+ 			 edma_ctx->intr_info.intr_txcmpl[i],
+@@ -464,6 +472,13 @@
+ 			goto rx_desc_ring_intr_req_fail;
+ 		}
+ 
++		/* Each Rx desc ring serves the PPE queues of one core (see
++		 * edma_cfg_rx_rps_hash_map()), so steer its interrupt to that
++		 * core instead of leaving all rings on the boot CPU.
++		 */
++		irq_set_affinity_and_hint(edma_ctx->intr_info.intr_rx[i],
++					  cpumask_of(i % num_possible_cpus()));
++
+ 		pr_debug("RXDESC ring: %d IRQ:%d request success: %s\n",
+ 			 rx->ring_start + i,
+ 			 edma_ctx->intr_info.intr_rx[i],
+@@ -486,6 +501,7 @@
+ 	/* Free IRQ for RXDESC rings */
+ 	for (i = 0; i < rx->num_rings; i++) {
+ 		synchronize_irq(edma_ctx->intr_info.intr_rx[i]);
++		irq_update_affinity_hint(edma_ctx->intr_info.intr_rx[i], NULL);
+ 		free_irq(edma_ctx->intr_info.intr_rx[i],
+ 			 (void *)&edma_ctx->rx_rings[i]);
+ 	}
+@@ -497,6 +513,7 @@
+ rxdesc_irq_name_alloc_fail:
+ 	for (i = 0; i < txcmpl->num_rings; i++) {
+ 		synchronize_irq(edma_ctx->intr_info.intr_txcmpl[i]);
++		irq_update_affinity_hint(edma_ctx->intr_info.intr_txcmpl[i], NULL);
+ 		free_irq(edma_ctx->intr_info.intr_txcmpl[i],
+ 			 (void *)&edma_ctx->txcmpl_rings[i]);
+ 	}
+@@ -817,6 +834,7 @@
+ 	/* Free IRQ for Tx cmpl rings. */
+ 	for (i = 0; i < txcmpl->num_rings; i++) {
+ 		synchronize_irq(edma_ctx->intr_info.intr_txcmpl[i]);
++		irq_update_affinity_hint(edma_ctx->intr_info.intr_txcmpl[i], NULL);
+ 
+ 		free_irq(edma_ctx->intr_info.intr_txcmpl[i],
+ 			 (void *)&edma_ctx->txcmpl_rings[i]);
+@@ -827,6 +845,7 @@
+ 	/* Free IRQ for Rx DESC rings */
+ 	for (i = 0; i < rx->num_rings; i++) {
+ 		synchronize_irq(edma_ctx->intr_info.intr_rx[i]);
++		irq_update_affinity_hint(edma_ctx->intr_info.intr_rx[i], NULL);
+ 		free_irq(edma_ctx->intr_info.intr_rx[i],
+ 			 (void *)&edma_ctx->rx_rings[i]);
+ 		kfree(edma_rxdesc_irq_name[i]);
+--- a/drivers/net/ethernet/qualcomm/ppe/edma_rx.c
++++ b/drivers/net/ethernet/qualcomm/ppe/edma_rx.c
+@@ -233,8 +233,7 @@
+ }
+ 
+ static void edma_rx_process_last_segment(struct edma_rxdesc_ring *rxdesc_ring,
+-					 struct edma_rxdesc_pri *rxdesc_pri,
+-					 struct sk_buff *skb)
++					 struct edma_rxdesc_pri *rxdesc_pri)
+ {
+ 	bool page_mode = rxdesc_ring->rxfill->page_mode;
+ 	struct edma_port_pcpu_stats *pcpu_stats;
+@@ -261,7 +260,7 @@
+ 
+ 	/* Check Rx checksum offload status. */
+ 	if (likely(dev->features & NETIF_F_RXCSUM))
+-		skb->ip_summed = edma_rx_checksum_verify(rxdesc_pri, skb_head);
++		skb_head->ip_summed = edma_rx_checksum_verify(rxdesc_pri, skb_head);
+ 
+ 	/* Get stats for the netdevice. */
+ 	port_dev = netdev_priv(dev);
+@@ -365,7 +364,7 @@
+ 	if (EDMA_RXDESC_MORE_BIT_GET(rxdesc_pri))
+ 		return;
+ 
+-	edma_rx_process_last_segment(rxdesc_ring, rxdesc_pri, skb);
++	edma_rx_process_last_segment(rxdesc_ring, rxdesc_pri);
+ }
+ 
+ static void edma_rx_handle_nr_frags(struct edma_rxdesc_ring *rxdesc_ring,
+@@ -407,7 +406,7 @@
+ 	if (EDMA_RXDESC_MORE_BIT_GET(rxdesc_pri))
+ 		return;
+ 
+-	edma_rx_process_last_segment(rxdesc_ring, rxdesc_pri, skb);
++	edma_rx_process_last_segment(rxdesc_ring, rxdesc_pri);
+ }
+ 
+ /* A flow forwarded to a virtual port is delivered here to be sent out
+@@ -545,7 +544,6 @@
+ 		u64_stats_update_begin(&rx_stats->syncp);
+ 		rx_stats->rx_nr_frag_headroom_err++;
+ 		u64_stats_update_end(&rx_stats->syncp);
+-		dev_kfree_skb_any(skb);
+ 
+ 		return false;
+ 	}

@@ -35,9 +35,9 @@ function schedule(fn, delay) {
 	assert(!tick);
 	tick = async function() { tick = null; await fn(); };
 }
-const page = new Function('setTimeout', 'view', 'rpc', 'ui', 'poll', 'L', '_', 'E', src)(
+const page = new Function('setTimeout', 'view', 'rpc', 'ui', 'poll', 'L', '_', 'E', 'document', src)(
 	schedule, {extend: obj => obj}, {declare: () => () => {}}, {createHandlerFn: () => null},
-	poll, {url: url => url}, s => s, E);
+	poll, {url: url => url}, s => s, E, {documentElement: {lang: 'ru'}});
 const blank = {id: 'zapret-manager'};
 const idle = {id: 'roamd'};
 const hf = {id: 'hybrid-failover', installed: '1.8.2-r1', feed: '1.8.2-r1', panel: true, bot: true};
@@ -127,7 +127,7 @@ async function test() {
 	page.load = async () => [{}, blank, idle];
 	await tick();
 	assert(tick);
-	page.load = async () => [hf, {...blank, feed: '3'}, {...idle, feed: '2'}, {id:'vantage', feed:'1.3.7-r2'}];
+	page.load = async () => [hf, {...blank, feed: '3'}, {...idle, feed: '2'}, {...vt, installed: '', panel: false}];
 	await tick();
 	assert(!tick);
 	const buttons = find(busy, 'button');

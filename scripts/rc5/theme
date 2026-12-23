@@ -1,0 +1,20 @@
+set -euo pipefail
+export PATH=/tools:$PATH
+tmp=$(mktemp -d)
+src=/repo/extra-packages/luci-theme-arrakis
+file=/pages/feed/extra/aarch64_cortex-a73/luci-theme-arrakis-0.261214.3-r3.apk
+mkdir "$tmp"/{data,keys,repo}
+apk --keys-dir "$PWD/root/etc/apk/keys" verify "$file"
+apk --keys-dir "$PWD/root/etc/apk/keys" extract --destination "$tmp/data" "$file"
+css="$tmp/data/www/luci-static/arrakis"
+cp root/www/luci-static/bootstrap/cascade.css "$css/base.css"
+sed -i 's|/luci-static/bootstrap/cascade.css|/luci-static/arrakis/base.css|' "$css/cascade.css"
+grep -q '/luci-static/arrakis/base.css' "$css/cascade.css"
+cp /repo/scripts/rc5/defaults "$tmp/data/etc/uci-defaults/35-arrakis"
+openssl ecparam -name prime256v1 -genkey -noout -out "$tmp/key.pem"
+openssl pkey -in "$tmp/key.pem" -pubout -out "$tmp/keys/stage.pem"
+apk mkpkg --sign-key "$tmp/key.pem" -F "$tmp/data" -I name:luci-theme-arrakis -I version:0.261214.3_p1-r2 -I arch:aarch64_cortex-a73 -I depends:luci-base -I license:LicenseRef-Arrakis-Mixed -I "description:Arrakis for Beam WRT Lite" --script post-install:"$src/post-install" --script post-upgrade:"$src/post-upgrade" --script pre-deinstall:"$src/pre-deinstall" -o "$tmp/repo/luci-theme-arrakis-0.261214.3_p1-r2.apk"
+apk --keys-dir "$tmp/keys" verify "$tmp/repo/"*.apk
+apk mkndx --keys-dir "$tmp/keys" --sign-key "$tmp/key.pem" -o "$tmp/repo/packages.adb" "$tmp/repo/"*.apk
+echo "$tmp/repo/packages.adb" >"$tmp/repos"
+apk --root root --no-network --keys-dir "$tmp/keys" --repositories-file "$tmp/repos" add --no-scripts --upgrade luci-theme-arrakis

@@ -2,6 +2,14 @@
 
 [Русская версия](CHANGELOG.md) · [中文](CHANGELOG.zh.md)
 
+**[1.6.9 Slim](docs/release-notes/v1.6.9.md)**
+
+Beam Home now guides phone setup. We updated the kernel to 7.3.10 and the Wi-Fi driver. The Slim image includes one LuCI theme, Arrakis.
+
+Updated Linux to 7.3.10, ath12k to r10 and PPE to r5. Device names assigned by MAC appear in LuCI, Beam Home and exclusion lists.
+
+[Beam Home on your phone](docs/beam-home.en.md)
+
 **[1.6.8 Universal](docs/release-notes/v1.6.8.md)**
 
 - **System → Beam WRT.** LuCI now groups device information, profile linking and installation statistics on one page. Overview links to the [project website](https://beamwrt.cc/).

@@ -1,0 +1,16 @@
+set -eu
+# Serialize disk-backed guests. Keep failed disks for debugging, discard
+# successful scratch images only after both boot logs have been captured.
+bash vm/more
+grep -q 'END rc=0' vm/first.log
+grep -q 'END rc=0' vm/migration.log
+rm vm/migration.img
+for v in full retry basic old partial media vantage volna; do
+    free=$(df -Pk . | awk 'END {print $4}')
+    if [ "$free" -lt 3145728 ]; then
+        echo "Insufficient free space to create the $v VM disks" >&2
+        exit 1
+    fi
+    bash vm/up "$v"
+    rm "vm/$v.img" "vm/ext$v.img"
+done

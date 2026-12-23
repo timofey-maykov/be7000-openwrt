@@ -1,0 +1,55 @@
+set -eu
+export PATH=/tools:$PATH
+cd /tmp
+unsquashfs -quiet -no-progress -d root /build/root.squashfs
+mkdir old
+tar -C old -xf /vm/root.tar
+mkdir -p old/tmp/sysinfo old/tmp/lock old/dev old/tmp/etc old/proc/self
+touch old/dev/null old/proc/self/mountinfo
+echo xiaomi,be7000 > old/tmp/sysinfo/board_name
+cp /compat/beam-fixes-1.6.8-r28.apk old/tmp/
+chroot old /bin/sh -ec "apk --no-network --repositories-file /dev/null add /tmp/beam-fixes-1.6.8-r28.apk"
+cp /compat/beam-fixes-1.6.8-r30.apk old/tmp/manager.apk
+chroot old /bin/sh -ec "apk --no-network --repositories-file /dev/null add /tmp/manager.apk"
+cd root
+mkdir -p rom matrix
+for f in $(cut -d" " -f1 usr/share/beam-169/legacy) usr/share/beam-169/legacy etc/be7000-release; do
+ [ -f "$f" ] || continue
+ cp --parents -a "$f" rom/
+done
+for i in $(seq 3 28);do
+ mkdir /tmp/rev$i
+ apk --keys-dir "$PWD/etc/apk/keys" extract --destination /tmp/rev$i "/compat/beam-fixes-1.6.8-r$i.apk"
+ cp /tmp/rev$i/usr/sbin/beam-fixes matrix/manager$i
+done
+cp /lab/rescue/migrate check
+cp -a --parents lib/apk/db etc/apk/world www/luci-static/arrakis rom/;sed -i "/^beam-fixes check/i /etc/init.d/beam-lite boot" check
+cp /vm/init init
+sed -i "2i mount -t proc proc /proc;mount -t sysfs sysfs /sys" init
+chmod +x init check
+cp /tmp/old/usr/sbin/beam-fixes usr/sbin/
+cp -a /tmp/old/lib/apk/db/. lib/apk/db/
+cp /tmp/old/etc/apk/world etc/apk/world
+cp /tmp/old/usr/sbin/beam-profile usr/sbin/
+cp /lab/luci-app-beam-bdf-1.6.8-r8/usr/libexec/beam-bdf24 usr/libexec/
+cp /lab/luci-app-beam-bdf-1.6.8-r8/usr/libexec/beam-bdf usr/libexec/
+cp /lab/new matrix/manager29
+cp /tmp/old/usr/sbin/beam-fixes matrix/manager30
+cp /lab/test-catalog matrix/fixes-v1.txt
+cp /compat/{beam-remote-1.0-r2,luci-app-beam-remote-1.0-r2}.apk matrix/
+cp /lab/socat-1.8.1.1-r1.apk matrix/
+cp /lab/fakecurl usr/bin/curl
+chmod +x usr/bin/curl
+sha256sum etc/apk/world etc/config/luci lib/apk/db/installed >matrix/unchanged
+mkdir lower upper merged work
+unsquashfs -quiet -no-progress -f -d lower /build/root.squashfs
+mkdir -p lower/rom upper/opt/zapret2/ipset upper/usr/libexec
+echo 192.0.2.99 >upper/opt/zapret2/ipset/custom.txt
+cp /lab/overlay.ko /lab/rescue/overlay-test .
+sed -i "/insmod .*overlay.ko/d" overlay-test check
+echo custom-local >upper/usr/libexec/be7000-addons
+cp -r --parents lib/apk/db etc/apk/world usr/libexec/beam-bdf24 usr/libexec/beam-bdf matrix upper/
+for f in usr/sbin/beam-fixes usr/sbin/beam-rescue usr/share/beam-rescue/installed.sha256 usr/share/beam-rescue/clean/usr/sbin/beam-fixes www/luci-static/resources/view/beam-rescue.js $(cat /tmp/old/usr/share/beam-fixes/list); do mkdir -p upper/$(dirname $f); cp -p /tmp/old/$f upper/$f; done
+truncate -s 512M /tmp/test.ext4
+mkfs.ext4 -q -d . /tmp/test.ext4
+cp /tmp/test.ext4 /work/vm/migration.img

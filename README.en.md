@@ -1,21 +1,25 @@
 <p align="center"><img src="docs/img/beam-wrt-logo.svg" width="60" height="60" alt=""></p>
 <h1 align="center">Beam WRT</h1>
 <p align="center"><strong>OpenWrt for the Xiaomi BE7000 RC06</strong><br>
-Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
+Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.8"><strong>Download 1.6.8 Universal</strong></a> ·
-  <a href="docs/release-notes/v1.6.8.md#english">Release notes</a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.9"><strong>Download 1.6.9 Slim</strong></a> ·
+  <a href="docs/release-notes/v1.6.9.md#english">Release notes</a> ·
   <a href="#choose-the-right-file">Install</a> ·
   <a href="#documentation">Documentation</a>
 </p>
 
 <p align="center"><a href="README.md">Русский</a> · <strong>English</strong> · <a href="README.zh.md">中文</a></p>
 
-**System → Beam WRT.** LuCI now groups device information, profile linking and installation statistics on one page. Overview links to the [project website](https://beamwrt.cc/).
+**[Beam Home on your phone](docs/beam-home.en.md)**
 
-**1.6.8** · [Remote router management · SSH / LuCI](docs/remote-management.en.md)
+With 1.6.9 Slim you can set up the router from your phone, import Xiaomi Wi-Fi settings and check for updates. Arrakis is the only bundled LuCI theme.
 
-**1.6.8** · [Services → Beam WRT Package Store](docs/store.en.md)
+Updated Linux to 7.3.10, ath12k to r10 and PPE to r5. Device names assigned by MAC appear in LuCI, Beam Home and exclusion lists.
+
+**1.6.9** · [Remote router management · SSH / LuCI](docs/remote-management.en.md)
+
+**1.6.9** · [Services → Beam WRT Package Store](docs/store.en.md)
 
 <details><summary>Find and build packages in LuCI</summary>
 
@@ -23,7 +27,7 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 </details>
 
-> Upgrade from 1.6.2 or 1.6.3 to 1.6.8. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
+> Upgrade from 1.6.2 or 1.6.3 to 1.6.9. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
 
 **Ethernet BQL is on by default.** It limits the bytes queued for transmission and can reduce latency under load. Open **Network → Hardware offload → Ethernet queue (BQL)** in LuCI to see the current state and change the setting for the next boot. You can undo a pending change before rebooting. Hardware NAT and LAN bridging have separate controls.
 
@@ -34,26 +38,8 @@ Linux 7.3.8 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
   <a href="docs/support.md#crypto"><img src="docs/img/support/crypto.svg" height="28" alt="Crypto · USDT, ETH, SOL, BTC"></a>
 </p>
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<a href="docs/themes.en.md#nimbus"><picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/themes/nimbus-dark.webp">
-  <img src="docs/img/themes/nimbus.gif" width="576" alt="Built in, with page search and OLED mode.">
-</picture></a>
-<br><strong><a href="docs/themes.en.md#nimbus">Nimbus</a></strong> · Built in, with page search and OLED mode.
-</td>
-<td width="50%" valign="top">
-<a href="docs/themes.en.md#arrakis"><picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/arrakis/overview.jpg">
-  <img src="docs/img/themes/arrakis.gif" width="576" alt="Default on a fresh install or reset. Four panoramas and a sandstorm.">
-</picture></a>
-<br><strong><a href="docs/themes.en.md#arrakis">Arrakis</a></strong> · Default on a fresh install or reset. Four panoramas and a sandstorm.
-</td>
-</tr>
-</table>
-
-<p align="center"><a href="docs/themes.en.md">Compare themes and see how to switch</a></p>
+<p align="center"><a href="docs/beam-home.en.md"><img src="docs/img/home/en-dashboard.png" width="260" alt="Beam Home"></a> <a href="docs/beam-home.en.md"><img src="docs/img/home/en-updates.png" width="260" alt="Beam Home"></a></p>
+[Arrakis](docs/arrakis.md) · [LuCI](docs/themes.en.md)
 
 ## Choose the right file
 
@@ -61,8 +47,8 @@ Back up your settings to your computer first. Choose the row that matches the fi
 
 | Current firmware | What to use |
 | --- | --- |
-| **Beam WRT** | LuCI updater or [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) on supported layouts<br>[Upgrade](docs/instruction/2-update-en.txt) |
-| **Xiaomi stock** | Extract [be7000-openwrt-v1.6.8.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/be7000-openwrt-v1.6.8.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
+| **Beam WRT** | LuCI updater or [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) on supported layouts<br>[Upgrade](docs/instruction/2-update-en.txt) |
+| **Xiaomi stock** | Extract [be7000-openwrt-v1.6.9.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/be7000-openwrt-v1.6.9.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
 | **QWRT or other** | Check the bootloader and partition sizes first. Do not use the stock installer.<br>[Check layout](docs/qwrt-install.md) |
 
 One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB, the 111 MiB Beam WRT 1.6.5 test build from #10, and the ubootmax 108.5 MiB maxpart table. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. For maxpart, confirm one `rootfs` of `06c80000`, the same three volumes, and the replacement U-Boot from `bootloader/maxpart/`. The published 1.6.8 image does not enforce the maxpart three-volume check, so perform that check by hand when using it. The firmware image does not contain U-Boot. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only. [Check the partition layout](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.en.md) · [maxpart U-Boot](bootloader/maxpart/README.en.md)
@@ -70,11 +56,11 @@ One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB, the 111 MiB Beam W
 <details>
 <summary>Why there are two sysupgrade files and how to verify them</summary>
 
-For a manual upgrade use the filename below. The 1.6.0 updater looks for the copy ending in `-universal-sysupgrade.bin`. Both files in 1.6.8 are identical. Install just one.
+For a manual upgrade use the filename below. The 1.6.0 updater looks for the copy ending in `-universal-sysupgrade.bin`. Both files in 1.6.9 are identical. Install just one.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/sha256sums.txt). Do not force a failed check with `-F`.
+Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/sha256sums.txt). Do not force a failed check with `-F`.
 
 </details>
 
@@ -87,7 +73,7 @@ Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7
 | Storage | USB extroot for settings and packages, Docker installation on disk |
 | Diagnostics | Boot log and [crash reports](docs/crash-reports.md). Uploads are off by default. |
 
-After `apk update`, you can install Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover and USB printer packages. The signed Linux 7.3.8 ABI feed contains 185 kernel module packages, including AmneziaWG, WireGuard, ath11k, ath12k and PPE. [Module index](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/633d07812d0a02b6c9911f82074f5e29/packages/packages.adb)
+After `apk update`, you can install Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover and USB printer packages. The signed Linux 7.3.10 ABI feed contains 186 kernel module packages, including AmneziaWG, WireGuard, ath11k, ath12k and PPE. [Module index](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/57e9df598282deb3ba311cb1ec2638b1/packages/packages.adb)
 
 ## Documentation
 
@@ -128,7 +114,7 @@ My own board is an RC06, IPQ9554 rev 1.1, stock firmware 1.1.38, 1 GB of RAM.
 <details>
 <summary>What is in the image</summary>
 
-OpenWrt main r20260929-d958caf, Linux 7.3.8, Wi-Fi backports 7.2, aarch64_cortex-a73 and APK packages. The release includes the installed package manifest and the kernel and module source archive.
+OpenWrt main r20260929-d958caf · Linux 7.3.10 · Wi-Fi backports 7.2 · aarch64_cortex-a73 · APK · [Build and verification](scripts/rc5/README.md)
 
 Notable items in the image are the qcom-ppe module with PPE acceleration, firewall4 and nftables, PPPoE, dnsmasq-full, WireGuard and AmneziaWG, tc and ifb for shaping, the ath11k (2.4 GHz) and ath12k (5 GHz) drivers with firmware, full wpad, LuCI with https, Russian and Chinese, USB storage support, iperf3. The kmod-ath11k-ahb package was not in the port's profile, I added it. Without it the built-in 2.4 GHz radio is left without a driver.
 

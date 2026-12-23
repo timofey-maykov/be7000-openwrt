@@ -8,7 +8,7 @@ base=$(mktemp -d)
 trap 'rm -rf "$base"' EXIT
 cd "$base"
 mkdir -p raw/upper/etc/config live sys/block sys/bus/usb/devices/usb1/1-0:1.0/usb1-port1
-sed -e '/^\. \/lib\/functions/d' -e '/^YES=0/,$d' /usr/sbin/be7000-extroot >functions
+sed -e '/^\. \/lib\/functions/d' -e 's@\. /lib/functions/be7000-bootcount.sh@:@g' -e '/^YES=0/,$d' /usr/sbin/be7000-extroot >functions
 . ./functions
 sed -e '/^if \[ "\$INITRAMFS"/,$d' -e "s|/sys/|$base/sys/|g;s|/dev/kmsg|$base/kmsg|g" /lib/preinit/79_be7000_extroot_seed >seed
 . ./seed
@@ -53,6 +53,41 @@ echo "config global" >"$raw/fstab"
 cmd_boot_sync
 verify_extroot_config "$raw" "$b"
 echo 'PASS extroot fallback, missing, disabled, stale, wrong disk, mounted disk, empty slot'
+# Fresh slot with an active USB overlay. Model both forms of block info.
+block() { echo "/dev/sda: UUID=\"$disk\" TYPE=\"ext4\""; }
+be7000_bootcount_clear() { echo clear >>actions; }
+sleep() { echo "sleep $1" >>actions; }
+reboot() { echo reboot >>actions; }
+: >actions
+curdev=/dev/sda
+rm "$raw/fstab"
+cmd_boot_sync
+wait
+verify_extroot_config "$raw" "$b"
+echo "first boot from USB: $(cat actions)"
+[ ! -s actions ]
+cmd_boot_sync
+wait
+[ ! -s actions ]
+curdev=/dev/ubi1_0
+rm "$raw/fstab"
+cmd_boot_sync
+wait
+verify_extroot_config "$raw" "$b"
+[ "$(cat actions)" = "$(printf 'clear\nsleep 5\nreboot')" ]
+: >actions
+cmd_boot_sync
+wait
+[ ! -s actions ]
+# A failed NAND update must not trigger a boot loop.
+rm "$raw/fstab"
+(
+ verify_extroot_config() { return 1; }
+ cmd_boot_sync
+ wait
+)
+[ ! -s actions ]
+echo 'PASS fresh slot on USB stays up, NAND with available USB requests one reboot'
 port=sys/bus/usb/devices/usb1/1-0:1.0/usb1-port1/state
 sleep() { ticks=$((ticks+1)); if [ "$ticks" = 19 ]; then touch sys/block/sda; fi; }
 ticks=0
@@ -112,8 +147,7 @@ sed -e 's|/proc/device-tree/[^ ]*|window|' -e 's|/proc/uptime|uptime|' \
     -e 's|/tmp/be7000-rxdma-trial-ready|ready|' \
     -e '/^trial_env_config()/,$d' /tmp/trial-guard >timer
 . ./timer
-slot=0
-previous=1
+export slot=0 previous=1
 sleep() { echo "$1" >>calls; }
 sync() { echo sync >>calls; }
 reboot() { echo reboot >>calls; }

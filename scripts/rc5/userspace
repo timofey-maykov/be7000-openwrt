@@ -1,0 +1,22 @@
+source /repo/scripts/rc5/env
+export INPUT=/inputs PAGES=/pages COMPAT_FEED=/compat SECURITY_FEED=/updates VERSION=1.6.9
+mkdir userspace
+cd userspace
+bash /repo/scripts/linux738/maintenance.sh
+bash /repo/scripts/rc5/theme
+a(){ chroot root /usr/bin/apk --no-network --repositories-file /dev/null "$@"; }
+a del --no-scripts luci luci-ssl luci-light luci-theme-{bootstrap,maofan,nimbus} iperf3 libiperf3 ethtool-full
+sed -i '/option Nimbus /d' root/etc/config/luci
+sed -i '/^BUILD=/s/$/-o2-lzma-slim/' root/etc/be7000-release
+cd root
+cp -a /deps/. tmp/feed/
+sed "s@https://timofey-maykov.github.io/be7000-openwrt/feed@/tmp/feed@g" etc/apk/repositories.d/* >tmp/feeds
+chroot . /usr/bin/apk --no-network --repositories-file /tmp/feeds add --no-scripts libatomic1 libpcap1 libncurses6 terminfo libbpf1 libelf1 kmod-ipt-conntrack-extra kmod-nf-conncount
+cp tmp/feed/main-*/aarch64_cortex-a73/luci/luci-theme-bootstrap-*.apk usr/share/beam-169/bootstrap.apk
+/tools/apk --keys-dir "$PWD/etc/apk/keys" verify usr/share/beam-169/bootstrap.apk
+rm -r tmp/feed tmp/feeds
+install -m755 /repo/scripts/rc5/romsync etc/init.d/be7000-romsync
+install -m755 /repo/scripts/rc5/migrate etc/init.d/beam-lite
+ln -s ../init.d/beam-lite etc/rc.d/S12beam-lite
+chroot . /usr/bin/apk --repositories-file /dev/null --no-network add --simulate
+sha256sum -c usr/share/beam-rescue/installed.sha256

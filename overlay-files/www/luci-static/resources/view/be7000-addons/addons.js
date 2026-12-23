@@ -209,8 +209,12 @@ return view.extend({
 		var rdLog = E('pre', { 'class': 'ba-log', 'style': 'display:none' });
 
 		var vt = data[3] || {};
+		var unknown = vt.id !== 'vantage' || typeof vt.installed !== 'string' || typeof vt.feed !== 'string';
+		var lang = document.documentElement.lang || 'ru';
+		var unavailable = /^zh/.test(lang) ? '无法读取状态' : /^en/.test(lang) ? 'Status unavailable' : 'Статус не получен';
+		var retry = /^zh/.test(lang) ? '请刷新页面并检查插件更新' : /^en/.test(lang) ? 'Reload and check add-on updates' : 'Обновите страницу и проверьте обновления дополнений';
 		var vtLog = E('pre', { 'class': 'ba-log', 'style': 'display:none' });
-		var vtLabel = pending ? _('Проверяем фид') : vt.newer ? _('Установлена более новая версия') :
+		var vtLabel = unknown ? retry : pending ? _('Проверяем фид') : vt.newer ? _('Установлена более новая версия') :
 			!vt.feed ? _('Фид недоступен') : !vt.installed ? _('Установить') :
 			vt.installed != vt.feed ? _('Обновить до %s').format(vt.feed) :
 			!vt.panel ? _('Восстановить панель') : _('Переустановить');
@@ -223,13 +227,13 @@ return view.extend({
 
 			E('div', { 'class': 'ba-card' }, [
 				E('h3', {}, [ 'Vantage', E('span', { 'class': 'ba-badge' + (vt.installed ? '' : ' soft') },
-					vt.installed ? _('установлен %s').format(vt.installed) : _('не установлен')) ]),
+					unknown ? unavailable : vt.installed ? _('установлен %s').format(vt.installed) : _('не установлен')) ]),
 				E('p', { 'class': 'ba-lead' }, _('Панель с графиками трафика, состоянием сети и списком подключённых устройств.')),
 				E('p', {}, _('Установятся панель и русский перевод. Выбранная тема LuCI останется прежней.')),
 				E('div', { 'class': 'ba-act' }, [
 					E('button', {
 						'class': 'btn cbi-button cbi-button-apply', 'type': 'button',
-						'disabled': installing || pending || !vt.feed || vt.newer || null,
+						'disabled': unknown || installing || pending || !vt.feed || vt.newer || null,
 						'click': ui.createHandlerFn(this, 'installSimple', 'vantage', vtLog)
 					}, vtLabel),
 					vt.panel ? E('a', { 'class': 'btn', href: L.url('admin/dashboard') }, _('Открыть Vantage')) : ''

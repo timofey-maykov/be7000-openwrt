@@ -3,7 +3,7 @@ What the firmware can do
 Services → Beam WRT Package Store
 Search by name or description and check availability. If the feed lacks a package, select Build for a supported recipe. GitHub Actions builds dependencies too. Your PC can be off. Kernel modules require an exact ABI match. Review the plan and free space before confirming installation.
 
-Beam WRT 1.6.8 uses Linux 7.3.8 and Wi-Fi backports 7.2. Nimbus has an updated Overview, and OLED mode also applies to the login page. After a crash and reboot, run be7000-last-crash to see if a log was saved. Details at https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/crash-reports.md
+Beam WRT 1.6.9 Slim runs Linux 7.3.10 with Wi-Fi backports 7.2. Kernel modules require a feed with the same ABI. After a crash, run be7000-last-crash to check for a saved log.
 
 Packages
 
@@ -85,7 +85,7 @@ If containers cannot reach the internet or their web interface does not open fro
 
 What else is there
 
-Arrakis is the default on a fresh install or reset. Upgrading with settings preserved keeps your theme. To switch to Nimbus, open System → System → Language and Style in LuCI.
+Arrakis is the only LuCI theme included. On first launch, Beam Home helps you set the administrator password, configure internet access and set up Wi-Fi or import Xiaomi Wi-Fi settings. You can check for updates at the end of setup.
 
 UPnP on Services, UPnP IGD and PCP, off by default.
 Kernel modules for transparent proxying.

@@ -1,0 +1,6 @@
+set -e
+export R=migration
+bash vm/prep /work/vm/mkoverlay >vm/mig-build.log 2>&1
+bash vm/again
+cp vm/migration.log vm/first.log
+bash vm/again

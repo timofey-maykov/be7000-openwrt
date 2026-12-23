@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="76 35 385 200">
+<title>Xiaomi Router BE7000 RC06</title>
+<defs>
+ <radialGradient id="shadow"><stop stop-color="#011137" stop-opacity=".92"/><stop offset=".66" stop-color="#051952" stop-opacity=".58"/><stop offset="1" stop-color="#081552" stop-opacity="0"/></radialGradient>
+ <radialGradient id="spark"><stop stop-color="#fff"/><stop offset=".23" stop-color="#62eeff"/><stop offset="1" stop-color="#44caff" stop-opacity="0"/></radialGradient>
+ <linearGradient id="lid" x1="0" y1="0" x2=".97" y2=".25"><stop stop-color="#555a67"/><stop offset=".04" stop-color="#262932"/><stop offset=".4" stop-color="#363945"/><stop offset=".87" stop-color="#565961"/><stop offset=".975" stop-color="#797d87"/><stop offset="1" stop-color="#41444e"/></linearGradient>
+ <linearGradient id="edge"><stop stop-color="#151720"/><stop offset=".024" stop-color="#343642"/><stop offset=".032" stop-color="#888c99"/><stop offset=".04" stop-color="#161923"/><stop offset=".95" stop-color="#11141b"/><stop offset=".962" stop-color="#888b96"/><stop offset=".973" stop-color="#292933"/><stop offset="1" stop-color="#0c0f14"/></linearGradient>
+ <linearGradient id="blade"><stop stop-color="#454956"/><stop offset=".09" stop-color="#101118"/><stop offset=".46" stop-color="#191b23"/><stop offset=".5" stop-color="#636877"/><stop offset=".55" stop-color="#343540"/><stop offset=".97" stop-color="#464956"/><stop offset="1" stop-color="#868b99"/></linearGradient>
+ <linearGradient id="rail" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#555866"/><stop offset=".25" stop-color="#22242a"/><stop offset=".5" stop-color="#0e0f14"/><stop offset="1" stop-color="#020306"/></linearGradient>
+ <linearGradient id="fin"><stop stop-color="#111320"/><stop offset=".14" stop-color="#303442"/><stop offset=".82" stop-color="#171820"/><stop offset="1" stop-color="#616570"/></linearGradient>
+ <g id="back">
+  <path d="M-10 119V2L0 0 10 2V119Z" fill="url(#blade)" stroke="#111827" stroke-width=".65"/>
+  <path d="M-10 2 0 0 10 2 0 12Z" fill="#4d505b"/>
+  <path d="M-10 2 0 0V12Z" fill="#343744"/>
+  <path d="M-10 2 0 12 10 2M0 12V99" fill="none" stroke="#969eae" stroke-width=".6"/>
+ </g>
+ <g id="side">
+  <path d="M0 0 14 12V168H0Z" fill="url(#fin)" stroke="#101320"/>
+  <path d="M2 3V166" stroke="#808494" stroke-width=".85"/>
+  <path d="M3 164H27" stroke="#080912" stroke-width="8"/>
+  <path d="M7 161H24" stroke="#555861" stroke-width="1.6"/>
+ </g>
+ <g id="dot"><circle r="10" fill="url(#spark)"/><circle r="2.2" fill="#fff"/></g>
+</defs>
+<ellipse cx="268" cy="204" rx="206" ry="28" fill="url(#shadow)"/>
+<g transform="translate(95 55) scale(.85)">
+ <use xlink:href="#back" x="53" y="2"/><use xlink:href="#back" x="121" y="2"/><use xlink:href="#back" x="204" y="2"/><use xlink:href="#back" x="287" y="2"/><use xlink:href="#back" x="355" y="2"/>
+ <path d="M198 6 204 5 210 6 204 12Z" fill="#d8e7fb"/>
+ <use xlink:href="#side"/><use xlink:href="#side" transform="translate(408) scale(-1 1)"/>
+ <path d="M33 172H64V177H33ZM344 172H375V177H344Z" fill="#080a0e"/>
+ <path d="M16 152H392V170L377 175H31L16 170Z" fill="#090a0f"/>
+ <path d="M16 156H392L389 160H19ZM17 161H391L387 165H21ZM19 166H389L384 170H24ZM24 171H384L374 174H34Z" fill="url(#rail)"/>
+ <path d="M16 155 27 112Q29 102 40 102H368Q379 102 381 112L392 155Q392 157 387 157H21Q16 157 16 155Z" fill="url(#edge)" stroke="#090c15" stroke-width="1"/>
+ <path d="M29 154 34 108Q35 102 42 102H366Q373 102 374 108L379 154Z" fill="url(#lid)"/>
+ <path d="M30 154 35 107Q36 102 43 102H365Q372 102 373 107L378 154" stroke="#c6cddb" stroke-opacity=".42" fill="none" stroke-width="1.1"/>
+ <path d="M22 155H386" stroke="#949aaa" stroke-opacity=".5"/>
+ <path d="M204 116V141M191 122H199M191 136H199" stroke="#10131b" stroke-width="2"/>
+ <path d="M204 116V128M204 130V141" stroke="#99e8ff" stroke-width="4" opacity=".17"/>
+ <path d="M204 116V128M204 130V141" stroke="white" stroke-width="1.3"/>
+ <g fill="#ebdfd6" font-family="Arial,sans-serif"><text x="313" y="150" font-size="5.3">Xiaomi Router BE7000</text><text x="346" y="112" font-size="5.6">(( NFC ))</text></g>
+</g>
+</svg>

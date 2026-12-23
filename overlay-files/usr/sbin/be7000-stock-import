@@ -45,7 +45,7 @@ cleanup() {
 	[ -n "$LOOP" ] && losetup -d $LOOP 2>/dev/null
 	rm -rf $WORK/key $WORK/data.vol
 	[ -n "$VOLMNT" ] && { umount $VOLMNT 2>/dev/null; rmdir $VOLMNT 2>/dev/null; }
-	LOOP= VOLMNT=
+	LOOP='' VOLMNT=''
 }
 
 # ROOT = root of the stock settings volume: /overlay when bigoverlay runs
@@ -194,7 +194,8 @@ ap_ifaces() {
 
 apply_wifi() {
 	local f=$1 b band s v enc
-	. $f
+	# shellcheck source=/dev/null
+	. "$f"
 	for b in 2G 5G; do
 		eval "v=\$wifi_${b}_ssid"
 		[ -n "$v" ] || continue
@@ -213,8 +214,10 @@ apply_wifi() {
 }
 
 apply_net() {
+	local wan_proto="" wan_username="" wan_password="" wan_ipaddr="" wan_netmask="" wan_gateway="" wan_dns=""
 	local f=$1 v
-	. $f
+	# shellcheck source=/dev/null
+	. "$f"
 	# options of the previous protocol would confuse netifd
 	case "$wan_proto" in
 	pppoe|static|dhcp)
@@ -255,7 +258,9 @@ cmd_apply() {
 	t=$WORK/values
 	collect full | sed "s/'/'\\\\''/g; s/^\([^=]*\)=\(.*\)$/\1='\2'/" > $t
 	cleanup
-	. $t
+	local netmode=""
+	# shellcheck source=/dev/null
+	. "$t"
 	# whc_cap is the main router of a Xiaomi mesh: it still routes and has the
 	# WAN, only whc_re (extender) and the access point modes are not routers
 	case "$netmode" in
@@ -331,13 +336,20 @@ cmd_auto() {
 	# upgrades: this is not a fresh install
 	[ -e /etc/.be7000_secure_defaults ] && return 0
 	[ "$(uci -q get network.wan.proto)" = dhcp ] || return 0
+	# Only the base image may opt a fresh installation into onboarding.
+	if [ -x /usr/libexec/rpcd/beam-home ] && [ ! -e /etc/beam-home.done ] &&
+	   [ ! -e /etc/backup/installed_packages.txt ] &&
+	   grep -q '^root::' /etc/shadow &&
+	   ! grep -Eq '^/dev/(sd|nvme|mmcblk|mapper|dm-)[^ ]* /(overlay|rom/overlay|) ' /proc/mounts; then
+		touch /etc/beam-home.first
+	fi
 	stock_root || { cleanup; return 0; }
 	cleanup
 	cmd_apply auto >/dev/null 2>&1 || logger -t be7000-stock-import "stock settings not taken: $(tail -1 $LOG)"
 }
 
 cmd_diag() {
-	local d n dev dir found
+	local d n dev dir
 	echo "== partitions"
 	grep -E '"(overlay|rootfs|rootfs_1|kernel|kernel_1)"' /proc/mtd
 	echo "== UBI devices"

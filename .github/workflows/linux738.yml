@@ -8,7 +8,7 @@ name: Beam WRT Linux 7.3.8
 on:
   workflow_dispatch:
   push:
-    tags: ["v1.6.*", "!v1.6.0", "!v1.6.1"]
+    tags: ["v1.6.*", "!v1.6.0", "!v1.6.1", "!v1.6.9"]
 
 permissions:
   contents: read
@@ -39,6 +39,10 @@ jobs:
             [[ "$GITHUB_REF_NAME" =~ ^v1\.6\.([2-9]|[1-9][0-9]+)$ ]]
             test -s "docs/release-notes/$GITHUB_REF_NAME.md"
             version=${GITHUB_REF_NAME#v}
+            if [[ "$version" == 1.6.9 ]]; then
+              echo "::error::1.6.9 requires the 7.3.10 build and a production-signed module feed. This workflow still uses 7.3.8."
+              exit 1
+            fi
           fi
           {
             echo "VERSION=$version"
@@ -79,6 +83,18 @@ jobs:
           sparse-checkout: |
             /feed/beam-1.6.0/aarch64_cortex-a73/base/packages.adb
             /feed/beam-1.6.0/aarch64_cortex-a73/base/dropbear-*.apk
+      - name: Fetch pinned migration inputs for 1.6.9
+        if: startsWith(env.VERSION, '1.6.9')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 88c613dd7c85029847df92a5bcdbbcb42ac5ee0a
+          path: compat
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /feed/beam-1.6.0/aarch64_cortex-a73/base/beam-fixes-1.6.8-*.apk
+            /feed/beam-1.6.0/aarch64_cortex-a73/base/be7000-*-fix-1.6.8-*.apk
+            /feed/beam-1.6.0/aarch64_cortex-a73/base/luci-app-beam-*-1.6.8-*.apk
       - name: Prepare native ARM64 tools and verified inputs
         run: |
           sudo apt-get update
@@ -104,6 +120,7 @@ jobs:
           fi
           unset RELEASE_KEY
           sudo env PATH="$TOOLS:$PATH" INPUT="$INPUT" PAGES="$PAGES" SIGN_KEY="$key" \
+            COMPAT_FEED="$GITHUB_WORKSPACE/compat/feed/beam-1.6.0/aarch64_cortex-a73/base" \
             SECURITY_FEED="$GITHUB_WORKSPACE/security-feed/feed" \
             GITHUB_SHA="$GITHUB_SHA" VERSION="$VERSION" bash "$GITHUB_WORKSPACE/repo/scripts/linux738/build.sh"
           grep -E '^(kernel-|luci-theme-|kmod-amneziawg)' firmware.manifest

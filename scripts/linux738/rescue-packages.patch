@@ -1,0 +1,70 @@
+--- a/usr/sbin/beam-rescue
++++ b/usr/sbin/beam-rescue
+@@ -34,2 +34,9 @@
+- fetch index 16384
+- fetch index.sig 512
++ # A separate catalog keeps pre-r30 clients on the original schema.
++ schema=beam-rescue-v2
++ code=$(curl -q -sS --proto '=https' --connect-timeout 6 --max-time 25 --max-filesize 65536 \
++   -w '%{http_code}' -o index "https://timofey-maykov.github.io/be7000-openwrt/feed/rescue/v1/$board/$release/$abi/index-v2") || fail network
++ case "$code" in
++   200) fetch index-v2.sig 512; mv index-v2.sig index.sig ;;
++   404) schema=beam-rescue-v1;fetch index 16384;fetch index.sig 512 ;;
++   *) fail network ;;
++ esac
+@@ -38 +45 @@
+- awk -F '\t' -v b="$board" -v v="$release" -v a="$abi" -v t="$now" '
++ awk -F '\t' -v b="$board" -v v="$release" -v a="$abi" -v t="$now" -v schema="$schema" '
+@@ -40 +47 @@
+-   if(NF!=6 || $1!="beam-rescue-v1" || $2!=b || $3!=v || $4!=a ||
++   if(NF!=6 || $1!=schema || $2!=b || $3!=v || $4!=a ||
+@@ -45 +52 @@
+- NF!=6 || $1!~/^(manager|mlo|refresh|manual)$/ || seen[$1]++ ||
++ NR>129 || NF!=6 || seen[$1]++ ||
+@@ -46,0 +54,8 @@
++ $1!~/^(manager|mlo|refresh|manual)$/ {
++   if(schema!="beam-rescue-v2" || substr($1,1,4)!="apk:" || split(substr($1,5),x,"@")!=4 ||
++      x[1]!~/^[a-z0-9][a-z0-9+._-]*$/ || length(x[1])>80 || dupe[x[1],x[2]]++ ||
++      x[1]~/^(apk|apk-mbedtls|kernel|busybox|base-files|libc|procd|beam-fixes|beam-remote|luci-app-beam-remote|luci-app-beam-bdf|be7000-mlo-fix)$/ ||
++      (x[1]~/^kmod-/ && $3!=1))exit 1
++   for(i=2;i<=3;i++)if(length(x[i])>80 || x[i]!~/^[0-9][a-zA-Z0-9._+~-]*$/)exit 1
++   if(x[2]==x[3] ? x[4]!="-" : (length(x[4])!=64 || x[4]~/[^a-f0-9]/))exit 1
++ }
+@@ -50,0 +66,3 @@
++ if [ "$schema" = beam-rescue-v2 ];then
++   pin="$pin.$release"
++ elif [ -f "$pin.$release" ];then fail stale;fi
+@@ -76,0 +95,2 @@
++ kind=
++ if grep -q '^apk:' index;then select_repair;fi
+@@ -93,0 +114 @@
++ elif [ -n "$kind" ];then :
+@@ -97 +118 @@
+- echo "probe $kind"
++ case "$kind" in apk:*) echo "probe package";; *) echo "probe $kind";; esac
+@@ -99 +120,3 @@
+- { echo "$kind";sha256sum "$apkdb";for file in /usr/sbin/beam-fixes /usr/share/beam-fixes/mlo-compat /www/luci-static/resources/be7000-wifi5g/panel.js /usr/sbin/be7000-5g-split;do
++ { echo "$kind";sha256sum "$apkdb" /etc/apk/world;
++   case "$kind" in apk:*) sha256sum audit;; esac
++   for file in /usr/sbin/beam-fixes /usr/share/beam-fixes/mlo-compat /www/luci-static/resources/be7000-wifi5g/panel.js /usr/sbin/be7000-5g-split;do
+@@ -105 +128 @@
+- trap 'rc=$?; if [ "$rc" -ne 0 ] && grep -q "^$job running " state;then state failed internal;fi' EXIT
++ trap 'rc=$?; rm -f ./*.apk metadata; if [ "$rc" -ne 0 ] && grep -q "^$job running " state;then state failed internal;fi' EXIT
+@@ -127,0 +151 @@
++ case "$kind" in apk:*) repair_package;return;; esac
+--- a/www/luci-static/resources/view/beam-rescue.js
++++ b/www/luci-static/resources/view/beam-rescue.js
+@@ -9,0 +10,4 @@
++ space:t('Недостаточно свободного места.','Not enough free space.','可用空间不足。'),
++ conflict:t('APK не смог восстановить один пакет без изменения остальных.','APK cannot repair this package in isolation.','无法单独修复此软件包。'),
++ pinned:t('Версия пакета закреплена. Обновление отменено.','Package version is pinned.','软件包版本已锁定。'),
++ rollback:t('Откат не завершён. Не перезагружайте роутер, обратитесь в поддержку.','Rollback incomplete. Contact support before rebooting.','回滚未完成，请勿重启，请联系支持。'),
+@@ -61,0 +66,8 @@
++     if(s.kind?.startsWith('apk:')){
++      const [name,from,to]=s.kind.slice(4).split('@');
++      const detail=E('p');
++      detail.textContent=from===to?t('Переустановка','Reinstall','重新安装')+' · '+name+' '+to:
++       t('Обновление','Upgrade','更新')+' · '+name+' '+from+' → '+to;
++      body.append(detail);
++      body.append(E('p',{},t('Локальные изменения файлов пакета могут быть заменены. После восстановления повторите проверку для остальных пакетов.','Local package edits may be overwritten. Scan again for other packages.','本地修改可能被覆盖。修复后请再次检查其他软件包。')));
++     }

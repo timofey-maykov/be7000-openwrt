@@ -1,0 +1,117 @@
+# Only the QEMU-only initramfs. No host network adapter.
+test "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 || exit 1
+set -eu
+echo 'Testing automatic issuance'
+mv /etc/beam-home-tls /tmp/pilot
+cd /tmp/test-ca
+name=bh-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.home.beamwrt.cc
+mkdir -p web/site
+printf '127.0.0.1 api.beamwrt.cc\n' >> /etc/hosts
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -keyout api.key -out api.csr \
+ -subj /CN=api.beamwrt.cc -addext subjectAltName=DNS:api.beamwrt.cc
+openssl x509 -req -in api.csr -CA ca.pem -CAkey ca.key -set_serial 3 -days 60 -copy_extensions copy -out api.crt
+cat >web/site/home-tls <<'CGI'
+#!/bin/sh
+set -eu
+cd /tmp/test-ca
+exec 2>>/tmp/test-ca/cgi.err
+head -c "$CONTENT_LENGTH" > request.json
+token=$(jsonfilter -i request.json -e @.token)
+test "$token" = "$(cat /etc/beam-profile-key)"
+test "$(jsonfilter -i request.json -e @.name)" = ""
+echo x >>calls
+name=bh-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.home.beamwrt.cc
+if [ -f unlinked ]; then
+ printf 'Status: 410 Gone\r\nContent-Type: application/json\r\n\r\n{"state":"unlinked"}'
+ exit
+fi
+printf 'Content-Type: application/json\r\n\r\n'
+csr=$(jsonfilter -i request.json -e @.csr || :)
+if [ -z "$csr" ]; then
+ printf '{"name":"%s","state":"prepare"}' "$name"
+ exit
+fi
+printf '%s' "$csr" | openssl base64 -d -A >auto.der
+openssl req -inform DER -in auto.der -out auto.pem -verify >/dev/null 2>&1
+if [ ! -s accepted ]; then
+ cp auto.der accepted
+ printf '{"name":"%s","state":"queued","retry":15}' "$name"
+ exit
+fi
+cmp auto.der accepted
+openssl x509 -req -in auto.pem -CA ca.pem -CAkey ca.key -set_serial 4 -days 61 -copy_extensions copy -out auto.crt >/dev/null 2>&1
+printf '{"name":"%s","state":"ready","chain":"%s"}' "$name" "$(cat auto.crt ca.pem|openssl base64 -A)"
+CGI
+chmod 755 web/site/home-tls
+/usr/sbin/uhttpd -f -h "$PWD/web" -x /site -s 127.0.0.1:443 -C "$PWD/api.crt" -K "$PWD/api.key" &
+stub=$!
+enroll=/usr/libexec/beam-home-enroll
+if "$enroll" enable; then echo 'Unlinked device was accepted'; exit 1; fi
+printf '%064d\n' 1 >/etc/beam-profile-key
+echo linked >/tmp/beam-profile-state
+sid=$(ubus call session login '{"username":"root","password":""}'|jsonfilter -e '@.ubus_rpc_session')
+test -n "$sid"
+tls_call() {
+ payload=$(printf '{"ubus_rpc_session":"%s","data":"{\\"enable\\":%s}"}' "$sid" "$1")
+ ubus call beam-home homeTLS "$payload"
+}
+tls_call true | grep -q password
+test ! -f /etc/beam-home-tls/enabled
+printf '{}' | /usr/bin/ucode -S /usr/libexec/beam-home.uc homeTLS |grep -q denied
+echo 'PASS no enrollment without binding and local administrator'
+# netifd stub for the supervisor as well as its worker.
+sed -i "/^start_service() {/a\\ export __NETWORK_CACHE='$__NETWORK_CACHE'" /etc/init.d/beam-home-https
+ubus call luci setPassword '{"username":"root","password":"only-for-this-vm"}' | grep -q true
+wait_state() {
+ local attempts=35
+ while [ "$attempts" -gt 0 ]; do
+  if [ "$(cat /tmp/beam-home-tls.state 2>/dev/null)" = "$1" ] && (exec 7>/tmp/beam-home-enroll.lock; flock -n 7); then return 0; fi
+  sleep 1
+  attempts=$((attempts-1))
+ done
+ echo 'Timeout waiting for enrollment state'
+ cat /tmp/beam-home-tls.state
+ exit 1
+}
+tls_call true | grep -q true
+wait_state queued
+test "$(wc -l <calls)" -eq 2
+ls -l /etc/beam-home-tls/key.pem | grep -q '^-rw-------'
+test ! -e /tmp/hosts/beam-home
+echo 'PASS automatic CSR generated on device, pending without listener'
+wait_state ready
+endpoint
+test "$(cat /tmp/hosts/beam-home)" = "192.168.31.1 $name"
+test "$(wc -l <calls)" -eq 3
+test "$(ubus call beam-home status|jsonfilter -e @.homeHost)" = "$name"
+cp /etc/beam-home-tls/key.pem known
+. /lib/upgrade/beam-home-tls.sh
+printf '/etc/config/network\netc/beam-home-tls/key.pem\n/etc/beam-home-tls/fullchain.pem\n' >/tmp/list
+CONF_BACKUP=archive beam_keep_home_tls /tmp/list
+test "$(cat /tmp/list)" = /etc/config/network
+CONF_BACKUP_LIST=1 beam_keep_home_tls /tmp/list
+test "$(cat /tmp/list)" = /etc/config/network
+SAVE_CONFIG=0 beam_keep_home_tls /tmp/list
+test "$(cat /tmp/list)" = /etc/config/network
+SAVE_CONFIG=1 beam_keep_home_tls /tmp/list
+test "$(grep -c /etc/beam-home-tls/key.pem /tmp/list)" = 1
+grep -qx /etc/beam-home-tls/enabled /tmp/list
+echo 'PASS preserve on upgrade only, not manual archive, list or clean install'
+tls_call false | grep -q 'true'
+sleep 2
+test ! -e /tmp/hosts/beam-home
+test ! -e /etc/beam-home-tls/enabled
+tls_call true | grep -q true
+wait_state ready
+cmp known /etc/beam-home-tls/key.pem
+endpoint
+echo 'PASS HTTPS and local DNS, disable, resume with same key'
+touch unlinked
+"$enroll" sync
+sleep 2
+test ! -e /tmp/hosts/beam-home
+test ! -e /etc/beam-home-tls/enabled
+test -z "$(ubus call service list '{"name":"beam-home-https"}' | jsonfilter -e '@["beam-home-https"].instances.carrier.running')"
+kill "$stub"
+echo 'PASS unpair stops managed HTTPS'
+cd /

@@ -1,0 +1,202 @@
+--- a/drivers/net/wireless/ath/ath12k/mac.c
++++ b/drivers/net/wireless/ath/ath12k/mac.c
+@@ -12742,6 +12742,154 @@
+ 	return ret;
+ }
+ 
++/* Never dereference a station pointer from a queued packet. A cookie is
++ * unique for this hw and survives until the station is removed.
++ */
++struct ath12k_sta_queue {
++	unsigned int own, other, unknown, group, preparing;
++	u32 tids, oldest_ms, wbm, released, calls, invalid, fifo;
++	int pending;
++};
++
++static void ath12k_sta_queue_snapshot(struct ath12k *ar, u64 cookie,
++				      struct ath12k_sta_queue *q)
++{
++	struct ath12k_dp *dp = ath12k_ab_to_dp(ar->ab);
++	struct ath12k_tx_desc_info *d;
++	int i;
++
++	memset(q, 0, sizeof(*q));
++	for (i = 0; i < ATH12K_HW_MAX_QUEUES; i++) {
++		spin_lock_bh(&dp->tx_desc_lock[i]);
++		list_for_each_entry(d, &dp->tx_desc_used_list[i], list) {
++			if (!smp_load_acquire(&d->submitted)) {
++				q->preparing++;
++				continue;
++			}
++			if (d->mac_id != ar->pdev_idx)
++				continue;
++			if (d->roam_group)
++				q->group++;
++			if (!d->peer.sta_cookie ||
++			    d->peer.hw != ath12k_ar_to_hw(ar)) {
++				q->unknown++;
++			} else if (d->peer.sta_cookie == cookie) {
++				q->own++;
++				if (d->roam_tid < 32)
++					q->tids |= BIT(d->roam_tid);
++			} else {
++				q->other++;
++			}
++			q->oldest_ms = max(q->oldest_ms,
++					   jiffies_to_msecs((u32)jiffies - d->roam_start));
++		}
++		spin_unlock_bh(&dp->tx_desc_lock[i]);
++	}
++	/* Advisory counters only, ring indices can move during this sample. */
++	for (i = 0; i < dp->hw_params->max_tx_ring; i++) {
++		struct dp_tx_ring *r = &dp->tx_ring[i];
++		u32 size = DP_TX_COMP_RING_SIZE(ar->ab);
++
++		q->wbm += atomic_read(&dp->tx_diag_wbm[i]);
++		q->calls += atomic_read(&dp->tx_diag_calls[i]);
++		if (size)
++			q->fifo += (READ_ONCE(r->tx_status_head) + size - 1 -
++				    READ_ONCE(r->tx_status_tail)) % size;
++	}
++	q->invalid = atomic_read(&dp->tx_diag_invalid_stats);
++	q->released = atomic_read(&dp->tx_diag_released);
++	q->pending = atomic_read(&ar->dp.num_tx_pending);
++}
++
++/* A missing descriptor or an unclassified frame is not proof of completion. */
++static bool ath12k_sta_queue_drained(const struct ath12k_sta_queue *q)
++{
++	return !q->preparing && !q->own && !q->unknown &&
++	       q->pending >= 0 && q->pending == q->other;
++}
++
++void ath12k_mac_op_flush_sta(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
++			     struct ieee80211_sta *sta)
++{
++	struct ath12k_hw *ah = ath12k_hw_to_ah(hw);
++	struct ath12k_link_vif *arvif;
++	struct ath12k_vif *ahvif;
++	struct ath12k_sta_queue first, q;
++	struct ath12k *ar;
++	unsigned long start, deadline, now;
++	u64 cookie = ath12k_sta_to_ahsta(sta)->tx_cookie;
++	int i, ret = 0;
++	bool sent = false;
++
++	lockdep_assert_wiphy(hw->wiphy);
++	if (!vif || !cookie || vif->type != NL80211_IFTYPE_AP ||
++	    vif->valid_links || sta->valid_links)
++		goto full;
++
++	ahvif = ath12k_vif_to_ahvif(vif);
++	if (ahvif->links_map != BIT(0))
++		goto full;
++	arvif = wiphy_dereference(hw->wiphy, ahvif->link[0]);
++	if (!arvif || !arvif->is_started || !arvif->ar)
++		goto full;
++
++	for_each_ar(ah, ar, i)
++		wiphy_work_flush(hw->wiphy, &ar->wmi_mgmt_tx_work);
++
++	ar = arvif->ar;
++	start = jiffies;
++	deadline = start + ATH12K_FLUSH_TIMEOUT;
++	ath12k_sta_queue_snapshot(ar, cookie, &first);
++	q = first;
++	/* Request only this departing peer's eight data TIDs. The WMI
++	 * return value acknowledges submission, not DMA completion.
++	 */
++	if (first.own) {
++		sent = true;
++		ret = ath12k_wmi_send_peer_flush_tids_cmd(ar, sta->addr,
++							  GENMASK(7, 0), arvif->vdev_id);
++	}
++	/* The existing wait queue wakes only when the entire radio empties.
++	 * Recheck on a bounded interval even under traffic from other peers.
++	 */
++	while (!ath12k_sta_queue_drained(&q)) {
++		now = jiffies;
++		if (time_after_eq(now, deadline))
++			break;
++		wait_event_timeout(ar->dp.tx_empty_waitq,
++				   !atomic_read(&ar->dp.num_tx_pending),
++				   min(deadline - now, msecs_to_jiffies(20)));
++		ath12k_sta_queue_snapshot(ar, cookie, &q);
++		if (!q.pending && !ath12k_sta_queue_drained(&q))
++			usleep_range(1000, 2000);
++	}
++	if (sent || first.pending >= 64 || time_after_eq(jiffies, start + HZ / 5)) {
++		if (net_ratelimit())
++			ath12k_info(ar->ab, "TXSTA pdev=%u vdev=%u pending=%d->%d own=%u->%u other=%u->%u unknown=%u->%u group=%u->%u preparing=%u->%u tids=%x oldest_ms=%u->%u fifo=%u->%u wbm_delta=%u released_delta=%u calls_delta=%u invalid_delta=%u sent=%d rc=%d drained=%d elapsed_ms=%u\n",
++				    ar->pdev_idx, arvif->vdev_id, first.pending, q.pending,
++				    first.own, q.own, first.other, q.other,
++				    first.unknown, q.unknown, first.group, q.group,
++				    first.preparing, q.preparing, first.tids,
++				    first.oldest_ms, q.oldest_ms,
++				    first.fifo, q.fifo, q.wbm - first.wbm,
++				    q.released - first.released, q.calls - first.calls,
++				    q.invalid - first.invalid, sent, ret,
++				    ath12k_sta_queue_drained(&q), jiffies_to_msecs(jiffies - start));
++	}
++	if (!ath12k_sta_queue_drained(&q) && net_ratelimit())
++		ath12k_warn(ar->ab, "TXSTA data flush timed out pdev=%u pending=%d\n",
++			    ar->pdev_idx, q.pending);
++	if (!wait_event_timeout(ar->txmgmt_empty_waitq,
++				!atomic_read(&ar->num_pending_mgmt_tx),
++				ATH12K_FLUSH_TIMEOUT))
++		ath12k_warn(ar->ab, "TXSTA management flush timed out\n");
++	return;
++
++full:
++	ath12k_mac_op_flush(hw, vif, 0, false);
++}
++EXPORT_SYMBOL(ath12k_mac_op_flush_sta);
++
+ int ath12k_mac_wait_tx_complete(struct ath12k *ar)
+ {
+ 	lockdep_assert_wiphy(ath12k_ar_to_hw(ar)->wiphy);
+--- a/drivers/net/wireless/ath/ath12k/mac.h
++++ b/drivers/net/wireless/ath/ath12k/mac.h
+@@ -307,6 +307,8 @@
+ 			     struct survey_info *survey);
+ void ath12k_mac_op_flush(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
+ 			 u32 queues, bool drop);
++void ath12k_mac_op_flush_sta(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
++			     struct ieee80211_sta *sta);
+ void ath12k_mac_op_sta_statistics(struct ieee80211_hw *hw,
+ 				  struct ieee80211_vif *vif,
+ 				  struct ieee80211_sta *sta,
+--- a/drivers/net/wireless/ath/ath12k/wifi7/hw.c
++++ b/drivers/net/wireless/ath/ath12k/wifi7/hw.c
+@@ -1340,6 +1340,7 @@
+ 	.set_frag_threshold		= ath12k_mac_op_set_frag_threshold,
+ 	.set_bitrate_mask		= ath12k_mac_op_set_bitrate_mask,
+ 	.get_survey			= ath12k_mac_op_get_survey,
++	.flush_sta			= ath12k_mac_op_flush_sta,
+ 	.flush				= ath12k_mac_op_flush,
+ 	.sta_statistics			= ath12k_mac_op_sta_statistics,
+ 	.link_sta_statistics		= ath12k_mac_op_link_sta_statistics,
+--- a/drivers/net/wireless/ath/ath12k/dp.h
++++ b/drivers/net/wireless/ath/ath12k/dp.h
+@@ -358,6 +358,9 @@
+ 	struct list_head list;
+ 	struct sk_buff *skb;
+ 	struct sk_buff *skb_ext_desc;
++	u32 roam_start;
++	u8 roam_tid;
++	bool roam_group;
+ 	u32 desc_id; /* Cookie */
+ 	bool gtk_g1;
+ 	bool submitted;
+--- a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c
++++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c
+@@ -508,6 +508,9 @@
+ 	atomic_inc(&dp_pdev->num_tx_pending);
+ 
+ 	ath12k_wifi7_hal_tx_cmd_desc_setup(ab, hal_tcl_desc, &ti);
++	tx_desc->roam_start = (u32)jiffies;
++	tx_desc->roam_tid = ti.tid;
++	tx_desc->roam_group = is_mcast;
+ 	smp_store_release(&tx_desc->submitted, true);
+ 
+ 	ath12k_hal_srng_access_end(ab, tcl_ring);
