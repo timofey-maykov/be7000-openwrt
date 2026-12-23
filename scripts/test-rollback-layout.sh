@@ -131,6 +131,17 @@ done
 sed 's/06c80000/06c60000/;/"kf"/d' maxpart >proc/mtd
 unprofiled near-06c60000-nokf
 run near-06c60000-nokf refuse
+# A near-miss rootfs with both bdata and kf gone must not reach generic single
+# either: nothing but maxpart lives between 06c00000 and 06f00000.
+sed 's/06c80000/06c60000/;/"kf"/d;/"bdata"/d' maxpart >proc/mtd
+unprofiled near-06c60000-nobdata-nokf
+run near-06c60000-nobdata-nokf refuse
+sed 's/06c80000/06ca0000/;/"kf"/d;/"bdata"/d' maxpart >proc/mtd
+unprofiled near-06ca0000-nobdata-nokf
+run near-06ca0000-nobdata-nokf refuse
+# The RC06 single-slot table at 06c00000 keeps its own handling.
+echo 'mtd22: 06c00000 00020000 "rootfs"' >proc/mtd
+profile single
 # The name variants the README documents as accepted must still match.
 for edit in 's/"0:appsblenv"/"0:APPSBLENV"/' 's/"0:art"/"0:ART"/' \
 	's/"0:training"/"0:TRAINING"/' 's/"kf"/"KF"/' 's/"bdata"/"0:bdata"/'; do
@@ -143,7 +154,7 @@ for edit in '/"crash"/d' '/"kf"/d'; do
 	sed "$edit" maxpart >proc/mtd
 	unprofiled "missing-$edit"
 done
-sed 's/"bdata"/"0:crash"/' maxpart >proc/mtd
+sed 's/"crash"/"0:crash"/' maxpart >proc/mtd
 unprofiled 'crash as 0:crash'
 cp maxpart proc/mtd
 grep '"bdata"' maxpart >>proc/mtd
