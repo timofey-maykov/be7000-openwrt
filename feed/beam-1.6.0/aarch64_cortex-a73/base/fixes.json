@@ -340,24 +340,24 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance",
-    "version": "1.0-r4",
+    "version": "1.0-r5",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "7a2cf67175b345c1e509670674005284100893f600cacc016221751eb5bd86e7",
+    "sha256": "c4bac2543dff95ec17d8bf911db36a3a059200fd96511a40d09ca6e4a2e78466",
     "title": [
-      "Магазин и восстановление системы",
-      "Store and system recovery",
-      "软件商店和系统恢复"
+      "Установщик и диагностика",
+      "Installer and diagnostics",
+      "安装器与诊断"
     ],
     "summary": [
-      "Исправлена проверка установки десяти и более пакетов за один раз. Магазин учитывает зависимости и по-прежнему блокирует замену установленных пакетов. Сохранены поддержка A53 и Generic с приоритетом A73 и восстановление системы",
-      "Fixed checks for installations of ten or more packages at once, including dependencies. The store still blocks replacements of installed packages. System recovery and A53 and Generic support remain available, with A73 preferred",
-      "修复了同时安装十个或更多软件包（含依赖项）时的检查问题。商店仍会阻止替换已安装的软件包。保留系统恢复功能以及对 A53 和 Generic 的支持，优先使用 A73"
+      "Проверку разметки можно установить с сохранённым профилем Wi-Fi. Диагностика различает занятую операцию, ошибку загрузки и повреждённый пакет. Сохранены магазин и восстановление системы.",
+      "Install the layout check with a saved Wi-Fi profile. Diagnostics distinguish a busy operation, a download failure and a corrupt package. Store and recovery features are included.",
+      "保留 Wi-Fi 配置即可安装分区布局检查。诊断可区分操作冲突、下载失败及软件包损坏。包含商店和系统恢复功能。"
     ],
     "text": [
-      "Установите исправление и обновите страницу LuCI. Дополнительная настройка не требуется. Для отката сначала удалите установленные пакеты A53 и Generic, затем удалите beam-maintenance-1610. Это также отключит функции восстановления из r2.",
-      "Install the fix and reload the LuCI page. No additional setup is required. To roll back, first remove any A53 and Generic packages you installed, then remove beam-maintenance-1610. This also disables the recovery features from r2.",
-      "安装修复后刷新 LuCI 页面即可，无需额外设置。如需回退，请先卸载已安装的 A53 和 Generic 软件包，再卸载 beam-maintenance-1610。此操作也会停用 r2 的恢复功能。"
+      "Сначала установите r5. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r5. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
+      "Install r5 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r5 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
+      "请先安装 r5。若旧安装器未能确认安装，请打开修复，选择检查并确认 r5 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
     ]
   },
   {
@@ -365,24 +365,24 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance-up",
-    "version": "1.0-r4",
+    "version": "1.0-r5",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "9c3c7208cdcf372f2101aea073cc03c89ed5d7e0ed9a9a3bee6b3fa101a83343",
+    "sha256": "3cabf5c672f17addf36a935541daf22e53a8ffd6ea46f3ee7738bb54b87637fa",
     "title": [
-      "Магазин и восстановление системы (с r2)",
-      "Store and system recovery (from r2)",
-      "软件商店和系统恢复（从 r2 升级）"
+      "Установщик и диагностика (с r2)",
+      "Installer and diagnostics (from r2)",
+      "安装器与诊断（从 r2 升级）"
     ],
     "summary": [
-      "Исправлена проверка установки десяти и более пакетов за один раз. Магазин учитывает зависимости и по-прежнему блокирует замену установленных пакетов. Сохранены поддержка A53 и Generic с приоритетом A73 и восстановление системы",
-      "Fixed checks for installations of ten or more packages at once, including dependencies. The store still blocks replacements of installed packages. System recovery and A53 and Generic support remain available, with A73 preferred",
-      "修复了同时安装十个或更多软件包（含依赖项）时的检查问题。商店仍会阻止替换已安装的软件包。保留系统恢复功能以及对 A53 和 Generic 的支持，优先使用 A73"
+      "Проверку разметки можно установить с сохранённым профилем Wi-Fi. Диагностика различает занятую операцию, ошибку загрузки и повреждённый пакет. Сохранены магазин и восстановление системы.",
+      "Install the layout check with a saved Wi-Fi profile. Diagnostics distinguish a busy operation, a download failure and a corrupt package. Store and recovery features are included.",
+      "保留 Wi-Fi 配置即可安装分区布局检查。诊断可区分操作冲突、下载失败及软件包损坏。包含商店和系统恢复功能。"
     ],
     "text": [
-      "Установите исправление и обновите страницу LuCI. Дополнительная настройка не требуется. Для отката сначала удалите установленные пакеты A53 и Generic, затем удалите beam-maintenance-1610. Это также отключит функции восстановления из r2.",
-      "Install the fix and reload the LuCI page. No additional setup is required. To roll back, first remove any A53 and Generic packages you installed, then remove beam-maintenance-1610. This also disables the recovery features from r2.",
-      "安装修复后刷新 LuCI 页面即可，无需额外设置。如需回退，请先卸载已安装的 A53 和 Generic 软件包，再卸载 beam-maintenance-1610。此操作也会停用 r2 的恢复功能。"
+      "Сначала установите r5. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r5. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
+      "Install r5 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r5 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
+      "请先安装 r5。若旧安装器未能确认安装，请打开修复，选择检查并确认 r5 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
     ]
   },
   {
@@ -390,24 +390,24 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance-r1",
-    "version": "1.0-r4",
+    "version": "1.0-r5",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "cda97bf4d1f5208c4a1e5e098cc467d5288d4fcc16263d2f715e5fa99290ce58",
+    "sha256": "1965c65570749ec8e282469b273a062c3a3b1c1139a27bb79131551bf79458b4",
     "title": [
-      "Магазин и восстановление системы (с r1)",
-      "Store and system recovery (from r1)",
-      "软件商店和系统恢复（从 r1 升级）"
+      "Установщик и диагностика (с r1)",
+      "Installer and diagnostics (from r1)",
+      "安装器与诊断（从 r1 升级）"
     ],
     "summary": [
-      "Исправлена проверка установки десяти и более пакетов за один раз. Магазин учитывает зависимости и по-прежнему блокирует замену установленных пакетов. Сохранены поддержка A53 и Generic с приоритетом A73 и восстановление системы",
-      "Fixed checks for installations of ten or more packages at once, including dependencies. The store still blocks replacements of installed packages. System recovery and A53 and Generic support remain available, with A73 preferred",
-      "修复了同时安装十个或更多软件包（含依赖项）时的检查问题。商店仍会阻止替换已安装的软件包。保留系统恢复功能以及对 A53 和 Generic 的支持，优先使用 A73"
+      "Проверку разметки можно установить с сохранённым профилем Wi-Fi. Диагностика различает занятую операцию, ошибку загрузки и повреждённый пакет. Сохранены магазин и восстановление системы.",
+      "Install the layout check with a saved Wi-Fi profile. Diagnostics distinguish a busy operation, a download failure and a corrupt package. Store and recovery features are included.",
+      "保留 Wi-Fi 配置即可安装分区布局检查。诊断可区分操作冲突、下载失败及软件包损坏。包含商店和系统恢复功能。"
     ],
     "text": [
-      "Установите исправление и обновите страницу LuCI. Дополнительная настройка не требуется. Для отката сначала удалите установленные пакеты A53 и Generic, затем удалите beam-maintenance-1610. Это также отключит функции восстановления из r2.",
-      "Install the fix and reload the LuCI page. No additional setup is required. To roll back, first remove any A53 and Generic packages you installed, then remove beam-maintenance-1610. This also disables the recovery features from r2.",
-      "安装修复后刷新 LuCI 页面即可，无需额外设置。如需回退，请先卸载已安装的 A53 和 Generic 软件包，再卸载 beam-maintenance-1610。此操作也会停用 r2 的恢复功能。"
+      "Сначала установите r5. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r5. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
+      "Install r5 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r5 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
+      "请先安装 r5。若旧安装器未能确认安装，请打开修复，选择检查并确认 r5 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
     ]
   },
   {
@@ -415,24 +415,49 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance-r3",
-    "version": "1.0-r4",
+    "version": "1.0-r5",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "f5b5c40341fa5a32c575435da8bf5b3611b3dc3925ce2ac1ab931a39dfa61dca",
+    "sha256": "92804ff220d0f437ef396fbda7fc80dd440d5c569b476568a06b76a99cf68671",
     "title": [
-      "Магазин и восстановление системы (с r3)",
-      "Store and system recovery (from r3)",
-      "软件商店和系统恢复（从 r3 升级）"
+      "Установщик и диагностика (с r3)",
+      "Installer and diagnostics (from r3)",
+      "安装器与诊断（从 r3 升级）"
     ],
     "summary": [
-      "Исправлена проверка установки десяти и более пакетов за один раз. Магазин учитывает зависимости и по-прежнему блокирует замену установленных пакетов. Сохранены поддержка A53 и Generic с приоритетом A73 и восстановление системы",
-      "Fixed checks for installations of ten or more packages at once, including dependencies. The store still blocks replacements of installed packages. System recovery and A53 and Generic support remain available, with A73 preferred",
-      "修复了同时安装十个或更多软件包（含依赖项）时的检查问题。商店仍会阻止替换已安装的软件包。保留系统恢复功能以及对 A53 和 Generic 的支持，优先使用 A73"
+      "Проверку разметки можно установить с сохранённым профилем Wi-Fi. Диагностика различает занятую операцию, ошибку загрузки и повреждённый пакет. Сохранены магазин и восстановление системы.",
+      "Install the layout check with a saved Wi-Fi profile. Diagnostics distinguish a busy operation, a download failure and a corrupt package. Store and recovery features are included.",
+      "保留 Wi-Fi 配置即可安装分区布局检查。诊断可区分操作冲突、下载失败及软件包损坏。包含商店和系统恢复功能。"
     ],
     "text": [
-      "Установите исправление и обновите страницу LuCI. Дополнительная настройка не требуется. Для отката сначала удалите установленные пакеты A53 и Generic, затем удалите beam-maintenance-1610. Это также отключит функции восстановления из r2.",
-      "Install the fix and reload the LuCI page. No additional setup is required. To roll back, first remove any A53 and Generic packages you installed, then remove beam-maintenance-1610. This also disables the recovery features from r2.",
-      "安装修复后刷新 LuCI 页面即可，无需额外设置。如需回退，请先卸载已安装的 A53 和 Generic 软件包，再卸载 beam-maintenance-1610。此操作也会停用 r2 的恢复功能。"
+      "Сначала установите r5. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r5. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
+      "Install r5 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r5 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
+      "请先安装 r5。若旧安装器未能确认安装，请打开修复，选择检查并确认 r5 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
+    ]
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.10",
+    "abi": "57e9df598282deb3ba311cb1ec2638b1",
+    "pkg": "bundle-maintenance-r4",
+    "version": "1.0-r5",
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "de18ade08c09e5dfe3a6542f9a38f1d736f07c23a74cf4c02fc17e428aeafbef",
+    "title": [
+      "Установщик и диагностика (с r4)",
+      "Installer and diagnostics (from r4)",
+      "安装器与诊断（从 r4 升级）"
+    ],
+    "summary": [
+      "Проверку разметки можно установить с сохранённым профилем Wi-Fi. Диагностика различает занятую операцию, ошибку загрузки и повреждённый пакет. Сохранены магазин и восстановление системы.",
+      "Install the layout check with a saved Wi-Fi profile. Diagnostics distinguish a busy operation, a download failure and a corrupt package. Store and recovery features are included.",
+      "保留 Wi-Fi 配置即可安装分区布局检查。诊断可区分操作冲突、下载失败及软件包损坏。包含商店和系统恢复功能。"
+    ],
+    "text": [
+      "Сначала установите r5. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r5. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
+      "Install r5 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r5 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
+      "请先安装 r5。若旧安装器未能确认安装，请打开修复，选择检查并确认 r5 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
     ]
   },
   {
