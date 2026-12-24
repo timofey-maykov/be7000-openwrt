@@ -340,24 +340,24 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance",
-    "version": "1.0-r2",
+    "version": "1.0-r3",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "548cd08cecc0ff987d4b66c25c8f185170d19dbbd3c9b167f029196dc740e213",
+    "sha256": "1c03f3516062b3612ee4f7a7f94987bb65efd1720ff37efdfcb4711547b96526",
     "title": [
-      "Восстановление системных файлов, магазин и Dashboard",
-      "System file recovery, store and Dashboard",
-      "系统文件恢复、商店和仪表板"
+      "Магазин и восстановление системы",
+      "Store and system recovery",
+      "软件商店和系统恢复"
     ],
     "summary": [
-      "При загрузке роутер проверяет файлы Beam Profile, RPC и установщика исправлений",
-      "At startup the router checks Beam Profile, RPC and the fixes installer",
-      "路由器启动时检查 Beam Profile、RPC 和修复安装程序"
+      "Поддержка проверенных пакетов A53 и Generic. Сохранены восстановление системных файлов и ремонт Dashboard.",
+      "Adds reviewed A53 and Generic packages and retains system recovery and Dashboard repair.",
+      "支持经验证的 A53 和 Generic 软件包，保留系统恢复及 Dashboard 修复功能。"
     ],
     "text": [
-      "При следующей загрузке роутер восстановит пропавшие системные файлы из прошивки. Настройки сохранятся. Удаление пакета отключит проверку, восстановленные файлы останутся. Если в фиде нет нужного пакета, роутер оставит его в очереди и восстановит остальные. Если установить пока нечего, список выбранных пакетов останется без изменений. Магазин продолжит установку после обновления индексов, а при восстановлении Dashboard сохранится рабочая тема Bootstrap. Установите набор через «Исправления» и обновите страницу LuCI. Для отката удалите beam-maintenance-1610 в менеджере пакетов. Для проверки системных файлов перезагрузите роутер.",
-      "At the next boot, missing system files are restored from firmware. Settings are preserved. Removing the package disables the check and keeps restored files. Unavailable packages stay queued while others are restored. If none are available, the package selection stays intact. The store continues installation after refreshing its indexes. Dashboard repair preserves a working Bootstrap theme. Install from Fixes and reload LuCI. To roll back, remove beam-maintenance-1610 in the package manager. Restart to run the system file check.",
-      "下次启动时，路由器会从固件恢复缺失的系统文件，保留原有设置。卸载软件包会停用检查，已恢复的文件将保留。暂时不可用的软件包会保留在队列中，其他软件包继续恢复。如果没有可安装的软件包，已选软件包列表将保持不变。商店刷新索引后会继续安装，修复仪表板时会保留正常使用的 Bootstrap 主题。请在修复页面安装后刷新 LuCI。如需回退，请在软件包管理器中卸载 beam-maintenance-1610。重启后开始检查系统文件。"
+      "Установите исправление и обновите страницу LuCI. В магазине ищите dos2unix, xxd, jq-full и pigz по полному имени. Библиотека oniguruma5 установится вместе с jq-full. Приоритет у A73. Для возврата к исходным настройкам сначала удалите эти пакеты, затем beam-maintenance-1610. При этом отключатся и функции восстановления из r2.",
+      "Install and reload LuCI. Search for dos2unix, xxd, jq-full or pigz by exact name. jq-full pulls in oniguruma5. A73 takes priority. To restore the original profile remove these packages first, then beam-maintenance-1610. This also disables r2 recovery features.",
+      "安装后刷新 LuCI。按完整名称搜索 dos2unix、xxd、jq-full 或 pigz。安装 jq-full 时会自动安装 oniguruma5。优先使用 A73。要恢复原始配置，请先卸载这些软件包，再卸载 beam-maintenance-1610。这也会停用 r2 的恢复功能。"
     ]
   },
   {
@@ -365,24 +365,49 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance-up",
-    "version": "1.0-r2",
+    "version": "1.0-r3",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "513fe26e9791d5fb60fc7b29d17ed2c1670a01fd2e1dad11d6d199c3de371ff4",
+    "sha256": "abea75349d8d1eda96665354bc4570bad1a7ec9a87c768a6de6d9d84affc078b",
     "title": [
-      "Обновление восстановления системных файлов с r1",
-      "System recovery update from r1",
-      "从 r1 更新系统恢复功能"
+      "Магазин и восстановление системы (с r2)",
+      "Store and system recovery (from r2)",
+      "软件商店和系统恢复（从 r2 升级）"
     ],
     "summary": [
-      "При загрузке роутер проверяет файлы Beam Profile, RPC и установщика исправлений",
-      "At startup the router checks Beam Profile, RPC and the fixes installer",
-      "路由器启动时检查 Beam Profile、RPC 和修复安装程序"
+      "Поддержка проверенных пакетов A53 и Generic. Сохранены восстановление системных файлов и ремонт Dashboard.",
+      "Adds reviewed A53 and Generic packages and retains system recovery and Dashboard repair.",
+      "支持经验证的 A53 和 Generic 软件包，保留系统恢复及 Dashboard 修复功能。"
     ],
     "text": [
-      "При следующей загрузке роутер восстановит пропавшие системные файлы из прошивки. Настройки сохранятся. Удаление пакета отключит проверку, восстановленные файлы останутся. Если в фиде нет нужного пакета, роутер оставит его в очереди и восстановит остальные. Если установить пока нечего, список выбранных пакетов останется без изменений. Магазин продолжит установку после обновления индексов, а при восстановлении Dashboard сохранится рабочая тема Bootstrap. Установите набор через «Исправления» и обновите страницу LuCI. Для отката удалите beam-maintenance-1610 в менеджере пакетов. Для проверки системных файлов перезагрузите роутер.",
-      "At the next boot, missing system files are restored from firmware. Settings are preserved. Removing the package disables the check and keeps restored files. Unavailable packages stay queued while others are restored. If none are available, the package selection stays intact. The store continues installation after refreshing its indexes. Dashboard repair preserves a working Bootstrap theme. Install from Fixes and reload LuCI. To roll back, remove beam-maintenance-1610 in the package manager. Restart to run the system file check.",
-      "下次启动时，路由器会从固件恢复缺失的系统文件，保留原有设置。卸载软件包会停用检查，已恢复的文件将保留。暂时不可用的软件包会保留在队列中，其他软件包继续恢复。如果没有可安装的软件包，已选软件包列表将保持不变。商店刷新索引后会继续安装，修复仪表板时会保留正常使用的 Bootstrap 主题。请在修复页面安装后刷新 LuCI。如需回退，请在软件包管理器中卸载 beam-maintenance-1610。重启后开始检查系统文件。"
+      "Установите исправление и обновите страницу LuCI. В магазине ищите dos2unix, xxd, jq-full и pigz по полному имени. Библиотека oniguruma5 установится вместе с jq-full. Приоритет у A73. Для возврата к исходным настройкам сначала удалите эти пакеты, затем beam-maintenance-1610. При этом отключатся и функции восстановления из r2.",
+      "Install and reload LuCI. Search for dos2unix, xxd, jq-full or pigz by exact name. jq-full pulls in oniguruma5. A73 takes priority. To restore the original profile remove these packages first, then beam-maintenance-1610. This also disables r2 recovery features.",
+      "安装后刷新 LuCI。按完整名称搜索 dos2unix、xxd、jq-full 或 pigz。安装 jq-full 时会自动安装 oniguruma5。优先使用 A73。要恢复原始配置，请先卸载这些软件包，再卸载 beam-maintenance-1610。这也会停用 r2 的恢复功能。"
+    ]
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.10",
+    "abi": "57e9df598282deb3ba311cb1ec2638b1",
+    "pkg": "bundle-maintenance-r1",
+    "version": "1.0-r3",
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "3e6f727225eca29371acdf34e057a9ddcaac8f4687a06a553864a9ba0c9468d9",
+    "title": [
+      "Магазин и восстановление системы (с r1)",
+      "Store and system recovery (from r1)",
+      "软件商店和系统恢复（从 r1 升级）"
+    ],
+    "summary": [
+      "Поддержка проверенных пакетов A53 и Generic. Сохранены восстановление системных файлов и ремонт Dashboard.",
+      "Adds reviewed A53 and Generic packages and retains system recovery and Dashboard repair.",
+      "支持经验证的 A53 和 Generic 软件包，保留系统恢复及 Dashboard 修复功能。"
+    ],
+    "text": [
+      "Установите исправление и обновите страницу LuCI. В магазине ищите dos2unix, xxd, jq-full и pigz по полному имени. Библиотека oniguruma5 установится вместе с jq-full. Приоритет у A73. Для возврата к исходным настройкам сначала удалите эти пакеты, затем beam-maintenance-1610. При этом отключатся и функции восстановления из r2.",
+      "Install and reload LuCI. Search for dos2unix, xxd, jq-full or pigz by exact name. jq-full pulls in oniguruma5. A73 takes priority. To restore the original profile remove these packages first, then beam-maintenance-1610. This also disables r2 recovery features.",
+      "安装后刷新 LuCI。按完整名称搜索 dos2unix、xxd、jq-full 或 pigz。安装 jq-full 时会自动安装 oniguruma5。优先使用 A73。要恢复原始配置，请先卸载这些软件包，再卸载 beam-maintenance-1610。这也会停用 r2 的恢复功能。"
     ]
   }
 ]
