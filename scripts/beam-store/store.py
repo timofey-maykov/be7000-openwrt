@@ -124,7 +124,9 @@ class Shop:
                 f'CONFIG_TARGET_ARCH_PACKAGES="{ARCH}"', 'CONFIG_USE_APK=y')):
             raise ValueError('Wrong build profile')
         release = (root/'etc/be7000-release').read_text().splitlines()
-        if 'FEED=main-d958caf' not in release or (root/'etc/apk/arch').read_text().strip()!=ARCH:
+        arches = (root/'etc/apk/arch').read_text().split()
+        if 'FEED=main-d958caf' not in release or arches not in (
+                [ARCH], [ARCH, 'aarch64_cortex-a53', 'aarch64_generic']):
             raise ValueError('Wrong firmware')
         self.prefix = PREFIX+'main-d958caf/'+ARCH+'/'
         self.rows = catalogue(tree)
@@ -133,6 +135,8 @@ class Shop:
             (self.db/d).mkdir(parents=True,exist_ok=True)
         for file in ('lib/apk/db/installed','etc/apk/arch','etc/apk/world'):
             shutil.copyfile(root/file,self.db/file)
+        # The SDK always produces native artifacts, even for multi-arch routers.
+        (self.db/'etc/apk/arch').write_text(ARCH+'\n')
         shutil.copyfile(tree/'public-key.pem',self.db/'etc/apk/keys/builder.pem')
         self.apk = [str(tree/'staging_dir/host/bin/apk'),'--root',str(self.db),'--no-network']
         self.installed = {r['name'] for r in self.query([], '--from','installed','*')}

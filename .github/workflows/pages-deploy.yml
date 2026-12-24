@@ -35,7 +35,7 @@ jobs:
           tip() { gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/gh-pages" --jq .object.sha; }
           live=$(curl -fsSL --max-time 12 "https://timofey-maykov.github.io/be7000-openwrt/beam-pages-revision.txt?run=$GITHUB_RUN_ID" || true)
           first=$(tip)
-          if [[ "$first" == "$live" ]]; then
+          if [[ "$first" == "$live" && "${GITHUB_EVENT_NAME:-}" != workflow_dispatch ]]; then
             echo "Already published $first"
             exit 0
           fi
@@ -47,21 +47,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: steps.select.outputs.revision != ''
         with:
+          ref: main
+          path: policy
+          sparse-checkout: scripts/pages
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.select.outputs.revision != ''
+        with:
+          path: snapshot
           ref: ${{ steps.select.outputs.revision }}
           persist-credentials: false
+      - name: Check mirror retention and size guard
+        if: steps.select.outputs.revision != ''
+        run: python3 -B policy/scripts/pages/test_stage.py
       - name: Stage only public files
         if: steps.select.outputs.revision != ''
         env:
+          GH_TOKEN: ${{ github.token }}
           REVISION: ${{ steps.select.outputs.revision }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$REVISION"
-          test -s index.html
-          test -d feed && test -d firmware
-          if find feed firmware index.html -type l -print -quit | grep -q .; then exit 1; fi
-          mkdir "$RUNNER_TEMP/site"
-          mv feed firmware index.html "$RUNNER_TEMP/site/"
-          echo "$REVISION" > "$RUNNER_TEMP/site/beam-pages-revision.txt"
+          test "$(git -C snapshot rev-parse HEAD)" = "$REVISION"
+          test -s snapshot/index.html
+          test -d snapshot/feed && test -d snapshot/firmware
+          if find snapshot/feed snapshot/firmware snapshot/index.html -type l -print -quit | grep -q .; then exit 1; fi
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | {tag_name,draft,prerelease,assets:[.assets[]|{name,size,digest}]}' > "$RUNNER_TEMP/releases.jsonl"
+          python3 -I policy/scripts/pages/stage.py snapshot "$RUNNER_TEMP/site" "$RUNNER_TEMP/releases.jsonl" "$REVISION"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: steps.select.outputs.revision != ''
         with:

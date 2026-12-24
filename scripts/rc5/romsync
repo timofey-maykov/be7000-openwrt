@@ -309,7 +309,7 @@ restore_data_mounts() {
 reinstall_pending() {
     if [ -f /rom/usr/share/beam-169/restore-guard ];then
         . /rom/usr/share/beam-169/restore-guard
-        restore_ready && restore_lists || {
+        restore_ready && restore_lists && queue_compat_world || {
             logger -t be7000-romsync "APK or kernel migration incomplete, queue preserved"
             return 1
         }
