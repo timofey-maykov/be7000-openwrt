@@ -434,5 +434,30 @@
       "Install the fix and reload the LuCI page. No additional setup is required. To roll back, first remove any A53 and Generic packages you installed, then remove beam-maintenance-1610. This also disables the recovery features from r2.",
       "安装修复后刷新 LuCI 页面即可，无需额外设置。如需回退，请先卸载已安装的 A53 和 Generic 软件包，再卸载 beam-maintenance-1610。此操作也会停用 r2 的恢复功能。"
     ]
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.10",
+    "abi": "57e9df598282deb3ba311cb1ec2638b1",
+    "pkg": "bundle-layout-guard",
+    "version": "1.0-r1",
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "f2d2695bc67f577dddde43fc225a012a2ad4ebab3480450277843ef22fa2d602",
+    "title": [
+      "Проверка разметки перед обновлением",
+      "Partition checks before upgrade",
+      "升级前检查分区布局"
+    ],
+    "summary": [
+      "На Maxpart 108,5 МиБ обновление остановится до записи, если разметка не совпадает или обнаружен лишний том UBI.",
+      "On 108.5 MiB Maxpart, an unexpected layout or an extra UBI volume stops the upgrade before any write.",
+      "在 108.5 MiB Maxpart 上，若分区布局不匹配或存在额外的 UBI 卷，升级将在写入前停止。"
+    ],
+    "text": [
+      "Установите до обновления прошивки. Перезагрузка не требуется. При отказе проверьте разметку и тома UBI, сохраните данные. Не используйте принудительную прошивку. Исправление не меняет загрузчик и разметку. Для отката удалите beam-layout-guard в LuCI.",
+      "Install before upgrading. No reboot required. If blocked, check the partition table and UBI volumes and back up your data. Do not force the upgrade. This fix leaves the bootloader and partition table unchanged. Remove beam-layout-guard in LuCI to roll back.",
+      "请在升级固件前安装，无需重启。若升级被阻止，请检查分区表和 UBI 卷并备份数据。不要强制升级。此修复不会更改引导程序或分区表。如需回退，请在 LuCI 中卸载 beam-layout-guard。"
+    ]
   }
 ]
