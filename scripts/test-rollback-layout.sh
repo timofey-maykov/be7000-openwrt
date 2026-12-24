@@ -286,10 +286,10 @@ echo "ok maxpart-extra-volume-refused"
 rm -rf "$uci/ubi0_3"
 echo 3 >"$uci/ubi0/volumes_count"
 
-# A near-miss geometry must not pass either.
+# A near-miss geometry must not pass either. Each edit starts from the
+# unchanged fixture: reading proc/mtd would carry the previous edit over.
 for edit in 's/06c80000/06c60000/' 's/^mtd24: 00080000/mtd24: 00020000/'; do
-	sed "$edit" proc/mtd >proc/mtd.new
-	mv proc/mtd.new proc/mtd
+	sed "$edit" maxpart >proc/mtd
 	if be7000_upgrade_layout proc/mtd proc/cmdline "$uci" >/dev/null; then
 		fail "inconsistent geometry ($edit) passes the upgrade check"
 	fi

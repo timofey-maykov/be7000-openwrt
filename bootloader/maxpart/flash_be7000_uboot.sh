@@ -278,10 +278,8 @@ do_flash() {
 	done
 
 	# 转换只搬 bdata 的前 0x20000 字节。后面的字节会被丢掉,所以必须是干净的 0xff。
-	read_part bdata "$FRESH" || die "读不出 bdata 来查尾部,没有改 NVRAM,也没有写任何 mtd"
-	if [ "$(wc -c < "$FRESH" | tr -d ' ')" != 524288 ]; then
-		die "bdata 没有读满 0x80000 字节,没有改 NVRAM,也没有写任何 mtd"
-	fi
+	read_part bdata "$FRESH" ||
+		die "读不出 bdata 或没读满 0x80000 字节,没有改 NVRAM,也没有写任何 mtd"
 	dd if="$FRESH" bs="$BDATA_KEEP" skip=1 2>/dev/null > "$FRESH.tail" ||
 		die "读不出 bdata 的尾部,没有改 NVRAM,也没有写任何 mtd"
 	[ "$(wc -c < "$FRESH.tail" | tr -d ' ')" = "$BDATA_TAIL" ] ||

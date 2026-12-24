@@ -138,6 +138,23 @@ fi
 exit 0
 STUB
 chmod +x nvram mtd
+# A dd stub so a read failure can be injected on a chosen device: chmod 000
+# does not stop a read when the suite runs as root.
+# shellcheck disable=SC2238 # writing the file named dd, not redirecting to a command
+cat >dd <<'STUB'
+#!/bin/sh
+for a in "$@"; do
+	case "$a" in
+	if=*)
+		src=${a#if=}
+		[ ! -f "fail_read_$(basename "$src")" ] || exit 1
+		;;
+	esac
+done
+[ ! -f fail_dd ] || exit 1
+exec /bin/dd "$@"
+STUB
+chmod +x dd
 PATH="$PWD:$PATH"
 export PATH
 
@@ -413,14 +430,14 @@ make_ok
 dd if=/dev/zero of=dev/mtd25 bs=131072 count=3 2>/dev/null
 run 1 'flash with a short bdata read' flash tmp/be7000-backup "$token"
 no_nvram_set 'short bdata read'
-grep -q 'bdata' out || fail 'a short bdata read prints no reason'
+grep -q '读不出 bdata 或没读满' out || fail 'a short bdata read prints no size reason'
 
 make_ok
-chmod 000 dev/mtd25
+touch fail_read_mtd25
 run 1 'flash with an unreadable bdata device' flash tmp/be7000-backup "$token"
-chmod 644 dev/mtd25
+rm -f fail_read_mtd25
 no_nvram_set 'unreadable bdata device'
-grep -q 'bdata' out || fail 'an unreadable bdata device prints no reason'
+grep -q '读不出 bdata' out || fail 'an unreadable bdata device prints no read reason'
 
 # The table must not change between backup and flash: the erase geometry is
 # checked in both phases.
@@ -453,9 +470,9 @@ grep -q '设备上的 0:APPSBL 和校验过的备份不一样' out ||
 	fail 'a changed device bootloader prints no mismatch reason'
 
 make_ok
-chmod 000 dev/mtd18
+touch fail_read_mtd18
 run 1 'flash with an unreadable bootloader device' flash tmp/be7000-backup "$token"
-chmod 644 dev/mtd18
+rm -f fail_read_mtd18
 no_nvram_set 'unreadable bootloader device'
 grep -q '重新读 0:APPSBL 失败' out || fail 'an unreadable bootloader device prints no read reason'
 
