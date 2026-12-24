@@ -98,6 +98,19 @@ sed 's/^#   undo is not validated either\./#   undo is validated./' "$convert" >
 mv "$T/new" "$convert"
 [ "$(run_checker)" != 0 ] || fail 'a validated-looking pre-erase abort must fail'
 grep -q 'presented as validated' "$T/out" || fail 'a validated-looking abort prints no reason'
+# Moving the source-read stop below the erase must fail even though the text
+# is still in the file.
+resetc
+awk '
+	/^# Stop before `nand erase` if `nand read/ { hold = hold $0 "\n"; next }
+	/^# prints an error, or if `md.b` does not show/ { hold = hold $0 "\n"; next }
+	/^# CountryCode=\. The source copy is unverified/ { hold = hold $0 "\n"; next }
+	{ print }
+	/^cmp\.b / { printf "%s", hold }
+' "$convert" >"$T/new"
+mv "$T/new" "$convert"
+[ "$(run_checker)" != 0 ] || fail 'a source-read stop moved below the erase must fail'
+grep -q 'appears after the first nand erase' "$T/out" || fail 'a moved source-read stop prints no reason'
 resetc
 [ "$(run_checker)" = 0 ] || fail 'the restored convert copy must pass again'
 
