@@ -286,8 +286,20 @@ for key in boot_wait uart_en ipaddr serverip; do
 done
 
 make_ok
+# The token is the md5 of the manifest. The router must not print it at all:
+# the hash has to come from the verified copy on the computer.
+token=$(md5 tmp/be7000-backup/manifest.txt)
+if grep -Fq "$token" out; then
+	fail 'backup output contains the manifest hash the router must not print' </dev/null
+fi
+grep -q 'md5sum be7000-backup/manifest.txt' out ||
+	fail 'backup does not tell the operator to hash the manifest on the computer'
 run 1 'flash with a wrong manifest hash' flash tmp/be7000-backup 0000000000000000000000000000000
 no_writes flash-wrong-token
+# The router no longer prints the manifest hash, so no message may tell the
+# operator to reuse a value the router printed.
+grep -q '备份清单 md5 不对' out || fail 'the wrong-token case prints no reason'
+if grep -q 'backup 打印' out; then fail 'the wrong-token error points at a hash the router does not print' </dev/null; fi
 
 make_ok
 rm -f tmp/be7000-backup/mtd19_0APPSBL_1.bin
