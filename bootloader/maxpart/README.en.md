@@ -90,6 +90,8 @@ tail -c +131073 "be7000-backup/$bdata" | LC_ALL=C tr -d '\377' | wc -c
 md5sum be7000-backup/manifest.txt
 ```
 
+On a host without `md5sum`, print the same value with `md5 -q be7000-backup/manifest.txt`.
+
 5. Run the second step on the router, with the manifest hash the computer printed in step 4. This is the point of no return for a validated install: the second step changes four NVRAM values and writes `0:APPSBL`. Decision to continue belongs here, not after the bad-block check in step 7. That check can only run in the replacement U-Boot console, because the factory Linux system cannot report the NAND factory bad blocks, so it happens after this step and a stop there leaves the router already in the replacement U-Boot. Have the verified recovery image and the factory dumps in hand before running this step.
 
 ```sh
