@@ -108,7 +108,7 @@ if [ "$1" = history ]; then
 fi
 # The APK cache lives in RAM. Keep successes and short backoff per boot and
 # release, independent of NTP adjustments. Do not trust an old /tmp/index.
-index_key=$(sha256sum /etc/be7000-release 2>/dev/null | cut -c1-16)
+index_key=$(sha256sum /etc/be7000-release /etc/apk/arch /etc/apk/repositories.d/*.list 2>/dev/null | sha256sum | cut -c1-16)
 stamp="$dir/index-${index_key:-unknown}"
 fresh() {
  local now last
@@ -140,6 +140,15 @@ fi
 if [ "$1" = search ]; then
 	check_url
 	refresh
+	# Approved imports may have no corresponding SDK recipe.
+	if [ "$4" = 0 ] && { [ -z "$3" ] || [ "$3" = packages ]; } &&
+		[ -s /etc/apk/repositories.d/beam-compat.list ] && valid "$2"; then
+		meta=$(apk --no-network --repositories-file /etc/apk/repositories.d/beam-compat.list query --from repositories --format json --fields name,version,arch,description "$2" 2>/dev/null || :)
+		if [ "$(jsonfilter -s "$meta" -e '@[0].name' 2>/dev/null)" = "$2" ]; then
+			ucode -e 'let p=json(ARGV[0])[0]; print(sprintf("%J",{items:[{name:p.name,version:p.version,title:p.description,category:p.arch,feed:"packages"}],total:1,count:1}));' -- "$meta"
+			exit
+		fi
+	fi
 	remote "$url/v2/search" -G --data-urlencode "q=$2" --data-urlencode "feed=$3" --data-urlencode "page=$4"
 	exit
 fi
@@ -219,8 +228,30 @@ plan() {
 	download=0
 	for item in $list; do
 		valid "$item" || return 1
-		case "$item" in kernel|base-files|busybox|libc|procd|ubus|netifd|fstools) state restricted; return ;; esac
+		case "$item" in kernel|base-files|busybox|libc|procd|ubus|ubusd|netifd|fstools|apk|apk-mbedtls|apk-openssl) state restricted; return ;; esac
 		meta=$(apk "$@" query --from repositories --format json --fields installed-size,file-size,depends,arch "$item") || return 1
+		item_arch=$(jsonfilter -s "$meta" -e '@[0].arch') || return 1
+		# The solver may choose any returned row. Do not authorize one
+		# architecture using the metadata of a different candidate.
+		ucode -e 'let rows=json(ARGV[0]); for (let r in rows) { if (r.arch != ARGV[1]) exit(1); }' -- "$meta" "$item_arch" ||
+			{ state conflict; return; }
+		case "$item_arch" in
+			"$arch"|noarch|all) ;;
+			aarch64_cortex-a53|aarch64_generic)
+				[ -z "$repo" ] && [ -s /etc/apk/repositories.d/beam-compat.list ] &&
+				cmp -s /rom/etc/apk/repositories.d/beam-compat.list /etc/apk/repositories.d/beam-compat.list &&
+				grep -Fxq "$item" /rom/usr/share/beam-169/compat.names &&
+				! printf '%s' "$meta" | grep -Eq '"(kernel[=<>~"]|kmod-)' ||
+					{ state restricted; return; }
+				approved=$(apk --repositories-file /etc/apk/repositories.d/beam-compat.list query --from repositories --format json --fields name,version,arch,download-url "$item") || return 1
+				actual=$(apk "$@" query --from repositories --format json --fields name,version,arch,download-url "$item") || return 1
+				[ "$(jsonfilter -s "$approved" -e '@[0].name')" = "$item" ] &&
+				[ -z "$(jsonfilter -s "$approved" -e '@[1].name' 2>/dev/null || :)" ] &&
+				[ -n "$(jsonfilter -s "$approved" -e '@[0]["download-url"]')" ] &&
+				[ "$approved" = "$actual" ] ||
+					{ state restricted; return; } ;;
+			*) state restricted; return ;;
+		esac
 		case "$item" in
 			kmod-*)
 				compatible &&

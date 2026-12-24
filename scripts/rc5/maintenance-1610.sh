@@ -42,6 +42,14 @@ done
 for f in usr/share/rpcd/ucode/beam-store usr/share/rpcd/acl.d/luci-app-beam-store.json www/luci-static/resources/view/beam-store.js;do
     install -m644 "$overlay/$f" "$f"
 done
+# Enable only when staging a matching, independently signed supplement.
+if [ "${BEAM_STORE_COMPAT:-0}" = 1 ]; then
+    install -m755 "$overlay/etc/init.d/beam-store-compat" etc/init.d/beam-store-compat
+    ln -sfn ../init.d/beam-store-compat etc/rc.d/S10beam-store-compat
+    printf '%s\n' aarch64_cortex-a73 aarch64_cortex-a53 aarch64_generic >etc/apk/arch
+    python3 "$here/../beam-store/compat.py" --names >usr/share/beam-169/compat.names
+    echo 'https://timofey-maykov.github.io/be7000-openwrt/feed/compat/main-d958caf/25.12.6/packages.adb' >etc/apk/repositories.d/beam-compat.list
+fi
 ln -sfn ../init.d/beam-store-index etc/rc.d/S98beam-store-index
 install -m755 "$here/migrate" etc/init.d/beam-lite
 install -m755 "$here/romsync" etc/init.d/be7000-romsync
