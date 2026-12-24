@@ -231,6 +231,10 @@ plan() {
 		case "$item" in kernel|base-files|busybox|libc|procd|ubus|ubusd|netifd|fstools|apk|apk-mbedtls|apk-openssl) state restricted; return ;; esac
 		meta=$(apk "$@" query --from repositories --format json --fields installed-size,file-size,depends,arch "$item") || return 1
 		item_arch=$(jsonfilter -s "$meta" -e '@[0].arch') || return 1
+		# The solver may choose any returned row. Do not authorize one
+		# architecture using the metadata of a different candidate.
+		ucode -e 'let rows=json(ARGV[0]); for (let r in rows) { if (r.arch != ARGV[1]) exit(1); }' -- "$meta" "$item_arch" ||
+			{ state conflict; return; }
 		case "$item_arch" in
 			"$arch"|noarch|all) ;;
 			aarch64_cortex-a53|aarch64_generic)

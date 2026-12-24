@@ -78,6 +78,7 @@ restore_lists() (
 queue_compat_world() (
     list=/rom/usr/share/beam-169/compat.names
     [ -s "$list" ] || exit 0
+    cmp -s /rom/etc/apk/repositories.d/beam-compat.list /etc/apk/repositories.d/beam-compat.list || exit 0
     [ -f "$WORLD" ] && [ ! -L "$WORLD" ] || exit 1
     dir=$(mktemp -d /tmp/beam-queue.XXXXXX) || exit 1
     trap 'rm -rf "$dir"' EXIT
@@ -86,7 +87,7 @@ queue_compat_world() (
     awk 'FILENAME==ARGV[1]{allow[$0]=1;next}
          FILENAME==ARGV[2]{if(/^P:/)installed[substr($0,3)]=1;next}
          FILENAME==ARGV[3]{queued[$0]=1;next}
-         {p=$0;sub(/[=<>~].*/, "",p); if(allow[p] && !installed[p] && !queued[p]++)print p}' \
+         {p=$0; if(allow[p] && !installed[p] && !queued[p]++)print p}' \
          "$list" "$DB/installed" "$dir/old" "$WORLD" >"$dir/add" || exit 1
     [ -s "$dir/add" ] || exit 0
     next=$(mktemp /etc/.beam-reinstall.XXXXXX) || exit 1

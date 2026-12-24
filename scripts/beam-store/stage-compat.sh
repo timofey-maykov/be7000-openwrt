@@ -39,6 +39,8 @@ for f in beam-store restore-guard; do
     sed 's|/rom/etc/apk/repositories.d/beam-compat.list|/usr/share/beam-maintenance-1610/beam-compat.list|g;s|/rom/usr/share/beam-169/compat.names|/usr/share/beam-maintenance-1610/compat.names|g' "$src" >"$base/$f"
 done
 sed -i 's/restore_ready \&\& restore_lists ||/restore_ready \&\& restore_lists \&\& queue_compat_world ||/' "$base/be7000-romsync"
+grep -Fq '. /usr/share/beam-maintenance-1610/restore-guard' "$base/be7000-romsync"
+grep -Fq 'list=/usr/share/beam-maintenance-1610/compat.names' "$base/restore-guard"
 grep -q '&& queue_compat_world ||' "$base/be7000-romsync"
 sed -i '/^    mounted="\$path \$mounted"/,+1 { /^ done /a\
  if ! sh "$base/compat.sh" start; then for prev in $mounted; do umount "$prev"; done; return 1; fi
