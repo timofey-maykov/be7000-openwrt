@@ -42,7 +42,7 @@ The kernel command line must contain `ubi.mtd=rootfs`. `ubi0` must have exactly 
 
 **Stop if you have no verified recovery method.** A backup is not a way back: an interrupted upgrade can leave the only slot unbootable. The Xiaomi dual-slot fallback does not apply here, and this repository does not ship a recovery image for the replacement U-Boot recovery page. Before upgrading, have a verified image and a recovery procedure that you have already checked. If you have none, do not start the upgrade.
 
-The published 1.6.8 image does not contain this branch's maxpart three-volume check. When upgrading with that image, perform the `ubinfo -a` check above by hand.
+No published release carries this branch's maxpart three-volume check: not 1.6.8, not 1.6.9 and not 1.6.10. The running system decides whether the single `rootfs` is formatted, and selecting a new sysupgrade file does not install its checks in advance. On those builds a maxpart table is treated as the generic single-slot layout and reaches the format even with an extra volume. The first build with the guard is the first release built from this branch after this change is merged. Until then, perform the `ubinfo -a` check above on the running system before writing, and stop on any extra volume or inconsistent geometry.
 
 ## Converting from the factory table
 
