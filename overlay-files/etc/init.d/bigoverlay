@@ -26,6 +26,8 @@
 # own small overlay; this script copies it into the volume once (fresh
 # install) and reboots so that fstools mounts the volume as /overlay. See
 # /etc/config/bigoverlay to opt out.
+# Read by OpenWrt rc.common when enabling this service.
+# shellcheck disable=SC2034
 START=11
 
 STATE=/etc/bigoverlay.failed
@@ -198,6 +200,8 @@ make_volume() {
 }
 
 boot() {
+	# Keep the slot fallback stable until extroot has been checked again.
+	[ ! -e /tmp/be7000-extroot-health ] && [ ! -e /tmp/be7000-usb-disabled ] || return 0
 	if be7000_factory_reset_pending; then
 		logger -t bigoverlay "factory reset pending, leaving extroot quarantined"
 		return 0

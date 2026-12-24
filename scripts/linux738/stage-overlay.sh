@@ -37,6 +37,7 @@ for path in www/luci-static/resources/view/status/include/05_be7000.js lib/funct
     cmp "$repo/overlay-files/$path" "root/$path"
 done
 
+bash "$repo/scripts/linux738/stage-extroot.sh" root
 ln -sfn ../init.d/beam-store-sync root/etc/rc.d/S11beam-store-sync
 
 # Optional public hostname only. Never stage Worker credentials.

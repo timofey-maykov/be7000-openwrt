@@ -17,6 +17,8 @@
 #
 # Writing only on change keeps the environment partition from being rewritten
 # on every single boot.
+# Read by OpenWrt rc.common when enabling this service.
+# shellcheck disable=SC2034
 START=99
 
 slot_from_cmdline() {
@@ -42,12 +44,20 @@ set_if_changed() {
 
 start() {
 	local slot
+	. /lib/functions/be7000-layout.sh || return 0
+	[ "$(be7000_layout)" = stock ] || return 0
 	# A local test build (its ROM carries /etc/be7000-test) is booted as a
 	# one-shot try into the spare slot. It must never confirm itself, so any
 	# reboot or hang brings the working slot back.
 	if [ -e /rom/etc/be7000-test ]; then
 		logger -t bootconfirm "test image, leaving the one-shot boot unconfirmed"
 		return 0
+	fi
+	if [ ! -e /etc/fw_env.config ]; then
+		local env
+		env="$(awk 'tolower($4) ~ /^"0:appsblenv"$/ { sub(/:$/, "", $1); print $1 }' /proc/mtd)"
+		[ -n "$env" ] || return 0
+		echo "/dev/$env 0x0 0x10000 0x20000" > /etc/fw_env.config || return 0
 	fi
 	# Without a usable environment we cannot confirm anything. Say so loudly:
 	# the installer leaves the boot marked as unconfirmed on purpose, and a
@@ -60,9 +70,13 @@ start() {
 		logger -t bootconfirm "no ubi.mtd=rootfs* on the command line, leaving the boot flags alone"
 		return 0
 	}
-	set_if_changed flag_last_success "$slot"
-	set_if_changed flag_boot_success 1
-	set_if_changed flag_ota_reboot 0
-	set_if_changed flag_try_sys1_failed 0
-	set_if_changed flag_try_sys2_failed 0
+	set_if_changed flag_last_success "$slot" || return 1
+	set_if_changed flag_boot_success 1 || return 1
+	set_if_changed flag_ota_reboot 0 || return 1
+	set_if_changed flag_try_sys1_failed 0 || return 1
+	set_if_changed flag_try_sys2_failed 0 || return 1
+	# Rearm the USB retry only after the running slot has been confirmed.
+	if [ "$(fw_printenv -n "beam_usb_retry_$slot" 2>/dev/null)" = 1 ]; then
+		fw_setenv "beam_usb_retry_$slot"
+	fi
 }
