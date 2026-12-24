@@ -59,13 +59,13 @@ All static. Nothing was compiled: there is no cross toolchain on the development
 
 Fresh extraction of the pinned `beam-wrt-v1.6.4-linux7.3.8-source.tar.zst` (sha256 `2b705b79...`, matches `scripts/linux738/maintenance.sha256`), then the exact chain from the edited `kernel-source.sh`: 0924, `ppe-unwind.sh` reverse and forward, 0925, 0926, 0927, 0928, the six ath12k patches, then `wifi.patch` and `ath12k-roam.patch`. Every patch applied `--fuzz=0`, zero `.rej` files, and the 28 `.orig` files are pre-existing in the archive.
 
-Tests passing on that patched tree: `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ppe-tx-stats.py`, `test-ppe-unwind.py`, `test-ath12k-perf.sh`, `scripts/rc5/test-ppe-vp-gso.py`. Baselines: `test-ppe-perf.py` and `test-ath12k-perf.sh` fail on pristine. `test-ppe-vp-slots.py` is a bounds check and passes on both, since the unpatched 8 slots fit the tables as well; do not claim it proves the patch.
+Tests passing on that patched tree: `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ppe-tx-stats.py`, `test-ppe-unwind.py`, `test-ath12k-perf.sh`, `scripts/rc5/test-ppe-vp-gso.py`. Baselines: `test-ppe-vp-slots.py`, `test-ppe-perf.py` and `test-ath12k-perf.sh` all fail on pristine. The slot test now asserts 64 slots, base 64 and the tunnel pool at 128 with 128 ids, so it fails on the reverted tree with `expected 64 VP slots, got 8`; putting the tunnel base back to 72 in a patched copy fails with `tunnel VP pool 72..199 overlaps wireless VP ids 64..127`. The overlap and size checks run before the exact values for that reason.
 
 `bash -n` clean on `scripts/rc5/kernel-source.sh` and `scripts/rc5/validate`. `scripts/check-owner-only-policy.sh` PASS.
 
 The firewall4 patch was applied to the pristine 1.6.4 `fw4.uc` (sha256 `148ded17...`) with `--fuzz=0` and both firewall4 tests ran in the extracted image chroot through `docker run --platform linux/arm64 alpine:3.20 chroot`, which is the same busybox and ucode the image carries. `test-fw4-offload.sh` passes on the patched file over ten scenarios and fails on the pristine one at the first scenario, so the test is not vacuous. `test-fw4-offload-default.sh` passes against the shipped config and fails against the stock config. The ubus stub in that test takes the real three argument `bus.call(obj, method, params)` signature; an earlier two argument stub made the absent-port lookup return an empty object and hid the VLAN suffix strip.
 
-The absent-VLAN case follows upstream: netifd reports an absent VLAN port with its type, so the suffix is stripped and the device below is listed, or the name that remains when it is present. A port that netifd never reports with a type keeps its own name.
+The absent-VLAN case follows upstream: netifd reports an absent VLAN port with its type, so the suffix is stripped and the device below is listed, or the name that remains when it is present. A port that netifd never reports with a type keeps its own name. The prefetch loop that asks ubus for an absent bridge member terminates on the first fetch even when ubus returns null, because an empty object is truthy in this ucode and `|| {}` supplies one; checked with a dotless absent member.
 
 To reproduce the chain check without a compiler:
 
@@ -129,6 +129,10 @@ No exported symbol is touched by any of the seven patches, so `Module.symvers` C
 **4. Optional, not done.** robinleblon 0527 (frame limits at port creation) was not ported and may be needed if the egress headroom change in 0928 turns out to be insufficient.
 
 **5. Release notes and changelog are deliberately untouched.** Upstream writes those only in the owner's release commits and has no "Unreleased" section. The 1.6.9 notes were rewritten from our version to the owner's when the rebase hit the add/add conflict, and our changelog entries for a "1.6.9 Universal" that no longer exists were dropped.
+
+**6. Upstream moved to 1.6.10 while this sat.** `upstream/main` is at `a368ae31`, which merged PR 154, the 1.6.10 Slim release. Our gate is still `VERSION == 1.6.9*`, and `scripts/rc5/build` and `scripts/rc5/pack` still hardcode 1.6.9 even upstream, so 1.6.10 is built by `scripts/rc5/maintenance-1610.sh` reworking a 1.6.9 image rather than by a full `rc5` build. `git merge-tree upstream/main HEAD` merges clean, auto-resolving `scripts/linux738/stage-overlay.sh`, `scripts/rc5/vm/full-check` and `scripts/rc5/vm/retry-check`. If this work is to ship in 1.6.10 the version gates have to widen to `1.6.9*|1.6.10*`; that is a decision for the owner, so it is not done here.
+
+Upstream firewall4 PR 127, which this branch ports, is merged. The two open upstream issues are unrelated: 31 is single-slot `rootfs_data`, 15 is MLO two links.
 
 ## Preserved artifacts from the rebase
 
