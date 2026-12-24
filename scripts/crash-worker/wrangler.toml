@@ -18,3 +18,9 @@ simple = { limit = 30, period = 60 }
 name = "REPORT_LIMIT"
 namespace_id = "41002"
 simple = { limit = 60, period = 60 }
+
+[vars]
+ARCHIVE_APP_ID = "6383733"
+
+[triggers]
+crons = ["*/2 * * * *"]
