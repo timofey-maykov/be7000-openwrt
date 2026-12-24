@@ -130,13 +130,17 @@ be7000_extroot_prepare_seed() (
 	scratch="$(mktemp -d /tmp/be7000-extroot-seed.XXXXXX)" || { be7000_reset_close; exit 0; }
 	trap 'rm -f "$scratch/fstab" "$scratch/seed" "$scratch/bigoverlay" "$scratch/mounts" "$scratch/entries"; rmdir "$scratch"; be7000_reset_close' EXIT
 	[ ! -e "$BR_DIR/.be7000_factory_reset" ] && [ ! -L "$BR_DIR/.be7000_factory_reset" ] || exit 0
+	if [ -e "$BR_DIR/upper/sbin/block" ] || [ -e "$BR_DIR/sbin/block" ]; then
+		touch /tmp/be7000-extroot-alt-block
+	fi
 	if [ ! -e "$BR_DIR/sysupgrade.tgz" ] && [ ! -L "$BR_DIR/sysupgrade.tgz" ]; then
 		local cfg="$BR_DIR/upper/etc/config"
 		if [ -s "$cfg/fstab" ] && [ ! -L "$cfg/fstab" ] &&
 		   [ "$(uci -qc "$cfg" get fstab.extroot.enabled)" = 1 ] &&
-		   [ "$(uci -qc "$cfg" get fstab.extroot.target)" = /overlay ] &&
-		   [ -n "$(uci -qc "$cfg" get fstab.extroot.uuid)" ]; then
+		   [ "$(uci -qc "$cfg" get fstab.extroot.target)" = /overlay ]; then
 			be7000_wait_usb
+			uuid=$(uci -qc "$cfg" get fstab.extroot.uuid) || uuid=
+			printf '%s\n' "${uuid:--}" >/tmp/be7000-extroot-target
 			exit 0
 		fi
 		[ ! -e "$BR_DIR/upper/etc/bigoverlay.failed" ] || exit 0
@@ -250,7 +254,36 @@ be7000_extroot_restore_seed() (
 	fi
 )
 
+# fstools may use a second copy of block from the NAND overlay. Isolate
+# USB completely if the ROM binary is not the only possible entry point.
+be7000_extroot_verify() {
+	local uuid
+	[ ! -e /tmp/be7000-usb-disabled ] || return 0
+	if [ -s /tmp/be7000-extroot-target ]; then
+		read -r uuid </tmp/be7000-extroot-target
+	elif [ -s /tmp/be7000-extroot-seed.uuid ]; then
+		read -r uuid </tmp/be7000-extroot-seed.uuid
+	else
+		return 0
+	fi
+	. /lib/functions/be7000-extroot-check.sh
+	er_preflight "$uuid" && return 0
+	if [ ! -e /tmp/be7000-extroot-alt-block ] &&
+	   mount -o bind /lib/functions/be7000-block-deny /sbin/block; then
+		touch /tmp/be7000-block-masked
+		return 0
+	fi
+	be7000_usb_isolate
+}
+
+be7000_extroot_unmask() {
+	[ -f /tmp/be7000-block-masked ] || return 0
+	umount /rom/sbin/block 2>/dev/null || umount /sbin/block 2>/dev/null || :
+}
+
 if [ "$INITRAMFS" != 1 ]; then
 	boot_hook_add preinit_main be7000_extroot_prepare_seed
+	boot_hook_add preinit_main be7000_extroot_verify
+	boot_hook_add preinit_mount_root be7000_extroot_unmask
 	boot_hook_add preinit_mount_root be7000_extroot_restore_seed
 fi

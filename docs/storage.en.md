@@ -2,6 +2,14 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
+## USB extroot check in the next build
+
+Before mounting an ext4 volume configured in LuCI, the router verifies its UUID and runs a read-only check. Allow up to one extra minute after USB detection. If the volume is missing, busy or fails the check, the router uses internal storage. Settings and packages may differ. Do not format the disk.
+
+Open System → Storage to see the reason. Back up important data before confirming repair. The router checks again, runs `e2fsck -fp` only when needed and verifies the result. Keep power and USB connected. After a successful check, reboot manually. The next boot checks the disk again. If manual repair is needed, make a copy and check the disk on a computer.
+
+Current boot logs are in `/tmp/be7000-extroot-check.log` and `/tmp/be7000-extroot-repair.log`. Early boot protection requires a new firmware image.
+
 **1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
 
 Back up your settings and package list. Restore the Beam WRT Wi-Fi profile on both bands if you changed it. Keep the extroot drive connected. In LuCI open System → Backup / Flash Firmware, select sysupgrade.bin and keep settings. After reboot check /overlay, both Wi-Fi bands and internet access. Replace third-party kernel modules from 1.6.8 with compatible builds. LuCI does not automatically roll back the firmware.

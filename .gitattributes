@@ -3,3 +3,7 @@ beam-apps-feed/zapret-manager-beam/patches/006-flowseal2.patch whitespace=-blank
 patches/feeds/zapret2/0001-nft-exclusions.patch whitespace=-blank-at-eol,-space-before-tab
 scripts/rc5/board.patch whitespace=-blank-at-eol,-space-before-tab
 scripts/rc5/wifi.patch whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof
+scripts/rc5/wifi-region.patch whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof
+scripts/rc5/wpad-cleanup.patch whitespace=-blank-at-eol,-space-before-tab
+scripts/rc5/ath12k-dbr.patch whitespace=-blank-at-eol,-space-before-tab
+scripts/rc5/ath12k-mhi.patch whitespace=-blank-at-eof,-blank-at-eol,-space-before-tab

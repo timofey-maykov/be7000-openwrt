@@ -158,7 +158,9 @@ function render_radio_status(radioDev, wifiNets) {
 		bitrate   = bitrate   ?? wifiNet.getBitRate();
 	});
 
-	if (radioDev.isUp())
+	if (radioDev.get('band') == '5g' && be7000wifi5g.checkingDFS(uci.get('wireless', radioDev.getName(), 'radio')))
+		node.lastElementChild.appendChild(E('em', 'DFS · CAC'));
+	else if (radioDev.isUp())
 		L.itemlist(node.lastElementChild, [
 			_('Channel'), `${channel || '?'} (${frequency || '?'} ${_('GHz')})`,
 			_('Bitrate'), `${bitrate || '?'} ${_('Mbit/s')}`
@@ -487,7 +489,9 @@ var CBIWifiFrequencyValue = form.Value.extend({
 		const mode = elem.querySelector('.mode');
 		const bwdt = elem.querySelector('.htmode');
 
-		this.setValues(bwdt, this.htmodes[mode.value]);
+		const widths = this.htmodes[mode.value];
+		this.setValues(bwdt, elem.beamUpper ? widths?.filter((_, i) =>
+			!/(160|320)$/.test(widths[i - i % 3])) : widths);
 	},
 
 	toggleWifiBand: function(elem) {
@@ -562,7 +566,7 @@ var CBIWifiFrequencyValue = form.Value.extend({
 
 		this.toggleWifiBand(elem);
 
-		bwdt.value = htval;
+		bwdt.value = elem.beamUpper ? htval?.replace(/(160|320)$/, '80') : htval;
 		chan.value = chval ?? (chan.options[0] ? chan.options[0].value : 'auto');
 
 		this.checkWifiChannelRestriction(elem);
@@ -616,7 +620,22 @@ var CBIWifiFrequencyValue = form.Value.extend({
 			E('br', { 'style': 'clear:left' })
 		]);
 
-		return this.setInitialValues(section_id, elem);
+		const path = uci.get('wireless', section_id, 'path') || '';
+		elem.beamUpper = path.includes('0002:01:00.0') && uci.get('wireless', section_id, 'radio') == '1';
+		this.setInitialValues(section_id, elem);
+		if (path.includes('0002:01:00.0')) {
+			const hint = E('div', { 'class': 'cbi-value-description', 'aria-live': 'polite' });
+			const update = () => {
+				hint.textContent = elem.querySelector('.band').value == '5g' ?
+					be7000wifi5g.channelHint(elem.querySelector('.channel').value,
+						elem.querySelector('.htmode').value, elem.beamUpper) : '';
+				hint.hidden = !hint.textContent;
+			};
+			elem.appendChild(hint);
+			elem.addEventListener('change', update);
+			update();
+		}
+		return elem;
 	},
 
 	cfgvalue: function(section_id) {
@@ -699,7 +718,7 @@ var CBIWifiCountryValue = form.Value.extend({
 				this.value('', _('driver default'));
 
 				for (let c of countrylist)
-					this.value(c.iso3166, `${c.iso3166} - ${c.country}`);
+					if (/^[A-Z]{2}$/.test(c.iso3166)) this.value(c.iso3166, `${c.iso3166} - ${c.country}`);
 			}
 
 			return form.Value.prototype.load.apply(this, [section_id]);
@@ -707,13 +726,28 @@ var CBIWifiCountryValue = form.Value.extend({
 	},
 
 	validate: function(section_id, formvalue) {
-		if (formvalue != null && formvalue != '' && !/^[A-Z0-9][A-Z0-9]$/.test(formvalue))
+		if (formvalue != null && formvalue != '' && !/^[A-Z]{2}$/.test(formvalue))
 			return _('Use ISO/IEC 3166 alpha2 country codes.');
 
 		return true;
 	},
 
+	write: function(section_id, value) {
+		const path = uci.get('wireless', section_id, 'path') || '';
+		uci.set('wireless', section_id, 'country', value || null);
+		if (!path.includes('0002:01:00.0') || uci.get('wireless', section_id, 'band') != '5g') return;
+		for (const d of uci.sections('wireless', 'wifi-device'))
+			if (d.path == path && d.band == '5g' && d['.name'] != section_id)
+				uci.set('wireless', d['.name'], 'country', value || null);
+	},
+
+	remove: function(section_id) {
+		if (uci.get('wireless', section_id, 'country'))
+			this.write(section_id, null);
+	},
+
 	renderWidget: function(section_id, option_index, cfgvalue) {
+		if (cfgvalue == '00') cfgvalue = '';
 		const typeClass = (this.keylist && this.keylist.length) ? form.ListValue : form.Value;
 		return typeClass.prototype.renderWidget.apply(this, [section_id, option_index, cfgvalue]);
 	}
@@ -1059,6 +1093,8 @@ return view.extend({
 					o.wifiNetwork = radioNet;
 
 					o = ss.taboption('general', CBIWifiCountryValue, 'country', _('Country Code'));
+					if ((uci.get('wireless', radioNet.getWifiDeviceName(), 'path') || '').includes('0002:01:00.0'))
+						o.description = be7000wifi5g.countryHint();
 					o.wifiNetwork = radioNet;
 
 					o = ss.taboption('advanced', form.ListValue, 'cell_density', _('Coverage cell density'), _('Configures data rates based on the coverage cell density. Normal configures basic rates to 6, 12, 24 Mbps if legacy 802.11b rates are not used else to 5.5, 11 Mbps. High configures basic rates to 12, 24 Mbps if legacy 802.11b rates are not used else to the 11 Mbps rate. Very High configures 24 Mbps as the basic rate. Supported rates lower than the minimum basic rate are not offered.'));

@@ -1,0 +1,115 @@
+--- a/drivers/net/wireless/ath/ath12k/wmi.c
++++ b/drivers/net/wireless/ath/ath12k/wmi.c
+@@ -39,7 +39,7 @@
+ };
+ 
+ struct ath12k_wmi_dma_ring_caps_parse {
+-	struct ath12k_wmi_dma_ring_caps_params *dma_ring_caps;
++	struct ath12k_dbring_cap *out;
+ 	u32 n_dma_ring_caps;
+ };
+ 
+@@ -4878,11 +4878,48 @@
+ 					  const void *ptr, void *data)
+ {
+ 	struct ath12k_wmi_dma_ring_caps_parse *parse = data;
+-
+-	if (tag != WMI_TAG_DMA_RING_CAPABILITIES)
++	const struct ath12k_wmi_dma_ring_caps_params *cap;
++	struct ath12k_dbring_cap *dst;
++	u32 id;
++
++	/* The iterator already consumed the header. Follow its TLV boundaries
++	 * even when firmware appends fields to an individual descriptor.
++	 */
++	if (tag != WMI_TAG_DMA_RING_CAPABILITIES ||
++	    len < sizeof(*cap) - sizeof(struct wmi_tlv))
+ 		return -EPROTO;
+ 
+-	parse->n_dma_ring_caps++;
++	cap = ptr - sizeof(struct wmi_tlv);
++	id = le32_to_cpu(cap->module_id);
++	if (id >= WMI_DIRECT_BUF_MAX) {
++		/* QCN9274 also advertises optional rings without host consumers.
++		 * Never register them or enlarge the host DMA module table.
++		 */
++		if (!parse->out) {
++			if (soc->hw_rev == ATH12K_HW_QCN9274_HW20 &&
++			    (id == 2 || id == 3))
++				ath12k_dbg(soc, ATH12K_DBG_WMI,
++					   "optional QCN9274 DBR id %u pdev %u\n",
++					   id, le32_to_cpu(cap->pdev_id));
++			else
++				ath12k_warn(soc, "unknown direct buffer module id %u\n", id);
++		}
++		return 0;
++	}
++
++	if (!parse->out) {
++		parse->n_dma_ring_caps++;
++		return 0;
++	}
++
++	if (parse->n_dma_ring_caps >= soc->num_db_cap)
++		return -EPROTO;
++	dst = &parse->out[parse->n_dma_ring_caps++];
++	dst->id = id;
++	dst->pdev_id = DP_HW2SW_MACID(le32_to_cpu(cap->pdev_id));
++	dst->min_elem = le32_to_cpu(cap->min_elem);
++	dst->min_buf_sz = le32_to_cpu(cap->min_buf_sz);
++	dst->min_buf_align = le32_to_cpu(cap->min_buf_align);
+ 	return 0;
+ }
+ 
+@@ -4914,13 +4951,10 @@
+ 				    u16 len, const void *ptr, void *data)
+ {
+ 	struct ath12k_wmi_dma_ring_caps_parse *dma_caps_parse = data;
+-	struct ath12k_wmi_dma_ring_caps_params *dma_caps;
+-	struct ath12k_dbring_cap *dir_buff_caps;
+ 	int ret;
+-	u32 i, valid_caps = 0;
+-
++
++	dma_caps_parse->out = NULL;
+ 	dma_caps_parse->n_dma_ring_caps = 0;
+-	dma_caps = (struct ath12k_wmi_dma_ring_caps_params *)ptr;
+ 	ret = ath12k_wmi_tlv_iter(ab, ptr, len,
+ 				  ath12k_wmi_dma_ring_caps_parse,
+ 				  dma_caps_parse);
+@@ -4941,25 +4975,16 @@
+ 	if (ret)
+ 		return ret;
+ 
+-	dir_buff_caps = ab->db_caps;
+-	for (i = 0; i < dma_caps_parse->n_dma_ring_caps; i++) {
+-		if (le32_to_cpu(dma_caps[i].module_id) >= WMI_DIRECT_BUF_MAX) {
+-			ath12k_warn(ab, "ignoring unsupported direct buffer module id %d\n",
+-				    le32_to_cpu(dma_caps[i].module_id));
+-			continue;
+-		}
+-
+-		dir_buff_caps[valid_caps].id = le32_to_cpu(dma_caps[i].module_id);
+-		dir_buff_caps[valid_caps].pdev_id =
+-			DP_HW2SW_MACID(le32_to_cpu(dma_caps[i].pdev_id));
+-		dir_buff_caps[valid_caps].min_elem = le32_to_cpu(dma_caps[i].min_elem);
+-		dir_buff_caps[valid_caps].min_buf_sz = le32_to_cpu(dma_caps[i].min_buf_sz);
+-		dir_buff_caps[valid_caps].min_buf_align =
+-			le32_to_cpu(dma_caps[i].min_buf_align);
+-		valid_caps++;
+-	}
+-
+-	ab->num_db_cap = valid_caps;
++	dma_caps_parse->out = ab->db_caps;
++	dma_caps_parse->n_dma_ring_caps = 0;
++	ret = ath12k_wmi_tlv_iter(ab, ptr, len,
++				  ath12k_wmi_dma_ring_caps_parse,
++				  dma_caps_parse);
++	dma_caps_parse->out = NULL;
++	if (ret || dma_caps_parse->n_dma_ring_caps != ab->num_db_cap) {
++		ath12k_wmi_free_dbring_caps(ab);
++		return ret ? ret : -EPROTO;
++	}
+ 
+ 	return 0;
+ }

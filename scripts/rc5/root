@@ -20,5 +20,6 @@ sed -i "s/633d07812d0a02b6c9911f82074f5e29/$abi/g" usr/sbin/beam-rescue
 sha256sum usr/sbin/beam-fixes usr/share/beam-fixes/mlo-compat >usr/share/beam-rescue/installed.sha256
 (cd usr/share/beam-rescue/clean;sha256sum -c ../installed.sha256)
 cd ..
+bash /repo/scripts/linux738/stage-extroot.sh root
 bash /repo/scripts/rc5/legacy
 bash /repo/scripts/rc5/validate

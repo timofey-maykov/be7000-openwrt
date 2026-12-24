@@ -1,0 +1,229 @@
+--- a/drivers/net/wireless/ath/ath12k/pci.h
++++ b/drivers/net/wireless/ath/ath12k/pci.h
+@@ -137,6 +137,7 @@
+ 	const struct ath12k_pci_reg_base *reg_base;
+ 
+ 	u32 window_reg_addr;
++	u32 bhi_error;
+ };
+ 
+ struct ath12k_pci_driver {
+--- a/drivers/net/wireless/ath/ath12k/mhi.c
++++ b/drivers/net/wireless/ath/ath12k/mhi.c
+@@ -4,6 +4,8 @@
+  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+  */
+ 
++#include <linux/elf.h>
++#include <linux/iopoll.h>
+ #include <linux/msi.h>
+ #include <linux/pci.h>
+ #include <linux/firmware.h>
+@@ -173,7 +175,21 @@
+ 				  void __iomem *addr,
+ 				  u32 *out)
+ {
++	struct ath12k_base *ab;
++	struct ath12k_pci *ab_pci;
++
+ 	*out = readl(addr);
++
++	/* The MHI core reads BHI_ERRCODE when dumping a rejected transfer.
++	 * Capture it here, before mhi_sync_power_up() tears down the link.
++	 */
++	if (mhi_cntrl->bhi && addr == mhi_cntrl->bhi + 0x30) {
++		ab = dev_get_drvdata(mhi_cntrl->cntrl_dev);
++		if (ab && ab->hw_rev == ATH12K_HW_QCN9274_HW20) {
++			ab_pci = ath12k_pci_priv(ab);
++			WRITE_ONCE(ab_pci->bhi_error, *out);
++		}
++	}
+ 
+ 	return 0;
+ }
+@@ -272,6 +288,15 @@
+ 	mhi_ctrl->iova_start = 0;
+ 	mhi_ctrl->iova_stop = ab_pci->dma_mask;
+ 	mhi_ctrl->sbl_size = SZ_512K;
++	/* The embedded path in mhi_fw_load_handler also reads ELFMAG
++	 * immediately after the SBL span. Reject truncated images here.
++	 */
++	if (ab->hw_rev == ATH12K_HW_QCN9274_HW20 && mhi_ctrl->fw_data &&
++	    mhi_ctrl->fw_sz < SZ_512K + SELFMAG) {
++		ath12k_err(ab, "truncated QCN9274 boot image\n");
++		ret = -EINVAL;
++		goto free_controller;
++	}
+ 	mhi_ctrl->seg_len = SZ_512K;
+ 	mhi_ctrl->fbc_download = true;
+ 	mhi_ctrl->runtime_get = ath12k_mhi_op_runtime_get;
+@@ -499,21 +524,32 @@
+ 
+ int ath12k_mhi_start(struct ath12k_pci *ab_pci)
+ {
++	struct ath12k_base *ab = ab_pci->ab;
++	u32 ctrl;
+ 	int ret;
++
++	/* Do not program BHI while a previous reset can still clear it. */
++	if (ab->hw_rev == ATH12K_HW_QCN9274_HW20) {
++		ret = read_poll_timeout(ath12k_pci_read32, ctrl,
++					!(ctrl & MHICTRL_RESET_MASK),
++					1000, 500000, false, ab, MHICTRL);
++		if (ret) {
++			ath12k_err(ab, "MHI reset pending, MHICTRL %#x\n", ctrl);
++			return ret;
++		}
++	}
+ 
+ 	ab_pci->mhi_ctrl->timeout_ms = MHI_TIMEOUT_DEFAULT_MS;
+ 
+ 	ret = ath12k_mhi_set_state(ab_pci, ATH12K_MHI_INIT);
+ 	if (ret)
+-		goto out;
++		return ret;
+ 
+ 	ret = ath12k_mhi_set_state(ab_pci, ATH12K_MHI_POWER_ON);
++	/* sync_power_up unwinds power, but not prepare_for_power_up. */
+ 	if (ret)
+-		goto out;
+-
+-	return 0;
+-
+-out:
++		ath12k_mhi_set_state(ab_pci, ATH12K_MHI_DEINIT);
++
+ 	return ret;
+ }
+ 
+--- a/drivers/net/wireless/ath/ath12k/pci.c
++++ b/drivers/net/wireless/ath/ath12k/pci.c
+@@ -312,6 +312,15 @@
+ 	ath12k_pci_clear_dbg_registers(ab);
+ 	ath12k_pci_soc_global_reset(ab);
+ 	ath12k_mhi_set_mhictrl_reset(ab);
++
++	/* Global reset can latch an interrupt after the pre-reset clear.
++	 * Drain it before pci_msi_shutdown() re-enables legacy INTx on
++	 * detach, and before the boot loader enables interrupts on bind.
++	 */
++	if (ab->hw_rev == ATH12K_HW_QCN9274_HW20) {
++		ath12k_pci_clear_all_intrs(ab);
++		ath12k_pci_read32(ab, MHISTATUS);
++	}
+ }
+ 
+ static void ath12k_pci_free_ext_irq(struct ath12k_base *ab)
+@@ -745,6 +754,27 @@
+ static void ath12k_pci_msi_disable(struct ath12k_pci *ab_pci)
+ {
+ 	ath12k_pci_msi_config(ab_pci, false);
++}
++
++static void ath12k_pci_msi_free(struct ath12k_pci *ab_pci)
++{
++	struct pci_dev *pdev = ab_pci->pdev;
++	bool keep_masked = ab_pci->ab->hw_rev == ATH12K_HW_QCN9274_HW20 &&
++			   !pdev->pin &&
++			   !(pdev->dev_flags & PCI_DEV_FLAGS_MSI_INTX_DISABLE_BUG);
++
++	/* QCN9274 reports no legacy interrupt pin, but asserts INTx
++	 * after reset. pci_msi_shutdown() would unmask it before freeing
++	 * the descriptors, flooding the shared root port IRQ. Suppress
++	 * only that unmask, with the driver owning the device throughout.
++	 */
++	if (keep_masked) {
++		pci_intx(pdev, 0);
++		pdev->dev_flags |= PCI_DEV_FLAGS_MSI_INTX_DISABLE_BUG;
++	}
++	pci_free_irq_vectors(pdev);
++	if (keep_masked)
++		pdev->dev_flags &= ~PCI_DEV_FLAGS_MSI_INTX_DISABLE_BUG;
+ }
+ 
+ static int ath12k_pci_msi_alloc(struct ath12k_pci *ab_pci)
+@@ -798,15 +828,10 @@
+ 	return 0;
+ 
+ free_msi_vector:
+-	pci_free_irq_vectors(ab_pci->pdev);
++	ath12k_pci_msi_free(ab_pci);
+ 
+ reset_msi_config:
+ 	return ret;
+-}
+-
+-static void ath12k_pci_msi_free(struct ath12k_pci *ab_pci)
+-{
+-	pci_free_irq_vectors(ab_pci->pdev);
+ }
+ 
+ static int ath12k_pci_config_msi_data(struct ath12k_pci *ab_pci)
+@@ -816,7 +841,6 @@
+ 	msi_desc = irq_get_msi_desc(ab_pci->pdev->irq);
+ 	if (!msi_desc) {
+ 		ath12k_err(ab_pci->ab, "msi_desc is NULL!\n");
+-		pci_free_irq_vectors(ab_pci->pdev);
+ 		return -EINVAL;
+ 	}
+ 
+@@ -1438,16 +1462,23 @@
+ int ath12k_pci_power_up(struct ath12k_base *ab)
+ {
+ 	struct ath12k_pci *ab_pci = ath12k_pci_priv(ab);
++	bool retried = false;
+ 	int ret;
+ 
++retry:
++	WRITE_ONCE(ab_pci->bhi_error, 0);
+ 	ab_pci->register_window = 0;
+ 	clear_bit(ATH12K_PCI_FLAG_INIT_DONE, &ab_pci->flags);
++	/* Keep the link awake across reset as well as image transfer. */
++	if (!retried && ab->hw_rev == ATH12K_HW_QCN9274_HW20)
++		ath12k_pci_aspm_disable(ab_pci);
+ 	ath12k_pci_sw_reset(ab_pci->ab, true);
+ 
+ 	/* Disable ASPM during firmware download due to problems switching
+ 	 * to AMSS state.
+ 	 */
+-	ath12k_pci_aspm_disable(ab_pci);
++	if (ab->hw_rev != ATH12K_HW_QCN9274_HW20)
++		ath12k_pci_aspm_disable(ab_pci);
+ 
+ 	ath12k_pci_msi_enable(ab_pci);
+ 
+@@ -1456,7 +1487,24 @@
+ 
+ 	ret = ath12k_mhi_start(ab_pci);
+ 	if (ret) {
++		/* INIT_DONE is still clear, so power_down would skip this. */
++		ath12k_pci_msi_disable(ab_pci);
++		if (ab->hw_rev == ATH12K_HW_QCN9274_HW20 &&
++		    pci_device_is_present(ab_pci->pdev)) {
++			ath12k_pci_sw_reset(ab, false);
++			/* Only retry a confirmed BHI rejection, never a generic
++			 * MHI timeout, another chip, or a missing PCI device.
++			 */
++			if (!retried && ret == -ETIMEDOUT &&
++			    READ_ONCE(ab_pci->bhi_error) == 0xef110000) {
++				retried = true;
++				ath12k_warn(ab, "BHI 0xef110000, retrying once after endpoint reset\n");
++				msleep(100);
++				goto retry;
++			}
++		}
+ 		ath12k_err(ab, "failed to start mhi: %d\n", ret);
++		ath12k_pci_aspm_restore(ab_pci);
+ 		return ret;
+ 	}
+ 
+@@ -1480,6 +1528,9 @@
+ 	ath12k_pci_msi_disable(ab_pci);
+ 	ath12k_mhi_stop(ab_pci, is_suspend);
+ 	clear_bit(ATH12K_PCI_FLAG_INIT_DONE, &ab_pci->flags);
++	if (ab->hw_rev == ATH12K_HW_QCN9274_HW20 &&
++	    !pci_wait_for_pending_transaction(ab_pci->pdev))
++		ath12k_warn(ab, "pending PCI transactions at MHI shutdown\n");
+ 	ath12k_pci_sw_reset(ab_pci->ab, false);
+ }
+ 

@@ -26,8 +26,10 @@ cmp "$a/usr/share/be7000-addons-fix/new0" root/www/luci-static/resources/view/be
 install -m755 "$here/../../overlay-files/usr/libexec/be7000-addons" root/usr/libexec/be7000-addons
 sed 's|/usr/share/be7000-addons-fix/new1|/usr/libexec/be7000-addons|' "$a/usr/share/be7000-addons-fix/new2" | cmp - root/usr/share/rpcd/ucode/be7000-addons
 cmp "$a/usr/share/be7000-addons-fix/new6" root/www/luci-static/resources/view/be7000-docker/stacks.js
-cmp "$tmp/be7000-mlo-fix-1.6.8-r3/usr/share/be7000-mlo-fix/panel.new" root/www/luci-static/resources/be7000-wifi5g/panel.js
-cmp "$tmp/be7000-mlo-fix-1.6.8-r3/usr/share/be7000-mlo-fix/split.new" root/usr/sbin/be7000-5g-split
+# The signed r3 files are legacy overrides now, not the current Wi-Fi panel.
+for f in www/luci-static/resources/be7000-wifi5g/panel.js usr/sbin/be7000-5g-split; do
+    cmp "$here/../../overlay-files/$f" "root/$f"
+done
 for f in usr/sbin/beam-recovery usr/share/luci/menu.d/luci-app-beam-recovery.json usr/share/rpcd/acl.d/luci-app-beam-recovery.json usr/share/rpcd/ucode/beam-recovery; do
     mkdir -p "root/$(dirname "$f")"
     cp -p "$a/$f" "root/$f"

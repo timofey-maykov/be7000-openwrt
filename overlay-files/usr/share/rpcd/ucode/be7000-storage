@@ -55,9 +55,44 @@ function query(sub) {
 	};
 }
 
+function startJob(action, dev) {
+	if (access(BIN) != true)
+		return { ok: false, output: 'be7000-extroot not found' };
+	if (access(JOB_LOG) && !access(JOB_RC))
+		return { ok: false, output: 'already running' };
+	unlink(JOB_RC);
+	unlink(JOB_LOG);
+	// Formatting and copying outlast the LuCI request timeout, so
+	// the job runs detached and the page polls "job" for the result.
+	let cmd = `${shellquote(BIN)} ${action} ${shellquote(dev)} --yes`;
+	let fd = popen(`(${cmd} >${JOB_LOG} 2>&1; echo $? >${JOB_RC}) </dev/null >/dev/null 2>&1 &`, 'r');
+	if (fd)
+		fd.close();
+	return { ok: fd != null, started: fd != null };
+}
+
 return {
 	'be7000-storage': {
 		status: query('status'),
+		health: {
+			call: function() {
+				let info = readfile('/tmp/be7000-extroot-health');
+				if (access('/tmp/be7000-usb-disabled'))
+					return { reason: 'isolated' };
+				if (!info) return {};
+				let parts = split(trim(info), ' ');
+				return { reason: parts[0], uuid: parts[1], device: parts[2] };
+			}
+		},
+		repair: {
+			args: { uuid: '' },
+			call: function(req) {
+				let uuid = req.args?.uuid ?? '';
+				if (!match(uuid, /^[0-9a-fA-F-]{36}$/))
+					return { ok: false };
+				return startJob('repair', uuid);
+			}
+		},
 		list: query('list'),
 		reset_status: query('reset-status'),
 		cancel_reset: {
@@ -77,18 +112,7 @@ return {
 				let dev = req.args?.device ?? '';
 				if (!length(dev))
 					return { ok: false, output: 'device is required' };
-				if (access(BIN) != true)
-					return { ok: false, output: 'be7000-extroot not found' };
-				if (access(JOB_LOG) && !access(JOB_RC))
-					return { ok: false, output: 'already running' };
-				unlink(JOB_RC);
-				// Formatting and copying outlast the LuCI request timeout, so
-				// the job runs detached and the page polls "job" for the result.
-				let cmd = `${shellquote(BIN)} use ${shellquote(dev)} --yes`;
-				let fd = popen(`(${cmd} >${JOB_LOG} 2>&1; echo $? >${JOB_RC}) </dev/null >/dev/null 2>&1 &`, 'r');
-				if (fd)
-					fd.close();
-				return { ok: true, started: true };
+				return startJob('use', dev);
 			}
 		},
 		job: {

@@ -45,7 +45,7 @@ sed -e '/^[[:space:]]*\. \/lib\/functions\//d' -e '/^if \[ "\$INITRAMFS"/,$d' \
 . ./seed
 sed "s|/proc/mtd|$base/proc/mtd|g" /lib/functions/be7000-layout.sh >layout
 . ./layout
-be7000_reset_open() { BR_DIR="$base/raw"; }
+be7000_reset_open() { export BR_DIR="$base/raw"; }
 be7000_reset_close() { :; }
 mount() {
 	[ "$*" = "-t ubifs -o ro,noatime /dev/ubi1_1 $6" ] || fail "unexpected probe $*"
@@ -175,29 +175,32 @@ echo 'PASS cfg early boot, backup handoff, USB priority, reset and fallback'
 	sed -e '/^\[ "\$INITRAMFS"/,$d' -e "s|/tmp/be7000-stale-modules|$base/tmp/stale|g;s| /lib/apk/db/installed| $base/rom-db|g" \
 		/lib/preinit/79_be7000_stale_modules >stale-test
 	. ./stale-test
-	uname() { echo 7.3.8; }
+	release=$(ls -1 /lib/modules)
+	case "$release" in ''|*[!0-9.]*) fail 'expected a single kernel version' ;; esac
+	uname() { echo "$release"; }
+	echo "Testing stale modules on Linux $release"
 	# The actual mountpoint is created by the function before mount().
 	mount() { rmdir "$6" && mv volume "$6"; }
 	umount() { mv "$1" volume && mkdir "$1"; }
 	hash=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-	echo kernel=7.3.8~$hash >rom-db
-	mkdir -p volume/upper/lib/modules/7.3.8 volume/upper/lib/apk/db
+	echo kernel="$release"~$hash >rom-db
+	mkdir -p volume/upper/lib/modules/"$release" volume/upper/lib/apk/db
 	cp rom-db volume/upper/lib/apk/db/installed
-	echo first >volume/upper/lib/modules/7.3.8/example.ko
+	echo first >volume/upper/lib/modules/"$release"/example.ko
 	be7000_stale_modules_vol /dev/test || fail 'same ABI'
-	test -f volume/upper/lib/modules/7.3.8/example.ko
-	echo kernel=7.3.8~bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb >rom-db
+	test -f volume/upper/lib/modules/"$release"/example.ko
+	echo kernel="$release"~bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb >rom-db
 	be7000_stale_modules_vol /dev/test || fail 'new ABI'
-	mkdir -p volume/upper/lib/modules/7.3.8
-	echo second >volume/upper/lib/modules/7.3.8/example.ko
+	mkdir -p volume/upper/lib/modules/"$release"
+	echo second >volume/upper/lib/modules/"$release"/example.ko
 	be7000_stale_modules_vol /dev/test || fail 'already quarantined'
-	grep -qx first volume/upper/lib/modules.stale-$hash/7.3.8/example.ko
-	grep -qx second volume/upper/lib/modules.stale-$hash.*/7.3.8/example.ko
-	mkdir -p volume/upper/lib/modules/7.3.8
+	grep -qx first volume/upper/lib/modules.stale-$hash/"$release"/example.ko
+	grep -qx second volume/upper/lib/modules.stale-$hash.*/"$release"/example.ko
+	mkdir -p volume/upper/lib/modules/"$release"
 	: >volume/upper/lib/apk/db/installed
-	echo unknown >volume/upper/lib/modules/7.3.8/example.ko
+	echo unknown >volume/upper/lib/modules/"$release"/example.ko
 	be7000_stale_modules_vol /dev/test || fail 'unknown ABI'
-	grep -qx unknown volume/upper/lib/modules/7.3.8/example.ko
+	grep -qx unknown volume/upper/lib/modules/"$release"/example.ko
 	echo 'PASS matching, changed and unknown kernel ABI and repeated quarantine'
 )
 

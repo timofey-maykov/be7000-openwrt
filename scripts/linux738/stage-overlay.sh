@@ -18,6 +18,8 @@ HASHES
 )
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/beam-wifi5g.patch"
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/mlo-clients.patch"
+patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/rc5/wifi-region.patch"
+install -m644 "$repo/overlay-files/usr/share/ucode/wifi/beamregion.uc" root/usr/share/ucode/wifi/beamregion.uc
 patch --batch --forward --fuzz=0 --no-backup-if-mismatch -d root -p1 < "$repo/scripts/linux738/qwrt111.patch"
 # Verify the packaged menu, never overwrite files tracked by apk.
 cmp "$repo/luci-theme-nimbus/htdocs/luci-static/resources/menu-nimbus.js" root/www/luci-static/resources/menu-nimbus.js
@@ -35,6 +37,7 @@ for path in www/luci-static/resources/view/status/include/05_be7000.js lib/funct
     cmp "$repo/overlay-files/$path" "root/$path"
 done
 
+bash "$repo/scripts/linux738/stage-extroot.sh" root
 ln -sfn ../init.d/beam-store-sync root/etc/rc.d/S11beam-store-sync
 
 # Optional public hostname only. Never stage Worker credentials.
@@ -98,3 +101,5 @@ for path in usr/sbin/be7000-spacedata usr/sbin/setup-mnt-data.sh usr/sbin/reclai
     install -Dm755 "$repo/scripts/${path##*/}" "root/$path"
     cmp "$repo/scripts/${path##*/}" "root/$path"
 done
+
+(cd root && bash "$repo/scripts/rc5/wifi-cache.sh")
