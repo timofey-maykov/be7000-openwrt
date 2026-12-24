@@ -340,24 +340,49 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance",
-    "version": "1.0-r1",
+    "version": "1.0-r2",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "cb58121c772b52d7244fdb521e0fcae5bff72f2ba78ed534f3f726d4586a7531",
+    "sha256": "548cd08cecc0ff987d4b66c25c8f185170d19dbbd3c9b167f029196dc740e213",
     "title": [
-      "Восстановление пакетов, магазин и Dashboard",
-      "Package recovery, store and Dashboard",
-      "软件包恢复、商店和仪表板"
+      "Восстановление системных файлов, магазин и Dashboard",
+      "System file recovery, store and Dashboard",
+      "系统文件恢复、商店和仪表板"
     ],
     "summary": [
-      "Недоступный пакет больше не задерживает восстановление остальных",
-      "An unavailable package no longer holds up the rest of the queue",
-      "缺失的软件包不再阻止其他软件包恢复"
+      "При загрузке роутер проверяет файлы Beam Profile, RPC и установщика исправлений",
+      "At startup the router checks Beam Profile, RPC and the fixes installer",
+      "路由器启动时检查 Beam Profile、RPC 和修复安装程序"
     ],
     "text": [
-      "Если в фиде нет нужного пакета, роутер оставит его в очереди и восстановит остальные. Если установить пока нечего, список выбранных пакетов останется без изменений. Магазин продолжит установку после обновления индексов, а при восстановлении Dashboard сохранится рабочая тема Bootstrap. Установите набор через «Исправления» и обновите страницу LuCI. Для отката удалите beam-maintenance-1610 в менеджере пакетов. Перезагрузка не нужна.",
-      "Unavailable packages stay queued while others are restored. If none are available, the package selection stays intact. The store continues installation after refreshing its indexes. Dashboard repair preserves a working Bootstrap theme. Install from Fixes and reload LuCI. To roll back, remove beam-maintenance-1610 in the package manager. No reboot is required.",
-      "暂时不可用的软件包会保留在队列中，其他软件包继续恢复。如果没有可安装的软件包，已选软件包列表将保持不变。商店刷新索引后会继续安装，修复仪表板时会保留正常使用的 Bootstrap 主题。请在修复页面安装后刷新 LuCI。如需回退，请在软件包管理器中卸载 beam-maintenance-1610，无需重启。"
+      "При следующей загрузке роутер восстановит пропавшие системные файлы из прошивки. Настройки сохранятся. Удаление пакета отключит проверку, восстановленные файлы останутся. Если в фиде нет нужного пакета, роутер оставит его в очереди и восстановит остальные. Если установить пока нечего, список выбранных пакетов останется без изменений. Магазин продолжит установку после обновления индексов, а при восстановлении Dashboard сохранится рабочая тема Bootstrap. Установите набор через «Исправления» и обновите страницу LuCI. Для отката удалите beam-maintenance-1610 в менеджере пакетов. Для проверки системных файлов перезагрузите роутер.",
+      "At the next boot, missing system files are restored from firmware. Settings are preserved. Removing the package disables the check and keeps restored files. Unavailable packages stay queued while others are restored. If none are available, the package selection stays intact. The store continues installation after refreshing its indexes. Dashboard repair preserves a working Bootstrap theme. Install from Fixes and reload LuCI. To roll back, remove beam-maintenance-1610 in the package manager. Restart to run the system file check.",
+      "下次启动时，路由器会从固件恢复缺失的系统文件，保留原有设置。卸载软件包会停用检查，已恢复的文件将保留。暂时不可用的软件包会保留在队列中，其他软件包继续恢复。如果没有可安装的软件包，已选软件包列表将保持不变。商店刷新索引后会继续安装，修复仪表板时会保留正常使用的 Bootstrap 主题。请在修复页面安装后刷新 LuCI。如需回退，请在软件包管理器中卸载 beam-maintenance-1610。重启后开始检查系统文件。"
+    ]
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.10",
+    "abi": "57e9df598282deb3ba311cb1ec2638b1",
+    "pkg": "bundle-maintenance-up",
+    "version": "1.0-r2",
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "513fe26e9791d5fb60fc7b29d17ed2c1670a01fd2e1dad11d6d199c3de371ff4",
+    "title": [
+      "Обновление восстановления системных файлов с r1",
+      "System recovery update from r1",
+      "从 r1 更新系统恢复功能"
+    ],
+    "summary": [
+      "При загрузке роутер проверяет файлы Beam Profile, RPC и установщика исправлений",
+      "At startup the router checks Beam Profile, RPC and the fixes installer",
+      "路由器启动时检查 Beam Profile、RPC 和修复安装程序"
+    ],
+    "text": [
+      "При следующей загрузке роутер восстановит пропавшие системные файлы из прошивки. Настройки сохранятся. Удаление пакета отключит проверку, восстановленные файлы останутся. Если в фиде нет нужного пакета, роутер оставит его в очереди и восстановит остальные. Если установить пока нечего, список выбранных пакетов останется без изменений. Магазин продолжит установку после обновления индексов, а при восстановлении Dashboard сохранится рабочая тема Bootstrap. Установите набор через «Исправления» и обновите страницу LuCI. Для отката удалите beam-maintenance-1610 в менеджере пакетов. Для проверки системных файлов перезагрузите роутер.",
+      "At the next boot, missing system files are restored from firmware. Settings are preserved. Removing the package disables the check and keeps restored files. Unavailable packages stay queued while others are restored. If none are available, the package selection stays intact. The store continues installation after refreshing its indexes. Dashboard repair preserves a working Bootstrap theme. Install from Fixes and reload LuCI. To roll back, remove beam-maintenance-1610 in the package manager. Restart to run the system file check.",
+      "下次启动时，路由器会从固件恢复缺失的系统文件，保留原有设置。卸载软件包会停用检查，已恢复的文件将保留。暂时不可用的软件包会保留在队列中，其他软件包继续恢复。如果没有可安装的软件包，已选软件包列表将保持不变。商店刷新索引后会继续安装，修复仪表板时会保留正常使用的 Bootstrap 主题。请在修复页面安装后刷新 LuCI。如需回退，请在软件包管理器中卸载 beam-maintenance-1610。重启后开始检查系统文件。"
     ]
   }
 ]
