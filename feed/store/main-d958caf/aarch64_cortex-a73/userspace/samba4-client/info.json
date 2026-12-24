@@ -1,0 +1,24 @@
+{
+  "package": "samba4-client",
+  "state": "ready",
+  "dependencies": [
+    "attr",
+    "avahi-dbus-daemon",
+    "dbus",
+    "libattr",
+    "libavahi-client",
+    "libavahi-dbus-support",
+    "libcap",
+    "libdaemon",
+    "libdbus",
+    "libexpat",
+    "libgnutls",
+    "libreadline8",
+    "libtasn1",
+    "libtirpc",
+    "liburing",
+    "samba4-libs"
+  ],
+  "size": 32113373,
+  "kernel": null
+}
