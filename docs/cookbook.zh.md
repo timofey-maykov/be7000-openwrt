@@ -171,7 +171,16 @@ grep -c HW_OFFLOAD /proc/net/nf_conntrack
 
 ### 如何在自己的路由器上验证
 
-运行一条路由流量，例如用 `iperf3` 从互联网下载到无线客户端，并在 "网络, 硬件加速" 里对比三种设置：关闭、软件和硬件。单独的 ping 说明不了问题，ping 只是一条小流量。
+运行一条路由流量，例如用 `iperf3` 从互联网下载到无线客户端，并对比三种设置：关闭、软件和硬件。单独的 ping 说明不了问题，ping 只是一条小流量。
+
+"网络, 硬件加速" 里的开关会把软件和硬件加速一起打开。只开软件加速要在命令行里设置，重启 firewall 后生效。
+
+```
+uci set firewall.@defaults[0].flow_offloading=1
+uci set firewall.@defaults[0].flow_offloading_hw=0
+uci commit firewall
+/etc/init.d/firewall reload
+```
 
 流量进行时，确认接入点在 flowtable 里。
 
@@ -179,19 +188,21 @@ grep -c HW_OFFLOAD /proc/net/nf_conntrack
 nft list flowtable inet fw4 ft
 ```
 
-查看这条流量本身的连接。
+查看这条流量自身的连接是否带有加速标记。
 
 ```
 grep HW_OFFLOAD /proc/net/nf_conntrack
 ```
 
-流量进行时，经过 PPE 的连接数和调试计数器应当增长。
+被加速的连接在运行期间一直带有标记，所以标记本身说明不了 PPE 是否在承载这条流。在流量进行时读两次 PPE 的流表，对比流量那一行的 `packets` 和 `bytes`，就是 `sw:` 里地址和端口与该连接一致的那一行。
 
 ```
-cat /sys/kernel/debug/ppe/flows /sys/kernel/debug/ppe/reason_counters
+cat /sys/kernel/debug/ppe/flows
 ```
 
-如果数字不动，或只在流量重启时才动，说明 PPE 没有接管这条流。重启射频后和客户端经 MLO 重连后各重复一次同样的检查。路由器自身 VPN 的流量不会被加速，请关闭 VPN 后再测。如果使用策略路由或按 mark 选队列，确认这些连接仍按预期走。
+如果没有那一行，或它的计数器不变，说明 PPE 没有接管这条流。重启射频后和客户端经 MLO 重连后各重复一次同样的检查。路由器自身 VPN 的流量不会被加速，请关闭 VPN 后再测。如果使用策略路由或按 mark 选队列，确认这些连接仍按预期走。
+
+`/sys/kernel/debug/ppe/reason_counters` 里的计数器按原因统计 PPE 交给 CPU 或丢弃的包，所以在 PPE 转发的流量上它们不动。丢包时它们才有用。
 
 ## 更新
 

@@ -171,7 +171,16 @@ grep -c HW_OFFLOAD /proc/net/nf_conntrack
 
 ### How to check the offload on your router
 
-Run one routed stream, for example an `iperf3` download from the internet to a wireless client, and compare the three settings under Network, Hardware offload: off, software and hardware. Ping alone proves nothing, a ping is one small flow.
+Run one routed stream, for example an `iperf3` download from the internet to a wireless client, and compare the three settings: off, software and hardware. Ping alone proves nothing, a ping is one small flow.
+
+The switch on Network, Hardware offload sets software and hardware offloading together. Software only is set from the console and applies on the reload.
+
+```
+uci set firewall.@defaults[0].flow_offloading=1
+uci set firewall.@defaults[0].flow_offloading_hw=0
+uci commit firewall
+/etc/init.d/firewall reload
+```
 
 While the stream runs, check that the access points are in the flowtable.
 
@@ -179,19 +188,21 @@ While the stream runs, check that the access points are in the flowtable.
 nft list flowtable inet fw4 ft
 ```
 
-Check the stream's own connection.
+Check the stream's own connection for the offload marker.
 
 ```
 grep HW_OFFLOAD /proc/net/nf_conntrack
 ```
 
-The count of connections through the PPE and the debug counters should grow while the stream runs.
+An offloaded connection keeps the marker while it runs, so the marker does not tell whether the PPE is carrying it. Read the PPE flow table twice during the stream and compare `packets` and `bytes` on the line of the stream, the one whose `sw:` addresses and ports match the connection.
 
 ```
-cat /sys/kernel/debug/ppe/flows /sys/kernel/debug/ppe/reason_counters
+cat /sys/kernel/debug/ppe/flows
 ```
 
-If the numbers do not move, or move only when the stream restarts, the PPE is not taking the flow. Repeat the same check after a radio restart and after a client reconnects over MLO. Traffic of a VPN set up on the router itself is not offloaded, so check with the VPN switched off. If you use policy routing or select queues by marks, check that such connections still go where they should.
+If that line is missing, or its counters stay the same, the PPE is not taking the flow. Repeat the same check after a radio restart and after a client reconnects over MLO. Traffic of a VPN set up on the router itself is not offloaded, so check with the VPN switched off. If you use policy routing or select queues by marks, check that such connections still go where they should.
+
+The counters in `/sys/kernel/debug/ppe/reason_counters` count the packets the PPE passed to the CPU or dropped, by reason, so they stay still on a stream the PPE forwards. They help when packets go missing.
 
 ## Updating
 

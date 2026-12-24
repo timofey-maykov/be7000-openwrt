@@ -65,16 +65,12 @@ assert vp_l3_if_end <= in_l3_entries, (
     f"IN_L3_IF_TBL overflow: ppe_ft_vp_l3_if({base}+{slots}) = {vp_l3_if_end} > {in_l3_entries}")
 
 # The tunnel VP pool must stay disjoint: it starts above the wireless pool.
+# ppe_flowtable.c takes one tunnel VP per tunnel entry, so a pool smaller than
+# the tunnel table would leave tunnels without a VP.
 tunnel_base = define((ppe / "ppe_tunnel.h").read_text(), "PPE_TUNNEL_VP_BASE")
 tunnel_count = define(main_h, "PPE_TUNNEL_VP_COUNT")
 tunnel_entries = define(regs_h, "PPE_TUNNEL_ENTRIES")
 
-# Explicit expectations: the pool sits at 128 with one VP per tunnel entry.
-assert tunnel_base == 128, f"expected tunnel VP base 128, got {tunnel_base}"
-assert tunnel_count == 128, f"expected tunnel VP count 128, got {tunnel_count}"
-
-# ppe_flowtable.c takes one tunnel VP per tunnel entry, so a pool smaller than
-# the tunnel table would leave tunnels without a VP.
 assert tunnel_count >= tunnel_entries, (
     f"tunnel VP pool too small: {tunnel_count} ids for {tunnel_entries} tunnels")
 assert tunnel_base >= base + slots, (
@@ -83,6 +79,12 @@ assert tunnel_base >= base + slots, (
 assert tunnel_base + tunnel_count <= port_id_count, (
     f"tunnel VP pool exceeds port id space: "
     f"{tunnel_base}+{tunnel_count} > {port_id_count}")
+
+# Explicit expectations: the pool sits at 128 with one VP per tunnel entry.
+# The overlap and size checks run first, so a wrong value reports the
+# overlap it causes rather than only a number mismatch.
+assert tunnel_base == 128, f"expected tunnel VP base 128, got {tunnel_base}"
+assert tunnel_count == 128, f"expected tunnel VP count 128, got {tunnel_count}"
 
 print(f"PASS PPE VP slots: ids {base}..{last}, vp_l3_if end {vp_l3_if_end} <= "
       f"{in_l3_entries}, tunnel pool {tunnel_base}..{tunnel_base + tunnel_count - 1}")
