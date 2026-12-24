@@ -237,3 +237,61 @@ mv double proc/mounts
 run ambiguous-mounts refuse
 rm proc/mounts
 run missing-mounts refuse
+
+# --- be7000_upgrade_layout: three healthy volumes, and nothing else ----------
+# The owner reproduced this in an existing rootfs: on a maxpart table with an
+# extra UBI volume the upgrade must stop, and with three healthy volumes it must
+# pass. The check takes table, cmdline and the ubi sysfs path, so it runs here.
+cat >proc/mtd <<'MTD'
+mtd17: 00080000 00020000 "0:appsblenv"
+mtd20: 00100000 00020000 "0:art"
+mtd21: 00080000 00020000 "0:training"
+mtd23: 06c80000 00020000 "rootfs"
+mtd24: 00080000 00020000 "bdata"
+mtd25: 00080000 00020000 "crash"
+mtd26: 00040000 00020000 "kf"
+MTD
+echo 'ubi.mtd=rootfs' >proc/cmdline
+uci=sys/class/ubi
+mkdir -p "$uci/ubi0"
+echo 23 >"$uci/ubi0/mtd_num"
+echo 126976 >"$uci/ubi0/eraseblock_size"
+echo 0 >"$uci/ubi0/ro_mode"
+echo 3 >"$uci/ubi0/volumes_count"
+i=0
+for name in kernel rootfs rootfs_data; do
+	d="$uci/ubi0_$i"
+	mkdir -p "$d"
+	echo "$name" >"$d/name"
+	echo dynamic >"$d/type"
+	echo 0 >"$d/corrupted"
+	echo 0 >"$d/upd_marker"
+	i=$((i + 1))
+done
+[ "$(be7000_upgrade_layout proc/mtd proc/cmdline "$uci")" = single ] ||
+	fail 'maxpart with three healthy volumes does not pass the upgrade check'
+echo "ok maxpart-three-healthy-volumes"
+
+# An extra volume is the owner's exact repro: 06c80000 with a fourth volume.
+mkdir -p "$uci/ubi0_3"
+echo userdata >"$uci/ubi0_3/name"
+echo dynamic >"$uci/ubi0_3/type"
+echo 0 >"$uci/ubi0_3/corrupted"
+echo 0 >"$uci/ubi0_3/upd_marker"
+echo 4 >"$uci/ubi0/volumes_count"
+if be7000_upgrade_layout proc/mtd proc/cmdline "$uci" >/dev/null; then
+	fail 'maxpart with an extra volume passes the upgrade check'
+fi
+echo "ok maxpart-extra-volume-refused"
+rm -rf "$uci/ubi0_3"
+echo 3 >"$uci/ubi0/volumes_count"
+
+# A near-miss geometry must not pass either.
+for edit in 's/06c80000/06c60000/' 's/^mtd24: 00080000/mtd24: 00020000/'; do
+	sed "$edit" proc/mtd >proc/mtd.new
+	mv proc/mtd.new proc/mtd
+	if be7000_upgrade_layout proc/mtd proc/cmdline "$uci" >/dev/null; then
+		fail "inconsistent geometry ($edit) passes the upgrade check"
+	fi
+	echo "ok maxpart-geometry-refused ($edit)"
+	done
