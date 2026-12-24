@@ -117,7 +117,9 @@ The mode is chosen in the "5 GHz mode" block at the top of Network, Wireless. Th
 
 In the two-radio and MLO modes each radio gets half of the antennas. So one device is slower than in one-radio mode. The numbers are in [benchmarks.en.md](benchmarks.en.md).
 
-With some country codes, RU among them, the radio firmware turns Wi-Fi 7 off and the access point runs as Wi-Fi 6. The "5 GHz mode" block warns about it, and the button next to it switches the code to US. Channel and power rules change with the code.
+Set the country where the router operates. Both 5 GHz radios share the setting. The default uses the radio's own region when available. If the driver restricts Wi-Fi 7 on the selected channel, try Wi-Fi 6.
+
+Channel 36 at 160 MHz also uses channels 52-64. DFS checks can delay startup by a minute or longer. Wait for completion. If the AP does not start, check the region and system log. For faster startup, use 80 MHz where permitted.
 
 From the console the mode changes like this.
 

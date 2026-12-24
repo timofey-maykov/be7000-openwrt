@@ -376,7 +376,7 @@ restore_radio() {
 }
 
 config_on() {
-	local r="$(main_radio)" low ch channels high lower i o v
+	local r="$(main_radio)" low ch channels high lower i o v width
 	[ -n "$r" ] || { echo "no 5 GHz radio in /etc/config/wireless" >&2; return 1; }
 	low="$(low_radio "$r")"
 	ch="$(uci -q get wireless.$r.channel)"
@@ -409,13 +409,20 @@ config_on() {
 	fi
 	uci set wireless.$low.band=5g
 	uci set wireless.$low.channel="$lower"
+	# Only the lower radio can retain the single radio's 160 MHz width.
+	width="$(uci -q get wireless.$r.htmode)"
+	case "$width" in
+		VHT160|HE160|EHT160)
+			uci set wireless.$r.be7000_single_htmode="$width" || return 1
+			uci set wireless.$r.htmode="${width%160}80" || return 1 ;;
+	esac
 	uci -q delete wireless.$low.disabled
 	drop_extra $r $low
 	uci commit wireless
 }
 
 config_off() {
-	local r="$(main_radio)" low i ch
+	local r="$(main_radio)" low i ch width
 	[ -n "$r" ] || return 1
 	low="$(low_radio $r)"
 	if [ -n "$low" ]; then
@@ -423,6 +430,11 @@ config_off() {
 		uci -q delete wireless.$low
 	fi
 	uci set wireless.$r.band=5g
+	width="$(uci -q get wireless.$r.be7000_single_htmode)"
+	if [ -n "$width" ]; then
+		uci set wireless.$r.htmode="$width" || return 1
+		uci -q delete wireless.$r.be7000_single_htmode
+	fi
 	ch="$(uci -q get wireless.$r.be7000_single_channel)"
 	if [ -n "$ch" ]; then
 		uci set wireless.$r.channel="$ch"

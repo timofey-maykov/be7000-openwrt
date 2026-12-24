@@ -284,7 +284,8 @@ mlo_wait() { return 1; }
 if mlo_watch; then fail 'missing links'; fi
 assert_mode split
 test "$(uci get wireless.radio1_low.htmode)" = EHT160
-test "$(uci get wireless.radio1.htmode)" = EHT160
+test "$(uci get wireless.radio1.htmode)" = EHT80
+test "$(uci get wireless.radio1.be7000_single_htmode)" = EHT160
 uci set wireless.radio1.htmode=HE80
 uci set wireless.radio1_low.htmode=VHT40
 uci commit wireless
@@ -458,3 +459,57 @@ for (let bad in ['', 'ff', 'ff016b','ff0a6b000107112233445566','ff0f6b0001091122
 print('PASS MLO association IE capabilities, fragments and malformed inputs\n');
 UC
 ucode /tmp/mlo-client.uc
+
+# Validate regions, DFS and the status projection using the actual packaged code.
+sed -n '/^function iface_channel_is_dfs(/,/^}/p' /usr/share/hostap/hostapd.uc >/tmp/region.uc
+sed -n '/^function radio_states(/,/^}/p' /usr/share/rpcd/ucode/be7000-wifi5g >>/tmp/region.uc
+cat >>/tmp/region.uc <<'UC'
+import { driver_country, resolve_region, radio_region } from 'wifi.beamregion';
+let rules = 'global\ncountry RU: DFS-ETSI\nphy#1 (self-managed)\ncountry DE: DFS-ETSI\nphy#10 (self-managed)\ncountry US: DFS-FCC\n';
+if (driver_country('phy1',rules) != 'DE' || driver_country('phy10',rules) != 'US' ||
+    driver_country('phy2',rules) || driver_country('phy1',replace(rules,'DE','00'))) die('wrong PHY');
+if (resolve_region({country_code:'00'}, [], null).code ||
+    resolve_region({country_code:'00'}, ['de'], 'US').code != 'DE' ||
+    resolve_region({country_code:'de'}, ['US'], null).error != 'COUNTRY_CONFLICT' ||
+    resolve_region({country_code:'A1'}, [], null).error != 'INVALID_COUNTRY' ||
+    resolve_region({country_code:'US'}, [], 'DE').code != 'US') die('country precedence');
+for (let w in ['vht','he','eht']) {
+	for (let f in [5180,5200,5220,5240,5260,5320,5500,5720,5745,2412,5955]) {
+		for (let width in [1,2]) {
+			let dfs = !!iface_channel_is_dfs({ frequency:f, data:[w+'_oper_chwidth='+width] });
+			if (dfs != ((f >= 5260 && f <= 5720) || (width==2 && f>=5180 && f<=5240)))
+				die('unexpected DFS ' + f + ' ' + w + width);
+		}
+	}
+}
+let states = radio_states('phy2', { unrelated:{wiphy:'phy0',state:'DISABLED'},
+	mld:{wiphy:'phy2',links:{'0':{state:'DFS'},'1':{state:'ENABLED'}}} });
+if (states['0']!='DFS' || states['1']!='ENABLED' || states.single) die('MLO status');
+states = radio_states('phy2', { ap:{wiphy:'phy2', state:'DFS'} });
+if (states.single!='DFS') die('single status');
+states = radio_states('phy2', { ap:{wiphy:'phy2',radio:0,state:'DFS'}, ap2:{wiphy:'phy2',radio:1,state:'ENABLED'} });
+if (states['0']!='DFS' || states['1']!='ENABLED') die('split status');
+print('PASS per-PHY country, DFS channel switch and AP states\n');
+UC
+ucode /tmp/region.uc
+
+# Last link removal must release the netdev once, after the hostapd BSS.
+cat >/tmp/mld-order.uc <<'UC'
+let events = [];
+function csa_timer_cancel(name) {}
+function iface_remove(cfg) {}
+function wdev_remove(name) { push(events, 'netdev:' + name); }
+let hostapd = { data:{ apsta_freq:{}, pending_config:{}, mld:{
+ 'ap-mld0':{iface:{lo:true,hi:true},has_wdev:true},
+ 'ap-mld1':{iface:{other:true},has_wdev:true}
+}}, printf:function(){}, remove_iface:function(name){push(events, 'link:' + name);} };
+UC
+sed -n '/^function mld_release_unused(/,/^}/p; /^function iface_config_remove(/,/^}/p' /usr/share/hostap/hostapd.uc >>/tmp/mld-order.uc
+cat >>/tmp/mld-order.uc <<'UC'
+iface_config_remove('lo', {});
+iface_config_remove('hi', {});
+mld_release_unused();
+if (join(',',events)!='link:lo,link:hi,netdev:ap-mld0') die(sprintf('%J',events));
+print('PASS shared MLD netdev released once, after last link\n');
+UC
+ucode /tmp/mld-order.uc

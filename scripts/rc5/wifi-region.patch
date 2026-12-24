@@ -1,0 +1,259 @@
+--- a/lib/netifd/wireless/mac80211.sh
++++ b/lib/netifd/wireless/mac80211.sh
+@@ -5,6 +5,7 @@
+ import { set_default, log } from 'wifi.common';
+ import { validate, dump_options } from 'wifi.validate';
+ import * as supplicant from 'wifi.supplicant';
++import { radio_region } from 'wifi.beamregion';
+ import * as hostapd from 'wifi.hostapd';
+ import * as netifd from 'wifi.netifd';
+ import * as iface from 'wifi.iface';
+@@ -227,7 +228,22 @@
+ 		}
+ 	}
+ 	validate('device', config);
++	// Resolve before setup_phy so invalid or conflicting values never reach iw.
++	let region = radio_region(config, data.phy);
++	if (region.error) {
++		log(region.error + ': check country codes on the same physical radio');
++		netifd.setup_failed(region.error);
++		return 1;
++	}
++	if (!region.code && config.band == '5g')
++		log('No country for ' + data.phy + ', DFS channels may be unavailable. Set the local country in Wi-Fi settings.');
++	delete config.country_code;
++	if (region.code && !region.inherited)
++		config.country_code = region.code;
+ 	setup_phy(data.phy, data.config, data.data);
++	// A driver default is local to this PHY. Never send it to iw reg set.
++	if (region.inherited)
++		config.country_code = region.code;
+ 
+ 	let supplicant_mesh;
+ 	let has_ap = false;
+--- a/usr/share/hostap/hostapd.uc
++++ b/usr/share/hostap/hostapd.uc
+@@ -677,6 +677,13 @@
+ {
+ 	let freq = radio.frequency;
+ 
++	// 36-48 at 160 MHz includes channels 52-64. A CSA that only checks
++	// the primary frequency could skip the restart needed for CAC.
++	if (freq >= 5180 && freq <= 5240)
++		for (let line in radio.data)
++			if (match(line, /^(vht|he|eht)_oper_chwidth=2$/))
++				return true;
++
+ 	/* 5 GHz DFS sub-bands; 2.4 GHz and 6 GHz have no radar channels */
+ 	return freq && ((freq >= 5250 && freq <= 5330) ||
+ 	                (freq >= 5490 && freq <= 5730));
+@@ -1118,8 +1125,13 @@
+ 		}
+ 	}
+ 
++}
++
++// The shared netdev must outlive hostapd's last beacon and link teardown.
++function mld_release_unused()
++{
+ 	for (let mld_name, mld_data in hostapd.data.mld) {
+-		if (length(mld_data.iface) > 0)
++		if (!mld_data.has_wdev || length(mld_data.iface) > 0)
+ 			continue;
+ 
+ 		hostapd.printf(`Remove MLD interface ${mld_name}`);
+@@ -1131,7 +1143,14 @@
+ function iface_config_remove(name, old_config)
+ {
+ 	delete hostapd.data.apsta_freq[name];
++	csa_timer_cancel(name);
++	let pending = hostapd.data.pending_config[name];
++	if (pending)
++		pending.abort();
+ 	hostapd.remove_iface(name);
++	for (let _, mld in hostapd.data.mld)
++		delete mld.iface[name];
++	mld_release_unused();
+ 	return iface_remove(old_config);
+ }
+ 
+@@ -1161,6 +1180,7 @@
+ 	try {
+ 		let ret = iface_reload_config(name, phydev, config, old_config);
+ 		if (ret) {
++			mld_release_unused();
+ 			iface_update_supplicant_macaddr(phydev);
+ 			hostapd.printf(`Reloaded settings for phy ${name}`);
+ 			return 0;
+@@ -1171,6 +1191,7 @@
+ 
+ 	hostapd.printf(`Restart interface for phy ${name}`);
+ 	let ret = iface_restart(phydev, config, old_config);
++	mld_release_unused();
+ 
+ 	return ret;
+ }
+@@ -1433,9 +1454,10 @@
+ 		mld_reload_interface(name);
+ 
+ 	for (let name, data in prev_mld) {
+-		if (data.ifname)
++		if (data.has_wdev) {
+ 			hostapd.printf(`Remove MLD interface ${name}`);
+-		wdev_remove(name);
++			wdev_remove(name);
++		}
+ 	}
+ 
+ 	// add new interfaces
+@@ -1835,7 +1857,8 @@
+ 
+ 				let is_pending = !!hostapd.data.pending_config[phy_name];
+ 				let iface = hostapd.interfaces[phy_name];
+-				let is_running = iface && iface.state() == "ENABLED" && !is_pending;
++				let state = is_pending ? 'PENDING' : (iface ? iface.state() : 'DISABLED');
++				let is_running = state == 'ENABLED';
+ 
+ 				for (let bss in config.bss) {
+ 					let ifname = bss.ifname;
+@@ -1853,14 +1876,14 @@
+ 						entry.links[config.radio_idx ?? 0] = {
+ 							radio: config.radio_idx ?? 0,
+ 							macaddr: bss.bssid,
+-							running: is_running,
++							state, running: is_running,
+ 							pending: is_pending,
+ 						};
+ 					} else {
+ 						entry = {
+ 							wiphy: config.phy,
+ 							macaddr: bss.bssid,
+-							running: is_running,
++							state, running: is_running,
+ 							pending: is_pending,
+ 						};
+ 						if (config.radio_idx != null && config.radio_idx >= 0)
+--- a/usr/share/ucode/wifi/hostapd.uc
++++ b/usr/share/ucode/wifi/hostapd.uc
+@@ -69,14 +69,8 @@
+ 
+ /* setup country code */
+ function device_country_code(config) {
+-	let status = global.ubus.call('network.wireless', 'status');
+-	for (let name, radio in status) {
+-		if (!radio.config.country)
+-			continue;
+-		config.country_code = radio.config.country;
+-	}
+-
+-	if (!exists(config, 'country_code'))
++	// mac80211 resolves the country for this PHY before AP setup.
++	if (!match(config.country_code ?? '', /^[A-Z]{2}$/))
+ 		return;
+ 
+ 	if (config.hw_mode != 'a')
+--- a/www/luci-static/resources/view/network/wireless.js
++++ b/www/luci-static/resources/view/network/wireless.js
+@@ -172,7 +172,9 @@
+ 		frequency = channel ? '%.03f'.format((5000 + 5 * channel) / 1000) : null;
+ 	}
+ 
+-	if (link ? link.channel : radioDev.isUp())
++	if (radioDev.get('band') == '5g' && be7000wifi5g.checkingDFS(uci.get('wireless', radioDev.getName(), 'radio')))
++		node.lastElementChild.appendChild(E('em', 'DFS · CAC'));
++	else if (link ? link.channel : radioDev.isUp())
+ 		L.itemlist(node.lastElementChild, [
+ 			_('Channel'), `${channel || '?'} (${frequency || '?'} ${_('GHz')})`,
+ 			_('Bitrate'), `${bitrate || '?'} ${_('Mbit/s')}`
+@@ -503,7 +505,9 @@
+ 		const mode = elem.querySelector('.mode');
+ 		const bwdt = elem.querySelector('.htmode');
+ 
+-		this.setValues(bwdt, this.htmodes[mode.value]);
++		const widths = this.htmodes[mode.value];
++		this.setValues(bwdt, elem.beamUpper ? widths?.filter((_, i) =>
++			!/(160|320)$/.test(widths[i - i % 3])) : widths);
+ 	},
+ 
+ 	toggleWifiBand: function(elem) {
+@@ -578,7 +582,7 @@
+ 
+ 		this.toggleWifiBand(elem);
+ 
+-		bwdt.value = htval;
++		bwdt.value = elem.beamUpper ? htval?.replace(/(160|320)$/, '80') : htval;
+ 		chan.value = chval ?? (chan.options[0] ? chan.options[0].value : 'auto');
+ 
+ 		this.checkWifiChannelRestriction(elem);
+@@ -632,7 +636,22 @@
+ 			E('br', { 'style': 'clear:left' })
+ 		]);
+ 
+-		return this.setInitialValues(section_id, elem);
++		const path = uci.get('wireless', section_id, 'path') || '';
++		elem.beamUpper = path.includes('0002:01:00.0') && uci.get('wireless', section_id, 'radio') == '1';
++		this.setInitialValues(section_id, elem);
++		if (path.includes('0002:01:00.0')) {
++			const hint = E('div', { 'class': 'cbi-value-description', 'aria-live': 'polite' });
++			const update = () => {
++				hint.textContent = elem.querySelector('.band').value == '5g' ?
++					be7000wifi5g.channelHint(elem.querySelector('.channel').value,
++						elem.querySelector('.htmode').value, elem.beamUpper) : '';
++				hint.hidden = !hint.textContent;
++			};
++			elem.appendChild(hint);
++			elem.addEventListener('change', update);
++			update();
++		}
++		return elem;
+ 	},
+ 
+ 	cfgvalue: function(section_id) {
+@@ -718,7 +737,7 @@
+ 				this.value('', _('driver default'));
+ 
+ 				for (let c of countrylist)
+-					this.value(c.iso3166, `${c.iso3166} - ${c.country}`);
++					if (/^[A-Z]{2}$/.test(c.iso3166)) this.value(c.iso3166, `${c.iso3166} - ${c.country}`);
+ 			}
+ 
+ 			return form.Value.prototype.load.apply(this, [section_id]);
+@@ -726,13 +745,28 @@
+ 	},
+ 
+ 	validate: function(section_id, formvalue) {
+-		if (formvalue != null && formvalue != '' && !/^[A-Z0-9][A-Z0-9]$/.test(formvalue))
++		if (formvalue != null && formvalue != '' && !/^[A-Z]{2}$/.test(formvalue))
+ 			return _('Use ISO/IEC 3166 alpha2 country codes.');
+ 
+ 		return true;
+ 	},
+ 
++	write: function(section_id, value) {
++		const path = uci.get('wireless', section_id, 'path') || '';
++		uci.set('wireless', section_id, 'country', value || null);
++		if (!path.includes('0002:01:00.0') || uci.get('wireless', section_id, 'band') != '5g') return;
++		for (const d of uci.sections('wireless', 'wifi-device'))
++			if (d.path == path && d.band == '5g' && d['.name'] != section_id)
++				uci.set('wireless', d['.name'], 'country', value || null);
++	},
++
++	remove: function(section_id) {
++		if (uci.get('wireless', section_id, 'country'))
++			this.write(section_id, null);
++	},
++
+ 	renderWidget: function(section_id, option_index, cfgvalue) {
++		if (cfgvalue == '00') cfgvalue = '';
+ 		const typeClass = (this.keylist && this.keylist.length) ? form.ListValue : form.Value;
+ 		return typeClass.prototype.renderWidget.apply(this, [section_id, option_index, cfgvalue]);
+ 	}
+@@ -1079,6 +1113,8 @@
+ 					o.wifiNetwork = radioNet;
+ 
+ 					o = ss.taboption('general', CBIWifiCountryValue, 'country', _('Country Code'));
++					if ((uci.get('wireless', radioNet.getWifiDeviceName(), 'path') || '').includes('0002:01:00.0'))
++						o.description = be7000wifi5g.countryHint();
+ 					o.wifiNetwork = radioNet;
+ 
+ 					o = ss.taboption('advanced', form.ListValue, 'cell_density', _('Coverage cell density'), _('Configures data rates based on the coverage cell density. Normal configures basic rates to 6, 12, 24 Mbps if legacy 802.11b rates are not used else to 5.5, 11 Mbps. High configures basic rates to 12, 24 Mbps if legacy 802.11b rates are not used else to the 11 Mbps rate. Very High configures 24 Mbps as the basic rate. Supported rates lower than the minimum basic rate are not offered.'));

@@ -19,7 +19,7 @@
 
 var callStatus = rpc.declare({ object: 'be7000-wifi5g', method: 'status' });
 var callLinks = rpc.declare({ object: 'be7000-wifi5g', method: 'links' });
-var liveLinks = {};
+var liveLinks = {}, liveStates = {};
 
 function linkFor(idx, ifname) {
 	var pair = liveLinks[ifname];
@@ -29,7 +29,6 @@ function linkFor(idx, ifname) {
 }
 
 var callSet = rpc.declare({ object: 'be7000-wifi5g', method: 'set', params: [ 'mode' ] });
-var callCountry = rpc.declare({ object: 'be7000-wifi5g', method: 'set_country', params: [ 'country' ] });
 
 var PCI = '0002:01:00.0';
 
@@ -58,7 +57,7 @@ var T = {
 		splitTag: 'как 5G-1 и 5G-2 в стоке',
 		singleItems: [
 			'одна точка доступа на весь диапазон 5 ГГц',
-			'доступны все каналы, включая DFS 100-144',
+			'каналы и ширина зависят от региона, включая DFS 100-144',
 			'ширина канала до 160 МГц'
 		],
 		splitItems: [
@@ -97,11 +96,18 @@ var T = {
 		busy: 'Переключаю режим. Wi-Fi 5 ГГц пропадёт примерно на полминуты, клиенты переподключатся сами.',
 		pending: 'Есть неприменённые изменения Wi-Fi. Сначала примените или отмените их.',
 		na: 'Недоступно. В этой сборке нет драйвера с поддержкой разделения.',
-		noEht: 'Сейчас у радио 5 ГГц код страны %s, и прошивка радиомодуля с ним выключает Wi-Fi 7. Точка работает как Wi-Fi 6.',
-		toUS: 'Сменить на US',
-		countryTitle: 'Сменить код страны 5 ГГц на US?',
-		countryText: 'С кодом US прошивка радиомодуля включает Wi-Fi 7. Вместе с кодом меняются правила. Список каналов, ширина и допустимая мощность будут как в США. Код меняется только у радио 5 ГГц, 2,4 ГГц останется как есть. Вернуть прежний код можно в настройках радио 5 ГГц ниже.',
-		countryDone: 'Код страны изменён, Wi-Fi 5 ГГц перезапускается.',
+		region: 'Регион 5 ГГц по данным драйвера',
+		shared: 'Выберите страну использования. Оба радио 5 ГГц используют один код страны.',
+		unknownRegion: 'Драйвер не сообщил регион. Для DFS укажите страну использования в настройках 5 ГГц.',
+		conflict: 'Проверьте коды страны. Для обоих радио 5 ГГц нужен один действительный код.',
+		mismatch: 'В настройках выбран другой регион',
+		noEht: 'Для части каналов 5 ГГц драйвер запрещает Wi-Fi 7. Если сеть не запускается, проверьте канал и попробуйте Wi-Fi 6.',
+		dfs: 'Идёт проверка DFS, сеть появится после проверки, если канал свободен. Обычно это занимает около минуты, иногда дольше.',
+		dfsHint: 'При ширине 160 МГц каналы 36-48 захватывают и 52-64. Перед запуском может потребоваться проверка DFS. Для быстрого запуска на канале 36 выберите 80 МГц, если эта ширина разрешена.',
+		dfsOther: 'На этом канале перед запуском возможна проверка DFS.',
+		starting: 'Запуск точки доступа',
+		failedRadio: 'Точка не запущена. Проверьте регион, канал и системный журнал.',
+		upperLimit: 'Верхнее радио поддерживает ширину до 80 МГц.',
 		confirmTitle: 'Сменить режим 5 ГГц?',
 		confirmSplit: 'У нижнего радио появятся копии сетей 5 ГГц с теми же именами и паролями, каналы для начала 36 и 149. Их можно поменять ниже, в списке сетей.',
 		confirmSingle: 'Второе радио и его копии сетей будут удалены, останется одно радио на весь диапазон.',
@@ -137,7 +143,7 @@ var T = {
 		splitTag: 'like 5G-1 and 5G-2 on stock',
 		singleItems: [
 			'one access point for the whole 5 GHz band',
-			'all channels, DFS 100-144 included',
+			'channels and widths depend on the region, including DFS 100-144',
 			'channel width up to 160 MHz'
 		],
 		splitItems: [
@@ -171,11 +177,18 @@ var T = {
 		busy: 'Switching. 5 GHz Wi-Fi is down for about half a minute, clients reconnect by themselves.',
 		pending: 'There are unapplied Wi-Fi changes. Apply or revert them first.',
 		na: 'Not available. This build has no driver support for the split.',
-		noEht: 'The 5 GHz radio now has country code %s, and the radio firmware turns Wi-Fi 7 off for it. The access point runs as Wi-Fi 6.',
-		toUS: 'Switch to US',
-		countryTitle: 'Change the 5 GHz country code to US?',
-		countryText: 'With US the radio firmware turns Wi-Fi 7 on. The rules change with the code. Channels, width and allowed power follow the US ones. Only the 5 GHz radio changes, 2.4 GHz stays as it is. You can set the previous code again in the 5 GHz radio settings below.',
-		countryDone: 'Country code changed, 5 GHz Wi-Fi restarts.',
+		region: '5 GHz driver region',
+		shared: 'Select your actual country. Both 5 GHz radios share this setting.',
+		unknownRegion: 'Driver region unknown. For DFS, select your country in the 5 GHz settings.',
+		conflict: 'Check country settings. Both 5 GHz radios need the same valid country code.',
+		mismatch: 'Configured region differs',
+		noEht: 'The driver restricts Wi-Fi 7 on some 5 GHz channels. If startup fails, check the channel and try Wi-Fi 6.',
+		dfs: 'DFS check in progress. The network will start if the channel is clear. This usually takes a minute, sometimes longer.',
+		dfsHint: 'At 160 MHz, channels 36-48 also use 52-64. DFS may delay startup. For faster startup on channel 36, select 80 MHz where permitted.',
+		dfsOther: 'This channel may require a DFS check before startup.',
+		starting: 'Starting access point',
+		failedRadio: 'Access point not running. Check the region, channel and system log.',
+		upperLimit: 'The upper radio supports up to 80 MHz.',
 		confirmTitle: 'Change the 5 GHz mode?',
 		confirmSplit: 'The lower radio gets copies of the 5 GHz networks with the same names and passwords, channels start at 36 and 149. You can change them below, in the network list.',
 		confirmSingle: 'The second radio and its network copies are removed, one radio for the whole band stays.',
@@ -211,7 +224,7 @@ var T = {
 		splitTag: '相当于原厂的 5G-1 和 5G-2',
 		singleItems: [
 			'整个 5 GHz 频段一个接入点',
-			'所有信道可用，包括 DFS 100-144',
+			'可用信道和带宽取决于所在区域，包括 DFS 100-144',
 			'信道宽度最高 160 MHz'
 		],
 		splitItems: [
@@ -245,11 +258,18 @@ var T = {
 		busy: '正在切换。5 GHz Wi-Fi 会中断约半分钟，客户端会自动重新连接。',
 		pending: '有尚未应用的 Wi-Fi 更改。请先应用或撤销。',
 		na: '不可用。此固件中没有支持拆分的驱动。',
-		noEht: '当前 5 GHz 射频的国家代码是 %s，无线模块固件在此代码下会关闭 Wi-Fi 7，接入点以 Wi-Fi 6 方式工作。',
-		toUS: '改为 US',
-		countryTitle: '将 5 GHz 国家代码改为 US 吗？',
-		countryText: '使用 US 代码时，无线模块固件会开启 Wi-Fi 7。规则会随代码一起改变，信道、宽度和允许的功率都按美国标准。只修改 5 GHz 射频的代码，2.4 GHz 保持不变。之后可以在下方 5 GHz 射频的设置中改回原来的代码。',
-		countryDone: '国家代码已更改，5 GHz Wi-Fi 正在重启。',
+		region: '5 GHz 驱动区域',
+		shared: '请选择实际使用的国家或地区。两个 5 GHz 射频共用此设置。',
+		unknownRegion: '驱动未报告区域。使用 DFS 前请在 5 GHz 设置中选择实际所在国家或地区。',
+		conflict: '请检查国家代码。两个 5 GHz 射频需要相同的有效代码。',
+		mismatch: '设置的区域不同',
+		noEht: '驱动限制部分 5 GHz 信道使用 Wi-Fi 7。若启动失败，请检查信道并尝试 Wi-Fi 6。',
+		dfs: '正在进行 DFS 检测，信道空闲后网络将启动。通常约需一分钟，有时更长。',
+		dfsHint: '160 MHz 下信道 36-48 也会占用 52-64，启动前可能需要 DFS 检测。在允许的情况下，信道 36 可选 80 MHz 以加快启动。',
+		dfsOther: '该信道启动前可能需要 DFS 检测。',
+		starting: '接入点启动中',
+		failedRadio: '接入点未运行。请检查区域、信道和系统日志。',
+		upperLimit: '高频段射频最高支持 80 MHz。',
 		confirmTitle: '切换 5 GHz 模式吗？',
 		confirmSplit: '低频射频会得到 5 GHz 网络的副本，名称和密码相同，初始信道为 36 和 149。可以在下方的网络列表中修改。',
 		confirmSingle: '第二个射频及其网络副本会被删除，只保留覆盖整个频段的单个射频。',
@@ -280,6 +300,7 @@ var CSS = `
 .b5-radio{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid var(--nb-border,rgba(128,128,128,.3));font-size:13px}
 .b5-radio b{font-weight:600}
 .b5-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex:none}
+.b5-dot.wait{background:#e9a23b}
 .b5-dot.off{background:var(--nb-muted,#999)}
 .b5-sub{color:var(--nb-muted,#888)}
 .b5-act{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
@@ -323,6 +344,7 @@ function radioState() {
 					return {
 						name: d.getName(),
 						idx: d.get('radio'),
+						disabled: d.get('disabled') == '1' || (nets.length > 0 && nets.every(function(n) { return n.get('disabled') == '1'; })),
 						up: up,
 						channel: ch || d.get('channel'),
 						width: width,
@@ -347,20 +369,43 @@ function modeCard(tx, key, on, btn) {
 	]);
 }
 
-function radioChip(tx, r) {
+function regionInfo(tx, st, mode) {
+	var rows = [], states = Object.values(st.states || {});
+	function warn(text) { rows.push(E('div', { 'class': 'alert-message warning' }, text)); }
+	if (st.actual_country)
+		rows.push(E('p', {}, tx.region + ' · ' + st.actual_country));
+	if (st.region_error) warn(tx.conflict);
+	else if (!st.actual_country && !st.country5) warn(tx.unknownRegion);
+	else if (!st.actual_country) rows.push(E('p', {}, tx.shared + ' (' + st.country5 + ')'));
+	else if (st.country5 && st.actual_country != st.country5) warn(tx.mismatch + ' · ' + st.country5);
+	if (st.no_eht) warn(tx.noEht);
+	if (states.includes('DFS')) rows.push(E('div', { 'class': 'alert-message notice' }, tx.dfs));
+	else if (mode == 'mlo' && st.mlo_up === false && !states.includes('PENDING')) warn(tx.mloDown);
+	return E('div', { 'class': 'b5-region', 'data-mode': mode, 'aria-live': 'polite' }, rows);
+}
+
+function radioKey(idx) {
+	return /^[01]$/.test(String(idx)) ? idx : 'single';
+}
+
+function radioChip(tx, r, st) {
+	var status = r.disabled ? null : st.states?.[radioKey(r.idx)];
+	var wait = status == 'DFS' || status == 'PENDING';
+	var up = !r.disabled && (status ? status == 'ENABLED' : r.up);
+	var detail = status == 'DFS' ? 'DFS · ' + tx.ch + ' ' + (r.channel || '?') : wait ? tx.starting :
+		r.disabled ? tx.off : tx.failedRadio;
 	var mhz = r.width || (String(r.htmode || '').match(/(\d+)$/) || [])[1];
-	var label = (r.idx == '0') ? tx.low : (r.idx == '1') ? tx.high : tx.one;
+	var label = radioKey(r.idx) == '0' ? tx.low : radioKey(r.idx) == '1' ? tx.high : tx.one;
 	var state = '%s %s%s'.format(tx.ch, r.channel || '?', mhz ? ', ' + mhz + ' ' + tx.mhz : '');
 	if (r.mlo && r.power != null) state += ', ' + r.power + ' dBm';
 	state += r.mlo ? ', ' + tx.mloLink : ', %d %s'.format(r.clients, tx.clients(r.clients));
-	return E('div', { 'class': 'b5-radio', 'title': r.name,
-		'data-radio': r.mlo ? r.idx : null, 'data-ifname': r.ifname || null }, [
-		E('span', { 'class': 'b5-dot' + (r.up ? '' : ' off') }),
+	var el = E('div', { 'class': 'b5-radio', 'title': r.name }, [
+		E('span', { 'class': 'b5-dot' + (wait ? ' wait' : up ? '' : ' off') }),
 		E('b', {}, label),
-		r.up
-			? E('span', { 'class': 'b5-sub' }, state)
-			: E('span', { 'class': 'b5-sub' }, tx.off)
+		E('span', { 'class': 'b5-sub' }, up ? state : detail)
 	]);
+	el.beamRadio = r;
+	return el;
 }
 
 // The runtime state may already describe the restored split radios.
@@ -398,18 +443,34 @@ function pendingWifiChanges() {
 }
 
 return baseclass.extend({
+	countryHint: function() { return T[lang()].shared; },
+	channelHint: function(channel, width, upper) {
+		var tx = T[lang()], ch = +channel;
+		if (upper) return tx.upperLimit;
+		if (ch >= 36 && ch <= 48 && /160$/.test(width)) return tx.dfsHint;
+		return (ch >= 52 && ch <= 64 || ch >= 100 && ch <= 144) ? tx.dfsOther : '';
+	},
 	refreshLinks: function() {
 		return L.resolveDefault(callLinks(), {}).then(function(st) {
 			liveLinks = st?.links || {};
-			document.querySelectorAll('.b5-radio[data-radio]').forEach(function(el) {
-				var idx = el.dataset.radio, link = linkFor(idx, el.dataset.ifname);
-				var next = radioChip(T[lang()], { idx: idx, mlo: true, name: el.title, ifname: el.dataset.ifname,
-					up: !!link?.channel, channel: link?.channel, width: link?.width, power: link?.power });
-				el.replaceWith(next);
+			if (st.states) liveStates = st.states;
+			document.querySelectorAll('.b5-region').forEach(function(el) {
+				if (st.states) el.replaceWith(regionInfo(T[lang()], st, el.dataset.mode));
+			});
+			document.querySelectorAll('.b5-radio').forEach(function(el) {
+				var r = el.beamRadio;
+				if (!r || !st.states) return;
+				if (r.mlo) {
+					var link = linkFor(r.idx, r.ifname);
+					r = Object.assign({}, r, { up: !!link?.channel, channel: link?.channel || r.channel,
+						width: link?.width, power: link?.power });
+				}
+				el.replaceWith(radioChip(T[lang()], r, st));
 			});
 		});
 	},
 	linkFor: linkFor,
+	checkingDFS: function(idx) { return liveStates[radioKey(idx)] == 'DFS'; },
 	render: function() {
 		var tx = T[lang()];
 		var root = E('div', { 'class': 'cbi-section b5-wrap' }, E('div', { 'class': 'spinning' }, tx.title));
@@ -426,11 +487,12 @@ return baseclass.extend({
 
 	draw: function(root, tx, st, radios) {
 		liveLinks = st?.links || {};
+		liveStates = st.states || {};
 		radios.forEach(function(r) {
 			if (!r.mlo) return;
 			var link = linkFor(r.idx, r.ifname);
 			r.up = !!link?.channel;
-			r.channel = link?.channel;
+			r.channel = link?.channel || r.channel;
 			r.width = link?.width;
 			r.power = link?.power;
 		});
@@ -452,9 +514,7 @@ return baseclass.extend({
 		else if (st.can_split === false) {
 			note = tx.noChannels;
 		}
-		else if (mode == 'mlo' && !st.mlo_up) {
-			note = tx.mloDown;
-		}
+
 
 		var label = { single: tx.toSingle, split: tx.toSplit, mlo: tx.toMlo };
 		var cards = [ 'single', 'split', 'mlo' ].map(L.bind(function(key) {
@@ -470,39 +530,16 @@ return baseclass.extend({
 		L.dom.content(root, [
 			E('h3', {}, tx.title),
 			E('p', { 'class': 'b5-lead' }, tx.lead),
-			st.no_eht ? E('div', { 'class': 'alert-message warning' }, [
-				E('p', {}, tx.noEht.format(st.country5 || '?')),
-				E('button', { 'class': 'cbi-button cbi-button-action', 'disabled': blocked ? '' : null,
-					'click': ui.createHandlerFn(this, 'country', tx) }, tx.toUS)
-			]) : '',
+			regionInfo(tx, st, mode),
 			E('div', { 'class': 'b5-modes' }, cards),
 			!st.running && /MLO_(LINKS|NO_EHT|RESTORE_FAILED)/.test(st.log || '') ?
 				E('div', { 'class': 'alert-message warning' }, [switchReport(tx, st.log)]) : '',
-			radios.length ? E('div', { 'class': 'b5-radios' }, radios.map(function(r) { return radioChip(tx, r); })) : '',
+			radios.length ? E('div', { 'class': 'b5-radios' }, radios.map(function(r) { return radioChip(tx, r, st); })) : '',
 			note ? E('div', { 'class': 'b5-act' }, E('span', { 'class': 'b5-note' }, note)) : ''
 		]);
 
 		if (st.running)
 			window.setTimeout(L.bind(this.wait, this, root, tx, mode, null), 3000);
-	},
-
-	country: function(tx) {
-		return new Promise(function(resolve) {
-			ui.showModal(tx.countryTitle, [
-				E('p', {}, tx.countryText),
-				E('div', { 'class': 'right' }, [
-					E('button', { 'class': 'cbi-button', 'click': function() { ui.hideModal(); resolve(); } }, tx.cancel),
-					' ',
-					E('button', { 'class': 'cbi-button cbi-button-action important', 'click': function() {
-						callCountry('US').then(function(r) {
-							ui.showModal(r.ok ? tx.countryTitle : tx.failed, [ E('p', { 'class': r.ok ? 'spinning' : '' }, r.ok ? tx.countryDone : (r.output || '-')) ]);
-							window.setTimeout(function() { location.reload(); }, 20000);
-						});
-						resolve();
-					} }, tx.go)
-				])
-			]);
-		});
 	},
 
 	confirm: function(tx, from, to) {

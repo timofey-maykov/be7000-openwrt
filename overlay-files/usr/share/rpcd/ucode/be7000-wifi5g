@@ -2,6 +2,7 @@
 
 import { popen, access, readfile, glob, lsdir } from 'fs';
 import * as ubus from 'ubus';
+import { driver_country, resolve_region } from 'wifi.beamregion';
 import { cursor } from 'uci';
 
 const BIN = '/usr/sbin/be7000-5g-split';
@@ -17,19 +18,39 @@ function sh(cmd) {
 	return out;
 }
 
-// NO-EHT on the 5 GHz rules of the QCN9274 phy: the firmware turns off
-// 802.11be for some countries (RU among them), the AP silently runs as Wi-Fi 6
+function radio_states(phy, interfaces) {
+	let states = {};
+	for (let _, ap in interfaces) {
+		if (ap.wiphy != phy) continue;
+		if (ap.links) {
+			for (let id, link in ap.links)
+				states[id] = link.state;
+		} else {
+			states[ap.radio ?? 'single'] = ap.state;
+		}
+	}
+	return states;
+}
+
 function eht_state() {
-	let country5 = null, no_eht = false;
+	let countries = [], no_eht = false;
 	let c = cursor();
 	c.foreach('wireless', 'wifi-device', function(d) {
-		if (d.band == '5g' && country5 == null)
-			country5 = d.country ?? '';
+		if (d.band == '5g' && index(d.path ?? '', '0002:01:00.0') >= 0 && d.disabled != '1')
+			push(countries, d.country ?? d.country_code);
 	});
-	let phy = sh('ls /sys/bus/pci/devices/0002:01:00.0/ieee80211 2>/dev/null | head -1');
-	if (length(phy)) {
+	let region = resolve_region({}, countries, null);
+	let phy = lsdir('/sys/bus/pci/devices/0002:01:00.0/ieee80211')?.[0];
+	let rules = '', states = {};
+	if (phy) {
+		let bus = ubus.connect();
+		if (bus) {
+			states = radio_states(phy, bus.call('hostapd', 'status', {})?.interfaces ?? {});
+			bus.disconnect();
+		}
+		rules = sh('iw reg get');
 		let head = `phy#${replace(phy, 'phy', '')} `, inphy = false;
-		for (let line in split(sh('iw reg get'), '\n')) {
+		for (let line in split(rules, '\n')) {
 			if (substr(line, 0, 4) == 'phy#' || line == 'global')
 				inphy = (index(line, head) == 0);
 			else if (inphy) {
@@ -39,7 +60,7 @@ function eht_state() {
 			}
 		}
 	}
-	return { country5, no_eht };
+	return { country5: region.code, region_error: region.error, actual_country: driver_country(phy, rules), no_eht, states };
 }
 
 // iwinfo on the MLD netdev has no single channel or transmit power.
@@ -170,7 +191,7 @@ function client_info(req) {
 
 return {
 	'be7000-wifi5g': {
-		links: { call: mlo_state },
+		links: { call: function() { return { ...mlo_state(), ...eht_state() }; } },
 		clients: { args: { ifname: '' }, call: client_info },
 		status: {
 			call: function() {
