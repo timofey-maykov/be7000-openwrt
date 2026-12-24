@@ -54,25 +54,29 @@ for action in start stop;do
     printf '%s\n' '#!/bin/sh' '[ -z "$IPKG_INSTROOT" ] || exit 0' "exec /etc/init.d/beam-maintenance-1610 $action" >"$work/$action"
 done
 new=$work/maintenance.apk
-apk mkpkg --sign-key "$SIGN_KEY" -F "$root" -o "$new" -I name:beam-maintenance-1610 -I version:1.6.10-r3 -I arch:aarch64_cortex-a73 \
+apk mkpkg --sign-key "$SIGN_KEY" -F "$root" -o "$new" -I name:beam-maintenance-1610 -I version:1.6.10-r4 -I arch:aarch64_cortex-a73 \
     -s post-install:"$work/start" -s post-upgrade:"$work/start" -s pre-upgrade:"$work/stop" -s pre-deinstall:"$work/stop"
 r1hash=254afef59eb5b02a6e61f64f98e217611cc8991cc4e92a56f3a9621f5d40983b
 r1=$(dirname "$r2")/$r1hash.apk
 echo "$r1hash  $r1" | sha256sum -c -
-for id in bundle-maintenance bundle-maintenance-up bundle-maintenance-r1;do
+r3hash=3d83759743c6c2eb238cb612cbc2055146f66c68ff631c1d4f9edf19afb432f6
+r3=$(dirname "$r2")/$r3hash.apk
+echo "$r3hash  $r3" | sha256sum -c -
+for id in bundle-maintenance bundle-maintenance-up bundle-maintenance-r1 bundle-maintenance-r3;do
     old=-
+    if [ "$id" = bundle-maintenance-r3 ];then old=$r3;fi
     if [ "$id" = bundle-maintenance-up ];then old=$r2;fi
     if [ "$id" = bundle-maintenance-r1 ];then old=$r1;fi
-    sh "$here/../linux738/pack-bundle.sh" 1.6.10 "$id" 1.0-r3 0 "$out" "$old" "$new"
-    echo "xiaomi,be7000 1.6.10 57e9df598282deb3ba311cb1ec2638b1 addon-$id 1.0-r3 0" >>"$out/fixes-v1.txt"
+    sh "$here/../linux738/pack-bundle.sh" 1.6.10 "$id" 1.0-r4 0 "$out" "$old" "$new"
+    echo "xiaomi,be7000 1.6.10 57e9df598282deb3ba311cb1ec2638b1 addon-$id 1.0-r4 0" >>"$out/fixes-v1.txt"
 done
 apk --keys-dir "$KEYS" verify "$out"/fixes/1.6.10/*.apk
 if [ -n "${FIXES_BASE:-}" ]; then
     awk 'NR==1 && $0!="beam-fixes-v1"{exit 1}
          ended{exit 1}
          $0=="end"{ended=1;next}
-         $1=="xiaomi,be7000" && $2=="1.6.10" && $4~/^addon-bundle-maintenance(-up)?$/{
-             if ($5!="1.0-r2") exit 1
+         $1=="xiaomi,be7000" && $2=="1.6.10" && $4~/^addon-bundle-maintenance(-up|-r1)?$/{
+             if ($5!="1.0-r3") exit 1
              next
          }
          {print} END{if(!ended)exit 1}' "$FIXES_BASE" >"$out/merged"
