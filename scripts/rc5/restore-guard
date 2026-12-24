@@ -71,3 +71,26 @@ restore_lists() (
         cp -p "/rom$file" "$tmp" && cmp -s "/rom$file" "$tmp" && mv -f "$tmp" "$file" || { rm -f "$tmp";exit 1; }
     done
 )
+
+# A settings-only upgrade may preserve world without the old database.
+# Retry only explicit requests from the reviewed supplement, not dependencies
+# and never packages the user removed before the upgrade.
+queue_compat_world() (
+    list=/rom/usr/share/beam-169/compat.names
+    [ -s "$list" ] || exit 0
+    [ -f "$WORLD" ] && [ ! -L "$WORLD" ] || exit 1
+    dir=$(mktemp -d /tmp/beam-queue.XXXXXX) || exit 1
+    trap 'rm -rf "$dir"' EXIT
+    : >"$dir/old"
+    if [ -e "$PENDING" ]; then cp "$PENDING" "$dir/old" || exit 1; fi
+    awk 'FILENAME==ARGV[1]{allow[$0]=1;next}
+         FILENAME==ARGV[2]{if(/^P:/)installed[substr($0,3)]=1;next}
+         FILENAME==ARGV[3]{queued[$0]=1;next}
+         {p=$0;sub(/[=<>~].*/, "",p); if(allow[p] && !installed[p] && !queued[p]++)print p}' \
+         "$list" "$DB/installed" "$dir/old" "$WORLD" >"$dir/add" || exit 1
+    [ -s "$dir/add" ] || exit 0
+    next=$(mktemp /etc/.beam-reinstall.XXXXXX) || exit 1
+    trap 'rm -rf "$dir"; rm -f "$next"' EXIT
+    awk 'NF && !seen[$0]++' "$dir/old" "$dir/add" >"$next" &&
+        restore_ready && mv -f "$next" "$PENDING"
+)
