@@ -26,7 +26,9 @@ ssh root@192.168.11.1 be7000-last-crash > beam-crash.txt
 
 Worker принимает отчёт по HTTPS и сохраняет его в D1. Каждые две минуты Cloudflare запускает обработчик очереди. Он выгружает до восьми отчётов по одному в закрытый репозиторий. Пустая очередь не вызывает запросов в GitHub. В папке `reports/<ID роутера>/` обычные отчёты имеют расширение `.txt`, а полные логи помечены окончанием `.full.txt`. Лимит полного лога составляет 512 КиБ, это размер буфера crashstash. Worker читает файл из GitHub и сверяет содержимое. Только после совпадения он очищает тело отчёта в D1 и ставит отметку о выгрузке. Повторная попытка проверяет уже созданный файл. При расхождении обработка останавливается, исходные данные остаются в очереди.
 
-При новом развёртывании из каталога `scripts/crash-worker` создайте базу и укажите её ID в `wrangler.toml`.
+Для выгрузки создайте закрытое GitHub App без вебхуков. Разрешите запись Contents только в `timofey-maykov/be7000-crash-reports`. Укажите ID приложения в `ARCHIVE_APP_ID` в `wrangler.toml`. Worker проверяет имя, ID и приватность архива, получает временный токен при непустой очереди.
+
+В каталоге `scripts/crash-worker` создайте базу. Перед применением миграций укажите её ID в `wrangler.toml` и проверьте `ARCHIVE_APP_ID`.
 
 ```sh
 npx wrangler d1 create beam-wrt-crash-reports
@@ -35,7 +37,7 @@ npx wrangler deploy
 npx wrangler secret put CRASH_PUBLISH_KEY
 ```
 
-Для выгрузки создайте закрытое GitHub App без вебхуков. Разрешите запись Contents только в `timofey-maykov/be7000-crash-reports`. Укажите ID приложения в `ARCHIVE_APP_ID` в `wrangler.toml`. Worker проверяет имя, ID и приватность архива, получает временный токен при непустой очереди. Храните ключ приложения вне репозитория. Передайте его в секрет Worker в формате PKCS#8 DER, закодированном в Base64.
+Храните ключ приложения вне репозитория. Передайте его в секрет Worker в формате PKCS#8 DER, закодированном в Base64.
 
 ```sh
 openssl pkcs8 -topk8 -nocrypt -in "$APP_PEM" -outform DER | openssl base64 -A | npx wrangler secret put ARCHIVE_KEY
