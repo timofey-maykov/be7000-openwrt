@@ -1,0 +1,97 @@
+--- a/hostapd/ctrl_iface.c
++++ b/hostapd/ctrl_iface.c
+@@ -5102,7 +5102,9 @@
+ 			os_free(fname);
+ 		}
+ 
++		/* OpenWrt init owns this shared directory, not the socket. */
+ 		if (mld->ctrl_interface &&
++		    os_strcmp(mld->ctrl_interface, "/var/run/hostapd") != 0 &&
+ 		    rmdir(mld->ctrl_interface) < 0) {
+ 			if (errno == ENOTEMPTY) {
+ 				wpa_printf(MSG_DEBUG,
+@@ -5450,7 +5452,9 @@
+ 			unlink(fname);
+ 		os_free(fname);
+ 
++		/* OpenWrt init owns this shared directory, not the socket. */
+ 		if (hapd->conf->ctrl_interface &&
++		    os_strcmp(hapd->conf->ctrl_interface, "/var/run/hostapd") != 0 &&
+ 		    rmdir(hapd->conf->ctrl_interface) < 0) {
+ 			if (errno == ENOTEMPTY) {
+ 				wpa_printf(MSG_DEBUG, "Control interface "
+@@ -6216,7 +6220,9 @@
+ 			os_free(fname);
+ 		}
+ 
++		/* OpenWrt init owns this shared directory, not the socket. */
+ 		if (interfaces->global_iface_path &&
++		    os_strcmp(interfaces->global_iface_path, "/var/run/hostapd") != 0 &&
+ 		    rmdir(interfaces->global_iface_path) < 0) {
+ 			if (errno == ENOTEMPTY) {
+ 				wpa_printf(MSG_DEBUG, "Control interface "
+--- a/src/drivers/driver_nl80211.c
++++ b/src/drivers/driver_nl80211.c
+@@ -3713,6 +3713,20 @@
+ }
+ 
+ 
++/* netifd can detach a shared MLD while hostapd is stopping its links. */
++static bool nl80211_bridge_detach_needed(struct i802_bss *bss)
++{
++	char bridge[IFNAMSIZ];
++
++	if (!bss->added_if_into_bridge)
++		return false;
++	if (linux_br_get(bridge, bss->ifname) == 0)
++		return os_strcmp(bridge, bss->brname) == 0;
++	/* On unexpected lookup failures retain the original ioctl and errors. */
++	return errno != ENOENT && errno != ENODEV;
++}
++
++
+ /**
+  * wpa_driver_nl80211_deinit - Deinitialize nl80211 driver interface
+  * @bss: Pointer to private nl80211 data from wpa_driver_nl80211_init()
+@@ -3739,7 +3753,7 @@
+ 
+ 	if (bss->nl_preq)
+ 		wpa_driver_nl80211_probe_req_report(bss, 0);
+-	if (bss->added_if_into_bridge) {
++	if (nl80211_bridge_detach_needed(bss)) {
+ 		if (linux_br_del_if(drv->global->ioctl_sock, bss->brname,
+ 				    bss->ifname) < 0)
+ 			wpa_printf(MSG_INFO, "nl80211: Failed to remove "
+@@ -9918,7 +9932,7 @@
+ 	if (type != WPA_IF_AP_BSS)
+ 		return 0;
+ 
+-	if (bss->added_if_into_bridge) {
++	if (nl80211_bridge_detach_needed(bss)) {
+ 		if (linux_br_del_if(drv->global->ioctl_sock, bss->brname,
+ 				    bss->ifname) < 0)
+ 			wpa_printf(MSG_INFO, "nl80211: Failed to remove "
+--- a/src/ap/dfs.c
++++ b/src/ap/dfs.c
+@@ -678,13 +678,14 @@
+ 	wpa_printf(MSG_DEBUG, "set_dfs_state 0x%X for %d MHz", state, freq);
+ 	for (i = 0; i < iface->current_mode->num_channels; i++) {
+ 		chan = &iface->current_mode->channels[i];
+-		if (chan->freq == freq) {
+-			if (chan->flag & HOSTAPD_CHAN_RADAR) {
+-				chan->flag &= ~HOSTAPD_CHAN_DFS_MASK;
+-				chan->flag |= state;
+-				return 1; /* Channel found */
+-			}
+-		}
++		if (chan->freq != freq)
++			continue;
++		/* A wide channel can include subchannels outside DFS. */
++		if (!(chan->flag & HOSTAPD_CHAN_RADAR))
++			return 0;
++		chan->flag &= ~HOSTAPD_CHAN_DFS_MASK;
++		chan->flag |= state;
++		return 1;
+ 	}
+ 	wpa_printf(MSG_WARNING, "Can't set DFS state for freq %d MHz", freq);
+ 	return 0;

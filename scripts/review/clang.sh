@@ -8,9 +8,22 @@ trap 'rm -rf "$work"' EXIT
 repo=$PWD
 cd "$work"
 echo '2b705b7978cf1a5b4b6a90e8f63cb50b02f52169a6866412f106ca600a262941  /source.zst' | sha256sum -c -
-tar --zstd -xf /source.zst src/linux-7.3.8 src/profiles/linux738.config
-cd src/linux-7.3.8
-cp ../profiles/linux738.config .config
+INPUT=$work
+ln -s /source.zst "$INPUT/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst"
+increments=/increments
+(cd "$increments" && sha256sum -c "$repo/scripts/rc5/increments.sha256")
+# 1.6.10 inherits the Slim 1.6.9 kernel. Use the firmware's preparation steps.
+VERSION=1.6.9
+here=$repo/scripts/linux738
+logs=$work
+bp=$work/src/ath-backports
+K=$work/src/linux-7.3.10
+export TAR_OPTIONS=--no-same-owner
+source "$repo/scripts/rc5/kernel-prepare.sh"
+test "$(make -s LLVM=1 kernelversion)" = 7.3.10
+ath=$bp/drivers/net/wireless/ath/ath12k
+python3 "$repo/scripts/rc5/test-ath12k-mhi.py" "$ath"
+python3 "$repo/scripts/rc5/test-ath12k-dbr.py" "$ath/wmi.c"
 make -s LLVM=1 olddefconfig
 make -s -j4 LLVM=1 modules_prepare
 # Reuse Kbuild's real include paths, defines and architecture flags.
@@ -36,13 +49,7 @@ for dir in "$repo"/beam-apps-feed/kmod-be7000-*/src; do
     mkdir -p "$module"
     cp -R "$dir/." "$module/"
     for c in "$module"/*.c; do
-        flags=()
-        # The archived 7.3.8 concat.h expects struct mtd_info to be complete.
-        if [[ $c == */be7000-mtdconcat.c ]] && grep -B1 '^#include <linux/mtd/mtd.h>' "$c" | grep -q 'mtd/concat.h'; then
-            echo "::warning::mtdconcat needs mtd.h before concat.h on 7.3.8. Supplying it for analysis only."
-            flags+=("KCFLAGS=-include linux/mtd/mtd.h")
-        fi
-        make -s LLVM=1 "${flags[@]}" CC="$work/analyze" M="$module" "$(basename "$c" .c).o"
+        make -s LLVM=1 CC="$work/analyze" M="$module" "$(basename "$c" .c).o"
         test -f "$c.report"
         echo "Analyzed $c"
     done

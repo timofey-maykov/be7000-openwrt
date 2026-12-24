@@ -106,3 +106,36 @@ console.log('PASS LuCI MLO diagnostics in ru, en, zh');
  assert(fs.readFileSync(styles[0].href,'utf8').includes('#wifi_assoclist_table:has(.beam-mlo)'));
  console.log('PASS LuCI client limits, links, languages, legacy and RPC fallback');
 })().catch(err=>{console.error(err);process.exitCode=1;});
+
+// Country selection must stay local to the QCN9274, including reset to driver default.
+{
+ const devices = { lo:{band:'5g',path:'pci/0002:01:00.0'}, hi:{band:'5g',path:'pci/0002:01:00.0'},
+  other:{band:'5g',path:'external'}, two:{band:'2g',path:'platform',country:'RU'} };
+ const conf = {get:(_,id,k)=>devices[id][k],set:(_,id,k,v)=>devices[id][k]=v,
+  sections:()=>Object.entries(devices).map(([id,d])=>({'.name':id,...d}))};
+ const country = new Function('uci','rpc','form','_',page.slice(page.indexOf('var CBIWifiCountryValue'),
+  page.indexOf('return view.extend({'))+'return CBIWifiCountryValue;')(conf,rpc,{Value:{extend:o=>o}},x=>x);
+ assert.notEqual(country.validate('lo','00'),true);
+ country.write('lo','DE');
+ assert.equal(devices.hi.country,'DE');
+ country.remove('hi');
+ assert.equal(devices.lo.country,null);
+ assert.equal(devices.two.country,'RU');
+ assert.equal(devices.other.country,undefined);
+ const hints = new Function('E','rpc',panel.slice(0,panel.indexOf('return baseclass.extend'))+
+  'return {T,regionInfo}')((tag,attrs,children)=>children,rpc);
+ for (const [lang,tx] of Object.entries(hints.T)) {
+  document.documentElement = {lang};
+  assert.equal(mod.channelHint(36,'EHT160',false),tx.dfsHint);
+  assert.equal(mod.channelHint(36,'EHT80',false),'');
+  assert.equal(mod.channelHint(149,'EHT80',true),tx.upperLimit);
+  const messages = st=>hints.regionInfo(tx,st,'mlo').flat(Infinity);
+  assert(messages({region_error:'COUNTRY_CONFLICT'}).includes(tx.conflict));
+  assert(messages({}).includes(tx.unknownRegion));
+  const st = {mlo_up:false,states:{0:'DFS',1:'ENABLED'}};
+  assert(messages(st).includes(tx.dfs) && !messages(st).includes(tx.mloDown));
+  st.states[0]='ENABLED';st.mlo_up=true;
+  assert(!messages(st).includes(tx.dfs));
+ }
+ console.log('PASS LuCI shared country, driver default, DFS and upper radio hints in ru, en, zh');
+}

@@ -36,12 +36,23 @@ www/luci-static/resources/view/beam-rescue.js e932b3460b0b7402985215135a8ed8fc18
 LEGACY
 # The 1.6.9-only store hotfix disables itself on upgrade.
 overlay="$here/../../overlay-files"
-for f in usr/libexec/beam-store etc/init.d/beam-store-index;do
+# Apply only to the pinned base and remember exact pre-upgrade files for extroot.
+for f in usr/share/ucode/luci/runtime.uc lib/netifd/wireless/mac80211.sh usr/share/{hostap,ucode/wifi}/hostapd.uc \
+    www/luci-static/resources/view/network/wireless.js usr/sbin/be7000-5g-split \
+    usr/share/rpcd/ucode/be7000-wifi5g www/luci-static/resources/be7000-wifi5g/panel.js; do
+    printf '%s %s\n' "$f" "$(sha256sum "$f" | cut -d' ' -f1)" >>usr/share/beam-169/legacy
+done
+patch --batch --forward --fuzz=0 -p1 < "$here/wifi-region.patch"
+for f in usr/share/ucode/wifi/beamregion.uc usr/share/rpcd/ucode/be7000-wifi5g www/luci-static/resources/be7000-wifi5g/panel.js; do
+    install -m644 "$overlay/$f" "$f"
+done
+for f in usr/sbin/be7000-5g-split usr/libexec/beam-store etc/init.d/beam-store-index;do
     install -m755 "$overlay/$f" "$f"
 done
 for f in usr/share/rpcd/ucode/beam-store usr/share/rpcd/acl.d/luci-app-beam-store.json www/luci-static/resources/view/beam-store.js;do
     install -m644 "$overlay/$f" "$f"
 done
+bash "$here/wifi-cache.sh"
 # Enable only when staging a matching, independently signed supplement.
 if [ "${BEAM_STORE_COMPAT:-0}" = 1 ]; then
     install -m755 "$overlay/etc/init.d/beam-store-compat" etc/init.d/beam-store-compat
