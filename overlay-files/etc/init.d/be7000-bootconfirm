@@ -17,6 +17,8 @@
 #
 # Writing only on change keeps the environment partition from being rewritten
 # on every single boot.
+# Read by OpenWrt rc.common when enabling this service.
+# shellcheck disable=SC2034
 START=99
 
 slot_from_cmdline() {

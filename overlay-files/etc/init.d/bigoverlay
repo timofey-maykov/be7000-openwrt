@@ -26,6 +26,8 @@
 # own small overlay; this script copies it into the volume once (fresh
 # install) and reboots so that fstools mounts the volume as /overlay. See
 # /etc/config/bigoverlay to opt out.
+# Read by OpenWrt rc.common when enabling this service.
+# shellcheck disable=SC2034
 START=11
 
 STATE=/etc/bigoverlay.failed
