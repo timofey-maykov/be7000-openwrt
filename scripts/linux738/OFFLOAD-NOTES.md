@@ -238,3 +238,44 @@ CPU port and reaches the access point through the EDMA ring. An earlier reading 
 the `VPORT RX/RX_DROP` index 64 counter at `PPE_VP_PORT_BASE` as egress evidence was
 wrong: that counter is the ingress port counter, and the virtual port appears there
 as the ingress of the uplink direction.
+
+## Bridged mode: why the Wi-Fi port cannot be a hardware bridge destination
+
+An audit of the L2 path in `drivers/net/ethernet/qualcomm/ppe/`, done because
+bridged Wi-Fi traffic stays on the CPU. The short answer is that the hardware tables
+key L2 destinations on a lane that cannot name a virtual port.
+
+The individual pieces look usable. The FDB destination value is 12 bits
+(`PPE_FDB_DST_INFO_VALUE`, `ppe_regs.h:455`), so port id 64 fits. The unicast queue
+map takes a `dest_port` and `ppe_vp_hw_set()` already programs it for VP ids
+(`ppe_vp.c:113`). The L3 VP port table has 256 entries and a VSI field
+(`PPE_L3_VP_PORT_W1_VSI` at `ppe_regs.h:855`), so binding VP 64 to a bridge VSI is
+representable, and `ppe_port_vsi_set()` (`ppe_config.c:1527`) already does that
+write for physical ports.
+
+Where it stops is the VSI table. Its four port bitmaps are 8 bits each:
+`PPE_VSI_W0_MEMBER_PORT_BITMAP` is `GENMASK(7, 0)`, and UUC, UMC and BC follow in
+the same word (`ppe_regs.h:363` to `366`). The egress tag mode table gives 2 bits per
+port in a u32 (`ppe_bridge.c:312`), which covers 16 ports. So no bridge VSI can hold
+bit 64 in its member or flood bitmap, and the driver's own `pb->ports[]` arrays and
+loops are sized to `PPE_PORT_MAX` = 8 (`ppe.c:29`). The L2 VP port entry itself has
+no VSI field: the fields available are `INVALID_VSI_FWD_EN`, `PROMISC_EN`,
+`PHYSICAL_PORT`, `DST_INFO`, `STATE_CHECK_EN`, `VP_TYPE`, `CONTEXT_ACTIVE` and
+`EG_DATA_VALID` (`ppe_regs.h:464` to `470`), and the current VP code sets exactly the
+routed shape, with the comment that a wireless VP "is routed, not bridged"
+(`ppe_vp.c:119`).
+
+One question is open and only hardware can answer it: whether the forwarding engine
+enforces VSI membership for an FDB hit whose type is port id. If it does not, then an
+FDB entry with port 64 plus a `CONTEXT_ACTIVE` L2 VP entry could forward without any
+VSI bit set, and the gap would be a driver patch. Nothing in the driver or the
+register headers documents that check. Testing it needs a small module change, since
+the debugfs files under `/sys/kernel/debug/ppe/` are read-only counters and
+`bridge_offload` is load-time only.
+
+Separately, the CPU leg is not avoidable for Wi-Fi even with offload: the radio is
+host driven, so a frame for a VAP always lands in host memory and is transmitted by
+the CPU through the ath12k TX path. The routed measurement shows this directly, the
+offloaded download egresses on PPE port 0, the CPU port, and then goes out the EDMA
+ring. So in bridge mode the most an offload can skip is the software bridge
+forwarding decision, not the trip through the host.
