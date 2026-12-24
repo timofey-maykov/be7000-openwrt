@@ -27,6 +27,11 @@ die() {
 	exit 1
 }
 
+# 打印给操作员复制粘贴的路径要加引号:备份目录可能带空格
+qpath() {
+	printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
 usage() {
 	echo "用法: sh $0 backup"
 	echo "      sh $0 flash <备份目录> <备份清单 md5>"
@@ -144,7 +149,7 @@ env_fail() {
 		echo "已经把这四项写回原来的值,并读回核对通过,可以重新刷。"
 	else
 		echo "nvram 回滚失败或读回和原来的值不一致。不要重启,先把原厂环境分区写回去:"
-		echo "    mtd write $ENV_FILE /dev/mtd$ENV_MTD"
+		echo "    mtd write $(qpath "$ENV_FILE") /dev/mtd$ENV_MTD"
 	fi
 	exit 1
 }
@@ -178,8 +183,8 @@ restore_env() {
 # 写 U-Boot 失败时的恢复提示
 write_fail() {
 	echo "错误: $1。不要重启。"
-	echo "写回原厂 U-Boot: mtd write $UBOOT_FILE /dev/mtd$UBOOT_MTD"
-	echo "写回原厂环境: mtd write $ENV_FILE /dev/mtd$ENV_MTD"
+	echo "写回原厂 U-Boot: mtd write $(qpath "$UBOOT_FILE") /dev/mtd$UBOOT_MTD"
+	echo "写回原厂环境: mtd write $(qpath "$ENV_FILE") /dev/mtd$ENV_MTD"
 	echo "nvram 里已经有新值(boot_wait=on uart_en=1 ipaddr=192.168.1.1 serverip=192.168.1.10)。"
 	echo "只写回 APPSBL 会留下新的环境,进原厂系统前先把 APPSBLENV 也写回去。"
 	exit 1

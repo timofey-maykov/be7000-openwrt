@@ -240,6 +240,23 @@ def sequence_problems(path):
     return problems
 
 
+def check_convert_gates(path, failures):
+    """The conversion must stop on an unverified source copy and say why the
+    tail and bad-block checks sit where they do."""
+    name = path.name
+    text = path.read_text()
+    if "Stop before `nand erase` if `nand read" not in text:
+        failures.append(f"{name}: no stop on a failed source bdata read before the erase")
+    if "The source copy is unverified in either case" not in text:
+        failures.append(f"{name}: the source-read stop does not say why the erase must not run")
+    if "must already have passed on the computer before" not in text:
+        failures.append(f"{name}: the bdata tail check is not placed before the flash step")
+    if "the factory Linux system cannot report" not in text:
+        failures.append(f"{name}: no reason why the bad-block check runs after the flash step")
+    if "undo is not validated either" not in text:
+        failures.append(f"{name}: the pre-erase abort is presented as validated")
+
+
 def check(path, failures, stop_cases, proceed_cases):
     name = path.name
     stops = declared_ranges(path)
@@ -288,6 +305,7 @@ def main():
         failures.append(f"restore-stock.txt: unexpected read ranges {read}")
 
     convert = KIT / "convert-maxpart.txt"
+    check_convert_gates(convert, failures)
     convert_stops, erase, read = check(convert, failures, CONVERT_STOPS, CONVERT_PROCEEDS)
     if range_set(convert_stops) != [("new-bdata", 0x07DC0000, 0x07E3FFFF), ("old-bdata", 0x06140000, 0x0615FFFF)]:
         failures.append(f"convert-maxpart.txt: unexpected stop ranges {range_set(convert_stops)}")

@@ -297,6 +297,20 @@ rm -f fail_mtd_write
 grep -q 'mtd write .*mtd18' out || fail 'write failure prints no recovery step'
 grep -q 'mtd write .*mtd17' out || fail 'write failure does not mention the environment dump'
 
+# The printed recovery commands must survive a backup directory with a space,
+# which do_flash accepts because its own accesses quote the path.
+make_ok
+cp -R tmp/be7000-backup 'tmp/my backup'
+cp nvram.state nvram.orig
+touch fail_mtd_write
+run 1 'flash from a backup directory with a space' flash 'tmp/my backup' "$(md5 'tmp/my backup/manifest.txt')"
+rm -f fail_mtd_write
+grep -q "mtd write 'tmp/my backup/mtd18_0APPSBL.bin' ./dev/mtd18" out ||
+	fail 'write failure does not quote a backup path with a space'
+grep -q "mtd write 'tmp/my backup/mtd17_0APPSBLENV.bin' ./dev/mtd17" out ||
+	fail 'write failure does not quote the environment dump path with a space'
+if grep -q "mtd write tmp/my backup/" out; then fail 'write failure prints an unquoted path with a space' </dev/null; fi
+
 # The rollback itself must be verified by readback: a commit that returns 0
 # without storing the old value must not be reported as a successful restore.
 make_ok

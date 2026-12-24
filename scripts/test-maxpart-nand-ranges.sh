@@ -85,4 +85,20 @@ grep -q 'unexpected stop ranges' "$T/out" || fail 'an extra stop range prints no
 reset
 [ "$(run_checker)" = 0 ] || fail 'the restored copy must pass again'
 
+# The conversion gates: a dropped source-read stop or a validated-looking abort
+# must fail the checker.
+convert="$T/bootloader/maxpart/convert-maxpart.txt"
+resetc() { cp "$kit/convert-maxpart.txt" "$convert"; }
+resetc
+grep -v '^# Stop before `nand erase` if `nand read' "$convert" >"$T/new" && mv "$T/new" "$convert"
+[ "$(run_checker)" != 0 ] || fail 'a removed source-read stop must fail'
+grep -q 'no stop on a failed source bdata read' "$T/out" || fail 'a removed source-read stop prints no reason'
+resetc
+sed 's/^#   undo is not validated either\./#   undo is validated./' "$convert" >"$T/new"
+mv "$T/new" "$convert"
+[ "$(run_checker)" != 0 ] || fail 'a validated-looking pre-erase abort must fail'
+grep -q 'presented as validated' "$T/out" || fail 'a validated-looking abort prints no reason'
+resetc
+[ "$(run_checker)" = 0 ] || fail 'the restored convert copy must pass again'
+
 echo "check-maxpart-nand-ranges.py negative cases passed"

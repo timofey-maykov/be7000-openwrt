@@ -82,7 +82,14 @@ On a host without `md5sum`, check the same list with `md5`:
 (cd be7000-backup && while read -r want file; do [ "$(md5 -q "$file")" = "$want" ] || { echo "$file FAILED"; exit 1; }; done < CHECKSUMS.md5 && echo "all files OK")
 ```
 
-5. Run the second step on the router, with the manifest hash printed in step 3.
+Before the second step, check the tail of the `bdata` dump on the computer. These commands copy only the first `0x20000` bytes, so any other byte after that offset would be dropped. The count must be 0; if it is not, stop. The manifest names the `bdata` file:
+
+```sh
+bdata=$(awk '$1 == "bdata" { print $2 }' be7000-backup/manifest.txt)
+tail -c +131073 "be7000-backup/$bdata" | LC_ALL=C tr -d '\377' | wc -c
+```
+
+5. Run the second step on the router, with the manifest hash printed in step 3. This is the point of no return for a validated install: the second step changes four NVRAM values and writes `0:APPSBL`. Decision to continue belongs here, not after the bad-block check in step 7. That check can only run in the replacement U-Boot console, because the factory Linux system cannot report the NAND factory bad blocks, so it happens after this step and a stop there leaves the router already in the replacement U-Boot. Have the verified recovery image and the factory dumps in hand before running this step.
 
 ```sh
 ssh root@192.168.31.1 '/tmp/flash_be7000_uboot.sh flash /tmp/be7000-backup <manifest md5>'
@@ -94,7 +101,7 @@ It checks the manifest hash and every dump length and MD5 again, confirms `/dev/
 8. On the U-Boot partition-table page, upload `be7000-mibib-maxpart.bin`. Hold RESET so the board returns to the recovery page.
 9. Confirm one `rootfs` of `0x6c80000` and `bdata` at `0x7dc0000`.
 10. Write the verified recovery image named for this layout from the replacement U-Boot recovery page. Do not use the factory `factory.ubi` or `install-from-stock.sh`. Those files are for the dual 40 MiB slots and the Xiaomi U-Boot. This repository does not currently ship that recovery image.
-11. After Beam WRT is running on maxpart, later updates use the same `sysupgrade.bin` as the other supported layouts. Before writing, confirm `ubi.mtd=rootfs` and the three UBI volumes `kernel`, `rootfs`, `rootfs_data`. The published 1.6.8 image does not enforce the maxpart three-volume check, so perform that check by hand when using it.
+11. After Beam WRT is running on maxpart, later updates use the same `sysupgrade.bin` as the other supported layouts. Before writing, confirm `ubi.mtd=rootfs` and the three UBI volumes `kernel`, `rootfs`, `rootfs_data`. Published images built before the maxpart three-volume check do not enforce it, so perform that check by hand when using one of those images.
 
 ## Restore the factory layout
 
