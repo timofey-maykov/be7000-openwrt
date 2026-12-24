@@ -171,6 +171,8 @@ grep -c HW_OFFLOAD /proc/net/nf_conntrack
 
 ### How to check the offload on your router
 
+The offload needs the wireless clients on their own subnet. An access point bridged into the same subnet as the LAN never reaches the firewall forwarding chain the flowtable hangs off, and the PPE routes Ethernet frames only, so bridged Wi-Fi traffic stays on the CPU. Give the access points a bridge with its own address and a firewall zone, for example 192.168.77.1/24, with forwarding to the LAN zone and masquerade on the LAN zone towards the upstream router.
+
 Run one routed stream, for example an `iperf3` download from the internet to a wireless client, and compare the three settings: off, software and hardware. Ping alone proves nothing, a ping is one small flow.
 
 The switch on Network, Hardware offload sets software and hardware offloading together. Software only is set from the console and applies on the reload.

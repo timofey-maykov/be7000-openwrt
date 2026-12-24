@@ -61,6 +61,18 @@ That build found a defect the static checks missed: `scripts/linux738/verify-rc0
 
 The four ath12k performance patches are still not compiled on this route, so the test image carries the PPE work and the two signed ath12k fixes only.
 
+## Device run, 2026-12-24
+
+The 7.3.8 image was flashed on a real BE7000 and driven over SSH. It reported `BUILD=linux7.3.8-59390254d397`, `kmod-qcom-ppe-7.3.8-r4` and `kmod-ath12k-7.3.8.7.2-r8` loaded, a patched `usr/share/ucode/fw4.uc`, and a fresh firewall config with both offload options on.
+
+**A bridged access point cannot offload, by construction.** With both access points in the LAN bridge, L2 switched traffic never reaches the `inet fw4` forward chain that carries `flow add @ft`. There is no bridge-family flowtable, `br_netfilter` is not loaded, and the PPE driver declines the event: `bridge_offload` defaults to N and `ppe_bridge_netdev_event()` returns `NOTIFY_DONE` unless `edma_port_dev_check(dev)`, which only passes PPE Ethernet ports, never a wireless netdev. The cookbook now states that the wireless clients need their own subnet.
+
+**A routed access point offloads.** Moving both access points to a `wlan` interface with its own bridge and subnet, 192.168.77.1/24, a `wlan` zone with forwarding to `lan`, and masquerade on the `lan` zone towards the upstream router, put the access points into the flowtable. A client that took a lease from that subnet showed `[HW_OFFLOAD]` rows in `/proc/net/nf_conntrack` and its own rows in `/sys/kernel/debug/ppe/flows`, for example `192.168.77.200:37584 -> 54.229.200.207:443 packets:2 bytes:1866` growing to `packets:18 bytes:8844` between two reads. `reason_counters` stayed flat on the forwarded stream apart from the `L3 no-route action` line, which counts traffic the router itself originates.
+
+**Defect found on the device: fw4 ran before the access points existed.** At a clean boot the log shows `firewall: Reloading firewall due to ifup of lan (br-lan)` at 13:52:55 and `wifi-scripts: Preparing interface: phy0-ap0` at 13:52:56, and the flowtable kept `devices = { "lan1", "lan2", "lan3" }`. An access point that the radio creates raises no interface event, so nothing reloads fw4 and the access point stays out of the list until a manual reload. The routed topology hides this, because the `wlan` ifup reload lands after the netdev exists, which is why a clean boot there lists `phy1-ap0`; a bridged setup has no such reload. Fixed by `overlay-files/etc/hotplug.d/net/40-be7000-wifi-offload`, which reloads fw4 once when a wireless device arrives and the flowtable does not name it, serialized with `flock` so the two radios cause one reload. Wired into `stage-overlay.sh` and `image.sh`, with `test-wifi-offload-hotplug.sh` covering five scenarios; the test passes in the real image chroot and fails against a hook that does nothing.
+
+**A hand-written DHCP section serves nothing.** `dhcp_add()` defaults `dhcpv4` to `disabled`, so a `config dhcp` section with only `interface`, `start` and `limit` produces no `dhcp-range` at all and the client gets no lease. The section needs `option dhcpv4 'server'`.
+
 Earlier, static only: no cross toolchain on the development machine.
 
 Fresh extraction of the pinned `beam-wrt-v1.6.4-linux7.3.8-source.tar.zst` (sha256 `2b705b79...`, matches `scripts/linux738/maintenance.sha256`), then the exact chain from the edited `kernel-source.sh`: 0924, `ppe-unwind.sh` reverse and forward, 0925, 0926, 0927, 0928, the six ath12k patches, then `wifi.patch` and `ath12k-roam.patch`. Every patch applied `--fuzz=0`, zero `.rej` files, and the 28 `.orig` files are pre-existing in the archive.

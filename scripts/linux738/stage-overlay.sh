@@ -45,6 +45,11 @@ done
 if [[ $VERSION == 1.6.9* ]]; then
     install -m644 "$repo/overlay-files/etc/config/firewall" root/etc/config/firewall
     cmp "$repo/overlay-files/etc/config/firewall" root/etc/config/firewall
+    # The boot reload for an access point that appeared after the ruleset.
+    install -Dm755 "$repo/overlay-files/etc/hotplug.d/net/40-be7000-wifi-offload" \
+        root/etc/hotplug.d/net/40-be7000-wifi-offload
+    cmp "$repo/overlay-files/etc/hotplug.d/net/40-be7000-wifi-offload" \
+        root/etc/hotplug.d/net/40-be7000-wifi-offload
 fi
 
 ln -sfn ../init.d/beam-store-sync root/etc/rc.d/S11beam-store-sync
