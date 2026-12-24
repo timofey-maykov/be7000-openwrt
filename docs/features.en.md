@@ -26,6 +26,10 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 **Docs in Russian, English and Chinese.** Installing, updating, going back, recipes for common tasks and measurements with a method you can repeat yourself.
 
+## Wi-Fi offload
+
+**Hardware offload of routed flows now includes the Wi-Fi access points.** A routed flow to or from a wireless client goes through the PPE as well. On a new install it is on by default, and an existing choice, whether off, software or hardware, is kept across upgrades. Flows the PPE does not take stay in software offload on the CPU. It can be switched under Network, Hardware offload, or with `/usr/libexec/be7000-ppe nat on`, and LAN port bridging in the PPE is a separate setting, off by default, that applies after a reboot. [Details](patches.en.md)
+
 <a id="store"></a>
 
 ## 1.6.8 · Package store

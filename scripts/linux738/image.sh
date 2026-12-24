@@ -12,8 +12,8 @@ ppe=r4
 ath=r8
 if [[ $VERSION == 1.6.9 ]]; then
     kver=7.3.10
-    ppe=r5
-    ath=r10
+    ppe=r6
+    ath=r11
 fi
 device=openwrt-qualcommbe-ipq95xx-xiaomi_be7000
 sys=out/$device-squashfs-sysupgrade.bin
@@ -110,6 +110,14 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     chroot "$tmp/check" /bin/sh /tmp/test-qwrt111.sh
     cp "$here/test-wifi5g.sh" "$tmp/check/tmp/"
     chroot "$tmp/check" /bin/sh /tmp/test-wifi5g.sh
+    if [[ $VERSION == 1.6.9* ]]; then
+        cp "$here/test-fw4-offload.sh" "$tmp/check/tmp/"
+        chroot "$tmp/check" /bin/sh /tmp/test-fw4-offload.sh
+        cp "$here/test-fw4-offload-default.sh" "$tmp/check/tmp/"
+        chroot "$tmp/check" /bin/sh /tmp/test-fw4-offload-default.sh
+        cp "$here/test-wifi-offload-hotplug.sh" "$tmp/check/tmp/"
+        chroot "$tmp/check" /bin/sh /tmp/test-wifi-offload-hotplug.sh
+    fi
 )
 if [[ $VERSION == 1.6.9 ]]; then
     bash "$here/../rc5/test-themes.sh"

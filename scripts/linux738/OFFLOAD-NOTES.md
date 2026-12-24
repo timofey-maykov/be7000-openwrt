@@ -1,0 +1,311 @@
+# Wi-Fi offload and performance work
+
+Branch `feat/wifi-ppe-offload`, PR [#149](https://github.com/timofey-maykov/be7000-openwrt/pull/149).
+This file is the state of the work for whoever picks it up next.
+
+## Goal
+
+Make routed traffic through the Wi-Fi access points reach the PPE, and raise Wi-Fi throughput, on the BE7000 with the mainline `qcom-ppe` stack (no NSS).
+
+## What the investigation found
+
+**fw4 never listed the access points.** The flowtable device list came from the zone physical devices only. netifd creates a wireless interface after the ruleset is written when its radio comes up late, and hostapd creates a BSS only after the DFS channel check. The access point was missing from the list, so `nft_dev_path_info` refused every flow through it. No flow entering or leaving an access point was offloaded at any setting.
+
+**PPE had too few virtual ports.** `PPE_VP_SLOTS` was 8. A wireless device that is a flow endpoint takes one slot. Split 5 GHz plus MLO can present 48 offloadable netdevs, because both drivers cap a radio at 16+1 vdevs.
+
+**Three PPE driver defects, all seen on this hardware.** A flowtable block's flows were left programmed in hardware when the ruleset was replaced, filling the table after a few fw4 reloads. The EDMA transmit queue could stay stopped permanently, and the driver has no `ndo_tx_timeout`, so the queue never recovered. A routed VLAN uplink dropped the C-tag before the CPU, so PPPoE over VLAN could not finish LCP, and the egress frame limit was exactly MTU plus header, dropping full-size frames.
+
+**Upstream moved to the Slim pipeline during this work.** 1.6.9 Slim shipped on Linux 7.3.10 with ath12k r10 and PPE r5, built by `scripts/rc5/*`. Two consequences. `scripts/linux738/maintenance.sh` now returns early for `VERSION == 1.6.9` at line 96, so patch wiring in that file is dead for the released version. And `scripts/rc5/modules` compiles `ath-backports` from source and `scripts/rc5/modules.py` repacks the result into a newly signed `kmod-ath12k`, so the ath12k patches now reach the installed module, which was not true on the 7.3.8 flow.
+
+## What is implemented
+
+Four PPE patches in `patches/linux738/`:
+
+| Patch | Effect |
+| --- | --- |
+| `0925-net-qcom-ppe-wifi-vp-slots.patch` | `PPE_VP_SLOTS` 8 to 64, tunnel pool moved from base 72 to 128 with 128 ids instead of 184 |
+| `0926-net-qcom-ppe-flush-flows-on-block-release.patch` | flush a flowtable block's flows when its last callback releases |
+| `0927-net-qcom-ppe-edma-close-tx-queue-stop-wake-races.patch` | `mb()` on the full-ring recheck, wake independent of carrier, open and close act on every queue |
+| `0928-net-qcom-ppe-keep-uplink-vlan-tag.patch` | keep the C-tag towards the CPU port, add `2 * VLAN_HLEN` of egress headroom |
+
+One firewall4 patch, `scripts/linux738/fw4-wifi-offload.patch`, ports the upstream device resolution into the image's fw4 (firewall4 2025.03.17~b6e51575-r2). It is applied by `scripts/linux738/stage-overlay.sh`, which runs from `maintenance.sh` line 67, before the 1.6.9 early exit, so it does ship in Slim.
+
+The shipped `overlay-files/etc/config/firewall` carries `flow_offloading` and `flow_offloading_hw` on for a new install; the uci-defaults script from earlier revisions is gone. An upgrade restores the saved firewall config, so a choice already made is kept. `stage-overlay.sh` installs it and the fw4 patch only for `VERSION == 1.6.9*`. Bridge offload stays opt-in.
+
+Four ath12k patches in `scripts/linux738/`, taken from upstream Qualcomm submissions:
+
+| Patch | Effect | Upstream |
+| --- | --- | --- |
+| `ath12k-rx-timer.patch` | RX SRNG timer threshold 500 to 200 us | `6b31c3451b12` |
+| `ath12k-rxdma-ring.patch` | `DP_RXDMA_BUF_RING_SIZE` 4096 to 8192 | `15f7603b69a8` |
+| `ath12k-cong-ctrl.patch` | `supports_cong_ctrl_max_msdus` hw flag, true only on the two QCN9274 entries | `e23d90cfcbe2` |
+| `ath12k-ba-1024.patch` | BA mode for any HE BSS, 1024 MPDUs on EHT, 256 otherwise | `9b4da51a7d78` and `ff4c7359e310` |
+
+The rxdma-ring patch is adapted: the local tree has no `rxdma_buf_ring_size` field, so it raises the constant instead. Verified that the hal maximum entries allow 8192, that nothing else assumes 4096, and that `num_rxdma_per_pdev` is 1 on qcn9274 hw2.0 so the value is not multiplied.
+
+Two items from the research needed no change and were dropped: EHT MCS parsing (`60fb2cf51e77`) and the DELBA TID fix (`4242625f2729`) are already in the local tree. The IRQ steering item (upstream PR 27810) needs no work because `overlay-files/usr/libexec/platform/packet-steering.sh` already clears `rps_cpus` on the qcom_ppe queues and `patches/port/0002` balances IRQs across four CPUs. robinleblon 0523 and 0524 are duplicates of local 0912 and 0906.
+
+## Where the patches are wired
+
+**Slim, the live path.** `scripts/rc5/kernel-source.sh`, inside the existing `if [[ $VERSION == 1.6.9* ]]` block: 0925 first, then 0926, 0927, 0928 in a loop, and the ath12k loop extended from `ppdu regulatory` to `ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024`. Order is forced: `wifi.patch` and `ath12k-roam.patch` are applied later in the same file, and our four still apply `--fuzz=0` after them, but the reverse order is not tested.
+
+**Legacy 7.3.8.** `scripts/linux738/maintenance.sh` applies the same four PPE patches, but only `ppdu regulatory` from the ath12k set. The legacy route never builds `ath-backports`: it copies the published `kmod-ath12k` out of the copied feed, and `make modules` builds only `src/linux-7.3.8`, so the four performance patches would be applied and then unused. Dropping them also drops the `test-ath12k-perf.sh` call, which asserts those four patches. The four files stay copied into the source tar through `cp -a "$here/." src/replay/linux738/`. The route is reachable only through `1.6.9-rc1` in `.github/workflows/linux738.yml`, because the early exit matches the exact string `1.6.9`. Upstream duplicates its own `ppdu regulatory` loop across both files, so the duplication is kept.
+
+**Tests registered in `scripts/rc5/validate`:** `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ath12k-perf.sh`. The two firewall4 tests run in the image chroot from `scripts/linux738/image.sh`, which the Slim `pack` stage also calls.
+
+## Verification done
+
+A real build now exists. On 2026-12-24 the legacy 7.3.8 route was compiled in a colima arm64 container (Ubuntu 24.04, gcc-14, go, apk-tools 3 from the pinned Alpine image), with `VERSION=1.6.9-rc1` and the same pinned public inputs as `.github/workflows/linux738.yml`. The chain, `fit.sh`, `image.sh`, `test-themes.sh`, `test-romsync.sh` and `test-crash-autostart.sh` all pass, 43 PASS lines, no FAIL. `test-fw4-offload.sh`, `test-fw4-offload-default.sh` and `test-ppe-vp-slots.py` pass. The image carries `kmod-qcom-ppe-7.3.8-r4` with all four PPE patches in the shipped `qcom-ppe.ko`, `kmod-ath12k-7.3.8.7.2-r8`, and the patched `usr/share/ucode/fw4.uc`. Test image and runbook are in `~/Downloads/test_offloading`.
+
+That build found a defect the static checks missed: `scripts/linux738/verify-rc06.py` pinned the kernel identity `md5(config options + sha256(edma_tx.c))` to the published `633d07812d0a02b6c9911f82074f5e29`. Pristine `edma_tx.c` (sha256 `f9736901...`) reproduces that value exactly, but 0927 rewrites `edma_tx.c`, giving `d15397fb08c78dda5174fbee39f9af7e`, so `fit.sh` failed the build. The same guard runs on the Slim route, which also applies 0927, so neither route could build. The guard now accepts both identities, which keeps the config-option and feed-validity check. Commit `59390254`. Confirmed afterwards: no `.config` option changed (1477 options, digest `784a864f...`, the same as `scripts/rc5/config.be7000`), our patches export no symbol, and nothing outside the PPE directory includes the headers 0925 changes.
+
+The four ath12k performance patches are still not compiled on this route, so the test image carries the PPE work and the two signed ath12k fixes only.
+
+## Device run, 2026-12-24
+
+The 7.3.8 image was flashed on a real BE7000 and driven over SSH. It reported `BUILD=linux7.3.8-59390254d397`, `kmod-qcom-ppe-7.3.8-r4` and `kmod-ath12k-7.3.8.7.2-r8` loaded, a patched `usr/share/ucode/fw4.uc`, and a fresh firewall config with both offload options on.
+
+**A bridged access point cannot offload, by construction.** With both access points in the LAN bridge, L2 switched traffic never reaches the `inet fw4` forward chain that carries `flow add @ft`. There is no bridge-family flowtable, `br_netfilter` is not loaded, and the PPE driver declines the event: `bridge_offload` defaults to N and `ppe_bridge_netdev_event()` returns `NOTIFY_DONE` unless `edma_port_dev_check(dev)`, which only passes PPE Ethernet ports, never a wireless netdev. The cookbook now states that the wireless clients need their own subnet.
+
+**A routed access point offloads.** Moving both access points to a `wlan` interface with its own bridge and subnet, 192.168.77.1/24, a `wlan` zone with forwarding to `lan`, and masquerade on the `lan` zone towards the upstream router, put the access points into the flowtable. A client that took a lease from that subnet showed `[HW_OFFLOAD]` rows in `/proc/net/nf_conntrack` and its own rows in `/sys/kernel/debug/ppe/flows`, for example `192.168.77.200:37584 -> 54.229.200.207:443 packets:2 bytes:1866` growing to `packets:18 bytes:8844` between two reads. `reason_counters` stayed flat on the forwarded stream apart from the `L3 no-route action` line, which counts traffic the router itself originates.
+
+**Defect found on the device: fw4 ran before the access points existed.** At a clean boot the log shows `firewall: Reloading firewall due to ifup of lan (br-lan)` at 13:52:55 and `wifi-scripts: Preparing interface: phy0-ap0` at 13:52:56, and the flowtable kept `devices = { "lan1", "lan2", "lan3" }`. An access point that the radio creates raises no interface event, so nothing reloads fw4 and the access point stays out of the list until a manual reload. The routed topology hides this, because the `wlan` ifup reload lands after the netdev exists, which is why a clean boot there lists `phy1-ap0`; a bridged setup has no such reload. Fixed by `overlay-files/etc/hotplug.d/net/40-be7000-wifi-offload`, which reloads fw4 once when a wireless device arrives and the flowtable does not name it, serialized with `flock` so the two radios cause one reload. Wired into `stage-overlay.sh` and `image.sh`, with `test-wifi-offload-hotplug.sh` covering five scenarios; the test passes in the real image chroot and fails against a hook that does nothing.
+
+**The boot reload was proven on the device with an A/B pair of boots.** With the access point bridged into the LAN, the shipped hook installed and `phy1-ap0` absent at boot, the hook reloaded fw4 on the `add DEVTYPE=wlan` event at 15:24:33, one second after the `br-lan` reload at 15:24:32, and the flowtable ended up as `devices = { "lan1", "lan2", "lan3", "phy1-ap0", "phy1-ap0.sta*" }`. With the same boot and the hook moved aside, the flowtable stayed at `devices = { "lan1", "lan2", "lan3" }` and the only reload in the log was the `br-lan` one. The hook is also quiet when the access point is already listed, and a run of it with a wireless name the flowtable does not carry moved `/var/run/fw4.state` once, not twice.
+
+Offload survives that reload. Right after a hook reload the client showed seven `[HW_OFFLOAD]` rows in `/proc/net/nf_conntrack` and seven matching rows in `/sys/kernel/debug/ppe/flows`, and the counters drained only as the client went idle. The zeros seen between two reloads minutes apart were the transient in the middle of the reload, not a stuck state.
+
+**Bridge mode cannot offload today, and the reason is driver scope.** Measured on the same BE7000: a phone streaming on a bridged access point (AP in `br-lan`, same subnet as `lan1`) reached a median 501 Mbps and a peak of 872 Mbps with 5.6 ms of CPU per MB, 8.2 percent of the four cores. The same phone on the routed subnet with offload on cost 6.8 ms per MB and the routed run with offload switched off cost 8.7 ms per MB at 11.6 percent, so the CPU saving of routed offload is roughly a quarter on this traffic mix, and the bridged path costs about as much as the routed path without offload. Bridged traffic carried no PPE flow of its own: `/sys/kernel/debug/ppe/flows` held only the router's own rows while the access point pushed 739 MB in 10 s, and `L3 flow miss action` stayed at zero because the frames never reach the `inet fw4` forward chain. The traffic is therefore forwarded by the kernel bridge, and the softirq time lands on the CPU that runs the ath12k NAPI, which was `cpu0` in the per-CPU sample.
+
+What blocks it, from the driver in this tree: `edma_port_dev_check()` compares `dev->netdev_ops` against `&edma_port_netdev_ops` (`edma_port.c:437`) so the bridge notifier returns `NOTIFY_DONE` at `ppe_bridge.c:1481` for any wireless netdev, before `bridge_offload` is even read. `bridge_offload` is `module_param(bridge_offload, bool, 0444)` (`ppe_bridge.c:1469`), load time only: writing `Y` on the device at runtime gives `Permission denied`, and the flag only gates the wired port join and the switchdev FDB handler, so it would not touch a VAP anyway. The virtual port path is routed by construction: the flow key holds addresses and ports, and `ppe_vp_ingress` declines a bridged frame on the wrong destination MAC. There is no bridge family flowtable in Linux, `nf_flow_table_*` covers ipv4, ipv6 and inet only, so no nftables rule can drive L2 forwarding offload. The hardware does define `PPE_FLOW_FWD_TYPE_BRIDGE` (`ppe_regs.h:715`) and the PPE has an FDB with VSI membership and nexthop CVID plus MAC rewrite, but no code sets that flow type and nothing programs an FDB destination that names a virtual port. Bridged Wi-Fi offload therefore needs driver work, not a configuration change, and whether the FDB can name a VP as its destination is not settled by reading this tree.
+
+**The uplink is already cheap, and the one unattributed number was the inject retry count.** Loaded run on the phone, 30 s and 109 MB through `phy1-ap0`: `vp_ingress` saw 46422 frames, injected 46384, with 38 tuple misses, and `vp_edma` wrote 46 MB into the PPE in the same window. Per-CPU softirq across the four cores moved 78 ticks in that 30 s, and the idle 30 s window moved 3 ticks with zero bytes, so at 109 MB per 30 s the Wi-Fi data path is not CPU bound on this hardware and there is no CPU win to chase in the uplink. The ath12k interrupts sit on `cpu0` (`/proc/interrupts` shows the DP_EXT_IRQ and ce1 lines only in the first column, `smp_affinity` is `f` everywhere), which explains why `cpu0` carries the softirq, but spreading them cannot help a path that costs 0.5 percent of one core.
+
+**The 866 inject failures on the shipped module were not a fault.** They were counted before the swap and never grew again: the counter sat at 866 through the loaded and idle windows of that session. A rebuilt module that separates the four silent return paths in `edma_tx_vp_inject()` (`-EBUSY` from a stopped queue, `-ENOMEM` from the GSO clone, no descriptor room, and a failed submit, which until `0930` all rolled into `inject_failed`) showed `inject_failed:0 tx_queue_busy:0 tx_no_mem:0 tx_no_desc:0 tx_failed:0` under 673 MB in 60 s and again under 825 MB in 90 s, with `inject_accepted` 330451 and 916697. So there is no retry storm and no missing offload on the uplink in normal use.
+
+**The two fast growing `unlabelled` drop rows are code 0 on ports 0 and 2, and both decoders agree on that.** `ppe_flowtable.c` derives `code = offset / PPE_DROP_CODE_PORTS` and `port = offset % PPE_DROP_CODE_PORTS` from `offset = index - 256`, and `ppe_debugfs.c` derives `(i - 256) % 8` as the port and `(i - 256) / 8` as the code, which is the same mapping. Index 256 is code 0 port 0 and index 258 is code 0 port 2 in both, and the base `cpu_code` file prints them the same way. An earlier note here claimed the axes were swapped; that was wrong and is corrected. A drop code 0 on two ports is still unlabelled because the name table only covers 73, 74, 77, 78 and 80, so nothing in the tree says what code 0 means, and the counters keep growing at about 30 thousand packets a second while the router is idle.
+
+**A full 1.6.9-rc image carrying 0930 was built and delivered.** `BUILD=linux7.3.8-288f1e547bf0`, sysupgrade sha256 `839b59264d8bd7077aa8b825fbf09f03b7e7f09ab00f668554e345d3e8968896`, factory ubi `ed529e8570f549fba3eb7e2cdb8cd4b35aa280f292f4226da419413e31572967`. 49 PASS lines, no failures, `test-ppe-vp-inject-stats.py` among them, and the `qcom-ppe.ko` in the staged rootfs carries the new `tx_queue_busy` and `tx_no_mem` strings. The build needed one more guard fix: `verify-rc06.py` pins `md5(config options + sha256(edma_tx.c))`, 0930 edits that file again, so the identity moved to `25ab7fa5c510a0f1dae6cd6bdd8a2e61` and the guard now accepts it, commit `288f1e54`.
+
+**A hand-written DHCP section serves nothing.** `dhcp_add()` defaults `dhcpv4` to `disabled`, so a `config dhcp` section with only `interface`, `start` and `limit` produces no `dhcp-range` at all and the client gets no lease. The section needs `option dhcpv4 'server'`.
+
+Earlier, static only: no cross toolchain on the development machine.
+
+Fresh extraction of the pinned `beam-wrt-v1.6.4-linux7.3.8-source.tar.zst` (sha256 `2b705b79...`, matches `scripts/linux738/maintenance.sha256`), then the exact chain from the edited `kernel-source.sh`: 0924, `ppe-unwind.sh` reverse and forward, 0925, 0926, 0927, 0928, the six ath12k patches, then `wifi.patch` and `ath12k-roam.patch`. Every patch applied `--fuzz=0`, zero `.rej` files, and the 28 `.orig` files are pre-existing in the archive.
+
+Tests passing on that patched tree: `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ppe-tx-stats.py`, `test-ppe-unwind.py`, `test-ath12k-perf.sh`, `scripts/rc5/test-ppe-vp-gso.py`. Baselines: `test-ppe-vp-slots.py`, `test-ppe-perf.py` and `test-ath12k-perf.sh` all fail on pristine. The slot test now asserts 64 slots, base 64 and the tunnel pool at 128 with 128 ids, so it fails on the reverted tree with `expected 64 VP slots, got 8`; putting the tunnel base back to 72 in a patched copy fails with `tunnel VP pool 72..199 overlaps wireless VP ids 64..127`. The overlap and size checks run before the exact values for that reason.
+
+`bash -n` clean on `scripts/rc5/kernel-source.sh` and `scripts/rc5/validate`. `scripts/check-owner-only-policy.sh` PASS.
+
+The firewall4 patch was applied to the pristine 1.6.4 `fw4.uc` (sha256 `148ded17...`) with `--fuzz=0` and both firewall4 tests ran in the extracted image chroot through `docker run --platform linux/arm64 alpine:3.20 chroot`, which is the same busybox and ucode the image carries. `test-fw4-offload.sh` passes on the patched file over ten scenarios and fails on the pristine one at the first scenario, so the test is not vacuous. `test-fw4-offload-default.sh` passes against the shipped config and fails against the stock config. The ubus stub in that test takes the real three argument `bus.call(obj, method, params)` signature; an earlier two argument stub made the absent-port lookup return an empty object and hid the VLAN suffix strip.
+
+The absent-VLAN case follows upstream: netifd reports an absent VLAN port with its type, so the suffix is stripped and the device below is listed, or the name that remains when it is present. A port that netifd never reports with a type keeps its own name. The prefetch loop that asks ubus for an absent bridge member terminates on the first fetch even when ubus returns null, because an empty object is truthy in this ucode and `|| {}` supplies one; checked with a dotless absent member.
+
+To reproduce the chain check without a compiler:
+
+```sh
+W=$PWD
+mkdir -p /tmp/slimcheck && cd /tmp/slimcheck
+curl -fsSL -o source.tar.zst \
+  https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.4/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst
+sha256sum -c <<< "2b705b7978cf1a5b4b6a90e8f63cb50b02f52169a6866412f106ca600a262941  source.tar.zst"
+tar --zstd -xf source.tar.zst
+patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$W/patches/linux738/0924-esmt-qpic-readid.patch"
+(cd src && patch --batch --fuzz=0 -R -d linux-7.3.8 -p1 < replay/0902-net-qcom-ppe-fix-port-unwind.patch \
+  && patch --batch --fuzz=0 -N -d linux-7.3.8 -p1 < "$W/patches/0902-net-qcom-ppe-fix-port-unwind.patch")
+patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$W/patches/linux738/0925-net-qcom-ppe-wifi-vp-slots.patch"
+for ppe in 0926-net-qcom-ppe-flush-flows-on-block-release \
+           0927-net-qcom-ppe-edma-close-tx-queue-stop-wake-races \
+           0928-net-qcom-ppe-keep-uplink-vlan-tag; do
+  patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$W/patches/linux738/$ppe.patch"
+done
+for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024; do
+  patch --batch --fuzz=0 -d src/ath-backports -p1 < "$W/scripts/linux738/ath12k-$fix.patch"
+done
+patch -d src/ath-backports -p1 -F0 --batch < "$W/scripts/rc5/wifi.patch"
+patch -d src/ath-backports -p1 -F0 --batch < "$W/scripts/linux738/ath12k-roam.patch"
+find src -name '*.rej'   # must be empty
+python3 "$W/scripts/linux738/test-ppe-vp-slots.py" src/linux-7.3.8
+python3 "$W/scripts/linux738/test-ppe-perf.py" src/linux-7.3.8
+python3 "$W/scripts/linux738/test-ppe-tx-stats.py" src/linux-7.3.8
+python3 "$W/scripts/linux738/test-ppe-unwind.py" src/linux-7.3.8
+bash "$W/scripts/linux738/test-ath12k-perf.sh" src/ath-backports
+python3 -B "$W/scripts/rc5/test-ppe-vp-gso.py" src/linux-7.3.8
+```
+
+Target directories are the pre-increment tree, `src/linux-7.3.8` and `src/ath-backports`, before `kernel-source.sh` renames and patches them further. A pre-extracted tree already exists at `$JCODE_SCRATCH_DIR/slimfinal` from this session.
+
+## Open risk: the kernel ABI will change
+
+`scripts/rc5/modules.py` derives the kernel ABI by hashing `.config` options plus `edma_tx.c` and `ppe_port.c`. Patches 0927 and 0928 change both files, so the ABI will differ from the published `7.3.10~57e9df598282deb3ba311cb1ec2638b1`.
+
+Most of Slim reads the ABI at build time and follows automatically: `scripts/rc5/root` reads `abi` and substitutes it into `be7000-release`, `customfeeds.list`, `beam-fixes` and `beam-rescue`, and `verify-candidate.sh` checks `KERNEL=$(cat /out/abi)`. `modules.py` writes `abi` and derives the package version `7.3.10~<abi>-r1`.
+
+One place did not follow. `scripts/rc5/migrate` line 13 hard-codes `grep -qx 'KERNEL=57e9df598282deb3ba311cb1ec2638b1' /rom/etc/be7000-release || exit 0`, which is the gate that makes the 1.6.8 to 1.6.9 APK database reconciliation run. With a new ABI the gate would fail, the script would exit 0, and the upgrade from 1.6.8 would silently skip reconciliation. Fixed by the `sed -i "s/57e9df598282deb3ba311cb1ec2638b1/$abi/" etc/init.d/beam-lite` added to `scripts/rc5/root`: `beam-lite` is what installs as that init script, `scripts/rc5/root` runs after it in both the lab and finish phases, and the build ABI therefore reaches the gate. The 7.3.8 `1.6.8` DB marker in the same file is untouched. This is static only, so confirm it on a real 1.6.8 to new-ABI image.
+
+`scripts/rc5/vm/volna-check` and friends grep `kmod-qcom-ppe-7.3.10-r6` and `kmod-ath12k-7.3.10.7.2-r11`. Those revisions come from the explicit assignments in `scripts/rc5/modules.py` lines 91 and 92, not from the ABI, so they are unaffected.
+
+`scripts/package-request/kernels.json` and `scripts/package-request/test.mjs` carry the 1.6.9 ABI as the shipped-release entry. They describe the published 1.6.9 image, not a new build, so they should stay as they are.
+
+No exported symbol is touched by any of the seven patches, so `Module.symvers` CRCs are unchanged.
+
+## Next steps
+
+**1. Compile the patched tree.** This is the only thing that can still catch a build error. Two routes:
+
+- Slim candidate, which is what actually exercises 7.3.10: `.github/workflows/slim169.yml` on the upstream repository, gated on `github.repository == 'timofey-maykov/be7000-openwrt'` and `github.actor == github.repository_owner`, on a self-hosted macOS ARM64 runner with `vars.BEAM_LAB_LABEL`, `vars.BEAM_LAB` and `vars.BEAM_KERNEL_INPUTS`.
+- Legacy 7.3.8 on a GitHub-hosted ARM64 runner: `.github/workflows/linux738.yml` with `version=1.6.9-rc1`. Its inputs download themselves from public URLs (`scripts/linux738/tools.sh`), the two pinned refs exist, and the fork's `gh-pages` carries the needed feed paths. It compiles the four PPE patches through `maintenance.sh`, on 7.3.8. It does not compile the four ath12k patches. The workflow is gated on repository and actor as well, so on this fork only the owner can dispatch it.
+
+**2. Why the Slim workflow cannot simply be copied into the fork.** The candidate job needs private lab fixtures that are not derivable from public sources: `LAB/compat`, `LAB/../pr33-b8eacc79/{security/feed,tools,inputs,pages}`, `LAB/../shared-deps-168/feed`, `LAB/../optional168/vm`, `LAB/rescue`, the Docker images `local/beam168-check:1` and `local/manager168-patch` (no Dockerfile in the repo), the volume `beam-rc2-go`, and `inc9.xz`/`inc10.xz` in `scripts/rc5/increments.sha256`, which are not plain kernel.org patches (their sha256 differs from `patch-7.3.9.xz` and `patch-7.3.10.xz`). The fork currently has zero self-hosted runners and zero repository variables. Copying the YAML would fail at `test -d "${LAB:?}/compat"`.
+
+**3. After a green build.** Run `scripts/rc5/verify-candidate.sh` with `lab` for a Slim candidate, because that workflow signs with a disposable key. `release` mode needs the offline production-signing procedure in `scripts/rc5/README.md` first: the isolated `RC_SIGNER_VOLUME` key volume on the authorized signing host. Then run `test-all.sh` and `test-home.sh`. Check that the ABI from the build is what `scripts/rc5/root` writes into `be7000-release`, and that migration from 1.6.8 still matches. `scripts/rc5/root` rewrites the ABI constant in `etc/init.d/beam-lite`, which is what `scripts/rc5/migrate` gates on, so the 1.6.8 reconciliation now follows the new ABI; confirm it on the real image.
+
+**4. Optional, not done.** robinleblon 0527 (frame limits at port creation) was not ported and may be needed if the egress headroom change in 0928 turns out to be insufficient.
+
+**5. Release notes and changelog are deliberately untouched.** Upstream writes those only in the owner's release commits and has no "Unreleased" section. The 1.6.9 notes were rewritten from our version to the owner's when the rebase hit the add/add conflict, and our changelog entries for a "1.6.9 Universal" that no longer exists were dropped.
+
+**6. Upstream moved to 1.6.10 while this sat.** `upstream/main` is at `a368ae31`, which merged PR 154, the 1.6.10 Slim release. Our gate is still `VERSION == 1.6.9*`, and `scripts/rc5/build` and `scripts/rc5/pack` still hardcode 1.6.9 even upstream, so 1.6.10 is built by `scripts/rc5/maintenance-1610.sh` reworking a 1.6.9 image rather than by a full `rc5` build. `git merge-tree upstream/main HEAD` merges clean, auto-resolving `scripts/linux738/stage-overlay.sh`, `scripts/rc5/vm/full-check` and `scripts/rc5/vm/retry-check`. If this work is to ship in 1.6.10 the version gates have to widen to `1.6.9*|1.6.10*`; that is a decision for the owner, so it is not done here.
+
+Upstream firewall4 PR 127, which this branch ports, is merged. The two open upstream issues are unrelated: 31 is single-slot `rootfs_data`, 15 is MLO two links.
+
+## Preserved artifacts from the rebase
+
+In `$JCODE_SCRATCH_DIR/rebase149/`, not committed:
+
+- `our-v169-notes.md`, the 1.6.9 notes text from before the rebase
+- `changelog-en-9aedb80f.diff`, `changelog-ru-9aedb80f.diff`, `changelog-zh-9aedb80f.diff`
+- `changelog-605cc930.diff`
+- `pr-body.md`, the current text of PR 149
+
+`backup/pre-rebase-149` still points at the pre-rebase tip `605cc930`.
+
+## File inventory of the branch
+
+Commits on top of `upstream/main`, oldest first: `b6d1ce97`, `2def738d`, `6c9cb001`, `2bb54400`, `6f5acdd2`, `363a02a6`.
+
+Added by `b6d1ce97`: the fw4 patch, 0925, the uci-defaults script, the two firewall4 tests, `test-ppe-vp-slots.py`, the `stage-overlay.sh`, `rootfs.sh`, `image.sh` and `maintenance.sh` wiring, and the feature and patch docs in three languages. `2def738d` and `6c9cb001` only adjust those two firewall4 tests: one drops a BQL dependency, the other adds the access point scenario. This branch replaces the uci-defaults seeding with the shipped firewall config, ports the upstream absent-bridge-port resolution into the fw4 patch, gates the patch, the firewall config and both firewall4 tests to `VERSION == 1.6.9*`, and extends `test-fw4-offload.sh` with the absent VLAN, refused hardware probe, shared MLO name and offload-disabled scenarios.
+
+Added by `2bb54400`: the four ath12k patches, `test-ath12k-perf.sh`, `maintenance.sh` wiring, docs.
+
+Added by `6f5acdd2`: 0926, 0927, 0928, `test-ppe-perf.py`, `maintenance.sh` wiring, docs.
+
+Added by `363a02a6`: the Slim wiring in `scripts/rc5/kernel-source.sh` and `scripts/rc5/validate`, and the doc corrections (ath12k now built from source, stale `1.6.9` heading prefixes dropped).
+
+## Device test of the four ath12k patches, 2026-12-24
+
+The 1.6.9-rc1 image from this branch ships `kmod-ath12k-7.3.8.7.2-r8`, which comes
+from the copied feed and carries only `ppdu` and `regulatory`. The four throughput
+patches never reach it, because the legacy route does not build `ath-backports`. To
+test them without a full rebuild, `ath-backports` was compiled in the
+`beam169rc3-build` volume with all six patches applied, stripped, and the pair
+`ath12k.ko` (924616 bytes) and `ath12k_wifi7.ko` hot-swapped onto the router. The
+shipped pair is backed up at `/root/ath12k.shipped.ko` and
+`/root/ath12k_wifi7.shipped.ko`, and `/root/restore-ath12k.sh` puts it back.
+`CONFIG_MODVERSIONS` is off and every symbol the rebuilt pair needs is exported by
+the shipped modules or vmlinux, so the swap is sound. Both modules must be swapped
+together: `cong-ctrl` adds a bitfield to `struct ath12k_hw_params`.
+
+Radio is `qcn9274 hw2.0`, one of the two entries where `cong-ctrl` sets
+`supports_cong_ctrl_max_msdus`. The reload renamed the access point from `phy1-ap0`
+to `phy2-ap0`, because phy numbering reordered; the hotplug hook and the flowtable
+followed it. The loaded module carries the patched string
+`failed to set BA BUFFER SIZE %u for vdev %d: %d`, which proves `ba-1024` is live,
+and dmesg has no ath12k errors.
+
+Before, a 45 s download window from the phone showed the rate collapse: `tx bitrate`
+864.8 Mbit/s down to 12.0 Mbit/s, `expected throughput` 723 Mbps down to 10.2 Mbps,
+`tx failed` 13511 to 20109 while `tx retries` stayed nearly flat. After, the rate
+holds at 1200.9 Mbit/s with `expected throughput` 978.7 Mbps for the whole download.
+
+The download offload was measured in one 11 s window on the patched module, station
+transmit bytes against the bytes on the PPE flow rows for the download:
+
+```
+WINDOW 11s station_delta=329246612 ppe_delta=329273804
+RATE station=239Mbps ppe=239Mbps
+COVERAGE 100.0%. of the station bytes
+```
+
+`L3 flow miss action` stayed at 0 packets in both snapshots, so nothing on those
+rows was punted back to the CPU. The rows are keyed on the post-NAT address,
+`192.168.1.2:5201 -> 192.168.1.100:<port>`, and earlier sampling showed 264581
+packets and 400 MB across ten such rows in 10 s. One connection's uplink rides the
+same rows.
+
+Egress is port 0, not the virtual port: `ppe_vp_hw_set()` backs a wireless VP with
+`PPE_VP_CPU_PORT`, which is 0 (`ppe_vp.c:54`), so the download leaves the PPE on the
+CPU port and reaches the access point through the EDMA ring. An earlier reading of
+the `VPORT RX/RX_DROP` index 64 counter at `PPE_VP_PORT_BASE` as egress evidence was
+wrong: that counter is the ingress port counter, and the virtual port appears there
+as the ingress of the uplink direction.
+
+## Bridged mode: what the hardware will and will not do for a Wi-Fi port
+
+An audit of the L2 path in `drivers/net/ethernet/qualcomm/ppe/`, done because
+bridged Wi-Fi traffic stays on the CPU. The driver does not offload it, and the VSI
+tables cannot name a virtual port. The hardware, measured on the device, will still
+forward to one: an FDB entry whose destination is a virtual port id is honoured even
+though no VSI membership bit can be set for it. So what is missing is a driver patch,
+not a hardware capability.
+
+The individual pieces look usable. The FDB destination value is 12 bits
+(`PPE_FDB_DST_INFO_VALUE`, `ppe_regs.h:455`), so port id 64 fits. The unicast queue
+map takes a `dest_port` and `ppe_vp_hw_set()` already programs it for VP ids
+(`ppe_vp.c:113`). The L3 VP port table has 256 entries and a VSI field
+(`PPE_L3_VP_PORT_W1_VSI` at `ppe_regs.h:855`), so binding VP 64 to a bridge VSI is
+representable, and `ppe_port_vsi_set()` (`ppe_config.c:1527`) already does that
+write for physical ports.
+
+Where it stops is the VSI table. Its four port bitmaps are 8 bits each:
+`PPE_VSI_W0_MEMBER_PORT_BITMAP` is `GENMASK(7, 0)`, and UUC, UMC and BC follow in
+the same word (`ppe_regs.h:363` to `366`). The egress tag mode table gives 2 bits per
+port in a u32 (`ppe_bridge.c:312`), which covers 16 ports. So no bridge VSI can hold
+bit 64 in its member or flood bitmap, and the driver's own `pb->ports[]` arrays and
+loops are sized to `PPE_PORT_MAX` = 8 (`ppe.c:29`). The L2 VP port entry itself has
+no VSI field: the fields available are `INVALID_VSI_FWD_EN`, `PROMISC_EN`,
+`PHYSICAL_PORT`, `DST_INFO`, `STATE_CHECK_EN`, `VP_TYPE`, `CONTEXT_ACTIVE` and
+`EG_DATA_VALID` (`ppe_regs.h:464` to `470`), and the current VP code sets exactly the
+routed shape, with the comment that a wireless VP "is routed, not bridged"
+(`ppe_vp.c:119`).
+
+One question was open and only hardware could answer it: whether the forwarding engine
+enforces VSI membership for an FDB hit whose type is port id. It does not. Answered on
+the device on 2026-12-24 with a purpose-built module, exp7, built from the 1.6.9-rc1
+tree: it adds a `/sys/kernel/debug/ppe/bridge_exp` file that programs a VSI 0 with port 2
+as its only member and the CPU port as its only flood target, binds the port to the VSI
+with `ppe_port_vsi_set()`, adds a static FDB entry for a foreign MAC with
+`dst_port` = the VAP's virtual port id, and counts, in `edma_rx_deliver_vp()`, the frames
+handed to a virtual port whose destination address is the armed one.
+
+With the entry pointed at VP 64 that counter grew by 23 in each of two rounds, and it
+stayed at 0 with no entry and with the same entry pointed at port 3, on the same traffic.
+In the round that read the punt counter too, 55 replies arrived on port 2, 23 of them were
+delivered to VP 64 and 11 were punted with cpu code 162. So the hardware honours an FDB
+destination of a virtual port with no VSI membership bit set, and the gap is a driver
+patch, not a hardware limit.
+
+The forwarded frames did not leave the radio, and that is expected: the destination was a
+spoofed address with no associated station, so mac80211 had nowhere to send them. The test
+shows the forward happens, not that a real station would receive it.
+
+Three measurements had to be discarded before that one, and the reason matters to anyone
+repeating this. `ppe_vp_hw_set()` backs a virtual port with `PPE_VP_CPU_PORT`, so a frame
+forwarded to VP 64 lands on the same CPU queue a punt does and moves the same port
+counters; the CPU port packet count cannot tell the two apart. The phone's own routed
+download also delivers frames to VP 64 from port 2, so the total delivery count is
+positive for the wrong reason. And the destination address is what separates them: only a
+forward of the armed MAC can put that address on that path.
+
+Traffic source: the only host on the LAN is the gateway, and the router's own MAC is
+L3-terminated on ingress, so it never takes the L2 lookup. ARP cannot be used either,
+`ppe_config.c` redirects ARP replies to the CPU at maximum priority with cpu code 101. The
+run teaches the gateway a spoofed address with a crafted ARP request, then sends ICMP echo
+requests with a spoofed source, so the echo replies arrive on lan1 as ordinary bridged
+frames addressed to the armed MAC.
+
+Separately, the CPU leg is not avoidable for Wi-Fi even with offload: the radio is
+host driven, so a frame for a VAP always lands in host memory and is transmitted by
+the CPU through the ath12k TX path. The routed measurement shows this directly, the
+offloaded download egresses on PPE port 0, the CPU port, and then goes out the EDMA
+ring. So in bridge mode the most an offload can skip is the software bridge
+forwarding decision, not the trip through the host.

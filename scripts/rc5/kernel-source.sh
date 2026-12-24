@@ -19,7 +19,14 @@ if [[ $VERSION == 1.6.[89]* ]]; then
     bash "$here/ppe-unwind.sh"
 fi
 if [[ $VERSION == 1.6.9* ]]; then
-    for fix in ppdu regulatory; do
+    patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$repo/patches/linux738/0925-net-qcom-ppe-wifi-vp-slots.patch"
+    for ppe in 0926-net-qcom-ppe-flush-flows-on-block-release \
+               0927-net-qcom-ppe-edma-close-tx-queue-stop-wake-races \
+               0928-net-qcom-ppe-keep-uplink-vlan-tag \
+               0930-net-qcom-ppe-count-vp-inject-failures; do
+        patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$repo/patches/linux738/$ppe.patch"
+    done
+    for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024; do
         patch --batch --fuzz=0 -d src/ath-backports -p1 < "$here/ath12k-$fix.patch"
     done
 fi

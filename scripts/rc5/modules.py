@@ -88,8 +88,8 @@ def main():
         # The pinned 1.6.1 template was already bumped once for 1.6.2/3.
         revision = re.sub(r'-r(\d+)$', lambda m: '-r' + str(int(m[1]) + 2), meta['version'])
         if name == 'kmod-qcom-ppe':
-            revision = '7.3.8-r5'
-        if name == 'kmod-ath12k': revision = '7.3.8.7.2-r10'
+            revision = '7.3.8-r6'
+        if name == 'kmod-ath12k': revision = '7.3.8.7.2-r11'
         revision = revision.replace('7.3.8', '7.3.10')
         info.update(version=version if name == 'kernel' else revision, depends=' '.join(deps))
         dest = feed / (name + '-' + info['version'] + '.apk')

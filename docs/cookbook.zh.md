@@ -153,7 +153,7 @@ be7000-stock-import undo
 
 ## 硬件加速
 
-加速在 "网络, 硬件加速" 里开启。PPE 网络引擎可以接管 NAT 和路由，也可以接管 LAN 口的网桥。这个功能已经测试过并能正常工作，默认关闭。页面上说明了哪些流量会被加速，以及它和哪些功能不能一起用，比如 SQM。
+加速在 "网络, 硬件加速" 里开启。PPE 网络引擎可以接管 NAT 和路由，也可以接管 LAN 口的网桥。全新安装时 NAT 加速默认开启，升级时保留已有选择（包括关闭）。LAN 口网桥是单独的设置，默认关闭，重启后生效。页面上说明了哪些流量会被加速，以及它和哪些功能不能一起用，比如 SQM。
 
 在命令行里这样开启。
 
@@ -168,6 +168,43 @@ be7000-stock-import undo
 ```
 grep -c HW_OFFLOAD /proc/net/nf_conntrack
 ```
+
+### 如何在自己的路由器上验证
+
+加速要求无线客户端在自己的子网里。接入点以桥接方式并入 LAN 子网时，流量到不了 flowtable 所挂靠的防火墙转发链，而 PPE 只路由以太网帧，所以桥接的 Wi-Fi 流量仍由 CPU 处理。给接入点一个有自己的地址和防火墙区域的网桥，例如 192.168.77.1/24，并设置转发到 lan 区域，在 lan 区域上对上游路由器启用伪装（masquerade）。
+
+运行一条路由流量，例如用 `iperf3` 从互联网下载到无线客户端，并对比三种设置：关闭、软件和硬件。单独的 ping 说明不了问题，ping 只是一条小流量。
+
+"网络, 硬件加速" 里的开关会把软件和硬件加速一起打开。只开软件加速要在命令行里设置，重启 firewall 后生效。
+
+```
+uci set firewall.@defaults[0].flow_offloading=1
+uci set firewall.@defaults[0].flow_offloading_hw=0
+uci commit firewall
+/etc/init.d/firewall reload
+```
+
+流量进行时，确认接入点在 flowtable 里。
+
+```
+nft list flowtable inet fw4 ft
+```
+
+查看这条流量自身的连接是否带有加速标记。
+
+```
+grep HW_OFFLOAD /proc/net/nf_conntrack
+```
+
+被加速的连接在运行期间一直带有标记，所以标记本身说明不了 PPE 是否在承载这条流。在流量进行时读两次 PPE 的流表，对比流量那一行的 `packets` 和 `bytes`，就是 `sw:` 里地址和端口与该连接一致的那一行。
+
+```
+cat /sys/kernel/debug/ppe/flows
+```
+
+如果没有那一行，或它的计数器不变，说明 PPE 没有接管这条流。重启射频后和客户端经 MLO 重连后各重复一次同样的检查。路由器自身 VPN 的流量不会被加速，请关闭 VPN 后再测。如果使用策略路由或按 mark 选队列，确认这些连接仍按预期走。
+
+`/sys/kernel/debug/ppe/reason_counters` 里的计数器按原因统计 PPE 交给 CPU 或丢弃的包，所以在 PPE 转发的流量上它们不动。丢包时它们才有用。
 
 ## 更新
 

@@ -8,16 +8,21 @@
 # Run from a private build directory on ARM64. root/ is a fresh squashfs extraction.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-# The two pinned bases carry the same LuCI, hostapd and netifd files.
+# The two pinned bases carry the same LuCI, hostapd, netifd and firewall4 files.
 # Check each input before applying the exact-line patch.
 (cd root && sha256sum -c - <<'HASHES'
 56df2b06e51fd630443958da12cfcd6172094b2557af0137d8b90f32506d9b6e  usr/share/hostap/hostapd.uc
 00e952186aaa31a16a29d4868e9192552f57c42d98fcdd3f1ff0b97e838a0e7d  lib/netifd/wireless/mac80211.sh
 d7c80e628945bec0fb7fc99a2011ffb0d2b30b6756e40c00f97250ce564d2653  www/luci-static/resources/view/network/wireless.js
+148ded17db6a8984e97875c8e60ed7e4ab4c475fbd84a31bba6b543190b4e524  usr/share/ucode/fw4.uc
 HASHES
 )
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/beam-wifi5g.patch"
 patch --batch --forward --fuzz=0 -d root -p1 < "$repo/scripts/linux738/mlo-clients.patch"
+if [[ $VERSION == 1.6.9* ]]; then
+    # Only 1.6.9 resolves the wireless and absent bridge ports for the PPE.
+    patch --batch --forward --fuzz=0 --no-backup-if-mismatch -d root -p1 < "$repo/scripts/linux738/fw4-wifi-offload.patch"
+fi
 patch --batch --forward --fuzz=0 --no-backup-if-mismatch -d root -p1 < "$repo/scripts/linux738/qwrt111.patch"
 # Verify the packaged menu, never overwrite files tracked by apk.
 cmp "$repo/luci-theme-nimbus/htdocs/luci-static/resources/menu-nimbus.js" root/www/luci-static/resources/menu-nimbus.js
@@ -34,6 +39,18 @@ for path in www/luci-static/resources/view/status/include/05_be7000.js lib/funct
     install -m "$mode" "$repo/overlay-files/$path" "root/$path"
     cmp "$repo/overlay-files/$path" "root/$path"
 done
+
+# The offload default is a firewall config file, not a uci-defaults script:
+# uci-defaults merge with whatever sysupgrade restored on top of the image.
+if [[ $VERSION == 1.6.9* ]]; then
+    install -m644 "$repo/overlay-files/etc/config/firewall" root/etc/config/firewall
+    cmp "$repo/overlay-files/etc/config/firewall" root/etc/config/firewall
+    # The boot reload for an access point that appeared after the ruleset.
+    install -Dm755 "$repo/overlay-files/etc/hotplug.d/net/40-be7000-wifi-offload" \
+        root/etc/hotplug.d/net/40-be7000-wifi-offload
+    cmp "$repo/overlay-files/etc/hotplug.d/net/40-be7000-wifi-offload" \
+        root/etc/hotplug.d/net/40-be7000-wifi-offload
+fi
 
 ln -sfn ../init.d/beam-store-sync root/etc/rc.d/S11beam-store-sync
 
