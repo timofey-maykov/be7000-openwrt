@@ -82,6 +82,9 @@ if [ -n "${FIXES_BASE:-}" ]; then
          {print} END{if(!ended)exit 1}' "$FIXES_BASE" >"$out/merged"
     cat "$out/fixes-v1.txt" >>"$out/merged"
     echo end >>"$out/merged"
+    # Match the device limit before publishing any merged catalog.
+    awk '$1=="xiaomi,be7000" && $2=="1.6.10" && $3=="57e9df598282deb3ba311cb1ec2638b1" &&
+         $4~/^addon-bundle-/ { if (seen[$4]++ || ++count>8) exit 1 }' "$out/merged"
     mv "$out/merged" "$out/fixes-v1.txt"
 else
     mv "$out/fixes-v1.txt" "$out/maintenance.rows"
