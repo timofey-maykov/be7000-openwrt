@@ -15,10 +15,18 @@ for suite in setup-mnt-data reclaim-overlay-space; do
 done
 work=$(mktemp -d)
 cd "$work"
-echo '18f5f74eaa95e6e0297652700af30b2447d2ab2a6c018e3eb2eef953b8ae85fe  /base.bin' | sha256sum -c -
+echo '18f5f74eaa95e6e0297652700af30b2447d2ab2a6c018e3eb2eef953b8ae85fe  /legacy.bin' | sha256sum -c -
+echo 'e82ad9bc3704d785568c983d822a84b64484c4de36e9ce5ef43ae6ce4bcb0e9e  /base.bin' | sha256sum -c -
+tar -xOf /legacy.bin sysupgrade-xiaomi_be7000/root > legacy.sq
+unsquashfs -no-progress -d legacy legacy.sq etc/be7000-release lib/modules
+grep -Fx VERSION=1.6.8 legacy/etc/be7000-release
 tar -xOf /base.bin sysupgrade-xiaomi_be7000/root > base.sq
 unsquashfs -no-progress -d root -excludes base.sq dev/console
-grep -Fx VERSION=1.6.8 root/etc/be7000-release
+grep -Fx VERSION=1.6.10 root/etc/be7000-release
+kernel=$(ls -1 root/lib/modules)
+old_kernel=$(ls -1 legacy/lib/modules)
+[[ $kernel == 7.3.10 && $old_kernel == 7.3.8 ]]
+echo "Reviewing Beam 1.6.10 on Linux $kernel"
 # Use the real BusyBox, uci, ucode and apk with the candidate scripts.
 for path in etc/init.d/{bigoverlay,beam-store-sync} etc/{beam-store-url,beam-package-host} \
     lib/functions/{be7000-layout,be7000-factory-reset-guard}.sh \
@@ -32,11 +40,20 @@ mkdir -p root/tmp
 touch root/dev/null
 simulate() {
     chroot root /usr/bin/apk --no-network --repositories-file /dev/null add --simulate \
-        "kernel=7.3.8~$1-r1" kmod-ath12k kmod-mac80211 kmod-qcom-ppe
+        "kernel=$kernel~$1-r1" kmod-ath12k kmod-mac80211 kmod-qcom-ppe
 }
 abi=$(sed -n 's/^KERNEL=//p' root/etc/be7000-release)
 [[ $abi =~ ^[0-9a-f]{32}$ ]]
 simulate "$abi"
+old_abi=$(sed -n 's/^KERNEL=//p' legacy/etc/be7000-release)
+[[ $old_abi =~ ^[0-9a-f]{32}$ && $abi != "$old_abi" ]]
+if chroot root /usr/bin/apk --no-network --repositories-file /dev/null add --simulate \
+    "kernel=$old_kernel~$old_abi-r1" kmod-ath12k >legacy.log 2>&1; then
+    echo "APK accepted the previous release kernel" >&2
+    exit 1
+fi
+grep -F "breaks: world[kernel=$old_kernel~$old_abi-r1]" legacy.log
+echo 'PASS upgrade guard rejects 1.6.8 kernel on current rootfs'
 if simulate 00000000000000000000000000000000 > mismatch.log 2>&1; then
     echo "APK accepted an incompatible kernel" >&2
     exit 1

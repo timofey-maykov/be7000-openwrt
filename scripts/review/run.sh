@@ -59,7 +59,7 @@ case "$1" in
     Clang|Beam)
         if [[ $1 == Beam ]]; then
             file=openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-universal-sysupgrade.bin
-            version=1.6.8
+            version=latest
             mount=/base.bin
             packages='squashfs-tools patch'
             sandbox+=(--cap-add SYS_CHROOT)
@@ -67,11 +67,23 @@ case "$1" in
             file=beam-wrt-v1.6.4-linux7.3.8-source.tar.zst
             version=1.6.4
             mount=/source.zst
-            packages='build-essential clang llvm lld flex bison bc libelf-dev libssl-dev zstd python3'
+            packages='build-essential clang llvm lld flex bison bc libelf-dev libssl-dev zstd python3 patch xz-utils'
         fi
         tmp=$(mktemp -d)
         trap 'rm -rf "$tmp"' EXIT
-        curl --retry 4 -fsSL "https://github.com/timofey-maykov/be7000-openwrt/releases/download/v$version/$file" -o "$tmp/input"
+        releases=https://github.com/timofey-maykov/be7000-openwrt/releases
+        if [[ $version == latest ]]; then
+            # Fail closed on release drift until the new digest and ABI are reviewed.
+            curl --retry 4 -fsSL "$releases/latest/download/$file" -o "$tmp/input"
+            curl --retry 4 -fsSL "$releases/download/v1.6.8/$file" -o "$tmp/legacy.bin"
+            sandbox+=(-v "$tmp/legacy.bin:/legacy.bin:ro")
+        else
+            curl --retry 4 -fsSL "$releases/download/v$version/$file" -o "$tmp/input"
+            for n in 9 10; do
+                curl --retry 4 -fsSL "https://cdn.kernel.org/pub/linux/kernel/v7.x/incr/patch-7.3.$((n-1))-$n.xz" -o "$tmp/inc$n.xz"
+            done
+            sandbox+=(-v "$tmp:/increments:ro")
+        fi
         image=$(docker build -q - <<DOCKER
 FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages

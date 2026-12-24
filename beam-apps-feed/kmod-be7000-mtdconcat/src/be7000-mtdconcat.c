@@ -14,8 +14,8 @@
 
 #include <linux/err.h>
 #include <linux/module.h>
-#include <linux/mtd/concat.h>
 #include <linux/mtd/mtd.h>
+#include <linux/mtd/concat.h>
 #include <linux/slab.h>
 #include <linux/string.h>
 
