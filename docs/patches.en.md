@@ -24,7 +24,7 @@ Three PPE driver fixes close failures seen on this hardware. [0926](../patches/l
 
 Four ath12k patches from upstream Qualcomm submissions raise Wi-Fi throughput and reduce latency. [RX timer](../scripts/linux738/ath12k-rx-timer.patch) services the receive rings after 200 us instead of 500, which the larger value deferred under sparse traffic. [RXDMA ring](../scripts/linux738/ath12k-rxdma-ring.patch) doubles the receive buffer ring from 4096 to 8192 entries, about 9 to 10 MiB of memory, within the limit the hal declares for this radio. [Congestion control](../scripts/linux738/ath12k-cong-ctrl.patch) sets the firmware MSDU limit to the TX descriptor count, which lifts the drop threshold under many clients. [BA buffer](../scripts/linux738/ath12k-ba-1024.patch) configures the block ack buffer whenever HE is enabled and extends it to 1024 MPDUs on EHT links, 256 otherwise. Qualcomm tested all four on this radio. The [test](../scripts/linux738/test-ath12k-perf.sh) checks the patched tree.
 
-These apply to `ath-backports` only. The Slim build compiles that tree and packs `ath12k.ko` and `ath12k_wifi7.ko` into a newly signed `kmod-ath12k`, so these four reach the installed module as well.
+These apply to `ath-backports` only. Both builds compile that tree and pack `ath12k.ko` and `ath12k_wifi7.ko` into a newly signed `kmod-ath12k`, so these four reach the installed module as well. The Slim build signs it into its own module feed; the legacy 7.3.8 rc builds mint `kmod-ath12k-7.3.8.7.2-r9` into the image root from the private staging key, leaving the published feed untouched.
 
 ## 1.6.8 · RC06
 

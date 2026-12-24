@@ -49,7 +49,7 @@ Two items from the research needed no change and were dropped: EHT MCS parsing (
 
 **Slim, the live path.** `scripts/rc5/kernel-source.sh`, inside the existing `if [[ $VERSION == 1.6.9* ]]` block: 0925 first, then 0926, 0927, 0928 in a loop, and the ath12k loop extended from `ppdu regulatory` to `ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024`. Order is forced: `wifi.patch` and `ath12k-roam.patch` are applied later in the same file, and our four still apply `--fuzz=0` after them, but the reverse order is not tested.
 
-**Legacy 7.3.8.** `scripts/linux738/maintenance.sh` applies the same four PPE patches, but only `ppdu regulatory` from the ath12k set. The legacy route never builds `ath-backports`: it copies the published `kmod-ath12k` out of the copied feed, and `make modules` builds only `src/linux-7.3.8`, so the four performance patches would be applied and then unused. Dropping them also drops the `test-ath12k-perf.sh` call, which asserts those four patches. The four files stay copied into the source tar through `cp -a "$here/." src/replay/linux738/`. The route is reachable only through `1.6.9-rc1` in `.github/workflows/linux738.yml`, because the early exit matches the exact string `1.6.9`. Upstream duplicates its own `ppdu regulatory` loop across both files, so the duplication is kept.
+**Legacy 7.3.8.** `scripts/linux738/maintenance.sh` applies the same four PPE patches and, since commit `3cbb1a99`, all six ath12k patches (`ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024`), then runs `test-ath12k-perf.sh` against the patched tree. The legacy route used to copy the published `kmod-ath12k` out of the feed and never build `ath-backports`, so the four performance patches were applied and then unused. It now builds `src/ath-backports` with the same `make` invocation the 1.6.[678] route uses in `scripts/linux738/build.sh`, and `scripts/linux738/ath-image.py` repackages the two rebuilt modules as `kmod-ath12k-7.3.8.7.2-r9` into the image root, reusing the `ppe-image.py` pattern: private staging key, `apk mkpkg`, an `apk add --upgrade` into the chroot against a temporary repository, and a check that the APK world and the installed module payload are what they should be. `image.sh` carries `ath=r9` for `1.6.9*` so its manifest check follows the new revision. The published ABI feed is not touched. The route is reachable only through `1.6.9-rc1` in `.github/workflows/linux738.yml`, because the early exit matches the exact string `1.6.9`. Upstream duplicates its own `ppdu regulatory` loop across both files, so the duplication is kept.
 
 **Tests registered in `scripts/rc5/validate`:** `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ath12k-perf.sh`. The two firewall4 tests run in the image chroot from `scripts/linux738/image.sh`, which the Slim `pack` stage also calls.
 
@@ -59,7 +59,25 @@ A real build now exists. On 2026-12-24 the legacy 7.3.8 route was compiled in a 
 
 That build found a defect the static checks missed: `scripts/linux738/verify-rc06.py` pinned the kernel identity `md5(config options + sha256(edma_tx.c))` to the published `633d07812d0a02b6c9911f82074f5e29`. Pristine `edma_tx.c` (sha256 `f9736901...`) reproduces that value exactly, but 0927 rewrites `edma_tx.c`, giving `d15397fb08c78dda5174fbee39f9af7e`, so `fit.sh` failed the build. The same guard runs on the Slim route, which also applies 0927, so neither route could build. The guard now accepts both identities, which keeps the config-option and feed-validity check. Commit `59390254`. Confirmed afterwards: no `.config` option changed (1477 options, digest `784a864f...`, the same as `scripts/rc5/config.be7000`), our patches export no symbol, and nothing outside the PPE directory includes the headers 0925 changes.
 
-The four ath12k performance patches are still not compiled on this route, so the test image carries the PPE work and the two signed ath12k fixes only.
+That build carried the PPE work and the two signed ath12k fixes only: the four
+performance patches were not compiled on this route yet. Commit `3cbb1a99` closed that
+gap, and the rebuild below is the first image that carries them.
+
+The rebuild ran on 2026-12-24 at `3cbb1a99` in a fresh container from the same pinned
+inputs, `VERSION=1.6.9-rc1`, 50 PASS lines and no FAIL. `maintenance.sh` applied all six
+ath12k patches, `test-ath12k-perf.sh` passed against the patched tree (twelve `ok` checks
+plus `PASS: all ath12k perf checks`), `src/ath-backports` compiled, and `ath-image.py`
+installed `kmod-ath12k-7.3.8.7.2-r9`. The image manifest lists that revision, and the
+installed package database differs from the previous image in exactly one package,
+`kmod-ath12k` from r8 to r9, with `etc/apk/world` unchanged. The two installed modules
+are byte-identical to the manually patched pair tested on the device: `ath12k.ko`
+`0d89a0ae`, `ath12k_wifi7.ko` `ac550f06`, both `vermagic=7.3.8 SMP preempt mod_unload
+aarch64`, with the `BA BUFFER SIZE` and `congestion control MAX MSDUS` strings that the
+r8 module lacks. `qcom-ppe.ko` also differs from the previous image, because commit
+`bf53d12c` added the VP inject counters to the patch set after that build; its
+revision stays `7.3.8-r4` and it now reports `tx_queue_busy`, `tx_no_mem` and
+`tx_no_desc`. The rebuilt image is `~/.../scratch/beam169rc1/host/result2`,
+sysupgrade sha256 `9fde74f8`.
 
 ## Device run, 2026-12-24
 
