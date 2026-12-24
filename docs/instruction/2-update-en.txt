@@ -1,6 +1,6 @@
 Updating an installed firmware
 
-One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB, the 111 MiB Beam WRT 1.6.5 test build from #10, and the ubootmax 108.5 MiB maxpart table. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. For maxpart, confirm one rootfs of 06c80000, the same three volumes, and the replacement U-Boot from bootloader/maxpart/. No published build enforces the three-volume check, including 1.6.8, 1.6.9 and 1.6.10: on those builds the maxpart table is treated as the generic single-slot layout. Perform that check by hand on the running system before writing and stop on any extra volume or inconsistent geometry. The firmware image does not contain U-Boot. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only.
+One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB, the 111 MiB Beam WRT 1.6.5 test build from #10, and the ubootmax 108.5 MiB maxpart table. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. For maxpart, confirm one rootfs of 06c80000, the same three volumes, and the replacement U-Boot from bootloader/maxpart/. No published build enforces the three-volume check, including 1.6.8, 1.6.9 and 1.6.10: on those builds the maxpart table is treated as the generic single-slot layout. Perform that check by hand on the running system before writing and stop on any extra volume or inconsistent geometry. Before any maxpart upgrade, have a verified recovery image and a recovery procedure you have already checked, and copy files that are not in the settings archive to your computer separately: the upgrade formats the single rootfs, so those files are removed and not restored. Stop if you have no recovery method. Maxpart has no second slot, so there is no automatic rollback and no factory firmware in the other slot. The firmware image does not contain U-Boot. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only.
 
 UPDATING TO 1.6.10
 
@@ -93,7 +93,7 @@ Download openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin from t
 scp -O openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin root@192.168.1.1:/tmp/
 ssh root@192.168.1.1 "sysupgrade -v /tmp/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin"
 
-The update is written into the slot the router booted from. The factory firmware in the other slot is not touched. Settings, packages and enabled services move over by themselves.
+The update is written into the slot the router booted from. On the factory dual-slot layout the factory firmware in the other slot is not touched; the single-slot layouts, including maxpart, have no other slot. Settings, packages and enabled services move over by themselves.
 
 
 If your version is older than 1.2.3
