@@ -394,6 +394,20 @@ for offset in 131072 524287; do
 make_ok
 run 0 'flash with an all-0xff bdata tail' flash tmp/be7000-backup "$token"
 
+# bdata's first 0x20000 bytes may change after the backup; conversion copies the
+# live bytes, so the printed reference must be the live checksum too.
+make_ok
+old_bdata=$(md5 dev/mtd25)
+printf 'Y' | dd of=dev/mtd25 bs=1 seek=4096 conv=notrunc 2>/dev/null
+live_bdata=$(md5 dev/mtd25)
+[ "$old_bdata" != "$live_bdata" ] || fail 'the bdata edit did not change the dump'
+run 0 'flash after bdata changed past the backup' flash tmp/be7000-backup "$token"
+grep -q "bdata 的 md5 是 $live_bdata" out ||
+	fail 'the printed bdata checksum is not the live dump that conversion copies'
+if grep -q "bdata 的 md5 是 $old_bdata" out; then
+	fail 'the printed bdata checksum is the old backup' </dev/null
+fi
+
 # A short bdata read and a read error must also stop before any change.
 make_ok
 dd if=/dev/zero of=dev/mtd25 bs=131072 count=3 2>/dev/null

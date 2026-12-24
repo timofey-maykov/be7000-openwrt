@@ -261,12 +261,12 @@ do_flash() {
 	[ "$(md5sum < "$MIBIB_FILE" | cut -d' ' -f1)" = "$STOCK_MIBIB_MD5" ] ||
 		die "备份里的 MIBIB 不是生成 maxpart 用的那个,不要在它上面继续"
 	grep -q 'CountryCode=' "$bdataf" || die "备份里的 bdata 没有 CountryCode"
-	BDATA_MD5=$(md5sum < "$bdataf" | cut -d' ' -f1)
+	[ "$(md5sum < "$bdataf" | cut -d' ' -f1)" ] || die "读不出备份里的 bdata"
 
 	# 改 NVRAM 之前:这台设备现在的分区还和校验过的备份一样吗。
 	# 清单只证明备份内部自洽,不能证明设备后来没被改过。
 	# bdata 和 overlay 在原厂系统运行时是可写的,拿它们和旧备份比会无故拒绝;
-	# bdata 另外有下面的尾部检查。
+	# bdata 另外有下面的尾部检查,它的 md5 也从现在的读数算。
 	for p in $PARTS; do
 		name=${p%%=*}
 		case "$name" in bdata|overlay) continue ;; esac
@@ -289,6 +289,9 @@ do_flash() {
 	if [ "$(LC_ALL=C tr -d '\377' < "$FRESH.tail" | wc -c | tr -d ' ')" != 0 ]; then
 		die "bdata 在 0x20000 之后还有非 0xff 的字节,转换会丢掉它们。没有改 NVRAM,也没有写任何 mtd,先在电脑上查这个备份"
 	fi
+	# 转换搬的是现在设备上的字节,所以核对用的 md5 也必须从这份读数算,
+	# 不能用旧备份的: bdata 允许在备份后变。
+	BDATA_MD5=$(md5sum < "$FRESH" | cut -d' ' -f1)
 	rm -f "$FRESH" "$FRESH.tail"
 
 	# 写完 U-Boot 以后 /tmp 里的备份就没0了,先把原厂 APPSBL 和 APPSBLENV 留到持久目录。
