@@ -12,8 +12,11 @@ set -eu
 : "${KEYS:?}" "${RESCUE_KEY:?}"
 [ "$#" = 3 ] || exit 2
 release=$1 rules=$2 dest=$3
-case "$release" in 1.6.8|1.6.9|1.6.9-rc[123]) ;; *) exit 2;; esac
-abi=633d07812d0a02b6c9911f82074f5e29
+case "$release" in 1.6.8|1.6.10|1.6.9|1.6.9-rc[123]) ;; *) exit 2;; esac
+case "$release" in
+    1.6.9|1.6.10) abi=57e9df598282deb3ba311cb1ec2638b1 ;;
+    *) abi=633d07812d0a02b6c9911f82074f5e29 ;;
+esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/keys" "$work/feed"
@@ -51,6 +54,20 @@ if [ -n "${LEGACY:-}" ];then
         [ "$(sha256sum "$LEGACY/$hash.sh"|cut -d' ' -f1)" = "$hash" ]
         cp "$LEGACY/$hash.sh" "$work/feed/"
     done
+fi
+if [ "$release" = 1.6.9 ] || [ "$release" = 1.6.10 ]; then
+    script=$(dirname "$0")/dashboard-repair.sh
+    if [ "$release" = 1.6.10 ];then
+        sed 's/VERSION=1[.]6[.]9 /VERSION=1.6.10 /' "$script" >"$work/dashboard-1610.sh"
+        script="$work/dashboard-1610.sh"
+    fi
+    sh -n "$script"
+    hash=$(sha256sum "$script" | cut -d' ' -f1)
+    cp "$script" "$work/feed/$hash.sh"
+    printf 'manual\t%s\t0\t%s\t%s\t%s\n' "$hash" \
+      'Проверить конфликт Dashboard с MaoFan 1.3.2. При конфликте сохранить копию меню и настроек LuCI, установить панель Vantage и отключить меню MaoFan. Активную тему MaoFan сменить на Arrakis. Затем обновите страницу.' \
+      'MaoFan Dashboard check (1.3.2). On conflict, back up the menu and LuCI settings, install the Vantage panel, disable the MaoFan menu and switch an active MaoFan theme to Arrakis. Reload LuCI afterwards.' \
+      '检查 MaoFan 1.3.2 的首页冲突。如有冲突，备份菜单和 LuCI 设置，安装 Vantage 面板，禁用 MaoFan 菜单，若当前使用 MaoFan 主题则切换到 Arrakis。完成后请刷新页面。' >>"$index"
 fi
 awk -F '\t' 'NF!=6 || $3!~/^[01]$/{exit 1}
     {for(i=1;i<=6;i++)if(!length($i)||length($i)>600||$i~/[[:cntrl:]]/)exit 1}' "$rules"

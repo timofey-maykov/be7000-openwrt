@@ -44,6 +44,8 @@ if [ -f "$endpoint" ]; then
     install -m644 "$endpoint" root/etc/beam-package-host
 fi
 
+install -Dm755 "$repo/overlay-files/etc/init.d/beam-store-index" root/etc/init.d/beam-store-index
+ln -sfn ../init.d/beam-store-index root/etc/rc.d/S98beam-store-index
 # The store menu stays hidden until a compatible service has been configured.
 for path in usr/libexec/beam-store usr/share/rpcd/ucode/beam-store \
     usr/share/rpcd/acl.d/luci-app-beam-store.json usr/share/luci/menu.d/luci-app-beam-store.json \

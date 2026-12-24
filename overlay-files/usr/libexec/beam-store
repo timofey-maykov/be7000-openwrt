@@ -47,17 +47,14 @@ echo END_BEAM_PROFILE
 	ucode -e 'print(sprintf("%J",{report:ARGV[0],version:ARGV[1],device:"rc06"}));' -- "$report" "$version"
 	exit
 fi
-url=$(cat /etc/beam-store-url)
-case "$url" in http://127.0.0.1:9186|https://*) ;; *) state offline; exit ;; esac
+url=$(cat /etc/beam-store-url 2>/dev/null || :)
+check_url() {
+	case "$url" in http://127.0.0.1:9186|https://*) ;; *) state offline; exit ;; esac
+}
 # Older overlays may still contain the original Pages endpoint.
 primary=https://api.beamwrt.cc
 backup=https://beam-package-ingress.pages.dev
 [ "$url" != "$backup" ] || url=$primary
-feed=$(sed -n 's/^FEED=//p' /etc/be7000-release)
-arch=$(cat /etc/apk/arch)
-abi=$(sed -n 's/^KERNEL=//p' /etc/be7000-release)
-valid "$feed" && valid "$arch" || { state profile; exit; }
-api=$url/v2/$feed/$arch
 remote() {
 	local target body rc limit
 	target=$1
@@ -109,35 +106,77 @@ if [ "$1" = history ]; then
 	printf ']}\n'
 	exit
 fi
+# The APK cache lives in RAM. Keep successes and short backoff per boot and
+# release, independent of NTP adjustments. Do not trust an old /tmp/index.
+index_key=$(sha256sum /etc/be7000-release 2>/dev/null | cut -c1-16)
+stamp="$dir/index-${index_key:-unknown}"
+fresh() {
+ local now last
+ now=$(cut -d. -f1 /proc/uptime)
+ last=$(cat "$1" 2>/dev/null) || return 1
+ case "$last" in ''|*[!0-9]*) return 1;; esac
+ [ "$now" -ge "$last" ] && [ "$((now-last))" -lt "$2" ]
+}
 refresh() {
-	local now last
-	now=$(date +%s)
-	last=$(cat "$dir/index" 2>/dev/null || echo 0)
-	if [ "$now" -ge "$last" ] && [ "$((now-last))" -lt 600 ]; then return; fi
-	flock -n 8 || return 0
-	(
-		flock -n 9 || exit 0
-		if timeout 30 apk update; then
-			rm -f "$dir/index-failed"
-			date +%s > "$dir/index"
-		else
-			touch "$dir/index-failed"
-			echo "$((now-540))" > "$dir/index"
-		fi
-	) </dev/null >"$dir/index.log" 2>&1 9>"$dir/lock" &
+ flock -n 8 || return 0
+ fresh "$stamp" 600 && return 0
+ fresh "$stamp.fail" 60 && return 0
+ (
+  flock -n 9 || exit 0
+  # Keep the locks in this worker only, never in the timeout watchdog.
+  if timeout 60 apk update 8>&- 9>&-; then
+   rm -f "$stamp.fail"
+   cut -d. -f1 /proc/uptime > "$stamp"
+  else
+   rm -f "$stamp"
+   cut -d. -f1 /proc/uptime > "$stamp.fail"
+  fi
+ ) </dev/null >"$dir/index.log" 2>&1 9>"$dir/lock" &
 } 8>"$dir/index-lock"
+if [ "$1" = refresh ]; then
+ refresh
+ exit 0
+fi
 if [ "$1" = search ]; then
+	check_url
 	refresh
 	remote "$url/v2/search" -G --data-urlencode "q=$2" --data-urlencode "feed=$3" --data-urlencode "page=$4"
 	exit
 fi
-name=$2
-valid "$name" || { state invalid; exit; }
-if [ "$1" = forget ]; then
-	if save_request forget; then state removed; else state failed; fi
+if [ "$1" != diagnostics ]; then
+	name=$2
+	valid "$name" || { state invalid; exit; }
+	if [ "$1" = forget ]; then
+		if save_request forget; then state removed; else state failed; fi
+		exit
+	fi
+fi
+
+# apk may accept several architectures. Target the installed kernel's
+# architecture only if apk also lists it, regardless of the order.
+feed=$(sed -n 's/^FEED=//p' /etc/be7000-release 2>/dev/null || :)
+abi=$(sed -n 's/^KERNEL=//p' /etc/be7000-release 2>/dev/null || :)
+meta=$(apk query --from installed --format json --fields version,arch kernel || :)
+kernel=$(jsonfilter -s "$meta" -e '@[0].version' || :)
+arch=$(jsonfilter -s "$meta" -e '@[0].arch' || :)
+arches=$(awk 'NF == 1 && $1 ~ /^[a-zA-Z0-9][a-zA-Z0-9_.+-]*$/ && length($1)<=96 {print $1}' /etc/apk/arch 2>/dev/null || :)
+problem=
+valid "$feed" || problem=invalid_feed
+if ! valid "$arch" || ! printf '%s\n' "$arches" | grep -Fxq "$arch"; then
+	if [ -n "$problem" ]; then problem=invalid_profile; else problem=invalid_arch; fi
+fi
+
+if [ "$1" = diagnostics ]; then
+	version=$(sed -n 's/^VERSION=//p' /etc/be7000-release 2>/dev/null || :)
+	field() { valid "$1" && printf '%s' "$1" || printf '%s' '-'; }
+	ucode -e 'print(sprintf("%J",{state:ARGV[0],version:ARGV[1],feed:ARGV[2],arch:ARGV[3],running:ARGV[4],abi:ARGV[5],kernel:ARGV[6],architectures:ARGV[7]}));' -- \
+		"${problem:-ok}" "$(field "$version")" "$(field "$feed")" "$(field "$arch")" \
+		"$(uname -r)" "$(field "$abi")" "$(printf '%.128s' "$kernel")" "$(printf '%.384s' "$arches")"
 	exit
 fi
-kernel=$(apk query --from installed --format json --fields version kernel | jsonfilter -e '@[0].version' || :)
+[ -z "$problem" ] || { state "$problem"; exit; }
+check_url
+api=$url/v2/$feed/$arch
 compatible() {
 	[ "${#abi}" = 32 ] && case "$abi" in *[!a-f0-9]*) return 1 ;; esac &&
 	case "$kernel" in "$(cat /proc/sys/kernel/osrelease)~$abi-r"[0-9]*) return 0 ;; *) return 1 ;; esac
@@ -146,7 +185,7 @@ case "$name" in
 	kmod-*) compatible || { state abi; exit; }; api=$api/$kernel ;;
 	*) api=$api/userspace ;;
 esac
-profile=$(printf '%s' "$api" | sha256sum | cut -c1-16)
+profile=$(printf '%s' "$api/$index_key" | sha256sum | cut -c1-16)
 record=$dir/$profile-$name.json
 installed() { apk info -e "$1" >/dev/null 2>&1; }
 infeed() { [ -n "$(apk search -x "$1" 2>/dev/null)" ]; }
@@ -228,6 +267,20 @@ plan() {
 }
 mode=$1
 confirm=${3:-}
+# Direct plans and saved requests can bypass search. A refresh must finish
+# before handing a plan to the solver, but never block an RPC worker.
+case "$mode" in
+status|request|prepare|install)
+ if installed "$name"; then state installed; exit; fi
+ if ! fresh "$stamp" 600; then
+  refresh
+  if ! fresh "$stamp" 600; then
+   if fresh "$stamp.fail" 60; then state offline; else state indexing; fi
+   exit
+  fi
+ fi
+ ;;
+esac
 case "$mode" in
 status|request)
 	if [ "$mode" = status ] && [ -s "$record" ]; then
@@ -242,7 +295,7 @@ status|request)
 	if installed "$name"; then state installed
 	elif [ "$mode" = status ] && ! flock -n 8; then state indexing
 	elif infeed "$name"; then state feed
-	elif [ -f "$dir/index-failed" ]; then state offline
+	elif fresh "$stamp.fail" 60; then state offline
 	elif [ "$mode" = request ]; then
 		result=$(remote "$api/$name" -X POST) || { state offline; exit; }
 		case "$(jsonfilter -s "$result" -e @.state)" in

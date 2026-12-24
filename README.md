@@ -3,8 +3,8 @@
 <p align="center"><strong>OpenWrt для Xiaomi BE7000 RC06</strong><br>
 Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.9"><strong>Скачать 1.6.9 Slim</strong></a> ·
-  <a href="docs/release-notes/v1.6.9.md">Что нового</a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.10"><strong>Скачать 1.6.10 Slim</strong></a> ·
+  <a href="docs/release-notes/v1.6.10.md">Что нового</a> ·
   <a href="#какой-файл-скачать">Установка</a> ·
   <a href="#документация">Документация</a>
 </p>
@@ -13,13 +13,13 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 **[Beam Home на телефоне](docs/beam-home.md)**
 
-В 1.6.9 Slim можно настроить роутер с телефона, перенести Wi-Fi с Xiaomi и проверить обновления. В образе одна тема LuCI, Arrakis.
+В 1.6.10 Slim можно настроить роутер с телефона, перенести Wi-Fi с Xiaomi и проверить обновления. В образе одна тема LuCI, Arrakis.
 
 Обновили Linux до 7.3.10, драйвер Wi-Fi ath12k до r10, PPE до r5. Имена устройств по MAC видны в LuCI, Beam Home и списках исключений.
 
-**1.6.9** · [Удалённое управление роутером · SSH / LuCI](docs/remote-management.md)
+**1.6.10** · [Удалённое управление роутером · SSH / LuCI](docs/remote-management.md)
 
-**1.6.9** · [Службы → Магазин пакетов Beam WRT](docs/store.md)
+**1.6.10** · [Службы → Магазин пакетов Beam WRT](docs/store.md)
 
 <details><summary>Поиск и сборка пакетов в LuCI</summary>
 
@@ -27,7 +27,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 </details>
 
-> Если у вас 1.6.2 или 1.6.3, обновитесь до 1.6.9. Обе версии сняты с публикации из-за утечки памяти в PPE. Отключение BQL её не устраняет.
+> Если у вас 1.6.2 или 1.6.3, обновитесь до 1.6.10. Обе версии сняты с публикации из-за утечки памяти в PPE. Отключение BQL её не устраняет.
 
 **BQL включён по умолчанию.** Он ограничивает объём данных в очереди Ethernet и может снизить задержку под нагрузкой. В LuCI откройте **Сеть → Аппаратная разгрузка → Очередь Ethernet (BQL)**. Карточка показывает, что работает сейчас и что изменится после перезагрузки. До перезагрузки выбор можно отменить. Настройки аппаратного NAT и моста LAN менять не нужно.
 
@@ -47,8 +47,8 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 | Что стоит сейчас | Что делать |
 | --- | --- |
-| **Beam WRT** | Штатный обновлятор LuCI или [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) для поддерживаемых разметок<br>[Обновление](docs/instruction/2-update.txt) |
-| **Сток Xiaomi** | Распакуйте [be7000-openwrt-v1.6.9.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/be7000-openwrt-v1.6.9.zip) и откройте `instruction.txt`<br>[Первая установка](docs/instruction/1-install.txt) |
+| **Beam WRT** | Штатный обновлятор LuCI или [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) для поддерживаемых разметок<br>[Обновление](docs/instruction/2-update.txt) |
+| **Сток Xiaomi** | Распакуйте [be7000-openwrt-v1.6.10.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/be7000-openwrt-v1.6.10.zip) и откройте `instruction.txt`<br>[Первая установка](docs/instruction/1-install.txt) |
 | **QWRT и другие** | Проверьте загрузчик и разделы до установки. Скрипт для стока не подходит.<br>[Проверка разметки](docs/qwrt-install.md) |
 
 Один sysupgrade.bin подходит для заводских двух слотов, QWRT 80 + 28 МиБ, тестовой Beam WRT 1.6.5 из #10 на 111 МиБ и разметки ubootmax / maxpart на 108,5 МиБ. На 111 МиБ проверьте BUILD=qwrt111-local-test и три тома ubi0 в порядке kernel, rootfs, rootfs_data. На maxpart нужен один `rootfs` размером `06c80000`, те же три тома и сменный U-Boot из `bootloader/maxpart/`. Опубликованный образ 1.6.8 не выполняет проверку трёх томов maxpart, поэтому при работе с ним сделайте эту проверку вручную. Образ прошивки U-Boot не содержит. На одном слоте автоотката нет. Factory.ubi только для заводской разметки. [Как проверить разметку](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.md) · [U-Boot для maxpart](bootloader/maxpart/README.md)
@@ -56,11 +56,11 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>Почему в релизе два sysupgrade.bin и как проверить файл</summary>
 
-Для ручного обновления используйте файл ниже. Копия с окончанием `-universal-sysupgrade.bin` нужна обновлятору 1.6.0. Оба файла в 1.6.9 одинаковые, достаточно одного.
+Для ручного обновления используйте файл ниже. Копия с окончанием `-universal-sysupgrade.bin` нужна обновлятору 1.6.0. Оба файла в 1.6.10 одинаковые, достаточно одного.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-Сверьте SHA-256 с [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/sha256sums.txt). При ошибке проверки не используйте `-F`.
+Сверьте SHA-256 с [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/sha256sums.txt). При ошибке проверки не используйте `-F`.
 
 </details>
 

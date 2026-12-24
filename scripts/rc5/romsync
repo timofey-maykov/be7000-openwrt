@@ -36,6 +36,14 @@ kernel_of() {
 	grep -oE 'kernel=[0-9.]+~[0-9a-f]{32}' "$1" 2>/dev/null | head -1 | sed 's/.*~//'
 }
 
+integrated_fix() {
+ case "$1" in
+  be7000-addons-fix|be7000-mlo-fix|beam-fixes|luci-app-beam-bdf)
+   grep -Eq '^VERSION=1[.]6[.](9|10)$' /rom/etc/be7000-release && grep -qx KERNEL=57e9df598282deb3ba311cb1ec2638b1 /rom/etc/be7000-release ;;
+  *) return 1 ;;
+ esac
+}
+
 # package names only: world pins base-files and kernel to the image's own
 # versions, and those pins must follow the image, not the user
 names_of() {
@@ -202,6 +210,7 @@ reset_packages() (
 	fi
 	: > "$r/pending" || exit 1
 	while IFS= read -r p; do
+		integrated_fix "$p" && continue
 		case "$p" in
 			luci-theme-*)
 				if keep_theme "$r" "$p"; then
@@ -236,7 +245,11 @@ reconcile() {
 	rom_k=$(kernel_of "$DB_ROM/installed")
 	cur_k=$(kernel_of "$DB/installed")
 	[ -n "$rom_k" ] && [ -n "$cur_k" ] || return 0
-	refresh_updater || logger -t be7000-romsync "could not refresh updater, will retry next boot"
+	if [ -f /rom/usr/share/beam-169/restore-guard ] && { [ -e /tmp/beam-lite.incomplete ] || [ "$rom_k" != "$cur_k" ]; };then
+        logger -t be7000-romsync "Refusing destructive fallback after incomplete Beam migration"
+        return 1
+    fi
+    refresh_updater || logger -t be7000-romsync "could not refresh updater, will retry next boot"
 	[ "$rom_k" != "$cur_k" ] || return 0
 	logger -t be7000-romsync "image changed (kernel $cur_k -> $rom_k), rebuilding apk database"
 	reset_packages
@@ -294,6 +307,15 @@ restore_data_mounts() {
 }
 
 reinstall_pending() {
+    if [ -f /rom/usr/share/beam-169/restore-guard ];then
+        . /rom/usr/share/beam-169/restore-guard
+        restore_ready && restore_lists || {
+            logger -t be7000-romsync "APK or kernel migration incomplete, queue preserved"
+            return 1
+        }
+    else
+        restore_add() { apk add "$@"; }
+    fi
 	if [ ! -s "$PENDING" ]; then
 		dedup_stale_modules
 		# a restore that gave up after the package was installed has no
@@ -336,6 +358,7 @@ reinstall_pending() {
 		# one of them fails the whole apk add. Drop what the feed does not
 		# have; apk pulls the current libraries in as dependencies anyway.
 		for p in $(cat "$PENDING"); do
+			integrated_fix "$p" && continue
 			apk info -e "$p" >/dev/null 2>&1 && continue
 			if apk search -x "$p" 2>/dev/null | grep -q .; then
 				left="$left $p"
@@ -346,11 +369,20 @@ reinstall_pending() {
 				esac
 			fi
 		done
-		[ -n "$gone" ] && logger -t be7000-romsync "not in the feed of this image, dropped:$gone"
+		[ -n "$gone" ] && logger -t be7000-romsync "not in the feed of this image:$gone"
 		# Such names also have to leave the world file, or apk refuses every
 		# add with "no such package". Check the whole file, not only this
 		# list, so a router left with stale names by an older run recovers.
-		local stale=""
+		if [ -f /rom/usr/share/beam-169/restore-guard ];then
+            restore_ready || exit 1
+            retry="$retry $gone"
+            # A refresh may report success with an empty local index. Leave
+            # world untouched until an actual installation can proceed.
+            if [ -n "$left" ]; then
+                defer_missing_world "$retry" || exit 1
+            fi
+        else
+        local stale=""
 		for p in $(names_of "$WORLD"); do
                 case "$p" in kmod-*) continue ;; esac
 			apk info -e "$p" >/dev/null 2>&1 && continue
@@ -365,15 +397,16 @@ reinstall_pending() {
 			done
 			logger -t be7000-romsync "removed from the world file, not in any feed:$stale"
 		fi
-		# Missing themes must not block the rest of world. Keep their names
+		fi
+        # Missing themes must not block the rest of world. Keep their names
 		# for retry, including when the user supplies the APK manually later.
 		: > "$PENDING.new" || exit 1
 		for p in $retry; do echo "$p" >> "$PENDING.new" || exit 1; done
 		local missing
 		missing=$(missing_fs_drivers)
-		if [ -n "$left" ] && ! apk add $left >/tmp/be7000-reinstall.log 2>&1; then
+		if [ -n "$left" ] && ! restore_add $left >/tmp/be7000-reinstall.log 2>&1; then
 			for p in $left; do
-				apk add "$p" >>/tmp/be7000-reinstall.log 2>&1 ||
+				restore_add "$p" >>/tmp/be7000-reinstall.log 2>&1 ||
 					echo "$p" >> "$PENDING.new" || exit 1
 			done
 		fi

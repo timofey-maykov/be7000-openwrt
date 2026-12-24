@@ -8,7 +8,7 @@ name: Beam WRT Linux 7.3.8
 on:
   workflow_dispatch:
   push:
-    tags: ["v1.6.*", "!v1.6.0", "!v1.6.1", "!v1.6.9"]
+    tags: ["v1.6.[2-8]"]
 
 permissions:
   contents: read
@@ -39,8 +39,8 @@ jobs:
             [[ "$GITHUB_REF_NAME" =~ ^v1\.6\.([2-9]|[1-9][0-9]+)$ ]]
             test -s "docs/release-notes/$GITHUB_REF_NAME.md"
             version=${GITHUB_REF_NAME#v}
-            if [[ "$version" == 1.6.9 ]]; then
-              echo "::error::1.6.9 requires the 7.3.10 build and a production-signed module feed. This workflow still uses 7.3.8."
+            if [[ ! "$version" =~ ^1[.]6[.][2-8]$ ]]; then
+              echo "::error::Linux 7.3.8 publishing is limited to 1.6.2 through 1.6.8."
               exit 1
             fi
           fi

@@ -3,7 +3,7 @@
 服务 → Beam WRT 软件包商店
 按名称或描述搜索并检查软件包状态。软件源中没有时，可为支持的配方点击构建。GitHub Actions 会同时编译依赖，电脑可以关机。内核模块必须完全匹配 ABI。请检查安装列表和可用空间后再确认安装。
 
-Beam WRT 1.6.9 Slim 使用 Linux 7.3.10 和 Wi-Fi backports 7.2。安装内核模块时需要使用 ABI 匹配的软件源。如果路由器因故障重启，请运行 be7000-last-crash 查看日志。
+Beam WRT 1.6.10 Slim 使用 Linux 7.3.10 和 Wi-Fi backports 7.2。安装内核模块时需要使用 ABI 匹配的软件源。如果路由器因故障重启，请运行 be7000-last-crash 查看日志。
 
 软件包
 

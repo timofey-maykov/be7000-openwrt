@@ -3,8 +3,8 @@
 <p align="center"><strong>OpenWrt for the Xiaomi BE7000 RC06</strong><br>
 Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.9"><strong>Download 1.6.9 Slim</strong></a> ·
-  <a href="docs/release-notes/v1.6.9.md#english">Release notes</a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.10"><strong>Download 1.6.10 Slim</strong></a> ·
+  <a href="docs/release-notes/v1.6.10.md#english">Release notes</a> ·
   <a href="#choose-the-right-file">Install</a> ·
   <a href="#documentation">Documentation</a>
 </p>
@@ -13,13 +13,13 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 **[Beam Home on your phone](docs/beam-home.en.md)**
 
-With 1.6.9 Slim you can set up the router from your phone, import Xiaomi Wi-Fi settings and check for updates. Arrakis is the only bundled LuCI theme.
+With 1.6.10 Slim you can set up the router from your phone, import Xiaomi Wi-Fi settings and check for updates. Arrakis is the only bundled LuCI theme.
 
 Updated Linux to 7.3.10, ath12k to r10 and PPE to r5. Device names assigned by MAC appear in LuCI, Beam Home and exclusion lists.
 
-**1.6.9** · [Remote router management · SSH / LuCI](docs/remote-management.en.md)
+**1.6.10** · [Remote router management · SSH / LuCI](docs/remote-management.en.md)
 
-**1.6.9** · [Services → Beam WRT Package Store](docs/store.en.md)
+**1.6.10** · [Services → Beam WRT Package Store](docs/store.en.md)
 
 <details><summary>Find and build packages in LuCI</summary>
 
@@ -27,7 +27,7 @@ Updated Linux to 7.3.10, ath12k to r10 and PPE to r5. Device names assigned by M
 
 </details>
 
-> Upgrade from 1.6.2 or 1.6.3 to 1.6.9. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
+> Upgrade from 1.6.2 or 1.6.3 to 1.6.10. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
 
 **Ethernet BQL is on by default.** It limits the bytes queued for transmission and can reduce latency under load. Open **Network → Hardware offload → Ethernet queue (BQL)** in LuCI to see the current state and change the setting for the next boot. You can undo a pending change before rebooting. Hardware NAT and LAN bridging have separate controls.
 
@@ -47,8 +47,8 @@ Back up your settings to your computer first. Choose the row that matches the fi
 
 | Current firmware | What to use |
 | --- | --- |
-| **Beam WRT** | LuCI updater or [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) on supported layouts<br>[Upgrade](docs/instruction/2-update-en.txt) |
-| **Xiaomi stock** | Extract [be7000-openwrt-v1.6.9.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/be7000-openwrt-v1.6.9.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
+| **Beam WRT** | LuCI updater or [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) on supported layouts<br>[Upgrade](docs/instruction/2-update-en.txt) |
+| **Xiaomi stock** | Extract [be7000-openwrt-v1.6.10.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/be7000-openwrt-v1.6.10.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
 | **QWRT or other** | Check the bootloader and partition sizes first. Do not use the stock installer.<br>[Check layout](docs/qwrt-install.md) |
 
 One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB, the 111 MiB Beam WRT 1.6.5 test build from #10, and the ubootmax 108.5 MiB maxpart table. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. For maxpart, confirm one `rootfs` of `06c80000`, the same three volumes, and the replacement U-Boot from `bootloader/maxpart/`. The published 1.6.8 image does not enforce the maxpart three-volume check, so perform that check by hand when using it. The firmware image does not contain U-Boot. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only. [Check the partition layout](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.en.md) · [maxpart U-Boot](bootloader/maxpart/README.en.md)
@@ -56,11 +56,11 @@ One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB, the 111 MiB Beam W
 <details>
 <summary>Why there are two sysupgrade files and how to verify them</summary>
 
-For a manual upgrade use the filename below. The 1.6.0 updater looks for the copy ending in `-universal-sysupgrade.bin`. Both files in 1.6.9 are identical. Install just one.
+For a manual upgrade use the filename below. The 1.6.0 updater looks for the copy ending in `-universal-sysupgrade.bin`. Both files in 1.6.10 are identical. Install just one.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.9/sha256sums.txt). Do not force a failed check with `-F`.
+Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/sha256sums.txt). Do not force a failed check with `-F`.
 
 </details>
 
