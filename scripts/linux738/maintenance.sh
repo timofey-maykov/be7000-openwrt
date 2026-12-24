@@ -116,9 +116,10 @@ if [[ $VERSION == 1.6.9* ]]; then
     done
     python3 "$here/test-ppe-perf.py" src/linux-7.3.8
     python3 "$here/test-ppe-vp-inject-stats.py" src/linux-7.3.8
-    for fix in ppdu regulatory; do
+    for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024; do
         patch --batch --fuzz=0 -d src/ath-backports -p1 < "$here/ath12k-$fix.patch"
     done
+    bash "$here/test-ath12k-perf.sh" src/ath-backports
 fi
 cp -a "$here/." src/replay/linux738/
 if [[ $VERSION == 1.6.9* ]]; then
@@ -142,6 +143,16 @@ if [[ $VERSION == 1.6.[789]* ]]; then
     if [[ $VERSION == 1.6.[89]* ]]; then
         make -C "$K" -j"${JOBS:-$(nproc)}" modules
         python3 -B "$here/ppe-image.py"
+    fi
+    if [[ $VERSION == 1.6.9* ]]; then
+        # The published kmod-ath12k is replaced by one built here, so the
+        # four performance patches reach the image at all. The tree is the
+        # same ath-backports the Slim route builds.
+        bp=$PWD/src/ath-backports
+        make -C "$bp" -j"${JOBS:-$(nproc)}" KLIB_BUILD="$K" KLIB="$PWD/kmodstage" \
+            KERNEL_SUBLEVEL=3 MODPROBE=true EXTRA_CFLAGS="-I$bp/include" \
+            KBUILD_LDFLAGS_MODULE_PREREQ= modules </dev/null
+        python3 -B "$here/ath-image.py"
     fi
     bash "$here/fit.sh"
 fi
