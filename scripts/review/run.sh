@@ -61,7 +61,7 @@ case "$1" in
             file=openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-universal-sysupgrade.bin
             version=1.6.8
             mount=/base.bin
-            packages=squashfs-tools
+            packages='squashfs-tools patch'
             sandbox+=(--cap-add SYS_CHROOT)
         else
             file=beam-wrt-v1.6.4-linux7.3.8-source.tar.zst

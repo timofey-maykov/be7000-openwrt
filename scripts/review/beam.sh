@@ -24,9 +24,10 @@ for path in etc/init.d/{bigoverlay,beam-store-sync} etc/{beam-store-url,beam-pac
     lib/functions/{be7000-layout,be7000-factory-reset-guard}.sh \
     lib/preinit/{79_be7000_extroot_seed,79_be7000_stale_modules} \
     usr/sbin/{be7000-5g-split,be7000-extroot,be7000-docker} \
-    usr/share/rpcd/ucode/be7000-wifi5g; do
+    usr/share/ucode/wifi/beamregion.uc usr/share/rpcd/ucode/be7000-wifi5g; do
     cp "/src/overlay-files/$path" "root/$path"
 done
+patch --batch --forward --fuzz=0 -d root -p1 < /src/scripts/rc5/wifi-region.patch
 mkdir -p root/tmp
 touch root/dev/null
 simulate() {

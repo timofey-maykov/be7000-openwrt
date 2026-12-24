@@ -56,7 +56,8 @@ tlmm_gpio() {
 
 # <tlmm pin> <0|1>
 gpio_out() {
-	local n="$(tlmm_gpio $1)" v
+	local n v
+	n="$(tlmm_gpio $1)" || n=""
 	[ -n "$n" ] || { echo "no TLMM gpiochip" >&2; return 1; }
 	[ -d /sys/class/gpio/gpio$n ] || echo $n > /sys/class/gpio/export || return 1
 	if [ "$2" = 1 ]; then v=high; else v=low; fi
@@ -74,7 +75,8 @@ rf_select() {
 # copy the calibration of the mode from ART into the file ath12k asks for;
 # the file lives on the overlay, so rewrite it only when it differs
 write_cal() {
-	local off dev="$(pci_dev)" mtd f t=/tmp/be7000-cal.$$
+	local off dev mtd f t=/tmp/be7000-cal.$$
+	dev="$(pci_dev)" || dev=""
 	[ "$1" = split ] && off=0x33000 || off=0x65000
 	[ -n "$dev" ] || dev=0002:01:00.0
 	mtd="$(sed -n 's/^\(mtd[0-9]*\):.*"0:art"$/\1/p' /proc/mtd)"
@@ -121,7 +123,8 @@ main_radio() {
 }
 
 low_radio() {
-	local s path="$(uci -q get wireless.$1.path)"
+	local s path
+	path="$(uci -q get wireless.$1.path)" || path=""
 	[ -n "$path" ] || return 1
 	for s in $(uci -q show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do
 		[ "$(uci -q get wireless.$s.path)" = "$path" ] && [ "$(uci -q get wireless.$s.radio)" = 0 ] && { echo $s; return; }
@@ -186,12 +189,13 @@ wifi5_up() {
 }
 
 apply_fw() {
-	local dev="$(pci_dev)"
+	local dev
+	dev="$(pci_dev)" || dev=""
 	[ -n "$dev" ] || { echo "no QCN9274 on PCI" >&2; return 1; }
 	[ -w "$PARAM" ] || { echo "ath12k has no board_id parameter" >&2; return 1; }
 	if [ "$(cat $PARAM)" = "$(printf %d $1)" ] && [ -e "$DRV/$dev" ] &&
 	   [ -n "$(ls /sys/bus/pci/devices/$dev/ieee80211 2>/dev/null)" ]; then
-		prepare $(mode_of $1)
+		prepare "$(mode_of "$1")"
 		return
 	fi
 	if [ -e "$DRV/$dev" ]; then
@@ -202,7 +206,7 @@ apply_fw() {
 		pci_radios_down "$dev" || return 1
 		echo "$dev" > $DRV/unbind || return 1
 	fi
-	prepare $(mode_of $1) || return 1
+	prepare "$(mode_of "$1")" || return 1
 	echo "$(printf %d $1)" > $PARAM || return 1
 	sleep 2
 	echo "$dev" > $DRV/bind || return 1
@@ -220,7 +224,8 @@ apply_fw() {
 
 # number of radios the 5 GHz phy reports (2 in split mode)
 radios() {
-	local dev="$(pci_dev)" phy
+	local dev phy
+	dev="$(pci_dev)" || dev=""
 	phy="$(ls /sys/bus/pci/devices/$dev/ieee80211 2>/dev/null | head -1)"
 	[ -n "$phy" ] || { echo 0; return; }
 	iw phy "$phy" info 2>/dev/null | grep -c '^[[:space:]]*\* Idx '
@@ -229,7 +234,8 @@ radios() {
 # drop wifi-devices on the same PCI path other than the given ones (left
 # by the hotplug wifi-detect when it saw the new radios first)
 drop_extra() {
-	local s i path="$(uci -q get wireless.$1.path)"
+	local s i path
+	path="$(uci -q get wireless.$1.path)" || path=""
 	[ -n "$path" ] || return 1
 	for s in $(uci -q show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do
 		[ "$s" = "$1" ] || [ "$s" = "$2" ] && continue
@@ -356,7 +362,7 @@ remember_radio() {
 	local opt val
 	for opt in htmode channel disabled; do
 		uci -q get "wireless.$1.be7000_$opt" >/dev/null && continue
-		val=$(uci -q get "wireless.$1.$opt") || val=unset
+		val=$(uci -q get "wireless.$1.$opt") || val='unset'
 		uci set "wireless.$1.be7000_$opt=${val:-unset}" || return 1
 	done
 }
@@ -376,7 +382,8 @@ restore_radio() {
 }
 
 config_on() {
-	local r="$(main_radio)" low ch channels high lower i o v width
+	local r low ch channels high lower i o v width
+	r="$(main_radio)" || r=""
 	[ -n "$r" ] || { echo "no 5 GHz radio in /etc/config/wireless" >&2; return 1; }
 	low="$(low_radio "$r")"
 	ch="$(uci -q get wireless.$r.channel)"
@@ -422,7 +429,8 @@ config_on() {
 }
 
 config_off() {
-	local r="$(main_radio)" low i ch width
+	local r low i ch width
+	r="$(main_radio)" || r=""
 	[ -n "$r" ] || return 1
 	low="$(low_radio $r)"
 	if [ -n "$low" ]; then
@@ -515,7 +523,8 @@ apply_mlo_plan() {
 
 config_mlo_on() {
 	mlo_credentials || return 1
-	local r="$(main_radio)" low i n o radio
+	local r low i n o radio
+	r="$(main_radio)" || r=""
 	low="$(low_radio $r)"
 	[ -n "$r" ] && [ -n "$low" ] || { echo "MLO needs the two 5 GHz radios" >&2; return 1; }
 	for i in $(ifaces_of $r); do
@@ -718,14 +727,16 @@ mlo_watch() {
 }
 
 saved_mode() {
-	local m="$(uci -q get be7000.wifi.mode_5g)"
+	local m
+	m="$(uci -q get be7000.wifi.mode_5g)" || m=""
 	case "$m" in single|split|mlo) echo $m; return ;; esac
 	[ "$(uci -q get be7000.wifi.split_5g)" = 1 ] && echo split || echo single
 }
 
 # running mode: the firmware decides single/split, MLO ifaces make it mlo
 current_mode() {
-	local p="$(cat $PARAM 2>/dev/null)"
+	local p
+	p="$(cat $PARAM 2>/dev/null)" || p=""
 	if [ -n "$p" ] && [ "$p" -ne 0 ] && [ $((p & 0x1000)) -ne 0 ]; then
 		[ -n "$(mlo_ifaces)" ] && echo mlo || echo split
 	else
@@ -851,7 +862,7 @@ case "$1" in
 		;;
 	boot)
 		saved=$(saved_mode)
-		if [ $saved != single ]; then mode=split; id=$SPLIT_ID; else mode=single; id=0; fi
+		if [ $saved != single ]; then mode='split'; id=$SPLIT_ID; else mode=single; id=0; fi
 		if [ $saved = mlo ] && [ -z "$(mlo_ifaces)" ] && ! config_mlo_on boot; then
 			logger -t be7000-5g-split "could not restore MLO config, starting as two separate radios"
 			rm -f "$BEAM_WIFI_DELTA/wireless"
