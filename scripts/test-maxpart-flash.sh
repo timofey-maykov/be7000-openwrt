@@ -31,7 +31,7 @@ MTD
 # the fixtures instead of the real 530724-byte U-Boot and factory MIBIB.
 make_script() {
 	sed -e 's|/proc/|./proc/|g' -e 's|/dev/mtd|./dev/mtd|g' -e 's|/tmp/|./tmp/|g' \
-		"$src" >flash
+		-e 's|/root/|./root/|g' "$src" >flash
 	uboot_md5=$(md5 tmp/openwrt-ipq9574_xiaomi_be7000-u-boot.mbn)
 	mibib_md5=$(md5 dev/mtd16)
 	sed -e "s|^UBOOT_MD5=.*|UBOOT_MD5=$uboot_md5|" \
@@ -55,9 +55,15 @@ mk_dump() { # path size-in-128k-blocks marker
 	printf '%s\n' "$3" | dd of="$1" conv=notrunc 2>/dev/null
 }
 
+# bdata with an all-0xff tail: conversion copies only the first 0x20000 bytes.
+mk_bdata() { # marker
+	awk 'BEGIN { for (i = 0; i < 524288; i++) printf "%c", 255 }' >dev/mtd25
+	printf '%s\n' "$1" | dd of=dev/mtd25 conv=notrunc 2>/dev/null
+}
+
 # Fresh fixtures: U-Boot, seven device dumps, NVRAM state.
 reset_case() {
-	rm -rf proc dev tmp committed nvram.log mtd.log out nvram.state
+	rm -rf proc dev tmp root committed nvram.log mtd.log out nvram.state
 	mkdir -p proc dev tmp
 	cp mtd.table proc/mtd
 	printf 'u-boot image fixture 000001\n' >tmp/openwrt-ipq9574_xiaomi_be7000-u-boot.mbn
@@ -66,7 +72,7 @@ reset_case() {
 	mk_dump dev/mtd18 8 'uboot slot0'
 	mk_dump dev/mtd19 8 'uboot slot1'
 	mk_dump dev/mtd20 8 'art fixture'
-	mk_dump dev/mtd25 4 'SN=1 CountryCode=CN'
+	mk_bdata 'SN=1 CountryCode=CN'
 	mk_dump dev/mtd26 320 'rootfs slot0'
 	mk_dump dev/mtd27 320 'rootfs slot1'
 	mk_dump dev/mtd28 224 'overlay factory settings'
@@ -153,6 +159,19 @@ no_writes() { # label
 	if grep -q '^commit' nvram.log; then fail "$1 committed nvram" </dev/null; fi
 }
 
+no_nvram_set() { # label: the first nvram set must not have been reached
+	no_writes "$1"
+	if grep -q '^set' nvram.log; then fail "$1 still changed nvram" </dev/null; fi
+}
+
+recovery_copies_ok() { # label: the persistent recovery copies match the dumps
+	for pair in mtd18_0APPSBL.bin mtd17_0APPSBLENV.bin; do
+		[ -f "root/be7000-recovery/$pair" ] || fail "$1 has no recovery copy of $pair"
+		[ "$(md5 "root/be7000-recovery/$pair")" = "$(md5 "tmp/be7000-backup/$pair")" ] ||
+			fail "$1 recovery copy of $pair does not match the dump"
+	done
+}
+
 # --- backup -------------------------------------------------------------
 
 reset_case
@@ -212,6 +231,19 @@ mv proc/mtd.new proc/mtd
 run 1 'backup with a wrong bdata size in the table' backup
 grep -q 'bdata 的大小是 00040000' out || fail 'backup-wrong-bdata-size prints no size reason'
 no_writes backup-wrong-bdata-size
+
+# The stock preflight must validate erase geometry, not only partition sizes.
+for edit in 's/^mtd18: 00100000 00020000/mtd18: 00100000 00040000/' \
+	's/^mtd17: 00080000 00020000/mtd17: 00080000 00040000/' \
+	's/^mtd26: 02800000 00020000/mtd26: 02800000 00040000/' \
+	's/^mtd27: 02800000 00020000/mtd27: 02800000 00040000/'; do
+	reset_case
+	sed -e "$edit" proc/mtd >proc/mtd.new
+	mv proc/mtd.new proc/mtd
+	run 1 "backup with a wrong erase size ($edit)" backup
+	grep -q '擦除块是 00040000' out || fail "wrong erase size ($edit) prints no erase reason"
+	no_writes backup-wrong-erase
+	done
 
 # --- flash --------------------------------------------------------------
 
@@ -297,19 +329,121 @@ rm -f fail_mtd_write
 grep -q 'mtd write .*mtd18' out || fail 'write failure prints no recovery step'
 grep -q 'mtd write .*mtd17' out || fail 'write failure does not mention the environment dump'
 
-# The printed recovery commands must survive a backup directory with a space,
-# which do_flash accepts because its own accesses quote the path.
+# The printed recovery commands must point at a copy that survives the reboot a
+# corrupted bootloader would cause: the backup under /tmp is on tmpfs.
+make_ok
+run 0 flash flash tmp/be7000-backup "$token"
+recovery_copies_ok 'a successful flash'
+grep -q 'be7000-recovery' out || fail 'the success path does not name the persistent recovery directory'
+
+# The copy must exist before the very first nvram set, not only after success.
+make_ok
+touch fail_set_boot_wait
+run 1 'flash with a rejected first nvram set' flash tmp/be7000-backup "$token"
+rm -f fail_set_boot_wait
+recovery_copies_ok 'a flash that stops at the first nvram set'
+
+make_ok
+touch fail_mtd_write
+run 1 'flash with a failed MTD write' flash tmp/be7000-backup "$token"
+rm -f fail_mtd_write
+grep -q "mtd write './root/be7000-recovery/mtd18_0APPSBL.bin' ./dev/mtd18" out ||
+	fail 'write failure does not point at the persistent U-Boot copy'
+grep -q "mtd write './root/be7000-recovery/mtd17_0APPSBLENV.bin' ./dev/mtd17" out ||
+	fail 'write failure does not point at the persistent environment copy'
+if grep -q 'mtd write .*tmp/be7000-backup' out; then
+	fail 'write failure points at the tmpfs backup that a reboot would drop' </dev/null
+fi
+
+# The recovery path is printed with qpath, so a space in it must stay quoted.
+make_ok
+sed -e 's|^RECOV=.*|RECOV="./root/be7000 recovery"|' flash >flash.new
+mv flash.new flash
+touch fail_mtd_write
+run 1 'flash with a space in the recovery directory' flash tmp/be7000-backup "$token"
+rm -f fail_mtd_write
+grep -q "mtd write './root/be7000 recovery/mtd18_0APPSBL.bin' ./dev/mtd18" out ||
+	fail 'write failure does not quote a recovery path with a space'
+if grep -q 'mtd write ./root/be7000 recovery/' out; then
+	fail 'write failure prints an unquoted recovery path with a space' </dev/null
+fi
+
+# Backup directory with a space in its own name: do_flash quotes its accesses.
 make_ok
 cp -R tmp/be7000-backup 'tmp/my backup'
 cp nvram.state nvram.orig
 touch fail_mtd_write
 run 1 'flash from a backup directory with a space' flash 'tmp/my backup' "$(md5 'tmp/my backup/manifest.txt')"
 rm -f fail_mtd_write
-grep -q "mtd write 'tmp/my backup/mtd18_0APPSBL.bin' ./dev/mtd18" out ||
-	fail 'write failure does not quote a backup path with a space'
-grep -q "mtd write 'tmp/my backup/mtd17_0APPSBLENV.bin' ./dev/mtd17" out ||
-	fail 'write failure does not quote the environment dump path with a space'
-if grep -q "mtd write tmp/my backup/" out; then fail 'write failure prints an unquoted path with a space' </dev/null; fi
+recovery_copies_ok 'a flash from a backup directory with a space'
+
+# --- preflight gates added after the owner's 19:09Z review -------------------
+
+# bdata tail: conversion copies only the first 0x20000 bytes, so a dump with data
+# after that offset must stop before the first nvram set.
+for offset in 131072 524287; do
+	reset_case
+	printf 'X' | dd of=dev/mtd25 bs=1 seek="$offset" conv=notrunc 2>/dev/null
+	run 0 "prep backup with a tail byte at $offset" backup
+	run 1 "flash with a non-0xff bdata tail byte at $offset" flash tmp/be7000-backup "$(md5 tmp/be7000-backup/manifest.txt)"
+	no_nvram_set "bdata tail byte at $offset"
+	grep -q 'bdata 在 0x20000 之后' out || fail "bdata tail byte at $offset prints no tail reason"
+	done
+
+# Control: the all-0xff tail passes.
+make_ok
+run 0 'flash with an all-0xff bdata tail' flash tmp/be7000-backup "$token"
+
+# A short bdata read and a read error must also stop before any change.
+make_ok
+dd if=/dev/zero of=dev/mtd25 bs=131072 count=3 2>/dev/null
+run 1 'flash with a short bdata read' flash tmp/be7000-backup "$token"
+no_nvram_set 'short bdata read'
+grep -q 'bdata' out || fail 'a short bdata read prints no reason'
+
+make_ok
+chmod 000 dev/mtd25
+run 1 'flash with an unreadable bdata device' flash tmp/be7000-backup "$token"
+chmod 644 dev/mtd25
+no_nvram_set 'unreadable bdata device'
+grep -q 'bdata' out || fail 'an unreadable bdata device prints no reason'
+
+# The table must not change between backup and flash: the erase geometry is
+# checked in both phases.
+for edit in 's/^mtd18: 00100000 00020000/mtd18: 00100000 00040000/' \
+	's/^mtd25: 00080000 00020000/mtd25: 00080000 00040000/' \
+	's/^mtd16: 00100000 00020000/mtd16: 00100000 00040000/'; do
+	make_ok
+	sed -e "$edit" proc/mtd >proc/mtd.new
+	mv proc/mtd.new proc/mtd
+	run 1 "flash with a table whose erase size changed ($edit)" flash tmp/be7000-backup "$token"
+	no_nvram_set "erase size changed ($edit)"
+	grep -q '擦除块是 00040000' out || fail "erase size changed ($edit) prints no erase reason"
+	done
+
+# The backup must still match the device: the manifest only proves the files are
+# consistent with each other.
+make_ok
+printf 'Z' | dd of=dev/mtd17 bs=1 seek=16 conv=notrunc 2>/dev/null
+run 1 'flash after the device environment changed' flash tmp/be7000-backup "$token"
+no_nvram_set 'changed device environment'
+grep -q '设备上的 0:APPSBLENV 和校验过的备份不一样' out ||
+	fail 'a changed device environment prints no mismatch reason'
+[ -f tmp/be7000-backup/mtd17_0APPSBLENV.bin ] || fail 'the original backup was not preserved'
+
+make_ok
+printf 'Z' | dd of=dev/mtd18 bs=1 seek=16 conv=notrunc 2>/dev/null
+run 1 'flash after the device bootloader changed' flash tmp/be7000-backup "$token"
+no_nvram_set 'changed device bootloader'
+grep -q '设备上的 0:APPSBL 和校验过的备份不一样' out ||
+	fail 'a changed device bootloader prints no mismatch reason'
+
+make_ok
+chmod 000 dev/mtd18
+run 1 'flash with an unreadable bootloader device' flash tmp/be7000-backup "$token"
+chmod 644 dev/mtd18
+no_nvram_set 'unreadable bootloader device'
+grep -q '重新读 0:APPSBL 失败' out || fail 'an unreadable bootloader device prints no read reason'
 
 # The rollback itself must be verified by readback: a commit that returns 0
 # without storing the old value must not be reported as a successful restore.
