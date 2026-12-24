@@ -10,6 +10,12 @@ on:
         description: Open pull request number to retest against its base
         required: true
         type: string
+      expected_base:
+        description: Required main SHA for Beam Review
+        type: string
+      expected_head:
+        description: Required PR head SHA for Beam Review
+        type: string
 
 permissions:
   contents: read
@@ -20,9 +26,14 @@ concurrency:
 
 jobs:
   revision:
-    if: github.event_name == 'pull_request' || (github.actor == github.repository_owner && github.ref == 'refs/heads/main')
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.ref == 'refs/heads/main' &&
+       (github.actor == github.repository_owner ||
+        (github.actor == 'beam-wrt-review[bot]' && github.actor_id == '371562508')))
     runs-on: ubuntu-24.04
-    permissions: {}
+    permissions:
+      pull-requests: read
     outputs:
       sha: ${{ steps.target.outputs.sha }}
     steps:
@@ -30,10 +41,18 @@ jobs:
         id: target
         env:
           NUMBER: ${{ inputs.pr }}
+          BASE: ${{ inputs.expected_base }}
+          HEAD: ${{ inputs.expected_head }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           sha=$GITHUB_SHA
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             [[ "$NUMBER" =~ ^[1-9][0-9]*$ ]]
+            if [[ "$GITHUB_ACTOR" == 'beam-wrt-review[bot]' || -n "$BASE$HEAD" ]]; then
+              [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$HEAD" =~ ^[0-9a-f]{40}$ && "$BASE" == "$GITHUB_SHA" ]]
+              gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" |
+                jq -e --arg head "$HEAD" '.state == "open" and .draft == false and .base.ref == "main" and .head.sha == $head'
+            fi
             sha=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "refs/pull/$NUMBER/merge" | cut -f1)
           fi
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
@@ -62,6 +81,15 @@ jobs:
           path: controls
           persist-credentials: false
           sparse-checkout: scripts/review
+      - name: Verify requested parents before testing
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          BASE: ${{ inputs.expected_base }}
+          HEAD: ${{ inputs.expected_head }}
+        run: |
+          if [[ -n "$BASE$HEAD" ]]; then
+            [[ "$(git -C candidate log -1 --format=%P)" == "$BASE $HEAD" ]]
+          fi
       - name: Run isolated checks
         env:
           CHECK: ${{ matrix.check }}
