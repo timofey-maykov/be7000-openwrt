@@ -190,3 +190,51 @@ Added by `2bb54400`: the four ath12k patches, `test-ath12k-perf.sh`, `maintenanc
 Added by `6f5acdd2`: 0926, 0927, 0928, `test-ppe-perf.py`, `maintenance.sh` wiring, docs.
 
 Added by `363a02a6`: the Slim wiring in `scripts/rc5/kernel-source.sh` and `scripts/rc5/validate`, and the doc corrections (ath12k now built from source, stale `1.6.9` heading prefixes dropped).
+
+## Device test of the four ath12k patches, 2026-12-24
+
+The 1.6.9-rc1 image from this branch ships `kmod-ath12k-7.3.8.7.2-r8`, which comes
+from the copied feed and carries only `ppdu` and `regulatory`. The four throughput
+patches never reach it, because the legacy route does not build `ath-backports`. To
+test them without a full rebuild, `ath-backports` was compiled in the
+`beam169rc3-build` volume with all six patches applied, stripped, and the pair
+`ath12k.ko` (924616 bytes) and `ath12k_wifi7.ko` hot-swapped onto the router. The
+shipped pair is backed up at `/root/ath12k.shipped.ko` and
+`/root/ath12k_wifi7.shipped.ko`, and `/root/restore-ath12k.sh` puts it back.
+`CONFIG_MODVERSIONS` is off and every symbol the rebuilt pair needs is exported by
+the shipped modules or vmlinux, so the swap is sound. Both modules must be swapped
+together: `cong-ctrl` adds a bitfield to `struct ath12k_hw_params`.
+
+Radio is `qcn9274 hw2.0`, one of the two entries where `cong-ctrl` sets
+`supports_cong_ctrl_max_msdus`. The reload renamed the access point from `phy1-ap0`
+to `phy2-ap0`, because phy numbering reordered; the hotplug hook and the flowtable
+followed it. The loaded module carries the patched string
+`failed to set BA BUFFER SIZE %u for vdev %d: %d`, which proves `ba-1024` is live,
+and dmesg has no ath12k errors.
+
+Before, a 45 s download window from the phone showed the rate collapse: `tx bitrate`
+864.8 Mbit/s down to 12.0 Mbit/s, `expected throughput` 723 Mbps down to 10.2 Mbps,
+`tx failed` 13511 to 20109 while `tx retries` stayed nearly flat. After, the rate
+holds at 1200.9 Mbit/s with `expected throughput` 978.7 Mbps for the whole download.
+
+The download offload was measured in one 11 s window on the patched module, station
+transmit bytes against the bytes on the PPE flow rows for the download:
+
+```
+WINDOW 11s station_delta=329246612 ppe_delta=329273804
+RATE station=239Mbps ppe=239Mbps
+COVERAGE 100.0%. of the station bytes
+```
+
+`L3 flow miss action` stayed at 0 packets in both snapshots, so nothing on those
+rows was punted back to the CPU. The rows are keyed on the post-NAT address,
+`192.168.1.2:5201 -> 192.168.1.100:<port>`, and earlier sampling showed 264581
+packets and 400 MB across ten such rows in 10 s. One connection's uplink rides the
+same rows.
+
+Egress is port 0, not the virtual port: `ppe_vp_hw_set()` backs a wireless VP with
+`PPE_VP_CPU_PORT`, which is 0 (`ppe_vp.c:54`), so the download leaves the PPE on the
+CPU port and reaches the access point through the EDMA ring. An earlier reading of
+the `VPORT RX/RX_DROP` index 64 counter at `PPE_VP_PORT_BASE` as egress evidence was
+wrong: that counter is the ingress port counter, and the virtual port appears there
+as the ingress of the uplink direction.
