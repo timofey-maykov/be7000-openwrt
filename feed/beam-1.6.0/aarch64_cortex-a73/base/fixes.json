@@ -340,19 +340,19 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance",
-    "version": "1.0-r3",
+    "version": "1.0-r4",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "1c03f3516062b3612ee4f7a7f94987bb65efd1720ff37efdfcb4711547b96526",
+    "sha256": "7a2cf67175b345c1e509670674005284100893f600cacc016221751eb5bd86e7",
     "title": [
       "Магазин и восстановление системы",
       "Store and system recovery",
       "软件商店和系统恢复"
     ],
     "summary": [
-      "Магазин поддерживает проверенные пакеты A53 и Generic. Если доступно несколько вариантов, магазин автоматически выбирает пакет A73. Сохранены все исправления r2, включая восстановление системных компонентов и Dashboard",
-      "The store supports verified A53 and Generic packages. When several builds are available, the store automatically selects the A73 build. All fixes from r2 are retained, including system component and Dashboard recovery",
-      "商店支持已验证的 A53 和 Generic 软件包。如果有多个版本，商店会自动优先选择 A73 版本。保留了 r2 的所有修复，包括系统组件和 Dashboard 的恢复功能"
+      "Исправлена проверка установки десяти и более пакетов за один раз. Магазин учитывает зависимости и по-прежнему блокирует замену установленных пакетов. Сохранены поддержка A53 и Generic с приоритетом A73 и восстановление системы",
+      "Fixed checks for installations of ten or more packages at once, including dependencies. The store still blocks replacements of installed packages. System recovery and A53 and Generic support remain available, with A73 preferred",
+      "修复了同时安装十个或更多软件包（含依赖项）时的检查问题。商店仍会阻止替换已安装的软件包。保留系统恢复功能以及对 A53 和 Generic 的支持，优先使用 A73"
     ],
     "text": [
       "Установите исправление и обновите страницу LuCI. Дополнительная настройка не требуется. Для отката сначала удалите установленные пакеты A53 и Generic, затем удалите beam-maintenance-1610. Это также отключит функции восстановления из r2.",
@@ -365,19 +365,19 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance-up",
-    "version": "1.0-r3",
+    "version": "1.0-r4",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "abea75349d8d1eda96665354bc4570bad1a7ec9a87c768a6de6d9d84affc078b",
+    "sha256": "9c3c7208cdcf372f2101aea073cc03c89ed5d7e0ed9a9a3bee6b3fa101a83343",
     "title": [
       "Магазин и восстановление системы (с r2)",
       "Store and system recovery (from r2)",
       "软件商店和系统恢复（从 r2 升级）"
     ],
     "summary": [
-      "Магазин поддерживает проверенные пакеты A53 и Generic. Если доступно несколько вариантов, магазин автоматически выбирает пакет A73. Сохранены все исправления r2, включая восстановление системных компонентов и Dashboard",
-      "The store supports verified A53 and Generic packages. When several builds are available, the store automatically selects the A73 build. All fixes from r2 are retained, including system component and Dashboard recovery",
-      "商店支持已验证的 A53 和 Generic 软件包。如果有多个版本，商店会自动优先选择 A73 版本。保留了 r2 的所有修复，包括系统组件和 Dashboard 的恢复功能"
+      "Исправлена проверка установки десяти и более пакетов за один раз. Магазин учитывает зависимости и по-прежнему блокирует замену установленных пакетов. Сохранены поддержка A53 и Generic с приоритетом A73 и восстановление системы",
+      "Fixed checks for installations of ten or more packages at once, including dependencies. The store still blocks replacements of installed packages. System recovery and A53 and Generic support remain available, with A73 preferred",
+      "修复了同时安装十个或更多软件包（含依赖项）时的检查问题。商店仍会阻止替换已安装的软件包。保留系统恢复功能以及对 A53 和 Generic 的支持，优先使用 A73"
     ],
     "text": [
       "Установите исправление и обновите страницу LuCI. Дополнительная настройка не требуется. Для отката сначала удалите установленные пакеты A53 и Generic, затем удалите beam-maintenance-1610. Это также отключит функции восстановления из r2.",
@@ -390,19 +390,44 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance-r1",
-    "version": "1.0-r3",
+    "version": "1.0-r4",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "3e6f727225eca29371acdf34e057a9ddcaac8f4687a06a553864a9ba0c9468d9",
+    "sha256": "cda97bf4d1f5208c4a1e5e098cc467d5288d4fcc16263d2f715e5fa99290ce58",
     "title": [
       "Магазин и восстановление системы (с r1)",
       "Store and system recovery (from r1)",
       "软件商店和系统恢复（从 r1 升级）"
     ],
     "summary": [
-      "Магазин поддерживает проверенные пакеты A53 и Generic. Если доступно несколько вариантов, магазин автоматически выбирает пакет A73. Сохранены все исправления r2, включая восстановление системных компонентов и Dashboard",
-      "The store supports verified A53 and Generic packages. When several builds are available, the store automatically selects the A73 build. All fixes from r2 are retained, including system component and Dashboard recovery",
-      "商店支持已验证的 A53 和 Generic 软件包。如果有多个版本，商店会自动优先选择 A73 版本。保留了 r2 的所有修复，包括系统组件和 Dashboard 的恢复功能"
+      "Исправлена проверка установки десяти и более пакетов за один раз. Магазин учитывает зависимости и по-прежнему блокирует замену установленных пакетов. Сохранены поддержка A53 и Generic с приоритетом A73 и восстановление системы",
+      "Fixed checks for installations of ten or more packages at once, including dependencies. The store still blocks replacements of installed packages. System recovery and A53 and Generic support remain available, with A73 preferred",
+      "修复了同时安装十个或更多软件包（含依赖项）时的检查问题。商店仍会阻止替换已安装的软件包。保留系统恢复功能以及对 A53 和 Generic 的支持，优先使用 A73"
+    ],
+    "text": [
+      "Установите исправление и обновите страницу LuCI. Дополнительная настройка не требуется. Для отката сначала удалите установленные пакеты A53 и Generic, затем удалите beam-maintenance-1610. Это также отключит функции восстановления из r2.",
+      "Install the fix and reload the LuCI page. No additional setup is required. To roll back, first remove any A53 and Generic packages you installed, then remove beam-maintenance-1610. This also disables the recovery features from r2.",
+      "安装修复后刷新 LuCI 页面即可，无需额外设置。如需回退，请先卸载已安装的 A53 和 Generic 软件包，再卸载 beam-maintenance-1610。此操作也会停用 r2 的恢复功能。"
+    ]
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.10",
+    "abi": "57e9df598282deb3ba311cb1ec2638b1",
+    "pkg": "bundle-maintenance-r3",
+    "version": "1.0-r4",
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "f5b5c40341fa5a32c575435da8bf5b3611b3dc3925ce2ac1ab931a39dfa61dca",
+    "title": [
+      "Магазин и восстановление системы (с r3)",
+      "Store and system recovery (from r3)",
+      "软件商店和系统恢复（从 r3 升级）"
+    ],
+    "summary": [
+      "Исправлена проверка установки десяти и более пакетов за один раз. Магазин учитывает зависимости и по-прежнему блокирует замену установленных пакетов. Сохранены поддержка A53 и Generic с приоритетом A73 и восстановление системы",
+      "Fixed checks for installations of ten or more packages at once, including dependencies. The store still blocks replacements of installed packages. System recovery and A53 and Generic support remain available, with A73 preferred",
+      "修复了同时安装十个或更多软件包（含依赖项）时的检查问题。商店仍会阻止替换已安装的软件包。保留系统恢复功能以及对 A53 和 Generic 的支持，优先使用 A73"
     ],
     "text": [
       "Установите исправление и обновите страницу LuCI. Дополнительная настройка не требуется. Для отката сначала удалите установленные пакеты A53 и Generic, затем удалите beam-maintenance-1610. Это также отключит функции восстановления из r2.",
