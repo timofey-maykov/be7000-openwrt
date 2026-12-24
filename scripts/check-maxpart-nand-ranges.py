@@ -244,11 +244,31 @@ def check_convert_gates(path, failures):
     """The conversion must stop on an unverified source copy and say why the
     tail and bad-block checks sit where they do."""
     name = path.name
+    lines = path.read_text().splitlines()
     text = path.read_text()
+    erase_line = next(
+        (number for number, line in enumerate(lines, 1)
+         if line.strip() and not line.strip().startswith("#") and line.split()[:2] == ["nand", "erase"]),
+        None,
+    )
+    if erase_line is None:
+        failures.append(f"{name}: no nand erase command")
     if "Stop before `nand erase` if `nand read" not in text:
         failures.append(f"{name}: no stop on a failed source bdata read before the erase")
     if "The source copy is unverified in either case" not in text:
         failures.append(f"{name}: the source-read stop does not say why the erase must not run")
+    # A warning the operator only reads after the erase is useless: check the
+    # position of both stop sentences against the first erase, not the file.
+    for phrase, label in (
+        ("Stop before `nand erase` if `nand read", "the source-read stop"),
+        ("The source copy is unverified in either case", "the unverified-copy note"),
+    ):
+        position = next(
+            (number for number, line in enumerate(lines, 1) if phrase in line),
+            None,
+        )
+        if position is not None and erase_line is not None and position > erase_line:
+            failures.append(f"{name}: {label} appears after the first nand erase")
     if "must already have passed on the computer before" not in text:
         failures.append(f"{name}: the bdata tail check is not placed before the flash step")
     if "the factory Linux system cannot report" not in text:
