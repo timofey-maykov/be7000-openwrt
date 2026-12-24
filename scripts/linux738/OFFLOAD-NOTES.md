@@ -67,17 +67,14 @@ The rebuild ran on 2026-12-24 at `3cbb1a99` in a fresh container from the same p
 inputs, `VERSION=1.6.9-rc1`, 50 PASS lines and no FAIL. `maintenance.sh` applied all six
 ath12k patches, `test-ath12k-perf.sh` passed against the patched tree (twelve `ok` checks
 plus `PASS: all ath12k perf checks`), `src/ath-backports` compiled, and `ath-image.py`
-installed `kmod-ath12k-7.3.8.7.2-r9`. The image manifest lists that revision, and the
-installed package database differs from the previous image in exactly one package,
-`kmod-ath12k` from r8 to r9, with `etc/apk/world` unchanged. The two installed modules
-are byte-identical to the manually patched pair tested on the device: `ath12k.ko`
-`0d89a0ae`, `ath12k_wifi7.ko` `ac550f06`, both `vermagic=7.3.8 SMP preempt mod_unload
-aarch64`, with the `BA BUFFER SIZE` and `congestion control MAX MSDUS` strings that the
-r8 module lacks. `qcom-ppe.ko` also differs from the previous image, because commit
-`bf53d12c` added the VP inject counters to the patch set after that build; its
-revision stays `7.3.8-r4` and it now reports `tx_queue_busy`, `tx_no_mem` and
-`tx_no_desc`. The rebuilt image is `~/.../scratch/beam169rc1/host/result2`,
-sysupgrade sha256 `9fde74f8`.
+installed `kmod-ath12k-7.3.8.7.2-r9`. The image manifest lists that revision. Compared
+with the 0930 image (`839b5926`), the installed package database differs in exactly one
+package, `kmod-ath12k` from r8 to r9, with `etc/apk/world` byte-identical, and
+`qcom-ppe.ko` is the same file. The two installed modules are byte-identical to the
+manually patched pair tested on the device: `ath12k.ko` `0d89a0ae`, `ath12k_wifi7.ko`
+`ac550f06`, both `vermagic=7.3.8 SMP preempt mod_unload aarch64`, with the `BA BUFFER
+SIZE` and `congestion control MAX MSDUS` strings that the r8 module lacks. The rebuild
+is `~/.../scratch/beam169rc1/host/result2`, sysupgrade sha256 `9fde74f8`.
 
 ## Device run, 2026-12-24
 
