@@ -198,6 +198,8 @@ make_volume() {
 }
 
 boot() {
+	# Keep the slot fallback stable until extroot has been checked again.
+	[ ! -e /tmp/be7000-extroot-health ] && [ ! -e /tmp/be7000-usb-disabled ] || return 0
 	if be7000_factory_reset_pending; then
 		logger -t bigoverlay "factory reset pending, leaving extroot quarantined"
 		return 0

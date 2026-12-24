@@ -417,6 +417,7 @@ cmd_revert() {
 		printf 'delete fstab.extroot\ncommit fstab\n' | with_volume_config "$vol" ||
 			echo "note: could not clean the settings on $vol" >&2
 	fi
+	rm -f /tmp/be7000-extroot-health
 	echo "Removed. The change takes effect on the next boot."
 	if [ "$do_reboot" = 1 ]; then sync; reboot; fi
 }
@@ -434,6 +435,7 @@ live_extroot_matches() {
 # settings, and reboot once only if NAND is still in use. When the entry
 # is already there nothing changes, so this cannot loop.
 cmd_boot_sync() {
+	[ ! -e /tmp/be7000-extroot-health ] && [ ! -e /tmp/be7000-usb-disabled ] || return 0
 	local rd cur mnt="" dir="" uuid en rd_uuid rd_en kver changed=0 marker bigdev bigen extuuid exten useful _w
 	if be7000_factory_reset_pending; then
 		logger -t be7000-extroot "factory reset pending, leaving extroot quarantined"
@@ -580,6 +582,19 @@ JSON=0
 for a in "$@"; do [ "$a" = "--json" ] && JSON=1; done
 
 case "$ACTION" in
+repair|use|revert|cancel-reset)
+	exec 8>/tmp/be7000-extroot-operation.lock
+	flock -n 8 || die "storage operation in progress"
+	;;
+esac
+case "$ACTION" in
+repair)
+	[ "$YES" = 1 ] || die "explicit confirmation required"
+	be7000_factory_reset_pending && die "factory reset pending"
+	[ ! -e /tmp/be7000-usb-disabled ] || die "USB disabled"
+	. /lib/functions/be7000-extroot-check.sh
+	er_repair "$DEV" || die "Extroot check failed"
+	;;
 status) [ $JSON = 1 ] && cmd_status_json || cmd_status ;;
 reset-status) be7000_reset_status_json ;;
 cancel-reset)
@@ -587,11 +602,12 @@ cancel-reset)
 	be7000_reset_cancel "$DEV"
 	;;
 list)   [ $JSON = 1 ] && cmd_list_json || cmd_list ;;
-use)    cmd_use "$DEV" "$YES" "$REBOOT" ;;
+use)    [ ! -e /tmp/be7000-extroot-health ] || die "extroot quarantined"
+	cmd_use "$DEV" "$YES" "$REBOOT" ;;
 revert) cmd_revert "$YES" "$REBOOT" ;;
 boot-sync) cmd_boot_sync ;;
 *)
-	echo "usage: be7000-extroot {status|list|reset-status|cancel-reset <id> --yes|use <device> [--yes] [--reboot]|revert [--yes] [--reboot]}"
+	echo "usage: be7000-extroot {status|list|reset-status|repair <uuid> --yes|cancel-reset <id> --yes|use <device> [--yes] [--reboot]|revert [--yes] [--reboot]}"
 	exit 1
 	;;
 esac

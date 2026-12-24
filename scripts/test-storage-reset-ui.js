@@ -18,6 +18,9 @@ assert(acl.read.ubus['be7000-storage'].includes('reset_status'));
 assert(!acl.read.ubus['be7000-storage'].includes('cancel_reset'));
 assert(acl.write.ubus['be7000-storage'].includes('cancel_reset'));
 
+assert(acl.read.ubus['be7000-storage'].includes('health'));
+assert(!acl.read.ubus['be7000-storage'].includes('repair'));
+assert(acl.write.ubus['be7000-storage'].includes('repair'));
 let modal, notices = [], calls = [], reset;
 const id = 'a'.repeat(64);
 const context = {
@@ -29,6 +32,8 @@ const context = {
     rpc: { declare: spec => (...args) => {
         calls.push([spec.method, ...args]);
         if (spec.method === 'reset_status') return Promise.resolve({ok: true, data: reset});
+        if (spec.method === 'health') return Promise.resolve({});
+        if (spec.method === 'repair') return Promise.resolve({ok:true});
         if (spec.method === 'status') return Promise.resolve({ok: true, data: {device:'/dev/ubi0_2'}});
         if (spec.method === 'list') return Promise.resolve({ok: true, data: [{device:'/dev/sda', size_mb:1024}]});
         if (spec.method === 'cancel_reset') {
@@ -66,6 +71,24 @@ function render(state) {
 }
 
 (async () => {
+    reset = {inspect_ok:true, pending:false};
+    const h = {reason:'damaged', device:'/dev/sda1', uuid:'11111111-1111-1111-1111-111111111111'};
+    const label = 'Проверить и восстановить';
+    const data = await page.load();
+    data[3] = h;
+    const warning = page.render(data);
+    assert.equal(button(warning, 'Перенести сюда').attrs.disabled, true);
+    assert.equal(button(page.healthNotice(h, true), label).attrs.disabled, true);
+    for (const reason of ['manual','isolated','missing','changed','ready'])
+        assert(!button(page.healthNotice({...h,reason}, false), label));
+    button(warning, label).attrs.click();
+    button(modal, 'Отмена').attrs.click();
+    assert(!calls.some(c => c[0] === 'repair'));
+    button(warning, label).attrs.click();
+    await button(modal,'Начать восстановление').attrs.click();
+    assert.deepEqual(calls.filter(c => c[0] === 'repair'), [['repair', h.uuid]]);
+    assert(!modal && !notices.length);
+    calls = [];
     let tree = render({inspect_ok:true, pending:true, can_cancel:true, id, device:'/dev/sda', fstype:'ext4', reason:'uuid-missing'});
     assert.match(text(tree), /заменён или отформатирован/);
     assert.equal(button(tree, 'Перенести сюда').attrs.disabled, true);

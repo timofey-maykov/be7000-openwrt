@@ -12,6 +12,8 @@
 'require ui';
 'require poll';
 
+var callHealth = rpc.declare({ object: 'be7000-storage', method: 'health' });
+var callRepair = rpc.declare({ object: 'be7000-storage', method: 'repair', params: ['uuid'] });
 var callStatus = rpc.declare({ object: 'be7000-storage', method: 'status' });
 var callList = rpc.declare({ object: 'be7000-storage', method: 'list' });
 var callUse = rpc.declare({ object: 'be7000-storage', method: 'use', params: ['device'] });
@@ -38,14 +40,17 @@ function resetReason(reason) {
 
 // "use" only starts the job; wait for it here, polling every 2 s.
 function waitJob() {
+	var failures = 0;
 	return new Promise(function(resolve) {
 		var tick = function() {
 			callJob().then(function(res) {
+				failures = 0;
 				if (res && res.done)
 					resolve(res);
 				else
 					window.setTimeout(tick, 2000);
 			}).catch(function() {
+				if (++failures >= 5) return resolve({ ok: false });
 				window.setTimeout(tick, 2000);
 			});
 		};
@@ -73,7 +78,8 @@ return view.extend({
 		return Promise.all([
 			callStatus().catch(function() { return {}; }),
 			callList().catch(function() { return {}; }),
-			callResetStatus().catch(function() { return {}; })
+			callResetStatus().catch(function() { return {}; }),
+			callHealth().catch(function() { return { reason: "unknown" }; })
 		]);
 	},
 
@@ -115,6 +121,57 @@ return view.extend({
 			if (node && fresh)
 				node.parentNode.replaceChild(fresh, node);
 		});
+	},
+
+	handleRepair: function(h) {
+		var self = this;
+		ui.showModal(_('Восстановить extroot?'), [
+			E('p', {}, h.device + ' · ' + h.uuid),
+			E('p', {}, _('Проверим диск ещё раз. Если найдём ошибки, e2fsck исправит только те, которые можно устранить автоматически.')),
+			E('p', {}, _('Восстановление меняет данные на диске. Сохраните важные файлы заранее. Не отключайте питание и USB до завершения.')),
+			E('div', { 'class': 'right' }, [
+				E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Отмена')), ' ',
+				E('button', { 'class': 'btn cbi-button-action', 'click': function() {
+					ui.showModal(_('Проверка extroot'), [E('p', { 'class': 'spinning' }, _('Дождитесь окончания проверки диска'))]);
+					return callRepair(h.uuid).then(function(res) {
+						return res && res.started ? waitJob() : res;
+					}).then(function(res) {
+						ui.hideModal();
+						if (!res || !res.ok)
+							ui.addNotification(null, E('p', {}, _('Восстановление не завершено. Проверьте подключение и состояние диска.')), 'error');
+						return self.reload();
+					}).catch(function() {
+						ui.hideModal();
+						ui.addNotification(null, E('p', {}, _('Связь прервалась. Проверьте результат на странице накопителя.')), 'warning');
+					});
+				} }, _('Начать восстановление'))
+			])
+		]);
+	},
+
+	healthNotice: function(h, blocked) {
+		if (!h.reason) return E('span');
+		var self = this, ready = h.reason === 'ready';
+		var reasons = {
+			damaged: _('На диске обнаружены ошибки ext4. Роутер загрузился с внутренней памяти.'),
+			busy: _('Диск занят. Отключите использующие его службы и размонтируйте разделы.'),
+			changed: _('Во время проверки сменился накопитель. Проверьте подключение.'),
+			timeout: _('Проверка диска не завершилась за минуту. Проверьте его на компьютере.'),
+			missing: _('Не удалось однозначно найти раздел ext4 с сохранённым UUID. Проверьте подключение.'),
+			isolated: _('USB отключён на эту загрузку после сбоя. Проверьте накопитель на компьютере.'),
+			manual: _('Автоматического исправления недостаточно. Сделайте копию и проверьте диск на компьютере.'),
+			ready: _('Проверка пройдена. При следующей загрузке роутер повторно проверит диск перед подключением.')
+		};
+		var nodes = [
+			E('strong', {}, ready ? _('Extroot готов к подключению') : _('Extroot не подключён')),
+			E('p', {}, reasons[h.reason] || _('Не удалось проверить extroot. Проверьте состояние диска и системный журнал.'))
+		];
+		if (h.device && h.device !== '-')
+			nodes.push(E('p', { 'style': 'overflow-wrap:anywhere' }, h.device + ' · ' + h.uuid));
+		if (h.device && h.device !== '-' && /^(damaged|busy|failed|timeout)$/.test(h.reason))
+			nodes.push(E('button', { 'class': 'btn cbi-button-action', 'disabled': blocked || null,
+				'click': function() { self.handleRepair(h); } }, _('Проверить и восстановить')));
+		return E('div', { 'class': 'alert-message ' + (ready ? 'success' : 'warning'), 'role': 'status' }, nodes);
 	},
 
 	handleUse: function(dev, label) {
@@ -183,6 +240,8 @@ return view.extend({
 		var disks = (data[1] && data[1].data) || [];
 		var reset = (data[2] && data[2].ok && data[2].data) || {};
 		var blocked = reset.inspect_ok !== true || reset.pending === true;
+		var health = data[3] || {};
+		var warning = self.healthNotice(health, blocked || (typeof L !== 'undefined' && !L.hasViewPermission()));
 		var resetNotice = E('span');
 		if (reset.inspect_ok !== true) {
 			resetNotice = E('div', { 'class': 'alert-message warning' }, [
@@ -222,7 +281,7 @@ return view.extend({
 				else {
 					action = E('button', {
 						'class': 'btn cbi-button-action',
-						'disabled': blocked || null,
+						'disabled': (blocked || !!health.reason) || null,
 						'click': function() { self.handleUse(d.device, d.model); }
 					}, _('Перенести сюда'));
 				}
@@ -241,6 +300,7 @@ return view.extend({
 		return E('div', { 'id': 'hf-storage' }, [
 			E('h2', {}, _('Накопитель')),
 			resetNotice,
+			warning,
 			E('p', {}, _('Всё, что роутер помнит между перезагрузками, лежит в /overlay. Это настройки, установленные пакеты и списки. Встроенного места немного, поэтому его можно перенести на USB-диск.')),
 
 			E('h3', {}, _('Сейчас')),

@@ -35,6 +35,7 @@ for path in etc/init.d/{bigoverlay,beam-store-sync} etc/{beam-store-url,beam-pac
     usr/share/ucode/wifi/beamregion.uc usr/share/rpcd/ucode/be7000-wifi5g; do
     cp "/src/overlay-files/$path" "root/$path"
 done
+bash /src/scripts/linux738/stage-extroot.sh root
 patch --batch --forward --fuzz=0 -d root -p1 < /src/scripts/rc5/wifi-region.patch
 mkdir -p root/tmp
 touch root/dev/null
@@ -63,7 +64,7 @@ echo "PASS offline APK solver accepts matching modules and rejects ABI mismatch"
 touch root/tmp/beam-image-test
 ln -s / root/overlay-files
 cp /src/scripts/linux738/trial-guard root/tmp/
-for suite in /src/scripts/test-{storage-upgrade,overlay-pivot}.sh \
+for suite in /src/scripts/test-{storage-upgrade,overlay-pivot,extroot-health}.sh \
     /src/scripts/linux738/test-{extroot-store,wifi5g}.sh; do
     echo "Running $suite"
     cp "$suite" root/tmp/

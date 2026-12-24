@@ -52,6 +52,7 @@ done
 for f in usr/share/rpcd/ucode/beam-store usr/share/rpcd/acl.d/luci-app-beam-store.json www/luci-static/resources/view/beam-store.js;do
     install -m644 "$overlay/$f" "$f"
 done
+bash "$src/stage-extroot.sh" .
 bash "$here/wifi-cache.sh"
 # Enable only when staging a matching, independently signed supplement.
 if [ "${BEAM_STORE_COMPAT:-0}" = 1 ]; then
