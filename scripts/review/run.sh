@@ -81,8 +81,8 @@ case "$1" in
             curl --retry 4 -fsSL "$releases/download/v$version/$file" -o "$tmp/input"
             for n in 9 10; do
                 curl --retry 4 -fsSL "https://cdn.kernel.org/pub/linux/kernel/v7.x/incr/patch-7.3.$((n-1))-$n.xz" -o "$tmp/inc$n.xz"
+                sandbox+=(-v "$tmp/inc$n.xz:/increments/inc$n.xz:ro")
             done
-            sandbox+=(-v "$tmp:/increments:ro")
         fi
         image=$(docker build -q - <<DOCKER
 FROM ubuntu:24.04
