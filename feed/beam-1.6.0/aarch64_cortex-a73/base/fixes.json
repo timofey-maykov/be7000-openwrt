@@ -350,14 +350,14 @@
       "软件商店和系统恢复"
     ],
     "summary": [
-      "Поддержка проверенных пакетов A53 и Generic. Сохранены восстановление системных файлов и ремонт Dashboard.",
-      "Adds reviewed A53 and Generic packages and retains system recovery and Dashboard repair.",
-      "支持经验证的 A53 和 Generic 软件包，保留系统恢复及 Dashboard 修复功能。"
+      "Магазин поддерживает проверенные пакеты A53 и Generic. Если доступно несколько вариантов, магазин автоматически выбирает пакет A73. Сохранены все исправления r2, включая восстановление системных компонентов и Dashboard",
+      "The store supports verified A53 and Generic packages. When several builds are available, the store automatically selects the A73 build. All fixes from r2 are retained, including system component and Dashboard recovery",
+      "商店支持已验证的 A53 和 Generic 软件包。如果有多个版本，商店会自动优先选择 A73 版本。保留了 r2 的所有修复，包括系统组件和 Dashboard 的恢复功能"
     ],
     "text": [
-      "Установите исправление и обновите страницу LuCI. В магазине ищите dos2unix, xxd, jq-full и pigz по полному имени. Библиотека oniguruma5 установится вместе с jq-full. Приоритет у A73. Для возврата к исходным настройкам сначала удалите эти пакеты, затем beam-maintenance-1610. При этом отключатся и функции восстановления из r2.",
-      "Install and reload LuCI. Search for dos2unix, xxd, jq-full or pigz by exact name. jq-full pulls in oniguruma5. A73 takes priority. To restore the original profile remove these packages first, then beam-maintenance-1610. This also disables r2 recovery features.",
-      "安装后刷新 LuCI。按完整名称搜索 dos2unix、xxd、jq-full 或 pigz。安装 jq-full 时会自动安装 oniguruma5。优先使用 A73。要恢复原始配置，请先卸载这些软件包，再卸载 beam-maintenance-1610。这也会停用 r2 的恢复功能。"
+      "Установите исправление и обновите страницу LuCI. Дополнительная настройка не требуется. Для отката сначала удалите установленные пакеты A53 и Generic, затем удалите beam-maintenance-1610. Это также отключит функции восстановления из r2.",
+      "Install the fix and reload the LuCI page. No additional setup is required. To roll back, first remove any A53 and Generic packages you installed, then remove beam-maintenance-1610. This also disables the recovery features from r2.",
+      "安装修复后刷新 LuCI 页面即可，无需额外设置。如需回退，请先卸载已安装的 A53 和 Generic 软件包，再卸载 beam-maintenance-1610。此操作也会停用 r2 的恢复功能。"
     ]
   },
   {
@@ -375,14 +375,14 @@
       "软件商店和系统恢复（从 r2 升级）"
     ],
     "summary": [
-      "Поддержка проверенных пакетов A53 и Generic. Сохранены восстановление системных файлов и ремонт Dashboard.",
-      "Adds reviewed A53 and Generic packages and retains system recovery and Dashboard repair.",
-      "支持经验证的 A53 和 Generic 软件包，保留系统恢复及 Dashboard 修复功能。"
+      "Магазин поддерживает проверенные пакеты A53 и Generic. Если доступно несколько вариантов, магазин автоматически выбирает пакет A73. Сохранены все исправления r2, включая восстановление системных компонентов и Dashboard",
+      "The store supports verified A53 and Generic packages. When several builds are available, the store automatically selects the A73 build. All fixes from r2 are retained, including system component and Dashboard recovery",
+      "商店支持已验证的 A53 和 Generic 软件包。如果有多个版本，商店会自动优先选择 A73 版本。保留了 r2 的所有修复，包括系统组件和 Dashboard 的恢复功能"
     ],
     "text": [
-      "Установите исправление и обновите страницу LuCI. В магазине ищите dos2unix, xxd, jq-full и pigz по полному имени. Библиотека oniguruma5 установится вместе с jq-full. Приоритет у A73. Для возврата к исходным настройкам сначала удалите эти пакеты, затем beam-maintenance-1610. При этом отключатся и функции восстановления из r2.",
-      "Install and reload LuCI. Search for dos2unix, xxd, jq-full or pigz by exact name. jq-full pulls in oniguruma5. A73 takes priority. To restore the original profile remove these packages first, then beam-maintenance-1610. This also disables r2 recovery features.",
-      "安装后刷新 LuCI。按完整名称搜索 dos2unix、xxd、jq-full 或 pigz。安装 jq-full 时会自动安装 oniguruma5。优先使用 A73。要恢复原始配置，请先卸载这些软件包，再卸载 beam-maintenance-1610。这也会停用 r2 的恢复功能。"
+      "Установите исправление и обновите страницу LuCI. Дополнительная настройка не требуется. Для отката сначала удалите установленные пакеты A53 и Generic, затем удалите beam-maintenance-1610. Это также отключит функции восстановления из r2.",
+      "Install the fix and reload the LuCI page. No additional setup is required. To roll back, first remove any A53 and Generic packages you installed, then remove beam-maintenance-1610. This also disables the recovery features from r2.",
+      "安装修复后刷新 LuCI 页面即可，无需额外设置。如需回退，请先卸载已安装的 A53 和 Generic 软件包，再卸载 beam-maintenance-1610。此操作也会停用 r2 的恢复功能。"
     ]
   },
   {
@@ -400,14 +400,14 @@
       "软件商店和系统恢复（从 r1 升级）"
     ],
     "summary": [
-      "Поддержка проверенных пакетов A53 и Generic. Сохранены восстановление системных файлов и ремонт Dashboard.",
-      "Adds reviewed A53 and Generic packages and retains system recovery and Dashboard repair.",
-      "支持经验证的 A53 和 Generic 软件包，保留系统恢复及 Dashboard 修复功能。"
+      "Магазин поддерживает проверенные пакеты A53 и Generic. Если доступно несколько вариантов, магазин автоматически выбирает пакет A73. Сохранены все исправления r2, включая восстановление системных компонентов и Dashboard",
+      "The store supports verified A53 and Generic packages. When several builds are available, the store automatically selects the A73 build. All fixes from r2 are retained, including system component and Dashboard recovery",
+      "商店支持已验证的 A53 和 Generic 软件包。如果有多个版本，商店会自动优先选择 A73 版本。保留了 r2 的所有修复，包括系统组件和 Dashboard 的恢复功能"
     ],
     "text": [
-      "Установите исправление и обновите страницу LuCI. В магазине ищите dos2unix, xxd, jq-full и pigz по полному имени. Библиотека oniguruma5 установится вместе с jq-full. Приоритет у A73. Для возврата к исходным настройкам сначала удалите эти пакеты, затем beam-maintenance-1610. При этом отключатся и функции восстановления из r2.",
-      "Install and reload LuCI. Search for dos2unix, xxd, jq-full or pigz by exact name. jq-full pulls in oniguruma5. A73 takes priority. To restore the original profile remove these packages first, then beam-maintenance-1610. This also disables r2 recovery features.",
-      "安装后刷新 LuCI。按完整名称搜索 dos2unix、xxd、jq-full 或 pigz。安装 jq-full 时会自动安装 oniguruma5。优先使用 A73。要恢复原始配置，请先卸载这些软件包，再卸载 beam-maintenance-1610。这也会停用 r2 的恢复功能。"
+      "Установите исправление и обновите страницу LuCI. Дополнительная настройка не требуется. Для отката сначала удалите установленные пакеты A53 и Generic, затем удалите beam-maintenance-1610. Это также отключит функции восстановления из r2.",
+      "Install the fix and reload the LuCI page. No additional setup is required. To roll back, first remove any A53 and Generic packages you installed, then remove beam-maintenance-1610. This also disables the recovery features from r2.",
+      "安装修复后刷新 LuCI 页面即可，无需额外设置。如需回退，请先卸载已安装的 A53 和 Generic 软件包，再卸载 beam-maintenance-1610。此操作也会停用 r2 的恢复功能。"
     ]
   }
 ]
