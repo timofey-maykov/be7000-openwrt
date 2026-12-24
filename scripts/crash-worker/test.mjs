@@ -73,7 +73,7 @@ const stored = new Map();
 let mode = 'public';
 globalThis.fetch = async (url, options) => {
 	const path = new URL(url).pathname;
-	assert.equal(options.redirect, 'error');
+	assert.equal(options.redirect, 'manual');
 	if (path.endsWith('/installation'))
 		return Response.json({ id: 1, repository_selection: mode === 'all' ? 'all' : 'selected', permissions: { contents: 'write' } });
 	if (path.endsWith('/access_tokens')) {
@@ -83,6 +83,7 @@ globalThis.fetch = async (url, options) => {
 	if (path === '/repos/timofey-maykov/be7000-crash-reports')
 		return Response.json({ private: mode !== 'public', id: 1493272019, full_name: path.slice(7) });
 	assert.match(path, /\/contents\/reports\/[a-f0-9]{32}\/[a-f0-9]{64}(\.full)?\.txt$/);
+	if (mode === 'redirect') return Response.redirect('https://example.invalid', 302);
 	if (mode === 'down') return new Response('', { status: 503 });
 	if (options.method === 'PUT') {
 		if (stored.has(path)) return new Response('', { status: 422 });
@@ -91,8 +92,8 @@ globalThis.fetch = async (url, options) => {
 	}
 	return Response.json({ encoding: 'base64', content: mode === 'conflict' ? 'bad' : stored.get(path) });
 };
-for (mode of ['all', 'public', 'down', 'conflict']) {
-	await assert.rejects(worker.scheduled({}, env), /Unexpected GitHub (installation permissions|archive)|HTTP 503|content mismatch/);
+for (mode of ['all', 'public', 'redirect', 'down', 'conflict']) {
+	await assert.rejects(worker.scheduled({}, env), /Unexpected GitHub (installation permissions|archive)|HTTP (302|503)|content mismatch/);
 	assert.equal(db.prepare('SELECT count(body) AS n FROM reports').get().n, 2);
 }
 mode = 'retry';

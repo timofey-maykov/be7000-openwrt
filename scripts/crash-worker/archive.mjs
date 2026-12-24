@@ -15,7 +15,7 @@ const url64 = bytes => base64(bytes).replaceAll('+', '-').replaceAll('/', '_').r
 
 async function github(path, token, method = 'GET', body) {
 	const response = await fetch('https://api.github.com' + path, {
-		method, redirect: 'error',
+		method, redirect: 'manual',
 		headers: { Authorization: 'Bearer ' + token, 'User-Agent': 'Beam-WRT-Crash-Archive',
 			Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
 		body: body && JSON.stringify(body)
