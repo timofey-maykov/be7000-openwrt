@@ -239,11 +239,14 @@ the `VPORT RX/RX_DROP` index 64 counter at `PPE_VP_PORT_BASE` as egress evidence
 wrong: that counter is the ingress port counter, and the virtual port appears there
 as the ingress of the uplink direction.
 
-## Bridged mode: why the Wi-Fi port cannot be a hardware bridge destination
+## Bridged mode: what the hardware will and will not do for a Wi-Fi port
 
 An audit of the L2 path in `drivers/net/ethernet/qualcomm/ppe/`, done because
-bridged Wi-Fi traffic stays on the CPU. The short answer is that the hardware tables
-key L2 destinations on a lane that cannot name a virtual port.
+bridged Wi-Fi traffic stays on the CPU. The driver does not offload it, and the VSI
+tables cannot name a virtual port. The hardware, measured on the device, will still
+forward to one: an FDB entry whose destination is a virtual port id is honoured even
+though no VSI membership bit can be set for it. So what is missing is a driver patch,
+not a hardware capability.
 
 The individual pieces look usable. The FDB destination value is 12 bits
 (`PPE_FDB_DST_INFO_VALUE`, `ppe_regs.h:455`), so port id 64 fits. The unicast queue
@@ -265,13 +268,40 @@ no VSI field: the fields available are `INVALID_VSI_FWD_EN`, `PROMISC_EN`,
 routed shape, with the comment that a wireless VP "is routed, not bridged"
 (`ppe_vp.c:119`).
 
-One question is open and only hardware can answer it: whether the forwarding engine
-enforces VSI membership for an FDB hit whose type is port id. If it does not, then an
-FDB entry with port 64 plus a `CONTEXT_ACTIVE` L2 VP entry could forward without any
-VSI bit set, and the gap would be a driver patch. Nothing in the driver or the
-register headers documents that check. Testing it needs a small module change, since
-the debugfs files under `/sys/kernel/debug/ppe/` are read-only counters and
-`bridge_offload` is load-time only.
+One question was open and only hardware could answer it: whether the forwarding engine
+enforces VSI membership for an FDB hit whose type is port id. It does not. Answered on
+the device on 2026-12-24 with a purpose-built module, exp7, built from the 1.6.9-rc1
+tree: it adds a `/sys/kernel/debug/ppe/bridge_exp` file that programs a VSI 0 with port 2
+as its only member and the CPU port as its only flood target, binds the port to the VSI
+with `ppe_port_vsi_set()`, adds a static FDB entry for a foreign MAC with
+`dst_port` = the VAP's virtual port id, and counts, in `edma_rx_deliver_vp()`, the frames
+handed to a virtual port whose destination address is the armed one.
+
+With the entry pointed at VP 64 that counter grew by 23 in each of two rounds, and it
+stayed at 0 with no entry and with the same entry pointed at port 3, on the same traffic.
+In the round that read the punt counter too, 55 replies arrived on port 2, 23 of them were
+delivered to VP 64 and 11 were punted with cpu code 162. So the hardware honours an FDB
+destination of a virtual port with no VSI membership bit set, and the gap is a driver
+patch, not a hardware limit.
+
+The forwarded frames did not leave the radio, and that is expected: the destination was a
+spoofed address with no associated station, so mac80211 had nowhere to send them. The test
+shows the forward happens, not that a real station would receive it.
+
+Three measurements had to be discarded before that one, and the reason matters to anyone
+repeating this. `ppe_vp_hw_set()` backs a virtual port with `PPE_VP_CPU_PORT`, so a frame
+forwarded to VP 64 lands on the same CPU queue a punt does and moves the same port
+counters; the CPU port packet count cannot tell the two apart. The phone's own routed
+download also delivers frames to VP 64 from port 2, so the total delivery count is
+positive for the wrong reason. And the destination address is what separates them: only a
+forward of the armed MAC can put that address on that path.
+
+Traffic source: the only host on the LAN is the gateway, and the router's own MAC is
+L3-terminated on ingress, so it never takes the L2 lookup. ARP cannot be used either,
+`ppe_config.c` redirects ARP replies to the CPU at maximum priority with cpu code 101. The
+run teaches the gateway a spoofed address with a crafted ARP request, then sends ICMP echo
+requests with a spoofed source, so the echo replies arrive on lan1 as ordinary bridged
+frames addressed to the armed MAC.
 
 Separately, the CPU leg is not avoidable for Wi-Fi even with offload: the radio is
 host driven, so a frame for a VAP always lands in host memory and is transmitted by
