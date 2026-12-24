@@ -34,6 +34,24 @@ def tree(*paths):
 
 
 class FeedCheck(unittest.TestCase):
+    def test_fix_downloads_are_still_checked(self):
+        folder = "feed/fixes/1.6.10/"
+        descriptor = folder + "bundle-maintenance-up-1.0-r3.apk"
+        payload = folder + hashlib.sha256(DATA).hexdigest() + ".apk"
+        self.assertEqual(set(check.manifest(tree(INDEX, descriptor, payload))),
+                         {INDEX, descriptor, payload})
+        for path in (folder + "foo.apk", folder + "bundle-test.apk",
+                     folder + "b"*63 + ".apk", "feed/other/" + "a"*64 + ".apk"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                check.manifest(tree(INDEX, path))
+        with patch.object(check.LOCAL, "conn", Mock(), create=True) as conn:
+            for path in (payload, folder + "0"*64 + ".apk"):
+                response = io.BytesIO(DATA)
+                response.status = 200
+                conn.getresponse.return_value = response
+                error = check.download(path, (4, OID))
+                self.assertEqual(error is None, path == payload)
+
     def test_manifest(self):
         self.assertEqual(check.manifest(tree(INDEX, PACKAGE, "index.html")),
                          {INDEX: (4, OID), PACKAGE: (4, OID)})

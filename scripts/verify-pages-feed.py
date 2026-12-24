@@ -30,6 +30,14 @@ def github(endpoint):
     return json.loads(subprocess.check_output(["gh", "api", f"repos/{REPO}/{endpoint}"]))
 
 
+# beam-fixes fetches signed descriptors and content-addressed payloads
+# directly. Both still participate in the byte-for-byte download check.
+FIX = re.compile(
+    r"feed/fixes/[0-9]+[.][0-9]+[.][0-9]+/"
+    r"(?:([a-f0-9]{64})|bundle-[a-z0-9][a-z0-9-]{0,23}-[0-9]{1,6}[.][0-9]{1,6}-r[1-9][0-9]{0,5})[.]apk"
+)
+
+
 def manifest(tree):
     if tree["truncated"]:
         raise ValueError("GitHub returned a truncated tree")
@@ -48,7 +56,8 @@ def manifest(tree):
         raise ValueError("No package indexes in feed")
     for path in files:
         if path.endswith(".apk") and path.rsplit("/", 1)[0] + "/packages.adb" not in files:
-            raise ValueError(f"No index beside {path}")
+            if not FIX.fullmatch(path):
+                raise ValueError(f"No index beside {path}")
     return files
 
 
@@ -169,6 +178,9 @@ def download(path, expected):
             if len(body) != size:
                 conn.close()
                 return f"HTTP 200, got {len(body)} bytes, expected {size}"
+            fix = FIX.fullmatch(path)
+            if fix and fix[1] and hashlib.sha256(body).hexdigest() != fix[1]:
+                return "Fix payload SHA-256 differs from its filename"
             # Git object IDs include the object type and uncompressed size.
             digest = hashlib.sha1(f"blob {size}\0".encode())
             digest.update(body)
