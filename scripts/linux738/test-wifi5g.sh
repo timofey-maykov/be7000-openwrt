@@ -153,6 +153,7 @@ PARAM=/tmp/board_id
 apply_fw() { echo "$(($1))" >"$PARAM"; }
 radios() { echo "${radios_count:-2}"; }
 wifi() {
+	echo "$*" >> /tmp/wifi-sequence
 	case "$*" in
 		'down radio1'|'down radio1_low'|reload) return 0 ;;
 		*) fail "unexpected global wifi $*" ;;
@@ -216,7 +217,9 @@ for original in HE80 VHT80 EHT160 HE160 EHT320 unset; do
 	test "$(uci get wireless.radio1.htmode)" = EHT80
 	test "$(uci get wireless.radio1_low.channel)" = 36
 	test "$(uci get wireless.radio1.channel)" = 149
+	: > /tmp/wifi-sequence
 	switch_mode single || fail "leave $original"
+	test "$(head -n 2 /tmp/wifi-sequence)" = "$(printf 'down radio1\ndown radio1_low')" || fail 'link 0 removed too early'
 	test "$(uci -q get wireless.radio1.htmode || echo unset)" = "$original"
 	test "$(uci get wireless.radio1.channel)" = 44
 done
@@ -259,6 +262,10 @@ for n in 7 8 63 64; do
 	fi
 done
 uci revert wireless
+if "$bin" mode split >/tmp/blocked 2>&1; then fail 'concurrent switch'; fi
+grep -q 'already running' /tmp/blocked
+exec 9>&-
+echo 'PASS concurrent 5 GHz switch blocked'
 /sbin/uci set wireless.radio0.channel=11
 if "$bin" mode split >/tmp/blocked 2>&1; then fail 'pending edits lost'; fi
 grep -q 'pending wireless' /tmp/blocked

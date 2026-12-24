@@ -140,20 +140,26 @@ mode_of() {
 # interfaces are gone. wifi down also turns autostart off for them, so
 # restore autostart explicitly for each PCI radio after netifd reloads.
 pci_radios_down() {
-	local s i=0
-	for s in $(uci -q show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do
-		case "$(uci -q get wireless.$s.path)" in *pci*) wifi down $s 2>/dev/null ;; esac
+	local net="/sys/bus/pci/devices/$1/net" i=0
+	wifi5_down || return 1
+	# Never remove a live PCI function. Wait for both MLO links, even
+	# if netifd has already acknowledged the first down request.
+	while [ "$i" -lt 12 ]; do
+		i=$((i + 1))
+		if [ ! -d "$net" ] || [ -z "$(ls -A "$net" 2>/dev/null)" ]; then
+			sleep 2
+			[ ! -d "$net" ] || [ -z "$(ls -A "$net" 2>/dev/null)" ] || continue
+			return 0
+		fi
+		sleep 1
 	done
-	# the netdevs of the PCI device (phyN-apM, ap-mld0) go with hostapd
-	while [ $i -lt 10 ] && [ -n "$(ls /sys/bus/pci/devices/$(pci_dev)/net 2>/dev/null)" ]; do
-		sleep 1; i=$((i + 1))
-	done
-	sleep 2
+	echo "5 GHz still busy, refusing PCI unbind" >&2
+	return 1
 }
 
 # Plain "wifi up" first shuts down every AP, including the 2.4 GHz
 # management path. Reload once and only enable the intended PCI devices.
-wifi5_up() {
+wifi5_down() {
 	local r low dev
 	r="$(main_radio)"
 	[ -n "$r" ] || return 1
@@ -161,9 +167,18 @@ wifi5_up() {
 	for dev in $low "$r"; do
 		case "$dev" in *[!A-Za-z0-9_]*) return 1 ;; esac
 	done
-	for dev in $low "$r"; do
+	# Keep link 0 available for default-link traffic until link 1 is gone.
+	for dev in "$r" $low; do
 		wifi down "$dev" >/dev/null 2>&1 || :
 	done
+}
+
+wifi5_up() {
+	local r low dev
+	wifi5_down || return 1
+	r="$(main_radio)"
+	[ -n "$r" ] || return 1
+	low="$(low_radio "$r")"
 	wifi reload || return 1
 	for dev in $low "$r"; do
 		ubus -t 10 call network.wireless up "{\"device\":\"$dev\"}" >/dev/null || return 1
@@ -174,7 +189,8 @@ apply_fw() {
 	local dev="$(pci_dev)"
 	[ -n "$dev" ] || { echo "no QCN9274 on PCI" >&2; return 1; }
 	[ -w "$PARAM" ] || { echo "ath12k has no board_id parameter" >&2; return 1; }
-	if [ "$(cat $PARAM)" = "$(printf %d $1)" ] && [ -e "$DRV/$dev" ]; then
+	if [ "$(cat $PARAM)" = "$(printf %d $1)" ] && [ -e "$DRV/$dev" ] &&
+	   [ -n "$(ls /sys/bus/pci/devices/$dev/ieee80211 2>/dev/null)" ]; then
 		prepare $(mode_of $1)
 		return
 	fi
@@ -183,16 +199,23 @@ apply_fw() {
 		# have frames queued makes ath12k retry its TX flush ("data pkts
 		# pending") until the board resets, seen with an SSH session over
 		# 5 GHz during the switch.
-		pci_radios_down
+		pci_radios_down "$dev" || return 1
 		echo "$dev" > $DRV/unbind || return 1
 	fi
 	prepare $(mode_of $1) || return 1
 	echo "$(printf %d $1)" > $PARAM || return 1
 	sleep 2
 	echo "$dev" > $DRV/bind || return 1
-	# wait for the phy to come back
-	i=0; while [ $i -lt 60 ] && ! ls /sys/bus/pci/devices/$dev/ieee80211 >/dev/null 2>&1; do sleep 1; i=$((i+1)); done
-	ls /sys/bus/pci/devices/$dev/ieee80211 >/dev/null 2>&1
+	# The directory can exist before the wiphy has registered.
+	local i=0 phy
+	while [ "$i" -lt 60 ]; do
+		phy="$(ls /sys/bus/pci/devices/$dev/ieee80211 2>/dev/null | head -1)"
+		[ -n "$phy" ] && iw phy "$phy" info >/dev/null 2>&1 && return 0
+		sleep 1
+		i=$((i + 1))
+	done
+	echo "QCN9274 did not register a usable PHY" >&2
+	return 1
 }
 
 # number of radios the 5 GHz phy reports (2 in split mode)
@@ -711,6 +734,8 @@ save() {
 
 to_single() {
 	config_mlo_off || return 1
+	# config_off removes the UCI section needed to stop link 0.
+	wifi5_down || return 1
 	config_off || return 1
 	save single || return 1
 	apply_fw 0 || return 1
@@ -762,6 +787,13 @@ to_split() {
 		echo "5 GHz: two radios, 36-64 and 149-165"
 	fi
 }
+
+case "$1:${2:-}" in
+	mode:single|mode:split|mode:mlo|on:*|off:*|restart-5g:*|boot:*)
+		exec 9</usr/sbin/be7000-5g-split || exit 1
+		flock -n 9 || { echo "5 GHz switch already running" >&2; exit 1; }
+		;;
+esac
 
 # Keep an incomplete mode switch out of LuCI's pending changes.
 case "$1:${2:-}" in
@@ -827,6 +859,7 @@ case "$1" in
 		# once the phy is there, check that the dual-MAC firmware gave two
 		# radios; if not, go back to one radio so 5 GHz keeps working
 		(
+			exec 9>&-
 			unset -f uci
 			unset BEAM_WIFI_DELTA
 			i=0

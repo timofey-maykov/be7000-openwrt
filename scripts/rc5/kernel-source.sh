@@ -31,6 +31,7 @@ done
 patch -p1 -F0 --batch <"$repo"/scripts/rc5/board.patch
 patch -d "$bp" -p1 -F0 --batch <"$repo"/scripts/rc5/wifi.patch
 patch -d "$bp" -p1 -F0 --batch <"$here/ath12k-roam.patch"
+patch -d "$bp" -p1 -F0 --batch <"$repo/scripts/rc5/ath12k-mhi.patch"
 cp "$repo"/scripts/rc5/config.be7000 .config
 cp "$repo"/scripts/rc5/config.wifi "$bp/.config"
 # Kbuild sets these in its Makefile, so environment variables alone are insufficient.
