@@ -20,10 +20,12 @@ config = (kernel / '.config').read_text().splitlines()
 opts = sorted(line for line in config if re.fullmatch(r'CONFIG_\w+=[ym]', line))
 tx = kernel / 'drivers/net/ethernet/qualcomm/ppe/edma_tx.c'
 identity = ''.join(x + '\n' for x in opts).encode() + hashlib.sha256(tx.read_bytes()).digest()
-# Pristine, and 0927, which fixes the EDMA queue races in edma_tx.c. Both keep
-# the published config options, so the feed stays valid.
+# Pristine, 0927 which fixes the EDMA queue races in edma_tx.c, and 0930 which
+# counts the virtual port inject failures there. All three keep the published
+# config options, so the feed stays valid.
 assert hashlib.md5(identity).hexdigest() in {
-    '633d07812d0a02b6c9911f82074f5e29', 'd15397fb08c78dda5174fbee39f9af7e'}
+    '633d07812d0a02b6c9911f82074f5e29', 'd15397fb08c78dda5174fbee39f9af7e',
+    '25ab7fa5c510a0f1dae6cd6bdd8a2e61'}
 symbols = {}
 for line in (kernel / 'System.map').read_text().splitlines():
     addr, _, name, *_ = line.split()
