@@ -55,7 +55,13 @@ Two items from the research needed no change and were dropped: EHT MCS parsing (
 
 ## Verification done
 
-All static. Nothing was compiled: there is no cross toolchain on the development machine.
+A real build now exists. On 2026-12-24 the legacy 7.3.8 route was compiled in a colima arm64 container (Ubuntu 24.04, gcc-14, go, apk-tools 3 from the pinned Alpine image), with `VERSION=1.6.9-rc1` and the same pinned public inputs as `.github/workflows/linux738.yml`. The chain, `fit.sh`, `image.sh`, `test-themes.sh`, `test-romsync.sh` and `test-crash-autostart.sh` all pass, 43 PASS lines, no FAIL. `test-fw4-offload.sh`, `test-fw4-offload-default.sh` and `test-ppe-vp-slots.py` pass. The image carries `kmod-qcom-ppe-7.3.8-r4` with all four PPE patches in the shipped `qcom-ppe.ko`, `kmod-ath12k-7.3.8.7.2-r8`, and the patched `usr/share/ucode/fw4.uc`. Test image and runbook are in `~/Downloads/test_offloading`.
+
+That build found a defect the static checks missed: `scripts/linux738/verify-rc06.py` pinned the kernel identity `md5(config options + sha256(edma_tx.c))` to the published `633d07812d0a02b6c9911f82074f5e29`. Pristine `edma_tx.c` (sha256 `f9736901...`) reproduces that value exactly, but 0927 rewrites `edma_tx.c`, giving `d15397fb08c78dda5174fbee39f9af7e`, so `fit.sh` failed the build. The same guard runs on the Slim route, which also applies 0927, so neither route could build. The guard now accepts both identities, which keeps the config-option and feed-validity check. Commit `59390254`. Confirmed afterwards: no `.config` option changed (1477 options, digest `784a864f...`, the same as `scripts/rc5/config.be7000`), our patches export no symbol, and nothing outside the PPE directory includes the headers 0925 changes.
+
+The four ath12k performance patches are still not compiled on this route, so the test image carries the PPE work and the two signed ath12k fixes only.
+
+Earlier, static only: no cross toolchain on the development machine.
 
 Fresh extraction of the pinned `beam-wrt-v1.6.4-linux7.3.8-source.tar.zst` (sha256 `2b705b79...`, matches `scripts/linux738/maintenance.sha256`), then the exact chain from the edited `kernel-source.sh`: 0924, `ppe-unwind.sh` reverse and forward, 0925, 0926, 0927, 0928, the six ath12k patches, then `wifi.patch` and `ath12k-roam.patch`. Every patch applied `--fuzz=0`, zero `.rej` files, and the 28 `.orig` files are pre-existing in the archive.
 
