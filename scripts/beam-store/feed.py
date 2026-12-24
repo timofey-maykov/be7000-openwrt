@@ -154,3 +154,20 @@ def resolve(shop, tmp, idx, actual, files):
         verify_archive([apk], path, sources[path.parent], row, tmp/'check.adb')
         approved.add(path)
     return approved
+
+
+def install_plan(output):
+    """Parse padded APK counters and require one complete install-only transaction."""
+    names = []
+    total = None
+    for line in output.splitlines():
+        if not line.lstrip().startswith('('):
+            continue
+        m = re.fullmatch(r'\( *([0-9]+)/([0-9]+)\) +Installing +([a-zA-Z0-9][a-zA-Z0-9+_.-]*) +\([^()]+\)', line)
+        if not m or int(m[1]) != len(names)+1 or (total is not None and total != int(m[2])):
+            raise RuntimeError('unsafe or incomplete install plan')
+        total = int(m[2])
+        names.append(m[3])
+    if not names or len(names) != total or len(set(names)) != total:
+        raise RuntimeError('unsafe or incomplete install plan')
+    return names

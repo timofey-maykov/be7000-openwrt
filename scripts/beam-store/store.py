@@ -63,6 +63,11 @@ def package_config(base, name, row):
     # LuCI translations are hidden tristates. Their defaults refer to the
     # language symbol (e.g. zh_Hans for zh-cn) and require the parent package.
     symbols = {'PACKAGE_' + name: 'm'}
+    if name == 'strongswan-default':
+        # The metapackage is visible only under the base menu with a KDF provider.
+        for parent in ('strongswan', 'strongswan-mod-kdf'):
+            key = 'PACKAGE_' + parent
+            symbols[key] = 'y' if 'CONFIG_' + key + '=y' in base.splitlines() else 'm'
     if name.startswith('luci-i18n-'):
         lang = re.fullmatch(r'(LUCI_LANG_[A-Za-z0-9_]+)\|\|\(ALL&&m\)', row.get('default', ''))
         parent = re.fullmatch(r'(?:\+libc )?(luci-[a-zA-Z0-9+_.-]+)', row.get('depends', ''))
@@ -279,9 +284,7 @@ class Shop:
                 stderr=subprocess.STDOUT, text=True, timeout=45)
             print(simulation, end='', flush=True)
             # Mirror the router's install-only policy: no removals or upgrades.
-            actions = [line.split() for line in simulation.splitlines() if line.startswith('(')]
-            if (any(len(a)<3 or a[1]!='Installing' for a in actions) or
-                    {a[2] for a in actions}!={r['name'] for r in records}):
+            if set(feed.install_plan(simulation)) != {r['name'] for r in records}:
                 raise RuntimeError('unsafe or incomplete install plan')
             result = {'state':'ready','package':actual,'dependencies':[r['name'] for r in records
                       if r['name']!=actual],'size':sum(r.get('installed-size',0) for r in records)}

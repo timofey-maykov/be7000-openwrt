@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from feed import ARCH, PROTECTED
+from feed import ARCH, PROTECTED, install_plan
 
 A53 = 'aarch64_cortex-a53'
 GENERIC = 'aarch64_generic'
@@ -141,9 +141,8 @@ def build(root, native_dir, mirror, signing_key, output):
         index(trial)
         for request in [[name] for name in selected] + [list(selected)]:
             plan = apk(*command, *indexes, '-X', idx, 'add', '--simulate', *request)
-            actions = [x.split() for x in plan.splitlines() if x.startswith('(')]
-            require(actions and all(a[1] == 'Installing' and a[2] not in PROTECTED
-                    and not a[2].startswith('kmod-') for a in actions), 'unsafe transaction')
+            require(all(pkg not in PROTECTED and not pkg.startswith('kmod-')
+                        for pkg in install_plan(plan)), 'unsafe transaction')
         subprocess.run(['openssl', 'pkey', '-in', signing_key, '-pubout',
                         '-out', keys/'compat.pem'], check=True)
         for path in archives:

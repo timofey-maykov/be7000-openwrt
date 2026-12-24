@@ -220,10 +220,17 @@ plan() {
 	fi
 	installed "$pkg" && { state installed; return; }
 	lines=$(apk "$@" add --simulate "$pkg" 2>&1) || return 1
-	count=$(printf '%s\n' "$lines" | grep -c '^(' || :)
-	[ "$count" -gt 0 ] || return 1
-	list=$(printf '%s\n' "$lines" | awk '/^\(/ && $2=="Installing" {print $3}')
-	[ "$(printf '%s\n' "$list" | grep -c .)" = "$count" ] || { state conflict; return; }
+	# APK right-aligns the current step, e.g. "( 1/17) Installing ...".
+	list=$(printf '%s\n' "$lines" | awk '
+	/^[[:space:]]*\(/ {
+		if ($0 !~ /^\( *[0-9]+\/[0-9]+\) +Installing +[a-zA-Z0-9][a-zA-Z0-9+_.-]* +\([^()]+\)$/) exit 1
+		sub(/^\( */, "")
+		split($1, seq, /[\/)]/)
+		if (seq[1]+0 != ++n || (n>1 && seq[2]+0 != endstep) || seen[$3]++) exit 1
+		endstep=seq[2]+0
+		print $3
+	}
+	END {if (!n || n != endstep) exit 1}') || { state conflict; return; }
 	total=0
 	download=0
 	for item in $list; do
