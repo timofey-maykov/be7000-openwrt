@@ -36,3 +36,12 @@ and download checksum-verified inputs. Run untrusted revisions on disposable
 runners. Never launch the inner test scripts directly on a router.
 
 These checks do not build a release or measure radio performance.
+
+Beam Review can dispatch this workflow on main for an open, non-draft PR.
+The app must supply both expected commit IDs. The workflow verifies the
+current main commit, the PR head and both parents of the fetched merge.
+A stale request fails before any candidate scripts run. The token for
+checking PR metadata is limited to the revision job. Test jobs have
+read-only contents access and use controls from the pinned main commit.
+A conflict needs a human rebase. An isolated userspace check on the PR
+files alone cannot certify a merge. Only the maintainer merges changes.
