@@ -211,10 +211,11 @@ Added by `363a02a6`: the Slim wiring in `scripts/rc5/kernel-source.sh` and `scri
 
 ## Device test of the four ath12k patches, 2026-12-24
 
-The 1.6.9-rc1 image from this branch ships `kmod-ath12k-7.3.8.7.2-r8`, which comes
+The 1.6.9-rc1 image from this branch shipped `kmod-ath12k-7.3.8.7.2-r8`, which comes
 from the copied feed and carries only `ppdu` and `regulatory`. The four throughput
-patches never reach it, because the legacy route does not build `ath-backports`. To
-test them without a full rebuild, `ath-backports` was compiled in the
+patches never reach it, because the legacy route did not build `ath-backports` at that
+time. The rebuild recorded above fixes that and ships `r9` with the same bytes. To
+test them without waiting for that rebuild, `ath-backports` was compiled in the
 `beam169rc3-build` volume with all six patches applied, stripped, and the pair
 `ath12k.ko` (924616 bytes) and `ath12k_wifi7.ko` hot-swapped onto the router. The
 shipped pair is backed up at `/root/ath12k.shipped.ko` and
