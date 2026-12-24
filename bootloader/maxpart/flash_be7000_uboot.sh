@@ -237,7 +237,7 @@ do_flash() {
 	[ -d "$dir" ] || die "找不到备份目录 $dir"
 	[ -f "$dir/manifest.txt" ] || die "找不到 $dir/manifest.txt"
 	[ "$(md5sum < "$dir/manifest.txt" | cut -d' ' -f1)" = "$token" ] ||
-		die "备份清单 md5 不对。确认电脑上有完整备份,再用 backup 打印的那个 md5 重试。"
+		die "备份清单 md5 不对。确认电脑上有完整备份,并在电脑上对核对过的备份算 manifest.txt 的 md5 重试。"
 	while read -r name file size md5; do
 		[ -f "$dir/$file" ] || die "备份里少了 $file"
 		got=$(wc -c < "$dir/$file" | tr -d ' ')
