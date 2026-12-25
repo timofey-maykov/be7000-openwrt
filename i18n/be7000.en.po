@@ -1472,3 +1472,333 @@ msgstr "Choose folder"
 
 msgid "Для телевизора с DLNA можно обойтись без Docker. Установите minidlna и luci-app-minidlna, затем откройте «Сервисы → miniDLNA»."
 msgstr "For a DLNA TV you can use minidlna and luci-app-minidlna without Docker. Install both packages and open Services → miniDLNA."
+
+msgid "Подготовка сборочного окружения"
+msgstr "Preparing the build environment"
+
+msgid "Проверка и подпись пакетов"
+msgstr "Checking and signing packages"
+
+msgid "Публикация и проверка скачивания"
+msgstr "Publishing and verifying downloads"
+
+msgid "Заявка принята, но сохранить её не удалось. Найдите пакет по имени, чтобы проверить статус"
+msgstr "The request was accepted but could not be saved. Search for the package by name to check its status"
+
+msgid "Модуль несовместим с текущим ядром, проверьте версию прошивки и ABI"
+msgstr "This module is incompatible with the running kernel. Check the firmware version and ABI"
+
+msgid "Пакета нет в фиде, его можно собрать вместе с зависимостями"
+msgstr "This package is missing from the feed. You can build it with its dependencies"
+
+msgid "Обновляем индекс пакетов…"
+msgstr "Updating the package index…"
+
+msgid "В очереди на сборку"
+msgstr "Queued for build"
+
+msgid "OpenWrt собирает пакет и его зависимости"
+msgstr "OpenWrt is building the package and its dependencies"
+
+msgid "Доступен в фиде"
+msgstr "Available in the feed"
+
+msgid "Сборка готова"
+msgstr "Build ready"
+
+msgid "Проверяем пакеты или выполняем установку…"
+msgstr "Checking or installing packages…"
+
+msgid "План установки изменился, проверьте его ещё раз"
+msgstr "The installation plan has changed. Review it again"
+
+msgid "Автосборка недоступна для этого пакета или платформы"
+msgstr "Automatic builds are unavailable for this package or platform"
+
+msgid "Проверьте имя пакета или поисковый запрос"
+msgstr "Check the package name or search query"
+
+msgid "Такого пакета нет в каталоге"
+msgstr "Package not found in the catalog"
+
+msgid "Сейчас выполняется другая операция"
+msgstr "Another operation is in progress"
+
+msgid "Не удалось определить фид прошивки, проверьте FEED в /etc/be7000-release"
+msgstr "Could not identify the firmware feed. Check FEED in /etc/be7000-release"
+
+msgid "Не удалось сопоставить архитектуру ядра со списком /etc/apk/arch"
+msgstr "Could not match the kernel architecture to /etc/apk/arch"
+
+msgid "Не удалось определить фид прошивки и архитектуру пакетов"
+msgstr "Could not determine the firmware feed and package architecture"
+
+msgid "Для этого фида или ядра пока нет сборщика, доступны пакеты из штатного фида"
+msgstr "No builder is available for this feed or kernel yet. You can still use packages from the default feed"
+
+msgid "Для установки нужно заменить или удалить другие пакеты, операция остановлена"
+msgstr "Installation stopped because it would replace or remove other packages"
+
+msgid "Временного места в /tmp не хватает для скачивания пакетов"
+msgstr "Not enough space in /tmp to download packages"
+
+msgid "Недостаточно свободного места, оставьте запас не менее 1 МиБ"
+msgstr "Insufficient space. Leave at least 1 MiB free"
+
+msgid "Операция не завершена, проверьте журнал установки или сборки"
+msgstr "Operation incomplete. Check the installation or build log"
+
+msgid "Не удалось связаться с магазином, повторите проверку"
+msgstr "Could not reach the store. Try checking again"
+
+msgid "КиБ"
+msgstr "KiB"
+
+msgid "ГиБ"
+msgstr "GiB"
+
+msgid "МиБ"
+msgstr "MiB"
+
+msgid "Сборка завершилась ошибкой"
+msgstr "Build failed"
+
+msgid "Пакет готов, откройте Мои сборки для установки"
+msgstr "Package ready. Open My builds to install it"
+
+msgid "Этап"
+msgstr "Stage"
+
+msgid "Место в очереди"
+msgstr "Queue position"
+
+msgid "Прошло"
+msgstr "Elapsed"
+
+msgid "Ожидание"
+msgstr "Waiting"
+
+msgid "мин"
+msgstr "min"
+
+msgid "Осталось примерно"
+msgstr "Estimated time remaining"
+
+msgid "Ошибка на этапе"
+msgstr "Failed at stage"
+
+msgid "GitHub перестал присылать статус, повторите сборку"
+msgstr "GitHub stopped reporting the build status. Retry the build"
+
+msgid "Журнал GitHub"
+msgstr "GitHub log"
+
+msgid "Данные магазина"
+msgstr "Store data"
+
+msgid "Данные остаются на роутере и в браузере, отправьте их в поддержку при необходимости"
+msgstr "This information stays on your router and in your browser. Share it with support if needed"
+
+msgid "Скопировать"
+msgstr "Copy"
+
+msgid "Скопировано"
+msgstr "Copied"
+
+msgid "Скопируйте выделенный текст вручную"
+msgstr "Copy the selected text manually"
+
+msgid "Диагностика магазина"
+msgstr "Store diagnostics"
+
+msgid "Не удалось прочитать данные магазина на роутере"
+msgstr "Could not read store data from the router"
+
+msgid "Проверяем…"
+msgstr "Checking…"
+
+msgid "Показать план"
+msgstr "Show plan"
+
+msgid "Установка"
+msgstr "Installation"
+
+msgid "Пакеты и зависимости"
+msgstr "Packages and dependencies"
+
+msgid "Потребуется около"
+msgstr "Estimated space required"
+
+msgid "Версия ядра и ABI"
+msgstr "Kernel version and ABI"
+
+msgid "Пакет недоступен для этой платформы или конфигурации OpenWrt"
+msgstr "Package unavailable for this platform or OpenWrt configuration"
+
+msgid "Сборка не прошла проверку зависимостей или подписи"
+msgstr "Build failed dependency or signature verification"
+
+msgid "Зависимости"
+msgstr "Dependencies"
+
+msgid "Собрать"
+msgstr "Build"
+
+msgid "План установки"
+msgstr "Installation plan"
+
+msgid "Убрать из списка"
+msgstr "Remove from list"
+
+msgid "Не удалось убрать заявку"
+msgstr "Could not remove request"
+
+msgid "Ядро"
+msgstr "Kernel"
+
+msgid "Список пакетов с beamwrt.cc"
+msgstr "Package list from beamwrt.cc"
+
+msgid "Установка ещё не началась, проверьте и подтвердите каждый пакет отдельно"
+msgstr "Installation has not started. Review and confirm each package separately"
+
+msgid "Не удалось загрузить список, проверьте файл, модель и версию прошивки"
+msgstr "Could not load the list. Check the file, model and firmware version"
+
+msgid "Скачать снимок роутера"
+msgstr "Download router snapshot"
+
+msgid "Не удалось получить снимок роутера"
+msgstr "Could not retrieve router snapshot"
+
+msgid "Список пакетов и снимок для beamwrt.cc"
+msgstr "Package list and snapshot for beamwrt.cc"
+
+msgid "Выберите JSON из конструктора для этой модели и версии прошивки"
+msgstr "Select a JSON file from the builder for this model and firmware version"
+
+msgid "Снимок содержит состояние сети, памяти и разделов. Файл останется у вас на устройстве."
+msgstr "The snapshot contains network, memory and partition status. The file stays on your device."
+
+msgid "Каталог"
+msgstr "Catalog"
+
+msgid "Мои сборки"
+msgstr "My builds"
+
+msgid "Название или описание"
+msgstr "Name or description"
+
+msgid "Поиск пакетов"
+msgstr "Search packages"
+
+msgid "Источник"
+msgstr "Source"
+
+msgid "Все источники"
+msgstr "All sources"
+
+msgid "Загружаем заявки…"
+msgstr "Loading requests…"
+
+msgid "Ищем…"
+msgstr "Searching…"
+
+msgid "Заявок на этом роутере"
+msgstr "Requests on this router"
+
+msgid "Заявок пока нет"
+msgstr "No requests yet"
+
+msgid "Найдите пакет в каталоге и нажмите Собрать. Здесь появится статус заявки."
+msgstr "Find a package in the catalog and select Build. Its status will appear here."
+
+msgid "Открыть каталог"
+msgstr "Open catalog"
+
+msgid "Найдено"
+msgstr "Found"
+
+msgid "из"
+msgstr "of"
+
+msgid "Ничего не найдено, попробуйте другое название"
+msgstr "No results. Try another name"
+
+msgid "Дальше"
+msgstr "Next"
+
+msgid "Найти"
+msgstr "Search"
+
+msgid "Все"
+msgstr "All"
+
+msgid "Модули ядра"
+msgstr "Kernel modules"
+
+msgid "Темы"
+msgstr "Themes"
+
+msgid "Магазин пакетов"
+msgstr "Package store"
+
+msgid "Восстановить extroot?"
+msgstr "Repair extroot?"
+
+msgid "Проверим диск ещё раз. Если найдём ошибки, e2fsck исправит только те, которые можно устранить автоматически."
+msgstr "The disk will be checked again. If errors are found, e2fsck will fix only those it can repair automatically."
+
+msgid "Восстановление меняет данные на диске. Сохраните важные файлы заранее. Не отключайте питание и USB до завершения."
+msgstr "Repair modifies data on the disk. Back up important files first. Keep power and USB connected until the repair is complete."
+
+msgid "Проверка extroot"
+msgstr "Checking extroot"
+
+msgid "Дождитесь окончания проверки диска"
+msgstr "Wait for the disk check to finish"
+
+msgid "Восстановление не завершено. Проверьте подключение и состояние диска."
+msgstr "Repair incomplete. Check the disk connection and health."
+
+msgid "Связь прервалась. Проверьте результат на странице накопителя."
+msgstr "Connection lost. Check the result on the Storage page."
+
+msgid "Начать восстановление"
+msgstr "Start repair"
+
+msgid "На диске обнаружены ошибки ext4. Роутер загрузился с внутренней памяти."
+msgstr "The disk has ext4 errors. The router started from internal storage."
+
+msgid "Диск занят. Отключите использующие его службы и размонтируйте разделы."
+msgstr "The disk is busy. Stop services using it and unmount its partitions."
+
+msgid "Во время проверки сменился накопитель. Проверьте подключение."
+msgstr "The drive changed during the check. Check the connection."
+
+msgid "Проверка диска не завершилась за минуту. Проверьте его на компьютере."
+msgstr "The disk check did not finish within one minute. Check the disk on a computer."
+
+msgid "Не удалось однозначно найти раздел ext4 с сохранённым UUID. Проверьте подключение."
+msgstr "Could not find a unique ext4 partition with the saved UUID. Check the connection."
+
+msgid "USB отключён на эту загрузку после сбоя. Проверьте накопитель на компьютере."
+msgstr "USB is disabled for this boot after a failure. Check the drive on a computer."
+
+msgid "Автоматического исправления недостаточно. Сделайте копию и проверьте диск на компьютере."
+msgstr "Automatic repair was insufficient. Make a backup and check the disk on a computer."
+
+msgid "Проверка пройдена. При следующей загрузке роутер повторно проверит диск перед подключением."
+msgstr "Check passed. At the next boot, the router will check the disk again before mounting it."
+
+msgid "Extroot готов к подключению"
+msgstr "Extroot is ready to mount"
+
+msgid "Extroot не подключён"
+msgstr "Extroot is not mounted"
+
+msgid "Не удалось проверить extroot. Проверьте состояние диска и системный журнал."
+msgstr "Could not verify extroot. Check the disk and the system log."
+
+msgid "Проверить и восстановить"
+msgstr "Check and repair"
