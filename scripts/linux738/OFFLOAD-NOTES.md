@@ -1240,3 +1240,28 @@ hardware, written into `EDMA_REG_RXDESC_UGT_THRE` and
 to 256, default 16. That is the only reload test worth doing, and it is the one
 `bench-mitigation.sh` runs, on its own because `rmmod` takes the wired netdevs
 down.
+
+## Owner decision on 0931, 2026-12-25
+
+0931 stays in the PR as L2 groundwork with the no-CPU-win result recorded. The
+argument is that it is correct, it is the path that makes bridged station
+traffic reach the Wi-Fi virtual port at all, and it is the base any future
+bridge offload work would build on. 0932 and 0933 stay as bug fixes.
+
+So the branch ships three things and claims only two of them:
+
+- 0932 publishes the bridge state before the notifiers are registered, so a
+  port that joins a bridge does not miss the event. Bug fix.
+- 0933 joins the ports that are already in a bridge at probe time. This is the
+  one that made bridged offload work at all: without it the ports sat outside
+  the VSI, every frame took the invalid-VSI punt path, and every L2 table
+  stayed empty. Bug fix.
+- 0931 forwards bridged station traffic to the Wi-Fi virtual port. It works and
+  is correct, and it does not save CPU on this box: at a matched rate it is
+  about 11 percent dearer than not offloading. Kept as groundwork, not as a
+  performance change.
+
+What is left open, in the order it was queued: the AQL off/on pair, the
+interrupt spread pair and the matched-rate control window, chained into one
+client session and armed behind `/root/bench-aql-flip-wait.sh`; then the
+mitigation packet count reload on its own.
