@@ -2401,9 +2401,10 @@ than type 1, and it is what the next section uses.
 ## The off path aggregate depth, read from the counters, 2026-12-25
 
 The depth is no longer an inference, and it is not the 20 the 50 us assumption
-gave. This boot ran the shipped module from 22:38:49 until the swap at 23:00:54
-and has carried no traffic since, so the cumulative counters on the radio are
-the shipped path's download and nothing else. At 23:19 `phy1-ap0` has sent
+gave. This boot ran the shipped module from 22:38:49 until the swap at 23:00:54,
+and the download that filled these counters happened in that window. Nothing has
+crossed the access point since the swap, so the cumulative counters on the radio
+are the shipped path's download and no other traffic. At 23:19 `phy1-ap0` has sent
 21,019,751 frames against `num_data_ppdus_tried_ota` 263,525, and both are whole
 radio, so the average aggregate holds 79.8 frames. The stations' own `tx
 packets` add up to 21,018,361, within 1,390 of the netdev count, so the two
