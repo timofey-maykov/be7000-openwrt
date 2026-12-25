@@ -80,7 +80,7 @@ is `~/.../scratch/beam169rc1/host/result2`, sysupgrade sha256 `9fde74f8`.
 
 The 7.3.8 image was flashed on a real BE7000 and driven over SSH. It reported `BUILD=linux7.3.8-59390254d397`, `kmod-qcom-ppe-7.3.8-r4` and `kmod-ath12k-7.3.8.7.2-r8` loaded, a patched `usr/share/ucode/fw4.uc`, and a fresh firewall config with both offload options on.
 
-**A bridged access point cannot offload, by construction.** With both access points in the LAN bridge, L2 switched traffic never reaches the `inet fw4` forward chain that carries `flow add @ft`. There is no bridge-family flowtable, `br_netfilter` is not loaded, and the PPE driver declines the event: `bridge_offload` defaults to N and `ppe_bridge_netdev_event()` returns `NOTIFY_DONE` unless `edma_port_dev_check(dev)`, which only passes PPE Ethernet ports, never a wireless netdev. The cookbook now states that the wireless clients need their own subnet.
+**Fw4 flow offload cannot touch a bridged access point, by construction.** With both access points in the LAN bridge, L2 switched traffic never reaches the `inet fw4` forward chain that carries `flow add @ft`. There is no bridge-family flowtable, `br_netfilter` is not loaded, and the PPE driver declines the event: `bridge_offload` defaults to N and `ppe_bridge_netdev_event()` returns `NOTIFY_DONE` unless `edma_port_dev_check(dev)`, which only passes PPE Ethernet ports, never a wireless netdev. That is still true and it is why the bridged path stays out of the fw4 flowtable. It is not the end of the story: the PPE has its own L2 bridge and FDB, and since 2026-12-25 the driver can drive it for a bridged access point, see the sections near the end of this file. The cookbook now states that the wireless clients need their own subnet, which remains the route for fw4 flow offload.
 
 **A routed access point offloads.** Moving both access points to a `wlan` interface with its own bridge and subnet, 192.168.77.1/24, a `wlan` zone with forwarding to `lan`, and masquerade on the `lan` zone towards the upstream router, put the access points into the flowtable. A client that took a lease from that subnet showed `[HW_OFFLOAD]` rows in `/proc/net/nf_conntrack` and its own rows in `/sys/kernel/debug/ppe/flows`, for example `192.168.77.200:37584 -> 54.229.200.207:443 packets:2 bytes:1866` growing to `packets:18 bytes:8844` between two reads. `reason_counters` stayed flat on the forwarded stream apart from the `L3 no-route action` line, which counts traffic the router itself originates.
 
@@ -824,3 +824,108 @@ virtual port counters go non-zero on bridged traffic.
 Where that leaves the decision, plainly: the hardware honours a virtual-port
 destination, the delivery transmits when a station exists, and the remaining unknown is
 the size of the bridge slice, not whether the path works.
+
+## Bridge offload on the device, 2026-12-25
+
+The patch is on the router and the bridge slice is now measured. The hardware path is
+real, the CPU saving is not the one that was hoped for, and the reason is in the
+counters rather than in the guesswork.
+
+**The join events were being missed, and that was the whole defect.** The port net
+devices are created by `edma_setup()` (`ppe.c:225`) before `ppe_bridge_setup()`
+registers the notifiers at the end of probe. netifd enslaves lan1 and lan2 to br-lan
+inside that window, so their `NETDEV_CHANGEUPPER` events are delivered before the
+notifier exists and are lost. Only lan3, which netifd re-adds after the module is up,
+ever produced a join. The consequence was visible in `/sys/kernel/debug/ppe/pipeline_state`
+as `vsi_valid:0` on ports 2 and 3 and in `reason_counters` as cpu code 162 on every
+downlink frame, and the L2 tables were completely empty: `l2_forward`, `vlan_rx` and
+`vlan_tx` carried no rows at all while the bridge forwarded tens of thousands of
+frames. Detaching and re-attaching a port by hand joined it immediately, which is how
+the defect was pinned to the missed event rather than to the hardware.
+
+The fix is `0933-net-qcom-ppe-join-ports-already-in-bridge.patch`: after the notifiers
+register, walk the PPE ports once and join the ones already under a bridge. Verified on
+the router by the join log: `replay join dev=lan1 br=br-lan` and `lan2` right after
+insmod, with `pb_vsi 0 ... members:1c` (ports 2, 3 and 4) and both ports forwarding,
+no manual re-attach.
+
+**The forward is real, proved with a counter that cannot be confused.** A frame
+forwarded to a virtual port lands on the CPU queue because `ppe_vp_hw_set()` backs the
+VP with `PPE_VP_CPU_PORT`, so the CPU port counters cannot tell a forward from a punt.
+A per-VP destination counter was added to `edma_rx_deliver_vp()` for the test, and a
+100-frame burst addressed to the associated station moved it by 21 while the station's
+transmit counter moved by 21 as well, with the uplink port receiving only 53 of the
+frames. In the 45 s benchmark below the counter moves 1,039,042 frames against
+1,039,452 L2 lookups, so the L2 lookup and the delivery to the Wi-Fi VP track each
+other within 0.04 percent.
+
+**The CPU cost did not fall in the pair as run.** Same module binary, same station,
+same access point, same sampler, only `bridge_offload` differs. The offload phase ran
+first, the control second.
+
+```
+                                    offload on     offload off
+    download bytes in 45 s             1.57 GB        2.59 GB
+    mean throughput                    279 Mbps       460 Mbps
+    cpu busy                            1455 ms        1768 ms
+    cpu ms per MB                          9.70           7.15
+    softirq ms per MB                      7.81           6.07
+    share of four cores                     8 %            10 %
+    L2 lookups                       1,039,452              0
+    delivered to the Wi-Fi VP        1,039,042              0
+```
+
+**That pair is confounded and cannot be read as an offload result.** The two phases are
+not throughput matched: the control pushed 57.6 MB per second mean against 35.0 on the
+same radio, with the same reported 720 Mbps station rate, so the client or the run
+differed between the two. CPU per MB falls as throughput rises on this box (the earlier
+routed A/B showed the same), which is the direction that would flatter the control. The
+control also has only two samples in the overlapping band: at 40 MB/s it costs 4.71 ms
+per MB against the offload phase 8.81 to 10.66 in its 30 to 40 MB/s range. Restricted to
+the overlap the offload phase is not cheaper, and the sample count there is too small to
+claim it is more expensive. The honest reading of this pair is that it shows no CPU win,
+and that a throughput matched rerun is needed to say whether there is a small loss.
+
+The earlier bridge baseline of 6.95 ms per MB sat at 37.3 MB/s, inside the offload
+phase band, which is a second hint in the same direction but it was measured on the
+5 GHz card with a different station, so it is not a clean control either.
+
+**A repeat of the offload phase reproduced it.** A second 45 s run with the offload on,
+same module, same station, gave 1.68 GB at 298 Mbps and 1432 ticks, which is 8.93 ms per
+MB and 7.20 ms per MB of softirq, with 1,110,632 L2 lookups and 1,110,298 deliveries to
+the Wi-Fi VP. The rate landed at 37.4 MB/s, close to the first run 35.0, and the two
+agree within eight hundredths of a millisecond per MB on softirq and within 0.8 ms on
+the total. Restricted to the 30 to 40 MB/s band the medians are 9.37 (39 samples) for
+the first run and 8.31 (31 samples) for the repeat, quartiles 7.7 to 10.9 and 7.3 to
+10.2. So the offload number is stable and the remaining gap to the control is not the
+run to run noise of the offload phase.
+
+The control could not be repeated at the same rate: the client ran at 57.6 MB/s in the
+only control sample. That is the open measurement, not the decision. The offload phase
+is the reproducible one, and the pair as run shows no CPU win: the two offload runs cost
+9.70 and 8.93 ms per MB at 279 and 298 Mbps, while the control cost 7.15 ms per MB at
+460 Mbps, and CPU per MB falls with throughput here, so the control figure is the
+flattered one. If a throughput capped control run lands near the offload rate and keeps
+its 7 to 8 ms per MB, the patch costs a small amount rather than saving one, which the
+routed A/B ceiling already predicted.
+
+The figure that matters is that the bridge slice is not in the measurable cost. The
+routed A/B of the same day put the whole offload ceiling at about 25 percent of the
+download cost, and this run sits inside that. What the hardware removes is the software
+bridge forwarding decision, and the softirq time that dominates the total is the ath12k
+receive and transmit path, which no L2 offload can touch because the radio is host
+driven. This is the same conclusion the source reading predicted, now with numbers.
+
+The sampler overhead was checked before trusting the totals: the debugfs reads the
+sampler does once per second cost about half a tick per second, twelve ticks over
+twenty seconds against seven at idle, so roughly 0.5 of the 1455 ticks recorded. Not
+the difference and not the story.
+
+**The retained decision and the honest ceiling.** The patch stays because the path is
+correct, works, and costs nothing at idle, and because it is the driver change that any
+future L2 offload would need. It has not shown a CPU win on this hardware in any run so
+far. Bridge mode without it is already the cheapest of the paths measured on this box,
+so there is no large penalty to recover, and the earlier claim in this file that an L2
+offload would be worth having for CPU reasons is corrected here: on this box the only
+remaining candidates for it are the broadcast and multicast replication and the FDB
+learning moving off the CPU, and neither is measured.
