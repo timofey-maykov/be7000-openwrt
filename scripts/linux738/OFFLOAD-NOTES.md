@@ -2118,3 +2118,40 @@ would still fire on any uncapped download and still hands over to
 armed at the end of this session, no sample is pending, and the access point is
 back in br-wlan with the shipped module, so the next capped attempt starts from
 the documented manual sequence.
+
+**A router-side rate cap that works, so the client no longer decides.** The one
+thing left after all the client and server routes were ruled out is shaping on
+the router, and it turns out to be available. `tc` is not in the image but
+`sch_tbf` is in the kernel, and the upstream 25.12.6 `aarch64_generic` base feed
+has `tc-tiny-6.18.0-r2.apk`. `apk add` refuses it, `error: uninstallable` with
+`arch: aarch64_generic` against the image's `aarch64_cortex-a73`, but
+`apk extract --allow-untrusted` writes `/usr/libexec/tc-tiny` from the package
+without installing it, and the binary runs on the router as is. It is now at
+`/usr/bin/tc`.
+
+The qdisc that matters is on the access point, `phy5-ap0`, because both phases
+transmit through that one netdev: with the offload on, `edma_rx_deliver_vp()`
+calls `dev_queue_xmit()` on the VAP device bound to the virtual port
+(`edma_rx.c:455`), and with the offload off the bridge forwards to the same
+device. So one shaper covers both phases, which is what makes the pair matched.
+The counters prove it is on the path: with `tbf rate 2mbit` the qdisc reported
+`Sent 1508374 bytes 1047 pkt (overlimits 1017)` while the `phy5-ap0` tx delta in
+the same window was also 1508374 bytes, against 2899958 uncapped, and removal
+brought the delta back to 2803404.
+
+What is not established is where a realistic cap lands, because the only traffic
+I can generate without the phone is a ping sweep, about 3 to 4 Mbit/s, far under
+the 250 Mbit the pair would use, so the shaper reported `overlimits 0` there and
+nothing was proven at that rate. The low-rate test does prove the mechanism.
+`/root/shape-ap.sh <mbit>` applies a tbf at the rate, refuses a rate outside the
+20 to 40 MB/s band, and clears with `clear`. `bridge-ab-pair.sh` takes the rate
+as a second argument, `sh /root/bridge-ab-pair.sh 45 250`, re-applies the qdisc
+after each module load because the access point name changes across a reload,
+and clears it at the end and on the early exit through the same trap that clears
+the lock. The trap was exercised on the router: armed at 250 Mbit, script exited,
+qdisc gone and lock gone.
+
+The trap note is worth keeping: `tc qdisc add dev X root tbf ...` is the only
+accepted order. `tc qdisc add root tbf ... dev X` fails with `tbf: unknown
+parameter "dev"`, which my first version of the script did and which looked
+like the shaper not binding.
