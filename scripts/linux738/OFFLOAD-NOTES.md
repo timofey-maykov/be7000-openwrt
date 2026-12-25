@@ -1731,7 +1731,18 @@ under five samples, which is exactly the state of the old pair. Run against the
 old pair it reproduces the numbers above exactly, 33.3 against 55.0 MB/s mean
 and the thin overlap, and a synthetic rate matched pair at 34 and 35 MB/s with
 a known slope passes the check and prints the regression, so both branches are
-exercised.
+exercised. It also prints the throughput difference between the phases with its
+standard error and t, because the offload has since been measured to change
+throughput as well as cost, so a rate gap between the phases is a result in its
+own right and not only the reason a verdict is refused. On the 20:08 pair it
+reads 48.33 +- 0.50 against 97.47 +- 0.56 MB/s, +49.15 MB/s at a ratio of 2.02
+and t = 65.2, which is the figure reported in the notes above.
+
+The sampler now stamps the module identity into each sample header,
+`module_qcom_ppe` and `module_ath12k`, since several runs of this series had to
+be identified after the fact by reading the load scripts and the earlier notes.
+The line is written straight from the running files, 799ff31d and 0d89a0ae at
+rest today.
 
 **The runner was fired for real, on an uncapped download, and the pair is still
 not matched.** The waiter tripped at 20:05 on a phone iperf3 download, switched
