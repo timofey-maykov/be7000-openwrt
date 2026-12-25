@@ -2176,3 +2176,18 @@ without a qdisc against 149 MB with one and divided by the transfer, which
 compares nothing. The pair's own figure will carry at most this much extra on
 both sides, and it is an order of magnitude below the gap the pair is trying to
 resolve.
+
+The analyzer had a defect that would have refused a properly shaped pair. Its
+verdict demanded two shared 5 MB/s bands, which was right when the phases ran at
+35 and 55 MB/s, but a shaper holds both phases in one narrow band: a synthetic
+pair at 31 MB/s with 0.25 MB/s of jitter put all 45 samples of each phase in the
+30 to 35 band and the analyzer answered `no verdict, the overlap is thin, 1
+band(s)`, which is the right answer to the wrong question. It now also accepts a
+single shared band when the two means agree within 10 percent, and prints how
+many samples that band holds. Checked both ways: the tight pair and a looser one
+at 30.9 against 31.0 MB/s are accepted, and the two real false pairs, 97.7
+against 51.7 and 97.5 against 48.3, are still refused. The empty phase and the
+missing file paths still answer as before.
+
+An operator card for the run is at `/root/RUN-AB.txt` on the router, the four
+steps with the shaper rate in place.
