@@ -51,7 +51,7 @@ Two items from the research needed no change and were dropped: EHT MCS parsing (
 
 **Legacy 7.3.8.** `scripts/linux738/maintenance.sh` applies the same four PPE patches and, since commit `3cbb1a99`, all six ath12k patches (`ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024`), then runs `test-ath12k-perf.sh` against the patched tree. The legacy route used to copy the published `kmod-ath12k` out of the feed and never build `ath-backports`, so the four performance patches were applied and then unused. It now builds `src/ath-backports` with the same `make` invocation the 1.6.[678] route uses in `scripts/linux738/build.sh`, and `scripts/linux738/ath-image.py` repackages the two rebuilt modules as `kmod-ath12k-7.3.8.7.2-r9` into the image root, reusing the `ppe-image.py` pattern: private staging key, `apk mkpkg`, an `apk add --upgrade` into the chroot against a temporary repository, and a check that the APK world and the installed module payload are what they should be. `image.sh` carries `ath=r9` for `1.6.9*` so its manifest check follows the new revision. The published ABI feed is not touched. The route is reachable only through `1.6.9-rc1` in `.github/workflows/linux738.yml`, because the early exit matches the exact string `1.6.9`. Upstream duplicates its own `ppdu regulatory` loop across both files, so the duplication is kept.
 
-**Tests registered in `scripts/rc5/validate`:** `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ath12k-perf.sh`. The two firewall4 tests run in the image chroot from `scripts/linux738/image.sh`, which the Slim `pack` stage also calls.
+**Tests registered in `scripts/rc5/validate`:** `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ppe-bridge.py`, `test-ath12k-perf.sh`. The two firewall4 tests run in the image chroot from `scripts/linux738/image.sh`, which the Slim `pack` stage also calls.
 
 ## Verification done
 
@@ -1410,3 +1410,45 @@ matched rate, and it is a boot time affinity setting, not something the image
 does today. page_mode=1, AQL and the mitigation packet count are all flat or
 worse. The EDMA NAPI budget and mitigation timer parameters do not reach the
 hardware at all.
+
+## The interrupt spread now ships, 2026-12-25
+
+`overlay-files/etc/init.d/be7000-wifi-irq` pins the ath12k `DP_EXT_IRQ`
+vectors off CPU0 at boot, alternating CPU1 and CPU2, the layout the
+measurement above used. It matches the vectors by name in
+`/proc/interrupts`, never by irq number, waits up to 120 s for the ath12k
+PCIe device to probe, and is a no-op on a boot without the vectors, so it
+needs no version gate. `scripts/linux738/stage-overlay.sh` installs it and
+its `S99` rc.d link for every version both build routes stage. Re-running it
+is safe, and every other interrupt keeps its affinity. Verified against the
+real `/proc/interrupts` lines (the eight vectors 109 to 116 alternate
+1,2,1,2 and `ce1` and `txcmpl` stay untouched) with a fake `/proc` tree,
+and both changed scripts pass `sh -n` / `bash -n`. The measured saving this
+ships: host CPU 7.24 to 6.09 ms per MB at a matched 1200.9 Mbit/s rate,
+t = -2.7, 1.12 of the 1.15 ms in softirq, control window back at 7.71.
+
+## The software port list is RCU protected, 2026-12-25
+
+0931 as first written walked `pb->sw_ports` with a bare
+`list_for_each_entry()` in `ppe_bridge_sw_port_vp()`, which
+`ppe_bridge_fdb_event()` calls from the atomic switchdev notifier context,
+where RTNL is not held. The join and leave paths do run under RTNL and free
+the entry with `kfree()`, so a station learning while a Wi-Fi port left the
+bridge could read freed memory. Found by a concurrency review of the three
+patches.
+
+Fixed in 0931 in the driver's own idiom: `struct rcu_head rcu` in
+`struct ppe_bridge_sw_port`, `rcu_read_lock()` and
+`list_for_each_entry_rcu()` in the lookup, `list_add_tail_rcu()` on add,
+`list_del_rcu()` plus `kfree_rcu()` on free. The header comes in through
+`netdevice.h`, no new include. Re-verified: `patch -p1 --fuzz=0` applies
+0931, 0932 and 0933 in order on a clean copy of the driver, and
+`ppe_bridge.o` compiles against the 7.3.8 tree with no warning. The same
+review found everything else in the three patches clean: virtual port
+refcounts, flush before put, release against transmit, lock order.
+
+`test-ppe-bridge.py` guards the shape of all three patches, including the
+RCU calls and the order of the publish against the two notifier
+registrations, and runs in `maintenance.sh` and `scripts/rc5/validate`: a
+maintenance loop that dropped 0933 would now fail instead of building
+silently.

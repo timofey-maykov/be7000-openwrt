@@ -52,6 +52,12 @@ if [[ $VERSION == 1.6.9* ]]; then
         root/etc/hotplug.d/net/40-be7000-wifi-offload
 fi
 
+# The boot-time Wi-Fi interrupt spread waits for the ath12k vectors itself,
+# so it needs no version gate: a boot without the vectors does nothing.
+install -Dm755 "$repo/overlay-files/etc/init.d/be7000-wifi-irq" \
+    root/etc/init.d/be7000-wifi-irq
+ln -sfn ../init.d/be7000-wifi-irq root/etc/rc.d/S99be7000-wifi-irq
+
 ln -sfn ../init.d/beam-store-sync root/etc/rc.d/S11beam-store-sync
 
 # Optional public hostname only. Never stage Worker credentials.
