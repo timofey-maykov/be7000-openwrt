@@ -2139,10 +2139,16 @@ The counters prove it is on the path: with `tbf rate 2mbit` the qdisc reported
 the same window was also 1508374 bytes, against 2899958 uncapped, and removal
 brought the delta back to 2803404.
 
-What is not established is where a realistic cap lands, because the only traffic
-I can generate without the phone is a ping sweep, about 3 to 4 Mbit/s, far under
-the 250 Mbit the pair would use, so the shaper reported `overlimits 0` there and
-nothing was proven at that rate. The low-rate test does prove the mechanism.
+What is not established is where a realistic cap lands from a ping sweep, because
+the only traffic I can generate without the phone that way is about 3 to 4
+Mbit/s, far under the 250 Mbit the pair would use, so the shaper reported
+`overlimits 0` there. The mechanism paces correctly at that rate, proved on
+loopback with UDP where TCP congestion control cannot confound it: with
+`tbf rate 250mbit burst 256k latency 50ms` on `lo`, an iperf3 UDP stream offered
+1000 Mbit/s came out at 251 Mbit/s with `overlimits 5725`, against 1000 Mbit/s
+uncapped. So the qdisc holds the rate it is given, and the only thing left is to
+see the phone's download land under it.
+
 `/root/shape-ap.sh <mbit>` applies a tbf at the rate, refuses a rate outside the
 20 to 40 MB/s band, and clears with `clear`. `bridge-ab-pair.sh` takes the rate
 as a second argument, `sh /root/bridge-ab-pair.sh 45 250`, re-applies the qdisc
