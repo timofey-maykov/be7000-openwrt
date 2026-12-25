@@ -2360,12 +2360,26 @@ count either. Over the patched module while idle, `ppdu_ok` moved 291807 to
 292013 in 20 s, so the idle baseline is about 10 a second, which is the beacon
 interval of 100 ms and means the counter covers beacons as well as data, and
 `seq_posted` came in at 299912 for 291170, a ratio near 1.0, so it counts
-sequences and not frames. The depth therefore cannot be read from type 1, and
-what would read it is a type 1 delta taken under traffic on each path, with the
-beacon baseline subtracted, which is what the probe now records. The rate
-histogram is sound and the shipped path is not trading MCS for air time: type 9
-reads MCS 11 at 252286 of 258580, 97.6 percent, NSS 2, 80 MHz, and the same
-histogram's bins sum to 258771, so it is per PPDU and not per frame.
+sequences and not frames. The depth therefore cannot be read from type 1
+`ppdu_ok` alone, and what would read it is a type 1 delta taken under traffic
+on each path, with the beacon baseline subtracted, which is what the probe now
+records. The rate histogram is sound and the shipped path is not trading MCS for
+air time: type 9 reads MCS 11 at 252286 of 258580, 97.6 percent, NSS 2,
+80 MHz, and the same histogram's bins sum to 258771, so it is per PPDU and not
+per frame.
+
+A correction to the paragraph above: there is a beacon free denominator in the
+same block. Two idle reads three seconds apart, taken while the waiter was being
+tested, gave `ppdu_ok` 293998 to 294027, which is the beacon rate, and
+`num_data_ppdus_tried_ota` 260091 to 260091, no movement at all, while the type
+9 histogram did not change a single bin, its sum staying at 258951. So type 9
+and `num_data_ppdus_tried_ota` exclude beacons and only `ppdu_ok` carries them,
+which makes `num_data_ppdus_tried_ota` the denominator to divide the frame
+delta by. The two agree with each other too: 258951 against 260091 counts of
+the same data PPDUs. The analyzer now prints the depth both ways, over
+`ppdu_ok`, over `num_data_ppdus_tried_ota`, and over `ppdu_ok` with the 10 a
+second beacon baseline subtracted, so the three can be compared rather than
+trusted singly.
 
 Both candidates for the penalty are software, so the answer to the question does
 not depend on which one it is. The depth is still an inference, and the
