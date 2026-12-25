@@ -2589,6 +2589,37 @@ while the frames per MPDU sits at 4.1 to 4.2. The phone sent 2,704 frames in
 that window at 171 us each, which is a rate fallback on an idle station and not
 a measurement of anything.
 
+The first phone download on the patched module is in, and it is short. The probe
+waited from 00:10:07 and fired at 00:28:53 on 76 MB in 5 s, then took four reads
+3 s apart while the transfer was already ending. The first window, row0 to row1,
+is 99.3 percent phone frames, 8,052 on the netdev and 7,995 on the station, so it
+is the like for like read the earlier windows could not give, and it is only 3 s
+long. It reads 5.68 frames per PPDU, 2.51 MPDUs per PPDU and 2.26 frames per
+MPDU, over 1,380 data PPDUs, 3,464 MPDUs and 7,843 frames, 193.6 us per PPDU,
+34.06 us per frame on the radio counters and 37.95 us per frame on the phone's
+own `tx duration`. The phone was at 1200.9 Mbit/s at that read, the shipped
+download ran with the phone at 432.3 Mbit/s.
+
+Three things follow and one does not. The A-MPDU layer is low on the phone's own
+traffic as well, 2.51 MPDUs per PPDU against the shipped 20.59, so the collapse
+is not an artefact of station2. The frames per MPDU fell to 2.26 from the shipped
+3.93, which is lower than the 4.08 to 4.20 the seventy six byte windows held, so
+the payload layer is not intact on this longer frames traffic. And the per frame
+air time is 34 to 38 us against the shipped phone's 12.42 us, a factor of about
+3, which is the direction the throughput penalty needs. What does not follow is a
+rate matched comparison, because the phone was at 1200.9 Mbit/s here and at
+432.3 Mbit/s in the shipped download, so the 34 us and the 12.42 us are not the
+same link mode. A shipped module run of the same transfer, with the same 250 Mbit
+access point cap, is what closes that.
+
+The rows after the first are too thin to use and are recorded for that reason
+rather than dropped silently. Row1 to row2 is 36 frames and reads 0.74 frames per
+PPDU, row2 to row3 is 357 frames and reads 1.49, both at under a fifth of a
+megabyte per second, so they measure the tail of a transfer that had already
+stopped. The listen window starts on the five second trigger and the four reads
+follow it, so a download shorter than about fifteen seconds is captured only at
+its end. A longer transfer is what makes the four reads sit inside traffic.
+
 Two facts about the counters themselves came out of an idle window, two parseable
 snapshots 439 s apart. `num_total_ppdus_tried_ota` rises 4,664 against
 `num_data_ppdus_tried_ota` 361, which is 9.8 non-data PPDUs a second and matches
