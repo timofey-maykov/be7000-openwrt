@@ -1736,7 +1736,11 @@ standard error and t, because the offload has since been measured to change
 throughput as well as cost, so a rate gap between the phases is a result in its
 own right and not only the reason a verdict is refused. On the 20:08 pair it
 reads 48.33 +- 0.50 against 97.47 +- 0.56 MB/s, +49.15 MB/s at a ratio of 2.02
-and t = 65.2, which is the figure reported in the notes above.
+and t = 65.2, which is the figure reported in the notes above. It also prints the
+cost per MB difference unbanded, on 7.52 +- 0.23 against off 7.59 +- 0.14, a
+difference of -0.07 at t = -0.27 on the 20:08 pair, so both questions are
+answered even when the phases share no rate band. That is safe here because the
+rate effect that would justify withholding it is small, r = -0.10 pooled.
 
 The sampler now stamps the module identity into each sample header,
 `module_qcom_ppe` and `module_ath12k`, since several runs of this series had to
