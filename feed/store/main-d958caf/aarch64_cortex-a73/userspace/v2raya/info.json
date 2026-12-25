@@ -1,0 +1,9 @@
+{
+  "package": "v2raya",
+  "state": "ready",
+  "dependencies": [
+    "xray-core"
+  ],
+  "size": 58733327,
+  "kernel": null
+}
