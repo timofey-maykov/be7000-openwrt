@@ -988,34 +988,54 @@ Mbps realized throughput and the 271 to 441 `tx failed` per second.
 
 ## EDMA page_mode measured, 2026-12-25
 
-The first of the leftover candidates was tested on the device, in the routed
-topology the restore left behind: access point in `br-wlan` behind a routed
-subnet, flow offload on, shipped `qcom-ppe` module. `page_mode` is a load-time
-parameter with permissions 0 (`edma.c:35`), so the test is a module reload with
-the parameter set, no rebuild. With `rx_buf_size` unset the driver copies it into
-`edma_ctx->rx_page_mode` at `edma.c:686` and the receive rings take
-`PAGE_SIZE` buffers with `dma_map_page` at `edma_cfg_rx.c:582`, so the parameter
-is live as soon as the module loads.
+`page_mode` is a load-time parameter of `qcom-ppe` with permissions 0
+(`edma.c:35`), so the test is a module reload with the parameter set, no rebuild.
+With `rx_buf_size` unset the driver copies it into `edma_ctx->rx_page_mode` at
+`edma.c:686` and the receive rings take `PAGE_SIZE` buffers with `dma_map_page`
+at `edma_cfg_rx.c:582`, so the parameter is live as soon as the module loads.
 
-`page_mode=1`, 45 one-second samples on `phy1-ap0`: 1.548 GB, mean 34.4 MB/s,
-1830 CPU ticks and 1586 softirq ticks, which is **12.39 ms of CPU per MB and
-10.74 ms per MB of softirq**. That is worse than the routed baseline of 8.64 ms
-per MB measured earlier with the same topology, by about 43 percent.
+**Result: page mode makes the receive path slower, not faster.** Same shipped
+module, same routed topology (access point in `br-wlan` behind a routed subnet,
+flow offload on), same sampler, same station, one module reload apart, 45
+one-second samples each:
 
-The comparison is only as good as its pair, so one correction is noted: the
-baseline was taken on an earlier session and a different day, and the run above
-has the same rate band as that baseline (34.4 against a 35 MB/s band) but not the
-same session. A control run with `page_mode=0` on the same module, in the same
-session, and the same sampler is the fair comparison and is the next step before
-this number is treated as final. If it confirms the direction, page mode is the
-one candidate so far that makes the receive path slower rather than faster, and
-the reason would be in the receive handler: `page_mode` switches the receive
-delivery to `edma_rx_handle_nr_frags()` with a linear pull check
-(`edma_rx.c:217`, `271`), which is more work per frame than the fraglist path
+```
+                                    page_mode=1    page_mode=0
+download bytes in 45 s                  1.548 GB       0.643 GB
+mean throughput                         34.4 MB/s      14.3 MB/s
+cpu ms per MB (whole run)                 12.39          12.07
+softirq ms per MB (whole run)             10.74           8.14
+```
+
+The whole-run figures are not comparable because the two runs differ in rate,
+and CPU per MB falls as rate rises here. Rate banded, which is the comparison
+that matters:
+
+```
+                                    page_mode=1    page_mode=0    delta
+cpu ms per MB, 25 to 35 MB/s           12.38 (35)     10.19 (12)   +22 %
+cpu ms per MB, 30 to 40 MB/s           11.93 (36)      8.64 (8)    +38 %
+softirq ms per MB, 25 to 35 MB/s       10.10 (35)      7.80 (12)   +29 %
+softirq ms per MB, 30 to 40 MB/s        9.69 (36)      6.62 (8)    +46 %
+```
+
+So page mode costs between a fifth and two fifths more CPU per MB at a matched
+rate, and the extra is almost all softirq, which is where the per-frame receive
+work lives. The likely reason is in the receive delivery: page mode switches to
+`edma_rx_handle_nr_frags()` and adds a linear pull check on every frame
+(`edma_rx.c:217`, `271`), which is more per-frame work than the fraglist path
 the default uses.
 
-What the run does show without the pair: page mode does not break anything. The
-module loads, the network comes back, flow offload stays on, `ppe_any_bytes`
-covers the download (1.601 GB against 1.548 GB of access point transmit, a ratio
-above one because the counter includes both directions), and `L3 flow miss
-action` stays at zero.
+One useful cross-check fell out of the control run: `page_mode=0` in the 30 to
+40 MB/s band costs 8.64 ms per MB, which is exactly the routed baseline recorded
+earlier on a different day, so the sampler reproduces itself across sessions.
+
+Neither run broke anything. The module loads, the network comes back, flow
+offload stays on, `L3 flow miss action` stays at zero, and `ppe_any_bytes`
+covers the download in both.
+
+This closes reviewer candidate 1: it was the best-supported CPU lever and it goes
+the wrong way on this hardware. The reviewer estimate was 5 to 15 percent better;
+the measurement is 22 to 38 percent worse. What is left unmeasured is the ath12k
+IRQ spread and the read-only NAPI budget and mitigation timers, and the AQL patch
+for throughput.
