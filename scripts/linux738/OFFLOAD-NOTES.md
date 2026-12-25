@@ -564,14 +564,28 @@ for a wireless station always lands in host memory and leaves through the ath12k
 path. In bridge mode that same frame already goes to the CPU port as a punt, and the
 software bridge hands it on. An L2 offload would replace the punt-decide-forward with a
 hardware forward that still ends in the same host transmit. What it can remove is the
-software bridge decision and the per-flow state, not the trip through the host. At the
-measured 6.95 ms per MB in bridge mode, with softirq at 5.52 of it, the recoverable part is
-the small non-softirq remainder.
+software bridge decision, not the trip through the host.
+
+An earlier version of this section put that decision in the non-softirq remainder, which
+was wrong. `br_handle_frame()` is installed as the rx handler of the port
+(`br_input.c:352`), and `__netif_receive_skb_core()` calls the rx handler at
+`net/core/dev.c:6237`, inside the `NET_RX` softirq. So the bridge decision is already
+inside the 5.52 ms per MB softirq figure and not outside it, which makes the recoverable
+part larger than this section first claimed, not smaller. What stays unrecoverable is the
+ath12k transmit path and the EDMA ring, which is the bulk of the measured cost and the
+reason the ceiling is low whatever the bridge costs.
+
+How much of that 5.52 is the bridge is not measured. There is no `perf` and no
+ftrace on this box, so the split between the EDMA receive path, the bridge, and the ath12k
+transmit path is unknown. That is the number a patch would have to move.
 
 So the honest position: the hardware allows a VP as an L2 destination, proven, and a patch
 for the downlink alone is a modest change to the FDB destination. The uplink is unproven
-and is the larger piece. Neither would move the CPU figure much, because the host driven
-radio is the cost.
+and is the larger piece. What such a patch can buy is bounded by how much of the 5.52 ms
+per MB softirq figure is the bridge, and that is not measured. It cannot remove the ath12k
+transmit path or the EDMA ring, which the routed A/B on the same box suggests is most of
+the cost, since offload moved the routed figure only 25 percent even though it removed the
+routing, the firewall and the flow lookup entirely.
 
 ## The later exp7 runs, recovered from the router, 2026-12-25
 
