@@ -531,3 +531,42 @@ mode is not paying a large CPU penalty today, so an L2 offload would show up on 
 wireless receive path only if it also bypassed the host, and the radio is host driven, so
 it cannot. The honest ceiling for bridged L2 offload is the software bridge decision,
 which is a small part of 6.95 ms per MB.
+
+## What an L2 offload patch would have to change, 2026-12-25
+
+Two pieces are already in place, which makes the downlink half smaller than it looked.
+
+The driver already installs a static FDB entry for a wireless station.
+`ppe_bridge_fdb_event()` classifies a bridge's software port as a host address, and
+`ppe_bridge_fdb_work_fn()` writes `entry.port = fdb_work->host_addr ? 0 : port`
+(`ppe_bridge.c:1534`), so known unicast to a station is installed towards port 0 instead
+of flooding the VSI. The comment at `ppe_bridge.c:1565` says this is assisted learning so
+that known unicast does not flood forever. So the FDB entry for a station exists already;
+what an L2 offload needs is its destination changed from port 0 to the VAP's virtual port
+id. That is the exact write the exp7 module made by hand and the hardware honoured.
+
+The ingress side is where the work is. `ppe_vp_hw_set()` programs a virtual port in the
+routed shape, with the comment that a wireless VP "is routed, not bridged" (`ppe_vp.c:119`),
+and sets `PPE_VP_CPU_PORT` as its physical port. The L2 virtual port table entry has no VSI
+field at all (`ppe_regs.h:464` to `470`), only the L3 one does, so a VP acting as an L2
+*egress* is described only by its L2 entry, which is enough for delivery to its bound
+netdev through `edma_rx_deliver_vp()`. A VP acting as an L2 *source* has no L2 path to the
+FDB: `edma_tx_vp_inject()` tags the source with the VP id and holds no service code
+(`edma_tx.c:427`), which by the driver's own comment runs the L3 ingress pipeline. Whether
+that same source tag can also drive an L2 lookup and a bridge forward type is not settled
+by reading the code and would need another experiment, in the shape of exp7 but in the
+upload direction.
+
+Why the economics are poor even if both halves worked. The radio is host driven, so a frame
+for a wireless station always lands in host memory and leaves through the ath12k transmit
+path. In bridge mode that same frame already goes to the CPU port as a punt, and the
+software bridge hands it on. An L2 offload would replace the punt-decide-forward with a
+hardware forward that still ends in the same host transmit. What it can remove is the
+software bridge decision and the per-flow state, not the trip through the host. At the
+measured 6.95 ms per MB in bridge mode, with softirq at 5.52 of it, the recoverable part is
+the small non-softirq remainder.
+
+So the honest position: the hardware allows a VP as an L2 destination, proven, and a patch
+for the downlink alone is a modest change to the FDB destination. The uplink is unproven
+and is the larger piece. Neither would move the CPU figure much, because the host driven
+radio is the cost.
