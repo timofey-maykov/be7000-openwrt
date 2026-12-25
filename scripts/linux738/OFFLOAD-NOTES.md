@@ -1943,6 +1943,19 @@ fires by itself:
     # after the control reload:  reassociate and restart the iperf3 download
     sh /root/mode-switch.sh routed           # when the measurement is over
 
+`mode-switch.sh` now also restarts `dnsmasq` if port 67 is closed after the
+switch, and prints `dhcp=` and `dnsmasq_procs=` so a silent DHCP failure like the
+one recorded below shows up at the switch instead of at the next client.
+
+The band waiter is the unattended alternative to the operator step above, not a
+replacement for it: `setsid sh /root/bridge-ab-wait-band.sh 45` waits for a
+download inside 20 to 40 MB/s held over four 2 s polls, and on that only calls
+`bridge-ab-pair.sh`, never `bridge-ab-run.sh` and never a topology switch. It
+still needs the access point already in `br-lan` from the line above, and it
+stops without touching anything if the access point is not, which is the state
+the router was in at the end of this session. Its band was tested against 20,
+25, 32, 40, 52 and 97 MB/s: only 25 and 32 fire.
+
 `bridge-ab-pair.sh` is the new half and exists because the two things the
 earlier runners did, switching the topology and firing on a download, are
 exactly what cut live traffic. It does neither: it refuses to start unless the
