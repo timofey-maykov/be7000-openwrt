@@ -1574,3 +1574,64 @@ and `pb_vsi 0 br:br-lan members:1c`. Two `dmesg` matches for `oops` are the
 `/root/qcom-ppe-rcu.ko`, verified in place, and the router was restored to the
 shipped `799ff31d` with `bridge_offload=N`, mit 16/16, the station associated
 and dnsmasq running.
+
+## GRO does coalesce here, weakly, and it costs nothing measurable, 2026-12-25
+
+The softnet probe ran on live traffic. The armed waiter caught a download and
+sampled 30 s with the hardware flow offload bit switched off, so the stack
+really was forwarding: 2198 MB at 615 Mbit mean, 7.24 ms of CPU per MB, 692
+frames per MB on the lan1 ingress, and 397 processed per MB. That last number
+cannot be read on its own, because a TCP ACK is also an skb the stack counts:
+the station ACKs the download, so `processed` carries both directions.
+
+The decisive A/B separates them. Reading the ACK traffic straight off
+`phy5-ap0` rx_packets and toggling GRO on lan1 three times in the same
+transfer:
+
+```
+phase                 ing/MB  ack/MB  processed/MB  download skbs/MB  frames per skb
+gro on                  694     174       358            184              3.77
+gro off                 692      74       767            693              1.00
+gro on again            693     176       364            188              3.69
+```
+
+GRO off is the identity check: 692 frames plus 74 ACKs is 766, against 767
+processed. With GRO on the download collapses from 693 skbs per MB to about
+186, so GRO works, but only weakly: 3.7 frames per aggregation, roughly 5.7 KB
+per skb rather than the 64 KB the earlier plan assumed, and 184 stack trips per
+MB instead of about 16.
+
+The CPU price of those extra trips, 12 s per phase, same module, hardware
+offload off throughout, CONFIG_HZ 100, so one tick is 10 ms:
+
+```
+phase        Mbit   cpu ms/MB  softirq ms/MB  median ms/MB  sd
+gro on        671        5.39            5.21          5.49  0.70
+gro off       853        5.83            5.65          5.69  0.92
+gro on 2      662        5.78            5.59          5.87  1.11
+```
+
+Turning GRO off entirely, four times the stack trips per MB, moved the CPU
+cost by 0.44 ms per MB with t = 1.28 against the first on phase and t = 0.08
+against the second, and the two on phases differ from each other by 0.39 with
+t = 1.05. That is noise. The phases also ran at different rates, 671 and 662
+against 853 Mbit, and a linear fit inside each phase is not usable here: the
+rate range is only 63 to 90 Mbit wide inside a phase, so the slope comes out
+anywhere between -0.005 and +0.012 ms per MB per Mbit and the extrapolated
+comparison swings with it. The means and the t values are the evidence.
+
+What this settles is the last ranked candidate. The ath12k lane put a broken
+GRO or TSO handoff at 1 to 2 ms per MB, the only remaining item above a couple
+of percent, on the reasoning that the aggregation chain is the one per packet
+amortizer in the path. GRO is not broken, it is doing what this ingress allows,
+and removing it altogether costs nothing measurable, so repairing it cannot pay
+that either: the per frame stack trip it removes is bounded by the difference
+measured above, which is zero within noise. Nothing in the ranked list is left
+above the couple of percent that the GTK5 debug scan was quoted at.
+
+The soft path sample also confirms the CPU side of the previous bridged result
+from a second direction: with the host in the path and the download going to
+the wireless station, the cost is 7.24 ms per MB, the same order as the 6.95
+bridged baseline, and 1.4 ms per MB of that is softirq time per MB above the
+5.83 the GRO-off phase shows. The two are not a matched pair and are not
+subtracted.
