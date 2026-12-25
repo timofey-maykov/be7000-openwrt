@@ -1263,7 +1263,7 @@ So the branch ships three things and claims only two of them:
 
 What is left open, in the order it was queued: the AQL off/on pair, the
 interrupt spread pair and the matched-rate control window, chained into one
-client session and armed behind `/root/bench-aql-flip-wait.sh`; then the
+client session and armed behind `/root/bench-aql-flip-wait.sh`. Then the
 mitigation packet count reload on its own.
 
 ## AQL and interrupt spread, measured in one session, 2026-12-25
@@ -1340,7 +1340,7 @@ same rate.
 
 AQL stays off. It measured 28 Mbps slower with no CPU saved, so the ported
 scheduler is not a win on this box even though it is the only throughput idea
-left in the tree. The ath12k build carrying it is still loaded; the flip key is
+left in the tree. The ath12k build carrying it is still loaded. The flip key is
 back at its default 1 and the interrupt affinities are back at 0-3.
 
 Interrupt spread is the one real CPU saving so far, 16 percent of the host cost
