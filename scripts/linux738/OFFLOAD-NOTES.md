@@ -2201,5 +2201,14 @@ samples at the same rate is refused with `3 samples near 31.0 MB/s on the
 thinnest side`, and all three real false pairs are still refused. The bucket
 table gained a 20 MB/s row so a shaped phase is visible in it at all.
 
+One more of the same kind: the regression was reported at four fixed rates, 30,
+33, 37 and 40 MB/s. For a pair shaped to 22 MB/s every one of those is outside
+the data, which is the extrapolation this file already rejected once when it was
+43 MB/s beyond the nearest sample. The four points are now taken from the range
+the two phases actually share, five of them across it, and when the phases share
+no range at all the line says so instead of printing numbers: on the 20:51 pair
+it reads `no shared rate range: on 38.2-56.5, off 91.1-102.6`. The full matrix
+was re-run after this change and every row answers as before.
+
 An operator card for the run is at `/root/RUN-AB.txt` on the router, the four
 steps with the shaper rate in place.
