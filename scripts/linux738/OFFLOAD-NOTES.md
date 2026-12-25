@@ -1322,3 +1322,26 @@ Spread is the one knob measured so far that actually saves CPU on this box.
 1.15 ms per MB of 7.24 is about 16 percent, and it is all receive softirq, which
 is where the remaining host cost lives. It costs nothing and needs no rebuild,
 but it is a boot time setting, not something the image does today.
+
+## State after the chained run, 2026-12-25 19:15
+
+The mitigation packet count module is loaded: `qcom-ppe` with
+`bridge_offload=0 tx_bql=1 edma_rx_mitigation_pkt_cnt=64
+edma_tx_mitigation_pkt_cnt=64` (default 16). The reload needed `rmmod`, which
+took the wired netdevs down and killed the download that was running, so the
+station came back on its own but the transfer did not. `/root/mit-wait.sh` waits
+up to two hours for a download and then samples 30 s into `/root/bench-mit64.txt`.
+
+The reference for that comparison is the control window of the chained run,
+`shelf` numbers: 428 Mbps, 7.71 +- 0.42 ms per MB, softirq 6.63, on the same
+routed topology with the same module parameters except the packet count. That
+window is the closest thing to a matched control this box has produced: same
+session, same station, same rate.
+
+AQL stays off. It measured 28 Mbps slower with no CPU saved, so the ported
+scheduler is not a win on this box even though it is the only throughput idea
+left in the tree. The ath12k build carrying it is still loaded; the flip key is
+back at its default 1 and the interrupt affinities are back at 0-3.
+
+Interrupt spread is the one real CPU saving so far, 16 percent of the host cost
+at the matched rate, and it is a boot time setting the image does not set.
