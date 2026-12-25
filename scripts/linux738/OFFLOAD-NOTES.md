@@ -1130,3 +1130,30 @@ explicit `insmod ath12k.ko` then `ath12k_wifi7.ko` order. The reload renames the
 access point from `phy1-ap0` to `phy2-ap0` and leaves the PCIe AER line on the
 now-unused IRQ 35 reporting `nobody cared`. The station also has to reassociate
 after the reload, which takes minutes on this client.
+
+## The AQL on/off pair, method and state, 2026-12-25
+
+The single AQL run above cannot separate the scheduler from the session. The
+cleaner A/B does not need two module swaps, because mac80211 already carries the
+scheduler switch as a static key: `/sys/kernel/debug/ieee80211/PHY/aql_enable`,
+mode 0600. Writing 0 enables `aql_disable`, which makes
+`ieee80211_txq_airtime_check()` return true unconditionally
+(`net/mac80211/tx.c:4236`), so no queue is held back for airtime. Writing 1
+restores the scheduler. That is the only switch between the two phases: one
+module load, one association, one download, and the bit flipped in the middle.
+
+`bench-aql-flip.sh` on the router implements it: it waits for a download to
+start, measures 30 one-second samples with `aql_enable=0`, writes 1, measures 30
+more, and restores the bit. `/root/bench-aqlflip.txt` holds the per-second rows
+and the two phase totals.
+
+What blocks it right now is the client, not the driver. Since the reload that
+loaded the AQL build the access point is `phy4-ap0`, it beacons normally
+(hostapd up, channel 36, 28 dBm, tx_packets moving) but no station has
+reassociated for over ten minutes. A wrapper, `/root/bench-aql-flip-wait.sh`,
+polls for a station for up to 30 minutes and runs the sampler on its own as soon
+as one appears, so the measurement does not need anyone watching the console.
+
+The AQL build is currently loaded (md5 `702f89ee8e7a6ec37e459082c80f3030`,
+coresize 552960). The shipped pair is kept as `ath12k.ship.ko` and
+`ath12k_wifi7.ship.ko`, and `/root/restore-ath12k.sh` puts it back in one step.
