@@ -467,14 +467,20 @@ shows `DP_EXT_IRQ` at 10,072,944 on CPU0, 53,640, 39,752 and 60,049 on CPU1 to C
 the four EDMA `rxdesc` rings are pinned one per CPU (72 to 0, 73 to 1, 74 to 2, 75 to 3)
 and each is busy. The ath12k IRQs are allowed on all four CPUs (`smp_affinity_list` reads
 `0-3` for `DP_EXT_IRQ` lines 109 to 112), so the skew is where the work was queued, not a
-mask. Spreading that one ring is the largest single lever, because it moves real softirq
-work off a core that also serves an EDMA ring, and it needs no driver change: an IRQ
-affinity setting, or `br_netfilter`-style nothing, just `smp_affinity`. Risk is latency
-on the other cores, and the win has to be measured, not assumed. This is the first thing
-to try.
+mask. Two caveats before trusting that number as a traffic signal: the counts are since
+boot, about 13.6 hours of uptime, and the interrupt fires on its own when idle. Two reads
+ten seconds apart with no client streaming showed 10083394 then 10086599, so about 320 per
+second on one core with an idle radio. So the 10 million is not 10 million downloaded
+frames, and the affinity change would move mostly idle work. It still ranks first because
+it is free and testable, not because the number is large.
+
+Spreading that ring is worth trying while a real download is running, because it moves
+softirq work off a core that also serves an EDMA ring, and it needs no driver change, just
+an `smp_affinity` write. Risk is latency on the other cores, and the win has to be
+measured against the numbers above, not assumed.
 
 **2. The EDMA receive refill allocates and DMA-maps one buffer per packet.** With
-`page_mode` off, which is the shipped default (`edma.c:683`), `edma_rx_alloc_buffer_list()`
+`page_mode` off, which is the shipped default (`edma.c:686`), `edma_rx_alloc_buffer_list()`
 calls `dev_alloc_skb()` and `dma_map_single()` for every buffer, refilled every 32 frames
 (`EDMA_RX_MAX_PROCESS`, `edma_rx.c:792`). Page mode exists in the driver and allocates one
 page per frame with `dma_map_page()`, and the receive paths already handle it. Trying
@@ -505,7 +511,7 @@ tuple_miss:2947 inject_failed:53 no_flows:1`, so the hook runs, the hash lookup 
 the frame is injected. It costs an `rhashtable` lookup per packet, and making that cheaper
 would need a per-flow direct index, which is a redesign for a few percent. It also does
 nothing at all in bridge mode, where no flow is installed: the `!atomic_read(&slot->nflows)`
-early-out at `ppe_vp.c:210` returns before the header parse.
+early-out at `ppe_vp.c:211` returns before the header parse.
 
 **6. GRO is on but cannot help the download path in bridge mode.** `lan1` to `lan3` report
 `generic-receive-offload: on` and the EDMA receive path calls `napi_gro_receive()` when the
