@@ -325,3 +325,42 @@ the CPU through the ath12k TX path. The routed measurement shows this directly, 
 offloaded download egresses on PPE port 0, the CPU port, and then goes out the EDMA
 ring. So in bridge mode the most an offload can skip is the software bridge
 forwarding decision, not the trip through the host.
+
+## Offload A/B on the routed access point, 2026-12-25
+
+Measured with flow offload switched off and back on in the same session, on the
+routed `wlan` topology (phone 192.168.77.200 on `phy1-ap0`, `br-wlan`, forwarding to
+`lan` with masquerade), 45 one-second samples per phase. Counters only:
+`/proc/stat`, `/proc/softirqs`, `/proc/net/nf_conntrack`, and the PPE debug files.
+
+```
+                                  offload on    offload off
+download bytes in 45 s             1.21 GB       1.49 GB
+cpu busy                            9990 ms      16290 ms
+cpu ms per MB                         8.64         11.49
+softirq ms per MB                     6.63          9.92
+cpu share of four cores               5.6 %         9.1 %
+ppe download coverage                 100 %          0 %
+hw_offload conntrack rows              18            0
+l3 flow miss packets                    0            0
+```
+
+The hardware absorbs the whole download: over the phase `ppe_dl_bytes` is 1.214 GB against
+1.213 GB of `tx_bytes`, 100.1 percent. Per second the median deviation is 0.24 percent
+and 34 of 45 seconds sit within one percent; two seconds are distorted by flow row churn,
+one at 3.1 times the transmitted bytes and one negative when a row was reclaimed
+mid-window, so the per-second ratio is not the measure to quote. `L3 flow miss action`
+stayed at 0 in both phases, so nothing was punted back to the CPU. Turning offload off
+makes `ppe_dl_bytes` exactly 0 and the flowtable disappears; the traffic then crosses
+the forward chain in software.
+
+CPU per MB falls 25 percent, softirq per MB 33 percent. Throughput rose over the run
+(on 27.4 MB/s in the first half, off 30.0 then 35.9 MB/s), so the phases are not
+throughput matched. Restricting both to the 25 to 30 MB/s band leaves 34 on-samples
+and 8 off-samples: median 8.45 against 11.69 ms per MB, the same gap. The saving is
+therefore the forwarding decision, not a throughput artefact.
+
+What offload does not remove: the download still leaves on PPE port 0, the CPU port,
+and the radio is host driven. So the CPU still touches every frame at the ath12k TX
+path and the EDMA ring; the saving is the bridge, netfilter and routing work in the
+middle.
