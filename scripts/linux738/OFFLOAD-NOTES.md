@@ -1723,3 +1723,34 @@ old pair it reproduces the numbers above exactly, 33.3 against 55.0 MB/s mean
 and the thin overlap, and a synthetic rate matched pair at 34 and 35 MB/s with
 a known slope passes the check and prints the regression, so both branches are
 exercised.
+
+**The runner was fired for real, on an uncapped download, and the pair is still
+not matched.** The waiter tripped at 20:05 on a phone iperf3 download, switched
+the access point into `br-lan`, loaded the on phase, sampled 45 s, reloaded the
+control, sampled 45 s, and restored the shipped module and the routed topology.
+Both phases are real and on the HEAD-aligned module, and the on phase proves
+the hardware path is live: `l2_rx=1507004` and `vp_dst=1506662` against
+`ppe_any_bytes=0`, so the bridge L2 lookups are being done by the PPE and the
+frames are being delivered to the radio virtual port.
+
+The pair itself settles nothing, because the trigger download was not capped:
+
+| phase | mean MB/s | range MB/s | ms CPU/MB | softirq ms/MB | l2_rx | vp_dst |
+|---|---|---|---|---|---|---|
+| on | 48.3 | 34.9 to 53.5 | 7.52 | 6.28 | 1507004 | 1506662 |
+| off | 97.5 | 78.1 to 103.7 | 7.59 | 6.97 | 0 | 0 |
+
+The control ran at twice the rate, so the two phases overlap in no band at all,
+and `analyze-bridge-ab.py` refuses a verdict as designed. Reaching for the
+within-phase slopes to rescue it does not work either: the on phase slope is
+`+0.028 ± 0.071` ms/MB per MB/s and the control `+0.074 ± 0.037`, so predicting
+both at the on phase mean gives 7.52 ± 4.9 against 3.98 ± 4.0, a difference of
+3.5 with a combined error of 6.3. The one thing the pair does show is that at
+the rate each phase actually ran, the cost per MB is the same to two digits,
+7.52 against 7.59, which is what the earlier routed and bridged work would
+predict: the offload moves work, it did not remove it, and no win is recorded.
+
+So the open item stands, and the fix is on the traffic side, not the script
+side: the trigger download has to be rate capped, `iperf3 -R -b 280M` or so,
+because the runner takes whatever rate it is given and the analyzer will refuse
+anything that is not matched.
