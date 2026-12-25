@@ -2357,7 +2357,8 @@ against about 6 stands as the only evidence for the depth.
 The fields that do grow and are cumulative are `ppdu_ok`, `seq_posted`,
 `seq_completed` and `num_total_ppdus_tried_ota`, but none of them is an MPDU
 count either. Over the patched module while idle, `ppdu_ok` moved 291807 to
-292013 in 20 s, so the idle baseline is about 10 a second from the beacons, and
+292013 in 20 s, so the idle baseline is about 10 a second, which is the beacon
+interval of 100 ms and means the counter covers beacons as well as data, and
 `seq_posted` came in at 299912 for 291170, a ratio near 1.0, so it counts
 sequences and not frames. The depth therefore cannot be read from type 1, and
 what would read it is a type 1 delta taken under traffic on each path, with the
