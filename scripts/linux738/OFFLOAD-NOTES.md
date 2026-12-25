@@ -2330,36 +2330,50 @@ while `edma_rx_deliver_vp` returns before that and calls `dev_queue_xmit`
 directly (`edma_rx.c:466`), one frame per call, so the access point is handed a
 queue built out of single frames. That is worth stating and it is not enough to
 explain the numbers on its own. The GRO A/B earlier today put GRO at 3.77 frames
-per skb, not the 18.5 the firmware reports per PPDU on the shipped path, so most
-of the aggregation happens in the driver's own queue and not in GRO, and
-switching GRO off cost 0.44 ms/MB with t = 1.28, which is noise. Losing GRO
-therefore cannot account for a 3.8 fold rise in per frame air time, and the
-earlier CPU result, +1.90 ms/MB with the whole difference in irq and softirq,
-is quoted here as measured, not as explained.
+per skb, where the aggregate depth the air time implies is about 20, so most of
+the aggregation happens in the driver's own queue and not in GRO, and switching
+GRO off cost 0.44 ms/MB with t = 1.28, which is noise. Losing GRO therefore
+cannot account for a 3.8 fold rise in per frame air time, and the earlier CPU
+result, +1.90 ms/MB with the whole difference in irq and softirq, is quoted here
+as measured, not as explained.
 
-The A-MPDU depth was inferred from air time and is now half confirmed from the
-firmware. The per peer histograms live under `mac0/htt_stats` and
-`mac0/htt_stats_type`, mode 0600 and 0400 (debugfs_htt_stats.c:6435), so root
-can reach them, and a first attempt was made against the wrong directory one
-level up, which is why the write failed and the histograms were called out of
-reach. Type 1 read on the shipped path after the download returned
-`ppdu_ok = 288207` and `mpdu_count_tqm = 5341322`,
-18.5 MPDUs per PPDU, against about 20 inferred from the air time. Reading it
-twice three seconds apart gave `ppdu_ok` 288545 then 288577 and the same
-`mpdu_count_tqm` both times, so the counters are cumulative and a read does not
-clear them. The absolute count still covers only about a third of the 16.45
-million session packets, so its base is unknown, and only the ratio is used
-here. The same read on the patched path needs a module load and has not been
-done, so 18.5 against an unknown on path depth is half a measurement, not a
-comparison. The rate histogram does say the shipped path is not trading MCS for
-air time: type 9 reads MCS 11 at 252286 of 258580, 97.6 percent, NSS 2, 80 MHz.
+The per peer histograms live under `mac0/htt_stats` and `mac0/htt_stats_type`,
+mode 0600 and 0400 (debugfs_htt_stats.c:6435), so root can reach them, and a
+first attempt was made against the wrong directory one level up, which is why
+the write failed and the histograms were called out of reach.
+
+A first read of the shipped path gave `ppdu_ok = 288207` and
+`mpdu_count_tqm = 5341322`, and 18.5 MPDUs per PPDU was written down from that
+ratio. That number is withdrawn: `mpdu_count_tqm` is not a cumulative MPDU
+counter but a TQM queue count, so it does not divide by the PPDU count at all.
+The check is that it barely moved over the patched module while idle, 5341355 to
+5341518, while `ppdu_ok` went 288577 to 291034. A real MPDU counter would have
+grown far faster than the PPDU counter, not sixteen times slower. `ppdu_ok`
+itself does grow, and 291170 against the 16.45 million session packets would
+mean 56 frames per PPDU, so its base is not the boot either. No aggregate depth
+has been read from the firmware yet, and the air time inference of about 20
+against about 6 stands as the only evidence for the depth.
+
+The fields that do grow and are cumulative are `ppdu_ok`, `seq_posted`,
+`seq_completed` and `num_total_ppdus_tried_ota`, but none of them is an MPDU
+count either. Over the patched module while idle, `ppdu_ok` moved 291807 to
+292013 in 20 s, so the idle baseline is about 10 a second from the beacons, and
+`seq_posted` came in at 299912 for 291170, a ratio near 1.0, so it counts
+sequences and not frames. The depth therefore cannot be read from type 1, and
+what would read it is a type 1 delta taken under traffic on each path, with the
+beacon baseline subtracted, which is what the probe now records. The rate
+histogram is sound and the shipped path is not trading MCS for air time: type 9
+reads MCS 11 at 252286 of 258580, 97.6 percent, NSS 2, 80 MHz, and the same
+histogram's bins sum to 258771, so it is per PPDU and not per frame.
 
 Both candidates for the penalty are software, so the answer to the question does
-not depend on which one it is, and the remaining work is to read the same two
-histograms on the patched path with the download running. If the depth comes
-back near 18 the aggregation is intact and the extra air time is a lower MCS, if
-it comes back near 6 the aggregation is what was lost. The first would point at
-rate control, the second at the queue `dev_queue_xmit` is handed in
+not depend on which one it is. The depth is still an inference, and the
+measurement that would settle it is a pair of `ppdu_ok` and `seq_posted` reads
+on each path over the same traffic, which the probe on the device now takes
+under the download. If the depth comes back near 18 the aggregation is intact
+and the extra air time is a lower MCS, if it comes back near 6 the aggregation
+is what was lost. The first would point at rate control, the second at the
+queue `dev_queue_xmit` is handed in
 `edma_rx_deliver_vp`.
 
 ## One reboot while the on path was carrying traffic, unexplained, 2026-12-25
