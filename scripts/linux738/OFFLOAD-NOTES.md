@@ -1811,6 +1811,18 @@ above. Rehearsed on the router: a held lock blocks the real runner with rc 1,
 a lock whose pid does not exist is taken over, and the real lock block
 acquires and releases cleanly on exit.
 
+The whole ppe guard suite was rerun on the HEAD aligned tree at the end of this
+session, `~/.jcode/scratch/slimfinal/src/linux-7.3.8`, and all seven pass:
+`test-ppe-bridge.py`, `test-ppe-perf.py`, `test-ppe-unwind.py` at 846 injected
+failures, `test-ppe-tx-stats.py`, `test-ppe-vp-slots.py`,
+`test-ppe-vp-inject-stats.py` and `scripts/rc5/test-ppe-vp-gso.py`. One trap
+worth recording: `test-ppe-unwind.py` fails on `~/.jcode/scratch/ppehead`, and
+so does `test-ppe-bridge.py` on the older `edma-port-66353` tree, because
+neither carries the repo 0902 unwind patch that `maintenance.sh` re-applies.
+Check which tree is being tested before reading a failure as a defect: the
+tells are `goto err_clocks` in `ppe_port.c` and `sw_ports` in `ppe_bridge.c`,
+both present in `slimfinal` and missing one at a time in the others.
+
 **The offload costs throughput, and that has been read as noise three times.**
 Every pair run so far put fewer bytes per second through with the offload than
 without it, and each time the mismatch was recorded as a confound and the rate
