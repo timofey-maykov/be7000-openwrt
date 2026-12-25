@@ -1476,14 +1476,17 @@ configuration cannot reach them: wired only traffic, routed traffic, a
 bridge without a wireless port and a wireless port without a bridge are all
 unaffected.
 
-What is still open on the CPU question, one session, no rebuild needed: the
-rate matched A/B for bridged offload. The control has one sample at 460 Mbps
-against two offload phases at 279 and 298, and CPU per MB falls with rate on
-this box, so the control figure is the flattered one. A rate capped control
-in the offload band settles whether the patch costs a little or nothing.
+What is still open on the CPU question: the rate matched A/B for bridged
+offload. The control has one sample at 460 Mbps against two offload phases at
+279 and 298, and CPU per MB falls with rate on this box, so the control figure
+is the flattered one. A rate capped control in the offload band settles
+whether the patch costs a little or nothing. It needs no rebuild, but it is
+two downloads and not one, see the armed run at the end of this file, because
+`bridge_offload` is a 0444 module parameter and the reload cuts the link.
 
-The other open item is the host transmit chain, and the first plan for
-measuring it was wrong. The ath12k lane ranked a broken GRO or TSO handoff as
+The other open item then was the host transmit chain, and the first plan for
+measuring it was wrong. It was measured and closed later the same day, see the
+GRO section below. The ath12k lane ranked a broken GRO or TSO handoff as
 the only remaining candidate worth more than a couple of percent, 1 to 2 ms
 per MB, because that chain is the one per packet amortizer in the path, and
 proposed reading forwarded packets per MB on the station facing access point:
@@ -1504,6 +1507,7 @@ whether GRO coalesced the lan1 ingress: near 667 processed per MB means no
 coalescing and the software bridge pays per 1500 B frame, near 16 means it
 coalesced and the bridge pays once per unit. Sizing those two numbers is what
 turns the ath12k lane 1 to 2 ms per MB guess into a measured cost or nothing.
+It came out 3.7 frames per aggregation and no measurable CPU, see below.
 `~/.jcode/scratch/device-check/counters-probe.sh` samples it alongside the
 ingress and egress counters and CPU ticks. The softnet reader takes the first
 hex column of `/proc/net/softnet_stat`, converts with `printf '%d' 0x...`
