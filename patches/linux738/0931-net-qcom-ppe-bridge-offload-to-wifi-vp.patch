@@ -105,7 +105,7 @@ entry outlives the port it points at.
  
  /**
   * struct ppe_bridge_vsi - State of a VSI backing an offloaded bridge.
-@@ -91,6 +93,23 @@
+@@ -91,6 +93,29 @@
  	bool forwarding;
  };
  
@@ -114,16 +114,22 @@ entry outlives the port it points at.
 + * @list: Linkage into the list of software ports of the bridge.
 + * @netdev: The software port, for example a wireless VAP.
 + * @vp: PPE port id of the virtual port bound to @netdev.
++ * @rcu: Grace period before the entry is freed.
 + *
 + * A software port of the bridge has no PPE port of its own, so a frame
 + * the hardware forwards to it reaches it through a virtual port. The
 + * virtual port is owned by the bridge here, one per software port, for
 + * as long as the port is offloaded.
++ *
++ * The list is read from the atomic switchdev notifier context, which
++ * does not hold RTNL, and modified under RTNL by the join and leave
++ * paths, so it is RCU protected.
 + */
 +struct ppe_bridge_sw_port {
 +	struct list_head list;
 +	struct net_device *netdev;
 +	int vp;
++	struct rcu_head rcu;
 +};
 +
  /* The bridge port flags the offload supports, matching the defaults of
@@ -162,7 +168,7 @@ entry outlives the port it points at.
  	unsigned long event;
  	unsigned char addr[ETH_ALEN];
  	u16 vid;
-@@ -197,8 +222,142 @@
+@@ -197,8 +222,150 @@
  	struct edma_port_priv *port_priv = netdev_priv(dev);
  
  	return port_priv->ppe_port->port_id;
@@ -175,15 +181,23 @@ entry outlives the port it points at.
 +				 const struct net_device *dev)
 +{
 +	struct ppe_bridge_sw_port *sw;
++	int vp = -ENOENT;
 +
 +	if (!dev)
 +		return -ENOENT;
 +
-+	list_for_each_entry(sw, &pb->sw_ports, list)
-+		if (sw->netdev == dev)
-+			return sw->vp;
++	/* Also called from the atomic switchdev notifier context, which does
++	 * not hold RTNL, so the list is walked under RCU.
++	 */
++	rcu_read_lock();
++	list_for_each_entry_rcu(sw, &pb->sw_ports, list)
++		if (sw->netdev == dev) {
++			vp = sw->vp;
++			break;
++		}
++	rcu_read_unlock();
 +
-+	return -ENOENT;
++	return vp;
 +}
 +
 +/* Whether any VSI is currently backing a bridge, so the bridge is one
@@ -229,7 +243,7 @@ entry outlives the port it points at.
 +
 +	sw->netdev = dev;
 +	sw->vp = vp;
-+	list_add_tail(&sw->list, &pb->sw_ports);
++	list_add_tail_rcu(&sw->list, &pb->sw_ports);
 +
 +	return 0;
  }
@@ -241,9 +255,9 @@ entry outlives the port it points at.
 +	 * they would otherwise outlive the port they point at.
 +	 */
 +	ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true);
-+	list_del(&sw->list);
++	list_del_rcu(&sw->list);
 +	ppe_vp_put(pb->ppe_dev, sw->vp);
-+	kfree(sw);
++	kfree_rcu(sw, rcu);
 +}
 +
 +static void ppe_bridge_sw_port_del(struct ppe_bridge *pb,

@@ -11,7 +11,7 @@ for ko in root/lib/modules/7.3.10/*.ko;do grep -aq 'vermagic=7.3.10 ' "$ko";done
 test -z "$(grep -rIl 'BEGIN .*PRIVATE KEY' root 2>/dev/null || :)"
 echo PASS_MODULES
 python3 -B /repo/scripts/rc5/test-ppe-vp-gso.py "$K"
-for n in tx-stats unwind;do python3 -B /repo/scripts/linux738/test-ppe-$n.py "$K";done
+for n in tx-stats unwind bridge;do python3 -B /repo/scripts/linux738/test-ppe-$n.py "$K";done
 python3 -B /repo/scripts/linux738/test-ppe-vp-slots.py "$K"
 python3 -B /repo/scripts/linux738/test-ppe-perf.py "$K"
 python3 -B /repo/scripts/linux738/test-ppe-vp-inject-stats.py "$K"
