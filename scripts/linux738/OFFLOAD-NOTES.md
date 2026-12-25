@@ -1765,3 +1765,46 @@ directory, busybox has no flock here, releases it from an exit trap, and
 refuses to start while another run holds it. Both branches were checked on the
 router: the lock is taken and released, and a held lock prints
 `another bridge A/B run holds /root/.bridge-ab.lock`.
+
+**The offload costs throughput, and that has been read as noise three times.**
+Every pair run so far put fewer bytes per second through with the offload than
+without it, and each time the mismatch was recorded as a confound and the rate
+difference was attributed to the client or the run. With three pairs on the
+same box and the same phone, the direction is consistent:
+
+| run | offload on | offload off | ratio |
+|---|---|---|---|
+| routed A/B, 2026-12-25 | 216 Mbit/s | 265 Mbit/s | 1.23 |
+| bridged chain, 16:46 | 280 and 299 Mbit/s | 461 Mbit/s | 1.65 and 1.54 |
+| bridged A/B, 20:08 | 405 Mbit/s | 818 Mbit/s | 2.02 |
+
+The bridged chain is the decisive one on ordering: it ran on, off, on, and the
+second on phase came back to 299 Mbit/s after the control at 461, so this is not
+the client warming up or a time trend. Tonight's pair was the same module
+binary with one parameter different, `bridge_offload` 1 against 0, on the same
+radio at the same reported 1200.9 Mbit/s station rate, and the phases differed
+by 49.2 MB/s, t = -65. Both phases held their rate for the whole window, first
+five samples 46.9 against 96.5 MB/s and last twenty 49.8 against 97.9, so it is
+not a start-up effect either.
+
+What it means for the CPU question is smaller than it looks. The rate gap and
+the CPU per MB reading are separate facts and both have to be stated. In the
+bridged pair tonight cost per MB came out the same, 7.52 against 7.59, so the
+bridge offload gives back rate and buys back nothing measurable in CPU. In the
+routed pair of the same day the offload did buy CPU, 8.64 against 11.49 ms per
+MB, and it also ran slower, 216 against 264 Mbit/s. That routed pair is a
+separate session and only two phases, so it does not prove the routed offload
+also costs rate. It does say the direction is not special to the bridge patch.
+What is solid is the bridged pair: the offload gives back rate and buys back
+nothing measurable in CPU.
+
+Not measured, and not claimed: why the rate falls. `edma_rx_deliver_vp()` hands
+the frame to `dev_queue_xmit()` on the access point netdev from inside the
+receive NAPI, and the physical receive path just above it uses
+`napi_gro_receive()`, so delivery to a virtual port skips GRO on the way out.
+That is a plausible mechanism, matches the direction, and is unproven here:
+this box has no `perf` and no ftrace. The retry counters do not argue against
+it either way, 7.6 against 6.8 retries per second, and per MB they read 0.162
+against 0.072 only because the off phase moved twice the bytes in the same time,
+while failed transmit attempts per MB are close, 2.9 against 2.7. The GRO
+bypass is the first thing to suspect if the rate loss is ever chased.
