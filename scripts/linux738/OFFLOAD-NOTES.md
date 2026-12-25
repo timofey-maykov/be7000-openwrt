@@ -1084,3 +1084,49 @@ radio works, an station associated, `aql_enable` reads 1, and the per-station
 
 Nothing is measured yet: the throughput and `tx failed` sample needs a download
 through the access point.
+
+## AQL measured on the device, 2026-12-25
+
+With the AQL ath12k pair loaded (md5 `702f89ee8e7a6ec37e459082c80f3030` and
+`a298d3ac3f9fb6a36b1a595afbfd7909`), the routed access point in `br-wlan`, flow
+offload on, 45 one-second samples on the access point the reload renamed to
+`phy2-ap0`:
+
+```
+download bytes in 45 s            2.181 GB
+mean throughput                   388 Mbps (48.5 MB/s)
+cpu ms per MB                       8.62
+softirq ms per MB                   7.44
+tx failed per second                 394
+ppe coverage                        102 %
+L3 flow miss packets                    0
+```
+
+Per-sample CPU cost is flat across the rate band, 8.21 ms per MB in the 30 to
+40 MB/s band and 8.25 in the 45 to 60, so the figure does not depend on where
+the server happened to sit.
+
+**Throughput moved; the tx failure rate did not.** The realized figure is above
+the runs recorded earlier in this file, 275 and 298 Mbps for the page mode pair
+and 279 Mbps for the last bridge run, with the station rate unchanged at 1200
+Mbit/s. The `tx failed` counter is 394 per second, inside the 271 to 441 per
+second the earlier runs showed, so the improvement is not from fewer transmit
+failures: it is the same failure rate carrying more bytes, which is what a
+smaller queue with more aggregation per transmit looks like. That is consistent
+with the scheduler the patch ports, and it is one sample.
+
+The comparison is not a clean A/B: the shipped-ath12k control in the same
+topology ran at 114 Mbps, far from the AQL run 388 Mbps, and the earlier
+routed baseline of 8.64 ms per MB was measured on a different day. So the CPU
+per MB is unchanged within noise, and the throughput gain, while it lines up
+with the scheduler's purpose, is a single run against runs from other sessions.
+A controlled pair, AQL off then on, same station and same radio in one session,
+is what would settle the size. The patch is worth that run and not yet a claim.
+
+What it cost to test: the ath12k pair had to be built from the prepared
+`ath-backports` tree (the patch is already applied there), stripped to match the
+shipped modules (3928 bytes larger in the main module), and loaded with the
+explicit `insmod ath12k.ko` then `ath12k_wifi7.ko` order. The reload renames the
+access point from `phy1-ap0` to `phy2-ap0` and leaves the PCIe AER line on the
+now-unused IRQ 35 reporting `nobody cared`. The station also has to reassociate
+after the reload, which takes minutes on this client.
