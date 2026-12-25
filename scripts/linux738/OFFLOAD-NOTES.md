@@ -1636,3 +1636,58 @@ earlier (11.49 ms per MB with both offload flags off, which also removed the
 software flowtable), the difference being that here the software flowtable was
 still installed and only the hardware step was skipped. The two numbers are not
 a matched pair and nothing is claimed by comparing them.
+
+## The bridged A/B is armed, and the old data cannot close it, 2026-12-25
+
+The rate matched bridged A/B is the one measurement still open, and looking at
+the three phases already recorded shows it cannot be closed from them.
+
+Bucketing the existing 45 s phases by rate, in MB/s, with the sample count and
+the CPU cost of that bucket:
+
+```
+band      off              on1              on2
+25-30     1 sample  7.78   5 11.71          3  9.98
+30-35     none            23  9.88         13  8.55
+35-40     1 sample  4.71  16  9.03         20  8.71
+40-45     1 sample  8.58  none              8  8.75
+45-50     7 samples 6.92  none             none
+50-60    23 samples 7.62  none             none
+```
+
+The control lives almost entirely above 45 MB/s and the offload phases below
+40, so the only bands with both are 25 to 30 and 35 to 40, and there the
+control has one sample each, 7.78 and 4.71, which disagree with themselves by
+three ms. A within-phase regression of CPU ticks per second against MB per
+second, extrapolated to a common rate, is no better: at 37 MB/s it gives
+9.07 ± 5.5 for the first on phase, 8.72 ± 4.0 for the second and 8.23 ± 3.7
+for the control, where the errors come from propagating the slope and intercept
+errors of a fit over a narrow rate range. So the published statement stands:
+no CPU win is recorded, the direction is settled, and the matched pair is
+unmeasured rather than merely unconfirmed.
+
+What a matched pair needs, and why it is two downloads and not one:
+
+* `bridge_offload` is a 0444 module parameter, so the pair cannot be flipped at
+  runtime. The same binary has to be loaded twice, and the reload takes lan1
+  and lan2 down, cutting the transfer in progress. First download gives the on
+  phase, the reload is the control, second download gives the control phase.
+* The access point is routed today, `br-wlan` in 192.168.77.0/24, so the run
+  switches it into `br-lan` first with `/root/mode-switch.sh bridged` and back
+  to routed at the end. Both switches need the client to reassociate by hand,
+  and so does each module reload.
+* The download should be capped into the 30 to 40 MB/s band, `iperf3 -R -b
+  300M` or similar, so the two phases land on the same rate.
+
+`~/.jcode/scratch/device-check/bridge-ab-run.sh` drives the whole thing and
+waits for each of the four reconnect points itself: topology switch, on-phase
+reload, the station after each, and the two downloads. It samples with
+`bench-hw.sh` into `/root/bench-abon.txt` and `/root/bench-aboff.txt`, logs
+every step to `/root/bridge-ab.log`, and restores both the shipped module and
+the routed topology at the end, on every failure path too. On the router:
+`/root/bridge-ab-run.sh` (seconds per phase, default 45), with
+`/root/swap-rcu.sh` for the on phase, `/root/swap-rcu-off.sh` for the control,
+both loading `/root/qcom-ppe-rcu.ko` and differing in one parameter, and
+`/root/restore-ppe.sh` for the restore. The three config backups the mode
+switch relies on were checked by md5 against the live configs, all three
+identical, so the switch is reversible.
