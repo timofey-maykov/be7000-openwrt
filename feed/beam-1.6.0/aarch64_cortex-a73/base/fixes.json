@@ -340,24 +340,24 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance",
-    "version": "1.0-r5",
+    "version": "1.0-r7",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "c4bac2543dff95ec17d8bf911db36a3a059200fd96511a40d09ca6e4a2e78466",
+    "sha256": "59f49c25f65f5a2ded992283aecab115c2b5fcaec20f0b00cd7c24cd615cdfc2",
     "title": [
-      "Установщик и диагностика",
-      "Installer and diagnostics",
-      "安装器与诊断"
+      "Обновления пакетов в LuCI",
+      "LuCI package updates",
+      "LuCI 软件包更新"
     ],
     "summary": [
-      "Проверку разметки можно установить с сохранённым профилем Wi-Fi. Диагностика различает занятую операцию, ошибку загрузки и повреждённый пакет. Сохранены магазин и восстановление системы.",
-      "Install the layout check with a saved Wi-Fi profile. Diagnostics distinguish a busy operation, a download failure and a corrupt package. Store and recovery features are included.",
-      "保留 Wi-Fi 配置即可安装分区布局检查。诊断可区分操作冲突、下载失败及软件包损坏。包含商店和系统恢复功能。"
+      "LuCI сверяет обновления с APK. Встроенная Arrakis больше не предлагается к замене на старую версию. Сохранены функции магазина и восстановления из r6.",
+      "LuCI now checks updates with APK and no longer offers to downgrade the built-in Arrakis theme. Includes the r6 store and recovery fixes.",
+      "LuCI 使用 APK 检查更新，不再提示降级内置 Arrakis 主题。保留 r6 的商店及恢复功能。"
     ],
     "text": [
-      "Сначала установите r5. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r5. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
-      "Install r5 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r5 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
-      "请先安装 r5。若旧安装器未能确认安装，请打开修复，选择检查并确认 r5 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
+      "Установите r7, заново войдите в LuCI и откройте раздел \"Пакеты\". Если установка не подтвердилась, нажмите \"Починить\", затем \"Проверить\" и подтвердите план r7. Перед удалением beam-maintenance-1610 удалите установленные пакеты A53 и Generic. Вместе с r7 отключатся прежние функции этого пакета.",
+      "Install r7, sign back into LuCI and open Software. If installation is unconfirmed, select Repair, Check and approve the r7 plan. Before removing beam-maintenance-1610, uninstall any A53 and Generic packages. Removal also disables earlier maintenance features.",
+      "安装 r7 后重新登录 LuCI，打开软件包页面。若未确认安装，请选择修复、检查并确认 r7 方案。卸载 beam-maintenance-1610 前先卸载已安装的 A53 和 Generic 软件包。卸载后之前的维护功能也会停用。"
     ]
   },
   {
@@ -365,24 +365,24 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance-up",
-    "version": "1.0-r6",
+    "version": "1.0-r7",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "7cc89b034565988733d33c685f53779694dc765ec46e11c2de5c80c55cf59561",
+    "sha256": "8a2c621ce493a63e907bfd29e019231231e782426572537e87e26bb261641ed0",
     "title": [
-      "Установщик и диагностика (с r2)",
-      "Installer and diagnostics (from r2)",
-      "安装器与诊断（从 r2 升级）"
+      "Обновления пакетов в LuCI (с r2)",
+      "LuCI package updates (from r2)",
+      "LuCI 软件包更新（从 r2 升级）"
     ],
     "summary": [
-      "Исправлена установка с r2. Сохраняются настройки APK, недостающая резервная копия beam-fixes восстанавливается из прошивки. При конфликте диагностика показывает путь к файлу.",
-      "Fixes upgrades from r2. Keeps custom APK settings and restores a missing beam-fixes backup from firmware. Diagnostics identify conflicting files.",
-      "修复从 r2 升级的问题。保留自定义 APK 设置，从固件恢复缺失的 beam-fixes 备份。诊断会显示冲突文件的路径。"
+      "LuCI сверяет обновления с APK. Встроенная Arrakis больше не предлагается к замене на старую версию. Сохранены функции магазина и восстановления из r6.",
+      "LuCI now checks updates with APK and no longer offers to downgrade the built-in Arrakis theme. Includes the r6 store and recovery fixes.",
+      "LuCI 使用 APK 检查更新，不再提示降级内置 Arrakis 主题。保留 r6 的商店及恢复功能。"
     ],
     "text": [
-      "Сначала установите r6. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r6. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
-      "Install r6 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r6 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
-      "请先安装 r6。若旧安装器未能确认安装，请打开修复，选择检查并确认 r6 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
+      "Установите r7, заново войдите в LuCI и откройте раздел \"Пакеты\". Если установка не подтвердилась, нажмите \"Починить\", затем \"Проверить\" и подтвердите план r7. Перед удалением beam-maintenance-1610 удалите установленные пакеты A53 и Generic. Вместе с r7 отключатся прежние функции этого пакета.",
+      "Install r7, sign back into LuCI and open Software. If installation is unconfirmed, select Repair, Check and approve the r7 plan. Before removing beam-maintenance-1610, uninstall any A53 and Generic packages. Removal also disables earlier maintenance features.",
+      "安装 r7 后重新登录 LuCI，打开软件包页面。若未确认安装，请选择修复、检查并确认 r7 方案。卸载 beam-maintenance-1610 前先卸载已安装的 A53 和 Generic 软件包。卸载后之前的维护功能也会停用。"
     ]
   },
   {
@@ -390,24 +390,24 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance-r1",
-    "version": "1.0-r5",
+    "version": "1.0-r7",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "1965c65570749ec8e282469b273a062c3a3b1c1139a27bb79131551bf79458b4",
+    "sha256": "71093b6de8e71409b2bb8f33f63135a70e1a839c62332c9b72d628db4ce40387",
     "title": [
-      "Установщик и диагностика (с r1)",
-      "Installer and diagnostics (from r1)",
-      "安装器与诊断（从 r1 升级）"
+      "Обновления пакетов в LuCI (с r1)",
+      "LuCI package updates (from r1)",
+      "LuCI 软件包更新（从 r1 升级）"
     ],
     "summary": [
-      "Проверку разметки можно установить с сохранённым профилем Wi-Fi. Диагностика различает занятую операцию, ошибку загрузки и повреждённый пакет. Сохранены магазин и восстановление системы.",
-      "Install the layout check with a saved Wi-Fi profile. Diagnostics distinguish a busy operation, a download failure and a corrupt package. Store and recovery features are included.",
-      "保留 Wi-Fi 配置即可安装分区布局检查。诊断可区分操作冲突、下载失败及软件包损坏。包含商店和系统恢复功能。"
+      "LuCI сверяет обновления с APK. Встроенная Arrakis больше не предлагается к замене на старую версию. Сохранены функции магазина и восстановления из r6.",
+      "LuCI now checks updates with APK and no longer offers to downgrade the built-in Arrakis theme. Includes the r6 store and recovery fixes.",
+      "LuCI 使用 APK 检查更新，不再提示降级内置 Arrakis 主题。保留 r6 的商店及恢复功能。"
     ],
     "text": [
-      "Сначала установите r5. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r5. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
-      "Install r5 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r5 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
-      "请先安装 r5。若旧安装器未能确认安装，请打开修复，选择检查并确认 r5 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
+      "Установите r7, заново войдите в LuCI и откройте раздел \"Пакеты\". Если установка не подтвердилась, нажмите \"Починить\", затем \"Проверить\" и подтвердите план r7. Перед удалением beam-maintenance-1610 удалите установленные пакеты A53 и Generic. Вместе с r7 отключатся прежние функции этого пакета.",
+      "Install r7, sign back into LuCI and open Software. If installation is unconfirmed, select Repair, Check and approve the r7 plan. Before removing beam-maintenance-1610, uninstall any A53 and Generic packages. Removal also disables earlier maintenance features.",
+      "安装 r7 后重新登录 LuCI，打开软件包页面。若未确认安装，请选择修复、检查并确认 r7 方案。卸载 beam-maintenance-1610 前先卸载已安装的 A53 和 Generic 软件包。卸载后之前的维护功能也会停用。"
     ]
   },
   {
@@ -415,24 +415,24 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance-r3",
-    "version": "1.0-r5",
+    "version": "1.0-r7",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "92804ff220d0f437ef396fbda7fc80dd440d5c569b476568a06b76a99cf68671",
+    "sha256": "f92ac6d719b1e808afdf7df432b9fb8fd9a17131945c031d3f86fabc0883f7ea",
     "title": [
-      "Установщик и диагностика (с r3)",
-      "Installer and diagnostics (from r3)",
-      "安装器与诊断（从 r3 升级）"
+      "Обновления пакетов в LuCI (с r3)",
+      "LuCI package updates (from r3)",
+      "LuCI 软件包更新（从 r3 升级）"
     ],
     "summary": [
-      "Проверку разметки можно установить с сохранённым профилем Wi-Fi. Диагностика различает занятую операцию, ошибку загрузки и повреждённый пакет. Сохранены магазин и восстановление системы.",
-      "Install the layout check with a saved Wi-Fi profile. Diagnostics distinguish a busy operation, a download failure and a corrupt package. Store and recovery features are included.",
-      "保留 Wi-Fi 配置即可安装分区布局检查。诊断可区分操作冲突、下载失败及软件包损坏。包含商店和系统恢复功能。"
+      "LuCI сверяет обновления с APK. Встроенная Arrakis больше не предлагается к замене на старую версию. Сохранены функции магазина и восстановления из r6.",
+      "LuCI now checks updates with APK and no longer offers to downgrade the built-in Arrakis theme. Includes the r6 store and recovery fixes.",
+      "LuCI 使用 APK 检查更新，不再提示降级内置 Arrakis 主题。保留 r6 的商店及恢复功能。"
     ],
     "text": [
-      "Сначала установите r5. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r5. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
-      "Install r5 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r5 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
-      "请先安装 r5。若旧安装器未能确认安装，请打开修复，选择检查并确认 r5 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
+      "Установите r7, заново войдите в LuCI и откройте раздел \"Пакеты\". Если установка не подтвердилась, нажмите \"Починить\", затем \"Проверить\" и подтвердите план r7. Перед удалением beam-maintenance-1610 удалите установленные пакеты A53 и Generic. Вместе с r7 отключатся прежние функции этого пакета.",
+      "Install r7, sign back into LuCI and open Software. If installation is unconfirmed, select Repair, Check and approve the r7 plan. Before removing beam-maintenance-1610, uninstall any A53 and Generic packages. Removal also disables earlier maintenance features.",
+      "安装 r7 后重新登录 LuCI，打开软件包页面。若未确认安装，请选择修复、检查并确认 r7 方案。卸载 beam-maintenance-1610 前先卸载已安装的 A53 和 Generic 软件包。卸载后之前的维护功能也会停用。"
     ]
   },
   {
@@ -440,24 +440,74 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance-r4",
-    "version": "1.0-r5",
+    "version": "1.0-r7",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "de18ade08c09e5dfe3a6542f9a38f1d736f07c23a74cf4c02fc17e428aeafbef",
+    "sha256": "6c201682a04b120582badf4cc844c33105bb6ea9d653cd6105387b45c782ebd1",
     "title": [
-      "Установщик и диагностика (с r4)",
-      "Installer and diagnostics (from r4)",
-      "安装器与诊断（从 r4 升级）"
+      "Обновления пакетов в LuCI (с r4)",
+      "LuCI package updates (from r4)",
+      "LuCI 软件包更新（从 r4 升级）"
     ],
     "summary": [
-      "Проверку разметки можно установить с сохранённым профилем Wi-Fi. Диагностика различает занятую операцию, ошибку загрузки и повреждённый пакет. Сохранены магазин и восстановление системы.",
-      "Install the layout check with a saved Wi-Fi profile. Diagnostics distinguish a busy operation, a download failure and a corrupt package. Store and recovery features are included.",
-      "保留 Wi-Fi 配置即可安装分区布局检查。诊断可区分操作冲突、下载失败及软件包损坏。包含商店和系统恢复功能。"
+      "LuCI сверяет обновления с APK. Встроенная Arrakis больше не предлагается к замене на старую версию. Сохранены функции магазина и восстановления из r6.",
+      "LuCI now checks updates with APK and no longer offers to downgrade the built-in Arrakis theme. Includes the r6 store and recovery fixes.",
+      "LuCI 使用 APK 检查更新，不再提示降级内置 Arrakis 主题。保留 r6 的商店及恢复功能。"
     ],
     "text": [
-      "Сначала установите r5. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r5. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
-      "Install r5 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r5 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
-      "请先安装 r5。若旧安装器未能确认安装，请打开修复，选择检查并确认 r5 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
+      "Установите r7, заново войдите в LuCI и откройте раздел \"Пакеты\". Если установка не подтвердилась, нажмите \"Починить\", затем \"Проверить\" и подтвердите план r7. Перед удалением beam-maintenance-1610 удалите установленные пакеты A53 и Generic. Вместе с r7 отключатся прежние функции этого пакета.",
+      "Install r7, sign back into LuCI and open Software. If installation is unconfirmed, select Repair, Check and approve the r7 plan. Before removing beam-maintenance-1610, uninstall any A53 and Generic packages. Removal also disables earlier maintenance features.",
+      "安装 r7 后重新登录 LuCI，打开软件包页面。若未确认安装，请选择修复、检查并确认 r7 方案。卸载 beam-maintenance-1610 前先卸载已安装的 A53 和 Generic 软件包。卸载后之前的维护功能也会停用。"
+    ]
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.10",
+    "abi": "57e9df598282deb3ba311cb1ec2638b1",
+    "pkg": "bundle-maintenance-r5",
+    "version": "1.0-r7",
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "85c840c685d836d50a4ac15932c046ead43d155e47d13760b1e9a32c1b60b554",
+    "title": [
+      "Обновления пакетов в LuCI (с r5)",
+      "LuCI package updates (from r5)",
+      "LuCI 软件包更新（从 r5 升级）"
+    ],
+    "summary": [
+      "LuCI сверяет обновления с APK. Встроенная Arrakis больше не предлагается к замене на старую версию. Сохранены функции магазина и восстановления из r6.",
+      "LuCI now checks updates with APK and no longer offers to downgrade the built-in Arrakis theme. Includes the r6 store and recovery fixes.",
+      "LuCI 使用 APK 检查更新，不再提示降级内置 Arrakis 主题。保留 r6 的商店及恢复功能。"
+    ],
+    "text": [
+      "Установите r7, заново войдите в LuCI и откройте раздел \"Пакеты\". Если установка не подтвердилась, нажмите \"Починить\", затем \"Проверить\" и подтвердите план r7. Перед удалением beam-maintenance-1610 удалите установленные пакеты A53 и Generic. Вместе с r7 отключатся прежние функции этого пакета.",
+      "Install r7, sign back into LuCI and open Software. If installation is unconfirmed, select Repair, Check and approve the r7 plan. Before removing beam-maintenance-1610, uninstall any A53 and Generic packages. Removal also disables earlier maintenance features.",
+      "安装 r7 后重新登录 LuCI，打开软件包页面。若未确认安装，请选择修复、检查并确认 r7 方案。卸载 beam-maintenance-1610 前先卸载已安装的 A53 和 Generic 软件包。卸载后之前的维护功能也会停用。"
+    ]
+  },
+  {
+    "model": "xiaomi,be7000",
+    "release": "1.6.10",
+    "abi": "57e9df598282deb3ba311cb1ec2638b1",
+    "pkg": "bundle-maintenance-r6",
+    "version": "1.0-r7",
+    "installedOnly": true,
+    "reboot": false,
+    "sha256": "031b431b6795761debf953fbe8b04a84836cf3d65ce7f15eb84bc8ae7ff9d705",
+    "title": [
+      "Обновления пакетов в LuCI (с r6)",
+      "LuCI package updates (from r6)",
+      "LuCI 软件包更新（从 r6 升级）"
+    ],
+    "summary": [
+      "LuCI сверяет обновления с APK. Встроенная Arrakis больше не предлагается к замене на старую версию. Сохранены функции магазина и восстановления из r6.",
+      "LuCI now checks updates with APK and no longer offers to downgrade the built-in Arrakis theme. Includes the r6 store and recovery fixes.",
+      "LuCI 使用 APK 检查更新，不再提示降级内置 Arrakis 主题。保留 r6 的商店及恢复功能。"
+    ],
+    "text": [
+      "Установите r7, заново войдите в LuCI и откройте раздел \"Пакеты\". Если установка не подтвердилась, нажмите \"Починить\", затем \"Проверить\" и подтвердите план r7. Перед удалением beam-maintenance-1610 удалите установленные пакеты A53 и Generic. Вместе с r7 отключатся прежние функции этого пакета.",
+      "Install r7, sign back into LuCI and open Software. If installation is unconfirmed, select Repair, Check and approve the r7 plan. Before removing beam-maintenance-1610, uninstall any A53 and Generic packages. Removal also disables earlier maintenance features.",
+      "安装 r7 后重新登录 LuCI，打开软件包页面。若未确认安装，请选择修复、检查并确认 r7 方案。卸载 beam-maintenance-1610 前先卸载已安装的 A53 和 Generic 软件包。卸载后之前的维护功能也会停用。"
     ]
   },
   {
