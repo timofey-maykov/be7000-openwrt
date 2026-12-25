@@ -1963,3 +1963,10 @@ the 20:07 sample was still on the router with its `cpu_ms_per_MB=7` line intact.
 An on phase that got no traffic would have passed the check on the old file and
 gone on to reload the control phase. The runner now removes each sample file
 before starting that phase, which makes the check mean what it says.
+
+The analyzer was checked against the states the manual flow can actually
+produce. An empty phase is handled: `one phase has no rows: on=0 off=45` and
+exit 1, both ways round. A misspelled path used to produce a Python traceback,
+which helps nobody at the end of a measurement, so it now prints `no such file:
+<path>` and exits 1. The guard logic itself was exercised on the router against
+both an `no traffic in 800s` file and a real sample.
