@@ -1482,16 +1482,36 @@ against two offload phases at 279 and 298, and CPU per MB falls with rate on
 this box, so the control figure is the flattered one. A rate capped control
 in the offload band settles whether the patch costs a little or nothing.
 
-The other open item is the host transmit chain. One downloaded MB reaches the
-driver as about 667 frames of 1500 B, or about 85 A-MSDUs of 8 KB, or about 16
-units if the GRO aggregation survives the handoff. Nothing measures which it
-is today. The ath12k lane ranked a broken GRO or TSO handoff as the only
-remaining candidate worth more than a couple of percent, 1 to 2 ms per MB,
-because that chain is the one per packet amortizer in the path. The probe is
-a counter read during the usual download: forwarded packets per MB on the
-station facing access point. About 16 packets per MB means the chain works and
-nothing left is worth more than a couple of percent. Around 667 means the
-host is segmenting and the fix is worth a bisect with `ethtool -K <wan> tso
-off`. Everything else the lane ranked is 1 to 2 percent (the GTK5 debug scan)
-or below 0.2 (duplicate peer lookup), or already measured dead: AQL, page
-mode, the mitigation count, the NAPI budgets and the offload itself.
+The other open item is the host transmit chain, and the first plan for
+measuring it was wrong. The ath12k lane ranked a broken GRO or TSO handoff as
+the only remaining candidate worth more than a couple of percent, 1 to 2 ms
+per MB, because that chain is the one per packet amortizer in the path, and
+proposed reading forwarded packets per MB on the station facing access point:
+about 16 for 64 KB units, about 667 for one segment per frame. Read on the
+device, that counter cannot answer it. `ethtool -k phy5-ap0` shows
+`tx-tcp-segmentation: off [fixed]` on the access point netdev, and
+`hw->netdev_features` in `ath12k/mac.c` is `NETIF_F_HW_CSUM` only, so the
+stack segments before the driver whatever the ingress did and the egress
+count is about 667 frames per MB either way. The bisect that went with it,
+`ethtool -K <wan> tso off`, does not apply either: the wireless egress is
+where the segmentation would happen and it is already off.
+
+What can be read instead is the softnet `processed` counter, and only in the
+phase where the host is in the path. With `bridge_offload=1` the PPE forwards
+lan1 to the Wi-Fi virtual port in hardware and little reaches the stack. With
+`bridge_offload=0` the stack forwards every frame, and there the count says
+whether GRO coalesced the lan1 ingress: near 667 processed per MB means no
+coalescing and the software bridge pays per 1500 B frame, near 16 means it
+coalesced and the bridge pays once per unit. Sizing those two numbers is what
+turns the ath12k lane 1 to 2 ms per MB guess into a measured cost or nothing.
+`~/.jcode/scratch/device-check/counters-probe.sh` samples it alongside the
+ingress and egress counters and CPU ticks. The softnet reader takes the first
+hex column of `/proc/net/softnet_stat`, converts with `printf '%d' 0x...`
+because busybox awk has no `strtonum`, and applies the 2^32 fixup to the
+delta since the counter is a u32 per cpu. Checked on the router: 4 and 4
+ticks per cpu over 3 s at idle.
+
+The lane ranking stays otherwise: everything else it listed is 1 to 2 percent
+(the GTK5 debug scan) or below 0.2 (duplicate peer lookup), or already
+measured dead: AQL, page mode, the mitigation count, the NAPI budgets and the
+offload itself.
