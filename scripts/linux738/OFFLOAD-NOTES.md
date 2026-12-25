@@ -1775,6 +1775,12 @@ side: the trigger download has to be rate capped, `iperf3 -R -b 280M` or so,
 because the runner takes whatever rate it is given and the analyzer will refuse
 anything that is not matched.
 
+One consequence of that cap to keep in mind. When the client is capped both
+phases run at the cap, so the pair answers the CPU question and cannot see the
+throughput penalty at all, because the cap binds in both. The penalty needs an
+uncapped download on each side to show, which is what the 20:08 pair happened
+to be.
+
 **Two runners at once, found and fixed.** While re-arming the waiter I killed
 the one that had already fired, and it had already started its runner. A second
 waiter then started a second runner at 20:12, and for about a minute two runs
