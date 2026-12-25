@@ -570,3 +570,57 @@ So the honest position: the hardware allows a VP as an L2 destination, proven, a
 for the downlink alone is a modest change to the FDB destination. The uplink is unproven
 and is the larger piece. Neither would move the CPU figure much, because the host driven
 radio is the cost.
+
+## The later exp7 runs, recovered from the router, 2026-12-25
+
+The record above stops at the run that established the FDB-to-VP forward. Seven more runs
+were still in `/tmp` on the router, `exp-run9.log` to `exp-run16.log`, and they settle two
+things the earlier text leaves open. The instrumented module added a `dst_match` counter
+and a `deliver_vp_calls` total, which the first runs did not have.
+
+**The forward is specific to a virtual port destination.** Run 14, three phases per round,
+120 frames each, FDB destination set to a foreign MAC:
+
+```
+phase      dst_match_delta   total_delta   destination
+unarmed               0             0      -
+vp64                 23            23      virtual port 64
+port3                 0             5      physical port 3
+```
+
+Repeated over two rounds with the same result: 23 delivered frames with the destination at
+VP 64, none with the destination at port 3, none with no entry. Run 16 confirmed it with a
+third counter: `cpu162` (the punt CPU code) went 1, 11, 1, so the armed case takes some
+frames off the punt path. Run 15 held it with the ingress port counter too:
+`dst_match_delta` 0, 23, 0 across unarmed, vp64, unarmed2.
+
+**The armed case does not reach the radio.** Run 13 measured `vap_tx_packets`, the access
+point's own transmit counter, alongside the delivery count, and the result is the same in
+all three rounds:
+
+```
+round   phase     vp64_from2_delta   vap_tx_delta
+R1      unarmed                 30            34
+R1      armed                   23             0
+R2      unarmed                222           239
+R2      armed                   23             0
+R3      unarmed                 52            57
+R3      armed                  383             0
+```
+
+So with the entry armed the hardware delivers the frames to the virtual port and the
+access point transmits none of them. That is not a hardware limit, and the reason is in
+the destination: the address was the spoofed `02:00:00:00:00:aa` with no associated
+station, so mac80211 has no station to hand the frame to. Run 10 pointed the entry at the
+phone's own MAC, `6a:85:38:88:63:24`, and the access point still transmitted nothing
+(`vap_tx_delta` 0 while `lan1_rx_delta` fell from 640 to 313, so the frames did leave the
+software bridge).
+
+That last one matters and is not explained by the code I have read. A frame handed to a
+VAP with an associated station should transmit. Either the delivery to the virtual port
+does not reach the station path, or the frame is dropped between `edma_rx_deliver_vp()` and
+mac80211 for a reason none of these counters show. Until it is understood, the claim in
+this file that "the forwarded frames did not leave the radio, and that is expected" is too
+strong: with the phone MAC armed, they still did not leave, and the expectation does not
+account for it. This is the open question a driver patch depends on, and it is why the
+downlink half is not as settled as the FDB test suggested.
