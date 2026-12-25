@@ -418,22 +418,37 @@ So the bridged path is not the expensive option here. It came out below routed w
 offload on both runs, and the earlier note that it "costs about as much as the routed path
 without offload" was wrong; that sentence is corrected in place above.
 
-The reason is that the bridge skips more than the routed offload path keeps. A routed
-frame that the PPE forwards still leaves on the CPU port and still crosses the EDMA ring,
-because the radio is host driven, and it also pays the flow lookup and the VP ingress
-hook. A bridged frame pays the software bridge instead, which on this traffic is a hash
-lookup and a `dev_queue_xmit`. Neither path avoids the ath12k receive and transmit work,
-and that is where most of the CPU goes in both.
+Why the two come out close, and why the bridge is not obviously the loser: both paths
+cross the host once. The routed measurement from the same day showed the offloaded
+download egressing on PPE port 0, the CPU port, and then going out the EDMA ring, because
+the radio is host driven. A bridged frame goes to the CPU port as a punt and the software
+bridge hands it to the access point. Neither path avoids the ath12k receive and transmit
+work, and that is where most of the CPU goes in both, which is why the difference is a
+couple of ms per MB and not a multiple.
+
+I cannot attribute the remaining gap from the counters available. There is no `perf`, no
+ftrace and no pktgen on this router, so the split between the ath12k path, the EDMA ring,
+the software bridge and the fw4 chains is not measured, only the total. The plausible
+reading is that the bridge, with `br_netfilter` absent, runs no netfilter at all on
+forwarded frames, while the routed path still walks the `inet fw4` `forward` chain on the
+first packet of each flow and keeps the conntrack entry, and the offload install itself is
+work the bridge case never does. That is an explanation offered by the code, not a
+measurement.
 
 Caveats on the comparison. The three phases are not throughput matched: the bridge run
 pushed more bytes per second than either routed phase, and within the bridge run the CPU
-scales with the rate (per-second correlation 0.53). Restricted to the 30 to 45 MB/s band,
-where 43 bridge samples and 35 routed-off samples fall, the medians are 7.36 for bridge
-and 11.30 for routed off. Only three routed-on samples reach that band, so the ranked
-order of bridge against routed-on is not settled by this data; the bridge is clearly
-below routed-off and probably below routed-on. The retry rate differs too, 441 tx
-failures per second in bridge against 271 in routed-on, so the radio worked harder in the
-bridge run and the bridge figure is if anything the pessimistic one.
+scales with the rate (per-second correlation 0.53). Restricted to the 30 to 45 MB/s band
+the medians are 7.36 for bridge (43 samples, quartiles 5.3 to 8.3), 9.61 for routed on
+(3 samples) and 11.30 for routed off (35 samples, 10.2 to 13.4). The 25 to 35 MB/s band
+says the same with more routed-on samples: 7.36 against 8.45 against 11.67, on 12, 37 and
+28 samples. Only three routed-on samples reach the faster band, so the ranked order of
+bridge against routed-on is close but not settled by this data; the bridge is clearly
+below routed off. The retry rate differs too, 441 tx failures per second in bridge
+against 271 in routed-on, so the radio worked harder in the bridge run and the bridge
+figure is if anything the pessimistic one. A linear fit of CPU per second against
+throughput gives 7.83 ms per MB marginal for bridge, 9.28 for routed on and 8.57 for
+routed off, with a poor fit in all three (r squared around 0.25), so it is a sanity check
+and not the ranking used above.
 
 What this does not change: bridged traffic carries no PPE flow, so L2 offload would still
 be worth having. It just is not the case that bridge mode is currently paying a large CPU
