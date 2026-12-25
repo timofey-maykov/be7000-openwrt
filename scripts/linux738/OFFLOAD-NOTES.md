@@ -453,3 +453,75 @@ and not the ranking used above.
 What this does not change: bridged traffic carries no PPE flow, so L2 offload would still
 be worth having. It just is not the case that bridge mode is currently paying a large CPU
 penalty that offload would recover. The remaining cost is the host driven radio.
+
+## Where the CPU goes and what could be improved, 2026-12-25
+
+The measured totals are 6.95 ms of CPU per MB in bridge mode and 8.64 in routed mode with
+offload on, of which softirq is 5.52 and 6.63. So roughly four fifths of the cost is
+softirq, and anything worth doing has to touch the receive path rather than the
+forwarding decision. These are the candidates, ranked by expected gain against risk. None
+of them is implemented here.
+
+**1. The ath12k receive interrupt lands on one CPU.** `/proc/interrupts` on the router
+shows `DP_EXT_IRQ` at 10,072,944 on CPU0, 53,640, 39,752 and 60,049 on CPU1 to CPU3, while
+the four EDMA `rxdesc` rings are pinned one per CPU (72 to 0, 73 to 1, 74 to 2, 75 to 3)
+and each is busy. The ath12k IRQs are allowed on all four CPUs (`smp_affinity_list` reads
+`0-3` for `DP_EXT_IRQ` lines 109 to 112), so the skew is where the work was queued, not a
+mask. Spreading that one ring is the largest single lever, because it moves real softirq
+work off a core that also serves an EDMA ring, and it needs no driver change: an IRQ
+affinity setting, or `br_netfilter`-style nothing, just `smp_affinity`. Risk is latency
+on the other cores, and the win has to be measured, not assumed. This is the first thing
+to try.
+
+**2. The EDMA receive refill allocates and DMA-maps one buffer per packet.** With
+`page_mode` off, which is the shipped default (`edma.c:683`), `edma_rx_alloc_buffer_list()`
+calls `dev_alloc_skb()` and `dma_map_single()` for every buffer, refilled every 32 frames
+(`EDMA_RX_MAX_PROCESS`, `edma_rx.c:792`). Page mode exists in the driver and allocates one
+page per frame with `dma_map_page()`, and the receive paths already handle it. Trying
+`page_mode=1` at load time is a one-word change to test, and the driver code says it was
+written for exactly this. Risk: page mode changes the skb fragment layout and the jumbo
+path is mutually exclusive with it (`edma.c:682`). A pool or recycling scheme would go
+further and is a real patch, so it ranks below the free experiment.
+
+**3. The per-packet counters added by 0930 are per-CPU and cheap.** `ppe_vp_count()` is a
+`this_cpu_add` behind a bounds check (`ppe_vp.c:527`), and the ingress path already did one
+counter increment per packet before this branch. The added reason split costs one
+increment per frame on the decline paths, not a lock and not a cache line shared across
+cores. Expected win from removing them is not measurable at this rate; leave them.
+
+**4. The NAPI budgets and mitigation timers are set at the shipped defaults and are read
+only.** `/sys/module/qcom_ppe/parameters/` shows `edma_rx_napi_budget` 128,
+`edma_rx_mitigation_pkt_cnt` 16, `edma_rx_mitigation_timer` 25,
+`edma_tx_napi_budget` 64, `edma_tx_mitigation_pkt_cnt` 16, `edma_tx_mitigation_timer` 250,
+and all of them are `0444`, so they cannot be tuned on a live system; a test means
+`/etc/modules.conf` and a reload. Raising the RX packet count or lowering the timer trades
+interrupt rate for latency, and at 37 MB/s with the radio host driven the receive path is
+the cost, so there is a plausible win in fewer, larger NAPI polls. This is the second free
+experiment after the affinity change, with the same caveat: measure, do not assume.
+
+**5. The virtual port ingress hook already early-outs and is not where the time goes.** On
+the routed setup the steady state counters read `seen:4640791 inject_accepted:4637790
+tuple_miss:2947 inject_failed:53 no_flows:1`, so the hook runs, the hash lookup hits and
+the frame is injected. It costs an `rhashtable` lookup per packet, and making that cheaper
+would need a per-flow direct index, which is a redesign for a few percent. It also does
+nothing at all in bridge mode, where no flow is installed: the `!atomic_read(&slot->nflows)`
+early-out at `ppe_vp.c:210` returns before the header parse.
+
+**6. GRO is on but cannot help the download path in bridge mode.** `lan1` to `lan3` report
+`generic-receive-offload: on` and the EDMA receive path calls `napi_gro_receive()` when the
+device has `NETIF_F_GRO` (`edma_rx.c:320`). The download frames, however, arrive at the
+wireless side already aggregated by the PPE into MPDUs and are handled by the ath12k
+receive path, not by EDMA GRO. So GRO is already doing what it can on the wired ingress,
+and the wireless leg has no equivalent knob.
+
+**7. The 8192 RXDMA ring costs memory and does not obviously save CPU.** The ring doubling
+is worth 9 to 10 MiB per radio, measured, and its purpose is drop resistance under burst,
+not throughput. If memory matters more than burst drops, 4096 with the other three ath12k
+patches is a reasonable trade; that is a decision for the owner, and the ring is not a CPU
+lever either way.
+
+What is not on the list: offloading the bridge itself. The measurement above says bridge
+mode is not paying a large CPU penalty today, so an L2 offload would show up on the
+wireless receive path only if it also bypassed the host, and the radio is host driven, so
+it cannot. The honest ceiling for bridged L2 offload is the software bridge decision,
+which is a small part of 6.95 ms per MB.
