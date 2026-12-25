@@ -1892,3 +1892,12 @@ the narrower version, that an unmatched pair cannot be read as a result at all,
 which is why the rate capped A/B is still the open measurement. It is no longer
 the case that the open measurement is likely to overturn the reading: the
 direction it could move is a fifth of the gap, not the gap.
+
+The throughput cost is now in the text a user reads, not only in this file. The
+LuCI bridge card said the Wi-Fi bridge runs through the PPE "but this does not
+save CPU" and now adds that the speed came out 1.2 to 2 times lower in the
+measurements, with the `i18n/be7000.en.po` and `i18n/be7000.zh-cn.po` entries
+updated to match the changed msgid. The cookbook line in all three languages
+carries the same clause. `scripts/i18n-check.sh` reports the same 82 missing
+entries before and after the change, all of them in `beam-store.js`, so the new
+string is registered and nothing regressed.
