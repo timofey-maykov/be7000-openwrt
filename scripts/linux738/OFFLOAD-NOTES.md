@@ -1629,9 +1629,10 @@ that either: the per frame stack trip it removes is bounded by the difference
 measured above, which is zero within noise. Nothing in the ranked list is left
 above the couple of percent that the GTK5 debug scan was quoted at.
 
-The soft path sample also confirms the CPU side of the previous bridged result
-from a second direction: with the host in the path and the download going to
-the wireless station, the cost is 7.24 ms per MB, the same order as the 6.95
-bridged baseline, and 1.4 ms per MB of that is softirq time per MB above the
-5.83 the GRO-off phase shows. The two are not a matched pair and are not
-subtracted.
+The soft path sample ran 2198 MB in 30 s at 615 Mbit mean and cost 7.24 ms of
+CPU per MB, on traffic where the host was in the path because the hardware
+offload bit was off. That is a different configuration from the routed A/B
+earlier (11.49 ms per MB with both offload flags off, which also removed the
+software flowtable), the difference being that here the software flowtable was
+still installed and only the hardware step was skipped. The two numbers are not
+a matched pair and nothing is claimed by comparing them.
