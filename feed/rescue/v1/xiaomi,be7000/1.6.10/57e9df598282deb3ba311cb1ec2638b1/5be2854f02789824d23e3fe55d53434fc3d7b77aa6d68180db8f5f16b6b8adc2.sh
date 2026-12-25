@@ -1,0 +1,265 @@
+#!/bin/sh
+# Invoked only after approval through the signed 1.6.10 repair index.
+set -eu
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+bundle_fail() {
+    echo "bundle: $1" >&2
+    if [ -n "${BEAM_JOB:-}" ] && [ "$(cat "$dir/job-id" 2>/dev/null || :)" = "$BEAM_JOB" ]; then
+        printf '%s %s\n' "$BEAM_JOB" "$1" >"$dir/failure"
+    fi
+    exit 1
+}
+bundle_radio_guard() {
+    [ ! -d /tmp/be7000-5g-split.running ] || bundle_fail busy
+    for radio in /tmp/beam-bdf /tmp/beam-bdf24; do
+        if [ -e "$radio/state" ]; then
+            case "$(cat "$radio/state")" in
+                beam|reverted|saved|xiaomi) ;;
+                *) bundle_fail busy ;;
+            esac
+        fi
+    done
+}
+bundle_fetch() {
+    : "${release:?}"
+    free=$(df -Pk /tmp | awk 'END{print $4}') || exit 1
+    [ "$free" -gt "$((4096 + $2 / 1024))" ] || bundle_fail space
+    curl -q -fsS --proto '=https' --connect-timeout 5 --max-time 35 --retry 1 --retry-delay 1 --retry-max-time 10 --max-filesize "$2" \
+        -o "$1" "https://timofey-maykov.github.io/be7000-openwrt/feed/fixes/$release/$1" || bundle_fail network
+    apk --keys-dir "$PWD/keys" --no-network verify "$1" >/dev/null || bundle_fail signature
+}
+bundle_version() {
+    awk -v name="$1" '/^P:/{p=substr($0,3)} /^V:/ && p==name {print substr($0,3);found=1;exit} END{if(!found)print "-"}' /lib/apk/db/installed
+}
+bundle_meta() {
+    apk --keys-dir "$PWD/keys" adbdump "$1" >meta || exit 1
+    [ "$(sed -n '/^info:$/,/^[^ ]/s/^  name: //p' meta)" = "$2" ] || exit 1
+    [ "$(sed -n '/^info:$/,/^[^ ]/s/^  version: //p' meta)" = "$3" ] || exit 1
+}
+bundle_load() {
+    : "${abi:?}"
+    mkdir keys data || exit 1
+    cp /etc/apk/keys/beam-1.6.0-local.pem keys/ || exit 1
+    file="$1-$2.apk"
+    bundle_fetch "$file" 65536 || exit 1
+    bundle_meta "$file" "$1" "$2" || exit 1
+    apk --keys-dir "$PWD/keys" extract --destination data "$file" >/dev/null || exit 1
+    [ -f data/plan ] && [ ! -L data/plan ] && [ "$(wc -c <data/plan)" -le 8192 ] || exit 1
+    [ "$(head -1 data/plan)" = "beam-plan-v1 xiaomi,be7000 $release $abi $1 $2 $3" ] || exit 1
+    [ "$(tail -c 1 data/plan | wc -l)" -eq 1 ] || exit 1
+    tail -n +2 data/plan >plan || exit 1
+    awk 'NF!=5 || $1!~/^[a-z0-9][a-z0-9+._-]*$/ || length($1)>80 || seen[$1]++ ||
+         $1~/^(kernel|base-files|busybox|libc|apk|apk-mbedtls|procd|beam-fixes|beam-remote|luci-app-beam-remote)$/ ||
+         ($2!="-" && $2!~/^[0-9][a-zA-Z0-9._+~-]*$/) || $3!~/^[0-9][a-zA-Z0-9._+~-]*$/ ||
+         length($2)>80 || length($3)>80 || length($4)!=64 || $4~/[^a-f0-9]/ ||
+         ($2=="-" ? $5!="-" : (length($5)!=64 || $5~/[^a-f0-9]/)) {bad=1}
+         END{exit(bad || NR<1 || NR>12)}' plan || exit 1
+    while read -r pkg old new digest back; do
+        case "$pkg" in kmod-*) [ "$3" = 1 ] || exit 1;; esac
+        if [ "$old" != - ]; then [ "$(apk version -t "$old" "$new")" = '<' ] || exit 1; fi
+        installed_version=$(bundle_version "$pkg") || exit 1
+        if [ "$installed_version" != "$old" ] || broken_packages | grep -Fxq "$pkg"; then
+            touch skip
+        fi
+    done <plan
+}
+bundle_check() (
+    set -eu
+    : "${dir:?}"
+    work=$(mktemp -d "$dir/manifest.XXXXXX") || exit 1
+    trap 'rm -rf "$work"' EXIT
+    cd "$work" || exit 1
+    bundle_load "$@" || exit 1
+    if [ -f skip ]; then echo skip; else
+        awk '{printf "%s%s %s -> %s", NR==1?"":", ",$1,$2,$3}' plan
+    fi
+)
+bundle_apk() {
+    apk --no-network --repositories-file /dev/null "$@"
+}
+bundle_payload() {
+    file="$3.apk"
+    bundle_fetch "$file" 16777216 || exit 1
+    echo "$3  $file" | sha256sum -c - || bundle_fail signature
+    bundle_meta "$file" "$1" "$2" || exit 1
+    size=$(awk '/^  installed-size: /{print $2;exit}' meta)
+    case "$size" in ''|*[!0-9]*) exit 1;; esac
+    required=$((required + size / 1024 + 64))
+}
+bundle_versions() {
+    while read -r pkg old new digest back; do
+        [ "$1" = new ] || new=$old
+        [ "$(bundle_version "$pkg")" = "$new" ] || return 1
+    done <plan
+}
+bundle_undo_plan() {
+    # A failed hook is reflected in the exit status even during simulation.
+    rc=0
+    bundle_apk "$@" >undo 2>errors || rc=$?
+    [ ! -s errors ] && [ "$rc" -le 1 ] || return 1
+    if [ "$rc" -eq 1 ]; then grep -Eq '^[1-9][0-9]* errors?; ' undo || return 1; fi
+    awk 'NR==FNR {want[$1]=$2;next}
+         /^\(/ {
+             if (!want[$3]) bad=1
+             else if (want[$3]=="-") {if($2!="Purging") bad=1}
+             else if (($2!="Downgrading" && $2!="Reinstalling") ||
+                      ($NF!=want[$3] ")" && $NF!="(" want[$3] ")")) bad=1
+             next
+         }
+         /^(OK: |[0-9]+ errors?; )/ {next}
+         {bad=1} END{exit bad}' plan undo
+}
+bundle_restore() {
+    set --
+    while read -r pkg old new digest back; do
+        if [ "$old" != - ]; then set -- "$@" "./$back.apk"; fi
+    done <plan
+    if [ "$#" -gt 0 ]; then
+        bundle_undo_plan add --simulate "$@" || return 1
+        awk '/^\(/ && $2!="Downgrading" && $2!="Reinstalling" {exit 1}' undo || return 1
+        bundle_apk add "$@" || return 1
+    fi
+    set --
+    while read -r pkg old new digest back; do
+        if [ "$old" = - ] && [ "$(bundle_version "$pkg")" != - ]; then set -- "$@" "$pkg"; fi
+    done <plan
+    if [ "$#" -gt 0 ]; then
+        bundle_undo_plan del --simulate "$@" || return 1
+        awk 'NR==FNR{if($2=="-") allowed[$1]=1;next} /^\(/ && ($2!="Purging" || !allowed[$3]) {exit 1}' plan undo || return 1
+        bundle_apk del "$@" || return 1
+    fi
+    bundle_versions old || return 1
+    cp -p world /etc/apk/world.beam-next && mv /etc/apk/world.beam-next /etc/apk/world || return 1
+    tar -C / -xzf config.tgz || return 1
+    [ -z "$(broken_packages)" ]
+}
+bundle_apply() (
+    set -eu
+    : "${dir:?}"
+    umask 077
+    exec 7>"$dir/bundle.lock"
+    flock -n 7 || bundle_fail busy
+    work=$(mktemp -d "$dir/transaction.XXXXXX") || exit 1
+    cd "$work" || exit 1
+    trap 'if [ ! -f active ]; then rm -rf "$work"; else echo "Backup retained: $work" >&2; fi' EXIT
+    bundle_load "$1" "$2" "$3" || exit 1
+    [ ! -e skip ] || bundle_fail changed
+    [ -z "$(broken_packages)" ] || bundle_fail apk
+    [ "$1" = "$expected_name" ] && [ "$2:$3" = "$revision:0" ] || exit 1
+    [ "$(sha256sum data/plan | cut -d' ' -f1)" = "$expected_plan" ] || exit 1
+    {
+        mkdir -p -m 700 /tmp/beam-bdf /tmp/beam-bdf24 || bundle_fail busy
+        for radio in /tmp/beam-bdf /tmp/beam-bdf24; do
+            [ ! -L "$radio" ] && [ ! -L "$radio/lock" ] &&
+                ls -nd "$radio" | grep -Eq '^drwx------ +[0-9]+ +0 ' || bundle_fail unsafe
+        done
+        exec 5>/tmp/beam-bdf/lock 6>/tmp/beam-bdf24/lock
+        flock -n 5 && flock -n 6 || bundle_fail busy
+    }
+    bundle_radio_guard
+    required=2048
+    set --
+    while read -r pkg old new digest back; do
+        bundle_payload "$pkg" "$new" "$digest" || exit 1
+        if [ "$old" != - ]; then bundle_payload "$pkg" "$old" "$back" || exit 1; fi
+        set -- "$@" "./$digest.apk"
+    done <plan
+    [ "$(df -Pk / | awk 'END{print $4}')" -gt "$required" ] || bundle_fail space
+    cp -p /etc/apk/world world || exit 1
+    tar -C / -czf config.tgz etc/config || exit 1
+    bundle_apk add --simulate "$@" >changes || bundle_fail conflict
+    awk 'NR==FNR {want[$1]=$3;was[$1]=$2;n++;next}
+         /^\(/ {if(!want[$3] || $NF!=want[$3] ")" && $NF!="(" want[$3] ")" ||
+         $2!=(was[$3]=="-"?"Installing":"Upgrading")) bad=1;delete want[$3];n--}
+         END{exit (bad || n!=0)}' plan changes || bundle_fail conflict
+    bundle_versions old || exit 1
+    cmp -s world /etc/apk/world || exit 1
+    bundle_radio_guard
+    guarded=0
+    if [ "$release" = 1.6.8 ] && grep -q '^kmod-ath12k ' plan; then
+        [ "$(wc -l <plan)" -eq 1 ] || exit 1
+        read -r _driver previous target digest backup <plan
+        [ "$previous" != - ] || exit 1
+        sh /etc/init.d/beam-ath-trial arm "$previous" "$target" "$backup" || exit 1
+        guarded=1
+    fi
+    touch active || exit 1
+    if bundle_apk add "$@" && bundle_versions new && [ -z "$(broken_packages)" ]; then
+        # Drop the local APK checksum pins. Only new primary packages enter world.
+        cp -p world world.next
+        awk 'NR==1 && $2=="-"{print $1}' plan >>world.next
+        cp -p world.next /etc/apk/world.beam-next
+        mv /etc/apk/world.beam-next /etc/apk/world
+        rm active
+    else
+        if bundle_restore; then
+            [ "$guarded" = 0 ] || sh /etc/init.d/beam-ath-trial cancel
+            rm active
+            echo "Rolled back" >&2
+            bundle_fail repair
+        fi
+        bundle_fail rollback
+    fi
+)
+dir=/tmp/beam-fixes
+mkdir -p "$dir"
+identity() {
+    [ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be7000 ]
+    release=$(sed -n 's/^VERSION=v\{0,1\}//p' /etc/be7000-release)
+    abi=$(sed -n 's/^KERNEL=//p' /etc/be7000-release)
+    printf '%s\n' "$release" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$'
+    [ "${#abi}" = 32 ]
+    case "$abi" in *[!0-9a-f]*) exit 1;; esac
+}
+broken_packages() {
+    awk '/^P:/ {p=substr($0,3)} /^f:.*[fsx]/ && p ~ /^[a-zA-Z0-9_+.-]+$/ {print p}' /lib/apk/db/installed
+}
+identity
+[ "$release:$abi" = 1.6.10:57e9df598282deb3ba311cb1ec2638b1 ]
+[ "$(uname -r)" = 7.3.10 ]
+[ ! -e /tmp/be7000-5g-split.running ]
+[ "$(cat "$dir/job" 2>/dev/null || :)" != busy ]
+revision=1.0-r5
+target_version=1.6.10-r5
+case "$(bundle_version beam-maintenance-1610)" in
+    -) expected_name=bundle-maintenance; expected_plan=34c1f3dff06c8d3d26a206dfbb47d0e95d5f9220523c13db39d9b395caf9e7a9 ;;
+    1.6.10-r1) expected_name=bundle-maintenance-r1; expected_plan=4e3d408c7738d0073c6811c55c66ae9f9d8093ddc5a9adb249e9cbe579b59e18 ;;
+    1.6.10-r3) expected_name=bundle-maintenance-r3; expected_plan=8f9f779668c4105806caba940e448a184aa7a75f196afb7dec048d187197a740 ;;
+    1.6.10-r4) expected_name=bundle-maintenance-r4; expected_plan=8399fa489c837c0f7415d2b363fd47cf837853edafb5f2f0f105dfd90c9bf6fa ;;
+    1.6.10-r2) revision=1.0-r6; target_version=1.6.10-r6; expected_name=bundle-maintenance-up; expected_plan=7df72f8ef2c0cda9a20557d510964ff290475980be47dd861700d424dd40aed2 ;;
+    1.6.10-r5|1.6.10-r6) exec /usr/sbin/beam-fixes check ;;
+    *) exit 1 ;;
+esac
+# Old rescue clients keep stdout open on events. Replace the report atomically
+# so their final status write cannot overwrite the sanitized reason.
+report_result() (
+    set -eu
+    cd /tmp/beam-rescue
+    [ -f events ] && [ ! -L events ] && [ -f private.log ] && [ ! -L private.log ] || exit 0
+    out=$(mktemp ./report.XXXXXX)
+    trap 'rm -f "$out"' EXIT
+    cat events >"$out"
+    awk '
+      {sub(/^[[:space:]]*[*][[:space:]]+/, "")}
+      /^maintenance: (unsafe|invalid|conflict|mount|restore|custom|checksum) / && NF==3 &&
+        $3 ~ /^\/(rom\/)?(etc\/apk\/(arch|repositories[.]d\/beam-compat[.]list)|usr\/sbin\/beam-(fixes|rescue)|usr\/libexec\/beam-store|usr\/share\/beam-rescue\/(installed[.]sha256|dashboard-repair[.]sh|clean\/usr\/sbin\/beam-fixes)|etc\/init[.]d\/be7000-romsync|www\/luci-static\/resources\/view\/beam-store[.]js)$/ {
+            if (++n<=4) print "maintenance", $2, $3
+        }
+      /^maintenance: (failed|skipped) compat$/ {print "compat", $2}
+      /^maintenance: checksum \/usr\/share\/beam-maintenance-1610\// {print "maintenance payload-checksum"}
+      /^Rolled back$/ {print "rollback ok"}
+      /^bundle: (rollback|network|space|signature|conflict|busy|changed|apk|repair)$/ {print "bundle", $2}
+    ' private.log >>"$out"
+    if [ "$1" = 0 ]; then echo "verified refresh"; else echo repair; fi >>"$out"
+    mv -f "$out" events
+)
+trap 'status=$?; report_result "$status" || :; exit "$status"' EXIT
+
+bundle_apply "$expected_name" "$revision" 0
+[ "$(bundle_version beam-maintenance-1610)" = "$target_version" ]
+(cd / && sha256sum -c /usr/share/beam-rescue/installed.sha256)
+[ /usr/sbin/beam-fixes -ef /usr/share/beam-maintenance-1610/beam-fixes ]
+[ /usr/sbin/beam-rescue -ef /usr/share/beam-maintenance-1610/beam-rescue ]
+rm -f "$dir/job" "$dir/job-id" "$dir/failure"
+/usr/sbin/beam-fixes check

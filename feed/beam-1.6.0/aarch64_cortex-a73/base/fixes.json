@@ -365,24 +365,24 @@
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
     "pkg": "bundle-maintenance-up",
-    "version": "1.0-r5",
+    "version": "1.0-r6",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "3cabf5c672f17addf36a935541daf22e53a8ffd6ea46f3ee7738bb54b87637fa",
+    "sha256": "7cc89b034565988733d33c685f53779694dc765ec46e11c2de5c80c55cf59561",
     "title": [
       "Установщик и диагностика (с r2)",
       "Installer and diagnostics (from r2)",
       "安装器与诊断（从 r2 升级）"
     ],
     "summary": [
-      "Проверку разметки можно установить с сохранённым профилем Wi-Fi. Диагностика различает занятую операцию, ошибку загрузки и повреждённый пакет. Сохранены магазин и восстановление системы.",
-      "Install the layout check with a saved Wi-Fi profile. Diagnostics distinguish a busy operation, a download failure and a corrupt package. Store and recovery features are included.",
-      "保留 Wi-Fi 配置即可安装分区布局检查。诊断可区分操作冲突、下载失败及软件包损坏。包含商店和系统恢复功能。"
+      "Исправлена установка с r2. Сохраняются настройки APK, недостающая резервная копия beam-fixes восстанавливается из прошивки. При конфликте диагностика показывает путь к файлу.",
+      "Fixes upgrades from r2. Keeps custom APK settings and restores a missing beam-fixes backup from firmware. Diagnostics identify conflicting files.",
+      "修复从 r2 升级的问题。保留自定义 APK 设置，从固件恢复缺失的 beam-fixes 备份。诊断会显示冲突文件的路径。"
     ],
     "text": [
-      "Сначала установите r5. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r5. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
-      "Install r5 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r5 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
-      "请先安装 r5。若旧安装器未能确认安装，请打开修复，选择检查并确认 r5 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
+      "Сначала установите r6. Если старый установщик не подтвердил установку, откройте \"Починить\", нажмите \"Проверить\" и подтвердите план r6. Вернитесь в исправления и отдельно установите проверку разметки. Дождитесь окончания пробного режима Wi-Fi. Для удаления сначала уберите установленные пакеты A53 и Generic, затем beam-maintenance-1610. Отключатся и предыдущие функции этого пакета.",
+      "Install r6 first. If the old installer cannot confirm installation, open Repair, select Check and approve the r6 plan. Return to Fixes and install the layout check separately. Wait for any Wi-Fi trial to end. To uninstall, remove installed A53 and Generic packages first, then beam-maintenance-1610. This also removes previous maintenance features.",
+      "请先安装 r6。若旧安装器未能确认安装，请打开修复，选择检查并确认 r6 方案。返回修复列表，单独安装分区布局检查。请等待 Wi-Fi 试用结束。卸载时先移除已安装的 A53 和 Generic 软件包，再移除 beam-maintenance-1610。之前的维护功能也将移除。"
     ]
   },
   {
