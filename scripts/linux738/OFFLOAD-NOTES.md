@@ -2439,6 +2439,16 @@ leaves 16,865 PPDUs that are neither. So the 10 a second beacon estimate is a
 floor on the non-data traffic, not the whole of it, and the beacon free
 denominator in the type 1 block is the one to use rather than a subtraction.
 
+The probe and the analyzer had the same scope mistake I made by hand and it is
+fixed in both. The air time came from the station's `tx duration` while the
+frame count came from the netdev, the whole radio, and with a second station
+associated the two differ: 16,451,849 station frames against 21,019,926 on the
+netdev at 23:22, so `tx duration` over `tx packets` understated the air time per
+frame by about 22 percent. The row now carries `sta_packets` and
+`sta_airtime_us` beside `net_packets` and `net_bytes`, the analyzer divides each
+pair inside its own scope, and the frames per PPDU still uses the netdev count
+because the PPDU counter is radio wide as well.
+
 Both candidates for the penalty are software, so the answer to the question does
 not depend on which one it is. What is still open is the patched depth, and the
 measurement that settles it is a pair of `num_data_ppdus_tried_ota` reads on
