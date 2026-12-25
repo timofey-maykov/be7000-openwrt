@@ -1511,7 +1511,66 @@ because busybox awk has no `strtonum`, and applies the 2^32 fixup to the
 delta since the counter is a u32 per cpu. Checked on the router: 4 and 4
 ticks per cpu over 3 s at idle.
 
+The resting configuration is not in the path either, so a plain waiter on that
+box would sample nothing and answer nothing. A download there is routed (the
+station sits on `br-wlan` in 192.168.77.0/24, the default route is via
+`br-lan`) with `flow_offloading_hw=1`, so the PPE absorbs it: 45 s samples of
+that configuration read `hwct=11`, and `softnet_per_MB` comes out near zero.
+The waiter therefore flips the hardware offload bit off for the sample with
+`uci set firewall.@defaults[0].flow_offloading_hw=0` and a firewall reload,
+the same switch `ab-run.sh` used for the routed A/B, and restores it after,
+with a watchdog in case the shell dies. No module reload is involved, which is
+as well since `bridge_offload` is a 0444 module parameter and cannot change at
+runtime. Checked on the router by hand: flipping to 0/0 gives `hwct=0` and no
+flowtable while `br-lan` keeps its address, and flipping back gives 1/1 and the
+flowtable again.
+
 The lane ranking stays otherwise: everything else it listed is 1 to 2 percent
 (the GTK5 debug scan) or below 0.2 (duplicate peer lookup), or already
 measured dead: AQL, page mode, the mitigation count, the NAPI budgets and the
 offload itself.
+
+## The device module realigned to HEAD, 2026-12-25
+
+The patched `qcom-ppe` on the router was `fca49b0f`, linked at 17:00, before
+the RCU fix in 0931. Rebuilding it exposed two things the earlier build had
+hidden.
+
+The instrumented scratch tree was not HEAD aligned. Recompiling there failed
+on `ppe_flowtable.c`, which still carried the pre review 0928 expression
+`PPE_EG_VLAN_MODE_UNTOUCHED << (PPE_EG_VSI_TAG_PORT_MODE_BITMAP / 2)`: a shift
+by 0xffff / 2, the very thing `test-ppe-perf.py` asserts must be gone. The
+tree also carried experiment-only instrumentation (`ppe_vp_count` and the
+`ppe_fd_tbl` dump in `ppe_debugfs.c`) that the measurement samplers need for
+`vp_dst` and `l2_rx`.
+
+The realignment: the pristine ppe driver from the 1.6.4 source archive had the
+whole 0925 to 0933 series applied on top of it (`--fuzz=0`, all eight clean,
+0924 is the mtd patch and does not touch ppe), and its `ppe_flowtable.c` was
+copied into the instrumented tree. A second difference mattered as well: the
+standalone archive runs the original 0902 unwind patch, while `maintenance.sh`
+reverse applies it and reapplies the repo 0902, which is the `err_clocks` and
+`err_ports` version. `test-ppe-unwind.py` fails on the original and passes on
+the repo version, so the instrumented `ppe_port.c` was kept as it was and the
+archive one discarded. The debug-only `ppe_bridge_state_show` helper, which the
+instrumented debugfs calls and HEAD does not have, was restored and its
+`sw_ports` walk rewritten to `rcu_read_lock` and `list_for_each_entry_rcu` so
+it matches the list protection 0931 now uses.
+
+Result: module `416e6e6d`, `vermagic=7.3.8 SMP preempt mod_unload aarch64`
+matching the shipped one, built by the same container `beam169rc1-builder:1`
+with `M=drivers/net/ethernet/qualcomm/ppe`. The whole static suite passes on
+that tree: `test-ppe-bridge.py`, `test-ppe-perf.py`, `test-ppe-vp-slots.py`,
+`test-ppe-vp-inject-stats.py`, `test-ppe-tx-stats.py`, and
+`test-ppe-unwind.py` at 846 injected failures.
+
+Loaded on the router with `bridge_offload=1 tx_bql=1` under the insured swap:
+`insmod rc=0`, `bridge_offload=Y`, lan1 present immediately, `br-lan`
+192.168.1.100/24 with lan1 lan2 lan3 as members, and `bridge_state` reporting
+the 0933 replay join working: `pb_port 2` lan1 and `pb_port 3` lan2 both on
+`bridge:br-lan vsi:0 forwarding:1`, `pb_port 4` lan3 joined but not forwarding,
+and `pb_vsi 0 br:br-lan members:1c`. Two `dmesg` matches for `oops` are the
+`mtdoops` kernel parameter and its attach line, not a fault. The module is at
+`/root/qcom-ppe-rcu.ko`, verified in place, and the router was restored to the
+shipped `799ff31d` with `bridge_offload=N`, mit 16/16, the station associated
+and dnsmasq running.
