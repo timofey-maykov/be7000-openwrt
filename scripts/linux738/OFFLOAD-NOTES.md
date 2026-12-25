@@ -2383,13 +2383,12 @@ trusted singly.
 
 Both candidates for the penalty are software, so the answer to the question does
 not depend on which one it is. The depth is still an inference, and the
-measurement that would settle it is a pair of `ppdu_ok` and `seq_posted` reads
-on each path over the same traffic, which the probe on the device now takes
-under the download. If the depth comes back near 18 the aggregation is intact
-and the extra air time is a lower MCS, if it comes back near 6 the aggregation
-is what was lost. The first would point at rate control, the second at the
-queue `dev_queue_xmit` is handed in
-`edma_rx_deliver_vp`.
+measurement that would settle it is a pair of `num_data_ppdus_tried_ota`
+reads on each path over the same traffic, which the probe on the device now
+takes under the download. If the depth comes back near 18 the aggregation is
+intact and the extra air time is a lower MCS, if it comes back near 6 the
+aggregation is what was lost. The first would point at rate control, the
+second at the queue `dev_queue_xmit` is handed in `edma_rx_deliver_vp`.
 
 ## One reboot while the on path was carrying traffic, unexplained, 2026-12-25
 
