@@ -457,8 +457,8 @@ msgstr "active"
 msgid "нужна перезагрузка"
 msgstr "reboot needed"
 
-msgid "Трафик между проводными LAN-портами коммутирует PPE, не задействуя процессор. Клиентов Wi-Fi мост тоже ведёт через PPE, но процессор это не экономит."
-msgstr "Traffic between the wired LAN ports is switched by the PPE without the CPU. The bridge also carries Wi-Fi clients through the PPE, but this does not save CPU."
+msgid "Трафик между проводными LAN-портами коммутирует PPE, не задействуя процессор. Клиентов Wi-Fi мост тоже ведёт через PPE, но процессор это не экономит, а скорость в замерах вышла в 1,2–2 раза ниже."
+msgstr "Traffic between the wired LAN ports is switched by the PPE without the CPU. The bridge also carries Wi-Fi clients through the PPE, but this does not save CPU, and in the measurements it ran 1.2 to 2 times slower."
 
 msgid "Изменение применится после перезагрузки роутера."
 msgstr "The change applies after the router reboots."

@@ -171,7 +171,7 @@ grep -c HW_OFFLOAD /proc/net/nf_conntrack
 
 ### How to check the offload on your router
 
-Offload of routed flows through fw4 needs the wireless clients on their own subnet. An access point bridged into the same subnet as the LAN never reaches the firewall forwarding chain the flowtable hangs off, so a routed flow through it never enters the table. Bridged traffic offloads separately, through the PPE itself: with patches 0931 to 0933 the station entries point at the Wi-Fi virtual port, but it does not save CPU, the patch section has the details. For offload through fw4 give the access points a bridge with its own address and a firewall zone, for example 192.168.77.1/24, with forwarding to the LAN zone and masquerade on the LAN zone towards the upstream router.
+Offload of routed flows through fw4 needs the wireless clients on their own subnet. An access point bridged into the same subnet as the LAN never reaches the firewall forwarding chain the flowtable hangs off, so a routed flow through it never enters the table. Bridged traffic offloads separately, through the PPE itself: with patches 0931 to 0933 the station entries point at the Wi-Fi virtual port, but it does not save CPU and the download ran 1.2 to 2 times slower in the paired runs, the patch section has the details. For offload through fw4 give the access points a bridge with its own address and a firewall zone, for example 192.168.77.1/24, with forwarding to the LAN zone and masquerade on the LAN zone towards the upstream router.
 
 Run one routed stream, for example an `iperf3` download from the internet to a wireless client, and compare the three settings: off, software and hardware. Ping alone proves nothing, a ping is one small flow.
 
