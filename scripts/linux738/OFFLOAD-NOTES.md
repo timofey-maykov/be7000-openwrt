@@ -587,6 +587,16 @@ transmit path or the EDMA ring, which the routed A/B on the same box suggests is
 the cost, since offload moved the routed figure only 25 percent even though it removed the
 routing, the firewall and the flow lookup entirely.
 
+One more prerequisite that this section first left out. A patch cannot just rewrite the FDB
+destination, because in bridge mode the VAP has no virtual port to point at. The only
+callers of `ppe_vp_get()` are in `ppe_flowtable.c:2212` and `2236`, both on the routed flow
+path, so the VAP gets a VP only when the flowtable offloads a flow for it. The exp module
+had to call `ppe_vp_get(ppe_dev, vapdev, 0)` itself, and had to fall back to scanning
+`ppe_vp_dev()` first so it would reuse a VP the flowtable already owned. A real patch needs
+a bridge-side owner for the VAP's VP, taken when the VAP joins the bridge and released when
+it leaves, plus a rule for what happens when the flowtable and the bridge both want the
+same device on the same slot.
+
 ## The later exp7 runs, recovered from the router, 2026-12-25
 
 The record above stops at the run that established the FDB-to-VP forward. Seven more runs
