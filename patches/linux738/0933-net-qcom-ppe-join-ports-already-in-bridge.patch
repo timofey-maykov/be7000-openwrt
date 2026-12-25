@@ -15,7 +15,9 @@ CPU instead of the L2 lookup, which keeps the hardware bridge idle even
 with bridge_offload=1.
 
 Walk the PPE ports once the notifiers are registered and join the ones
-which are already under a bridge.
+which are already under a bridge. The walk is bounded by the hardware
+port count which sizes the netdev array, and it skips a port a join event
+already offloaded.
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe_bridge.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe_bridge.c
 @@ -30,6 +30,7 @@
@@ -26,7 +28,7 @@ which are already under a bridge.
  #include "edma_port.h"
  #include "ppe.h"
  #include "ppe_bridge.h"
-@@ -1950,5 +1950,44 @@
+@@ -1950,5 +1950,53 @@
  }
  
 +/**
@@ -41,7 +43,7 @@ which are already under a bridge.
 + */
 +static void ppe_bridge_replay_joins(struct ppe_bridge *pb)
 +{
-+	struct ppe_device *ppe_dev = pb->ppe_dev;
++	struct edma_hw_info *hw_info = edma_ctx->hw_info;
 +	struct net_device *br, *port_dev;
 +	int i;
 +
@@ -50,9 +52,18 @@ which are already under a bridge.
 +
 +	rtnl_lock();
 +
-+	for (i = 1; i < ppe_dev->num_ports; i++) {
++	/* netdev_arr is sized by the hardware port count, not by the
++	 * PPE port count, so the bound comes from the hardware info.
++	 */
++	for (i = 1; i <= hw_info->max_ports; i++) {
 +		port_dev = edma_ctx->netdev_arr[i - 1];
 +		if (!port_dev)
++			continue;
++
++		/* A join which arrived after the notifier is registered
++		 * has already offloaded the port.
++		 */
++		if (READ_ONCE(pb->ports[i].bridge))
 +			continue;
 +
 +		br = netdev_master_upper_dev_get(port_dev);
