@@ -1970,3 +1970,32 @@ exit 1, both ways round. A misspelled path used to produce a Python traceback,
 which helps nobody at the end of a measurement, so it now prints `no such file:
 <path>` and exits 1. The guard logic itself was exercised on the router against
 both an `no traffic in 800s` file and a real sample.
+
+**A real pair at last, run by hand, and still not matched.** The operator ran the
+manual sequence of the previous section: `mode-switch.sh bridged`, reassociate,
+`bridge-ab-pair.sh 45`, two reassociations, and a download on each phase. The
+pair is complete and clean. The on phase ran 45 s at 53.8 MB/s with `l2_rx`
+1676763 against `vp_dst` 1676357, so the hardware path was live; the control
+phase ran 45 s at 97.0 MB/s with both counters at zero. Shipped module
+`799ff31d`, `bridge_offload=N` and the routed topology were all restored at the
+end and the configs md5 match the routed backups.
+
+```
+phase        n   MB/s mean   ms CPU/MB   softirq ms/MB
+on          45   53.76 +- 0.76   7.54        6.35
+off         45   97.01 +- 1.31   7.65        6.96
+```
+
+It is the fourth pair in a row where the offload phase ran slower, this time
+43.25 MB/s apart, ratio 1.80, t = +28.5, which is the same shape as the 1.23,
+1.65/1.54 and 2.02 of the earlier pairs and no longer needs the ordering
+argument to be believed. So the throughput penalty is confirmed on a fourth and
+cleanest run, and the matched-rate question is still open, because a download
+capped at the 30 to 40 MB/s band was requested and the client sent 54 and 97.
+
+Cost per MB unbanded came out 7.54 +- 0.19 against 7.65 +- 0.16, a difference of
+-0.11 at t = -0.46, so the two phases are indistinguishable on CPU at the rates
+they actually ran. The analyzer still refuses a verdict on the pair, which is
+the correct behaviour: no band is shared, so the regressions have nothing to
+compare. The remaining step is unchanged and needs a lower cap, `iperf3 -R -b
+200M` or less, since 280M still let the phone pull 97 MB/s through the control.
