@@ -963,3 +963,25 @@ ath12k IRQ spread, the read-only NAPI budget and mitigation timers, and
 `scripts/linux738/ath12k-aql.patch`, the RC06 AQL scheduler, which sits in the
 tree but not in the applied set and targets the queueing loss behind the 279 to
 460 Mbps realized against a 1200 Mbit/s rate.
+
+## State of the two leftover device tests, 2026-12-25
+
+`page_mode` is a load-time parameter of `qcom-ppe` with permissions 0
+(`edma.c:35`, `module_param(page_mode, int, 0)`), so it does not appear under
+`/sys/module/qcom_ppe/parameters` and cannot be written on a live system. The
+shipped module does carry it (`modinfo qcom-ppe` lists `page_mode (int)`), so the
+test needs no rebuild, only a module swap with the parameter set. A script for it
+is at `~/jcode/scratch/device-check/test-page-mode.sh` and on the router as
+`/root/test-page-mode.sh`. It reloads with the parameter, brings the network back
+and logs the load, with an insurance reboot. Nothing was run: the test needs real
+download traffic to sample, and the router was restored to the routed topology
+where the comparison is against the routed numbers (8.64 ms per MB with flow
+offload on, 11.49 off), not the bridge baseline of 6.95.
+
+`scripts/linux738/ath12k-aql.patch` (41591 bytes, the RC06 AQL scheduler, an RFC
+patch) is in the tree, is not referenced by any build script, and does not apply
+clean to the prepared `ath-backports` tree: a dry run against
+`~/jcode/scratch/slimfinal/src/ath-backports` patches eleven files and fails one
+of twenty-one hunks in `drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c`. It needs
+adaptation before it can be built, and then a device test against the 279 to 460
+Mbps realized throughput and the 271 to 441 `tx failed` per second.
