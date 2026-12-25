@@ -1039,3 +1039,48 @@ the wrong way on this hardware. The reviewer estimate was 5 to 15 percent better
 the measurement is 22 to 38 percent worse. What is left unmeasured is the ath12k
 IRQ spread and the read-only NAPI budget and mitigation timers, and the AQL patch
 for throughput.
+
+## AQL patch built and loaded, 2026-12-25
+
+The AQL patch is not a patch to adapt on this tree: it is already applied in the
+prepared `ath-backports` tree at `~/jcode/scratch/slimfinal/src/ath-backports`.
+A dry run of `scripts/linux738/ath12k-aql.patch` reports one hunk failing in
+`wifi7/dp_tx.c`, and that hunk is a deletion of a line the tree already carries,
+so the failure is the patch noticing it is applied. Reverse-applying it fails the
+same single hunk for the same reason. No adaptation was needed and no change was
+made to the patch.
+
+The tree was built with the documented route:
+
+```
+make -C src/ath-backports -j4 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+  CC=aarch64-linux-gnu-gcc-14 KLIB_BUILD=src/linux-7.3.8 KLIB=$PWD/kmodstage \
+  KERNEL_SUBLEVEL=3 MODPROBE=true EXTRA_CFLAGS="-I$BP/include" \
+  KBUILD_LDFLAGS_MODULE_PREREQ= modules
+```
+
+Both halves come out with debug info (4.8 MB and 1.5 MB), so they are stripped
+with `aarch64-linux-gnu-strip --strip-debug` to match the shipped modules, giving
+`ath12k.ko` 928544 bytes, md5 `702f89ee8e7a6ec37e459082c80f3030`, and
+`ath12k_wifi7.ko` 130888 bytes, md5 `a298d3ac3f9fb6a36b1a595afbfd7909`. The
+shipped pair for comparison is 924616 bytes at md5 `0d89a0ae...` and 130768
+bytes at `ac550f06...`, so the AQL build differs by about 3.9 KB in the main
+module. vermagic and the depends list are identical to the shipped modules.
+
+**Loading it needed one script fix.** The first swap failed and reverted because
+`wifi up` does not `insmod` ath12k: the driver is loaded from `/etc/modules.d` at
+boot, so after `rmmod` the driver never came back and the script saw no module
+where it expected one. Loading the pair explicitly, `ath12k.ko` then
+`ath12k_wifi7.ko` (the wifi7 half depends on the main one, so it unloads first),
+brings the driver up. The revert worked as designed the first time: the shipped
+pair came back at its original md5 and the access point returned.
+
+Two side effects of the reload, both from tearing ath12k out of a running
+system, neither from the patch: the access point renamed itself from `phy1-ap0`
+to `phy2-ap0` because the phy index moves on reload, and the PCIe AER line on
+the now-unused IRQ 35 reports `irq 35: nobody cared` and disables itself. The
+radio works, an station associated, `aql_enable` reads 1, and the per-station
+`aql` debugfs node reports queue depths.
+
+Nothing is measured yet: the throughput and `tx failed` sample needs a download
+through the access point.
