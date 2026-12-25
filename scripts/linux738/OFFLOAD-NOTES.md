@@ -302,7 +302,9 @@ patch, not a hardware limit.
 
 The forwarded frames did not leave the radio, and that is expected: the destination was a
 spoofed address with no associated station, so mac80211 had nowhere to send them. The test
-shows the forward happens, not that a real station would receive it.
+shows the forward happens, not that a real station would receive it. The later runs that
+used the phone's own MAC are in the section below; they measure the forward cleanly and
+leave the transmit question open.
 
 Three measurements had to be discarded before that one, and the reason matters to anyone
 repeating this. `ppe_vp_hw_set()` backs a virtual port with `PPE_VP_CPU_PORT`, so a frame
@@ -605,22 +607,43 @@ R1      armed                   23             0
 R2      unarmed                222           239
 R2      armed                   23             0
 R3      unarmed                 52            57
-R3      armed                  383             0
+R3      armed                -383             0
 ```
 
-So with the entry armed the hardware delivers the frames to the virtual port and the
-access point transmits none of them. That is not a hardware limit, and the reason is in
-the destination: the address was the spoofed `02:00:00:00:00:aa` with no associated
-station, so mac80211 has no station to hand the frame to. Run 10 pointed the entry at the
-phone's own MAC, `6a:85:38:88:63:24`, and the access point still transmitted nothing
-(`vap_tx_delta` 0 while `lan1_rx_delta` fell from 640 to 313, so the frames did leave the
-software bridge).
+The R3 armed delta is negative, so that counter was reset or wrapped between the two
+reads and the round is not usable for the delivery count; `vap_tx_delta` 0 stands in all
+three rounds regardless.
 
-That last one matters and is not explained by the code I have read. A frame handed to a
-VAP with an associated station should transmit. Either the delivery to the virtual port
-does not reach the station path, or the frame is dropped between `edma_rx_deliver_vp()` and
-mac80211 for a reason none of these counters show. Until it is understood, the claim in
-this file that "the forwarded frames did not leave the radio, and that is expected" is too
-strong: with the phone MAC armed, they still did not leave, and the expectation does not
-account for it. This is the open question a driver patch depends on, and it is why the
-downlink half is not as settled as the FDB test suggested.
+So with the spoofed destination armed the hardware delivers the frames to the virtual port and
+the access point transmits none of them. That is expected and not a hardware limit: the
+address `02:00:00:00:00:aa` has no associated station, so mac80211 has nowhere to send the
+frame.
+
+**Run 10 used a real station but cannot be read per frame.** It pointed the entry at the
+phone's own MAC, `6a:85:38:88:63:24`, an associated station:
+
+```
+phase        sent   lan1_rx_delta   vap_tx_delta
+unarmed       150             640           581
+armed at vp   150             313           253
+```
+
+Those deltas are two to four times the 150 frames the test sent, so background traffic on
+the phone and the LAN dominates both counters and neither is attributable to the test.
+Run 14 put the number at 23 of 120 frames when the destination is a virtual port, so the
+test traffic should move the counters by roughly 29 frames at most, and it moved them by
+hundreds. The run therefore neither confirms nor refutes that a delivered frame reaches
+the radio. It is the only run that used a real station, and it is not usable for this
+question.
+
+So what stands is narrower than it looks. The forwarding engine honours a virtual-port
+destination: 23 matched frames with the destination at VP 64 against 0 at port 3 and 0
+unarmed, in three separate runs, measured by a counter that matches the destination
+address. Whether the frame is then transmitted for an associated station is untested by a
+clean measurement. The spoofed-address runs cannot answer it and run 10 is too noisy.
+
+That is the open question the downlink half rests on. Either `edma_rx_deliver_vp()` hands
+the frame to the VAP in a state mac80211 drops, or the delivery reaches the device queue
+and transmits for a real station as it should. The first measurement that would settle it
+is the `dst_match` counter with the phone's MAC armed, the way run 14 did it, against
+`vap_tx_packets` in the same window.
