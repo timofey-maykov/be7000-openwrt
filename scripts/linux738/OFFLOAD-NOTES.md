@@ -1682,6 +1682,12 @@ What a matched pair needs, and why it is two downloads and not one:
   and so does each module reload.
 * The download should be capped into the 30 to 40 MB/s band, `iperf3 -R -b
   300M` or similar, so the two phases land on the same rate.
+* The access point netdev name is not stable across a reload. The samples in
+  this series show `phy1-ap0`, `phy4-ap0` and `phy5-ap0` on the same radio, so
+  the runner re-resolves the name on every use instead of caching it. A cached
+  name would make the traffic wait read an empty counter against an empty
+  counter, get a delta of zero, and sit out its 30 minute timeout on a name
+  that no longer exists, which is a whole wasted session.
 
 `~/.jcode/scratch/device-check/bridge-ab-run.sh` drives the whole thing and
 waits for each of the four reconnect points itself: topology switch, on-phase
