@@ -282,7 +282,7 @@ no VSI field: the fields available are `INVALID_VSI_FWD_EN`, `PROMISC_EN`,
 `PHYSICAL_PORT`, `DST_INFO`, `STATE_CHECK_EN`, `VP_TYPE`, `CONTEXT_ACTIVE` and
 `EG_DATA_VALID` (`ppe_regs.h:464` to `470`), and the current VP code sets exactly the
 routed shape, with the comment that a wireless VP "is routed, not bridged"
-(`ppe_vp.c:119`).
+(`ppe_vp.c:121`).
 
 One question was open and only hardware could answer it: whether the forwarding engine
 enforces VSI membership for an FDB hit whose type is port id. It does not. Answered on
@@ -540,19 +540,19 @@ The driver already installs a static FDB entry for a wireless station.
 `ppe_bridge_fdb_event()` classifies a bridge's software port as a host address, and
 `ppe_bridge_fdb_work_fn()` writes `entry.port = fdb_work->host_addr ? 0 : port`
 (`ppe_bridge.c:1534`), so known unicast to a station is installed towards port 0 instead
-of flooding the VSI. The comment at `ppe_bridge.c:1565` says this is assisted learning so
+of flooding the VSI. The comment at `ppe_bridge.c:1572` says this is assisted learning so
 that known unicast does not flood forever. So the FDB entry for a station exists already;
 what an L2 offload needs is its destination changed from port 0 to the VAP's virtual port
 id. That is the exact write the exp7 module made by hand and the hardware honoured.
 
 The ingress side is where the work is. `ppe_vp_hw_set()` programs a virtual port in the
-routed shape, with the comment that a wireless VP "is routed, not bridged" (`ppe_vp.c:119`),
+routed shape, with the comment that a wireless VP "is routed, not bridged" (`ppe_vp.c:121`),
 and sets `PPE_VP_CPU_PORT` as its physical port. The L2 virtual port table entry has no VSI
 field at all (`ppe_regs.h:464` to `470`), only the L3 one does, so a VP acting as an L2
 *egress* is described only by its L2 entry, which is enough for delivery to its bound
 netdev through `edma_rx_deliver_vp()`. A VP acting as an L2 *source* has no L2 path to the
 FDB: `edma_tx_vp_inject()` tags the source with the VP id and holds no service code
-(`edma_tx.c:427`), which by the driver's own comment runs the L3 ingress pipeline. Whether
+(`edma_tx.c:426`), which by the driver's own comment runs the L3 ingress pipeline. Whether
 that same source tag can also drive an L2 lookup and a bridge forward type is not settled
 by reading the code and would need another experiment, in the shape of exp7 but in the
 upload direction.
