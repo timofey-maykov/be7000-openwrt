@@ -619,6 +619,40 @@ the access point transmits none of them. That is expected and not a hardware lim
 address `02:00:00:00:00:aa` has no associated station, so mac80211 has nowhere to send the
 frame.
 
+The code says the same thing and names the exact check. `edma_rx_deliver_vp()` calls
+`dev_queue_xmit()` on the bound net device, which enters `ieee80211_subif_start_xmit()` and
+then `__ieee80211_subif_start_xmit()`. At `net/mac80211/tx.c:4536` the driver looks the
+receiver up with `ieee80211_lookup_ra_sta()`; for an AP interface it is
+`sta_info_get(sdata, skb->data)` and a miss comes back as `ERR_PTR(-ENOENT)`, which the
+caller turns into `sta = NULL` at `tx.c:4540` to `4541`. The station is then unauthorised
+by construction, and the unicast drop condition at `tx.c:3063` fires: `!multicast &&
+!authorized`, with the EAPOL exception not applicable to an ICMP echo. It returns `-EPERM`
+and goes to `free`.
+
+The same holds on the other transmit handler. ath12k sets `SUPPORTS_TX_ENCAP_OFFLOAD` when
+firmware advertises `WMI_TLV_SERVICE_ETH_OFFLOAD` (`ath12k/mac.c:14928`), which makes
+mac80211 swap the netdev operations to `ieee80211_dataif_8023_ops` while the interface is
+up (`net/mac80211/iface.c:1168`). That path is not a way out either: it looks the station
+up the same way and, for a unicast frame with none, falls to `skip_offload` at
+`tx.c:4991` to `4993`, which calls `ieee80211_subif_start_xmit()` and lands on the drop
+above. So a delivered frame with no station is dropped before any transmit counter moves,
+whichever handler the interface registered.
+
+That drop runs inside `ieee80211_build_hdr()`, which is called at `tx.c:4572`, before
+`dev_sw_netstats_tx_add(dev, 1, skb->len)` at `tx.c:4579`. The access point's `tx_packets`
+counter is fed by that function or by the equivalent one on the fast and 802.3 paths
+(`tx.c:3760`, `tx.c:4925`), and both of those need a station to be reached at all. So a
+frame dropped for want of a station never reaches the counter. Zero in run 13 is what the
+code predicts, and it is not evidence about the delivery path at all.
+
+The same reading says what a real station changes. With the phone associated and
+authorised, `sta_info_get()` returns the station, `authorized` is true, the drop does not
+fire, the counter increments, and the frame goes on to `ieee80211_xmit()`. So the
+measurement that would settle the transmit question is the one already described: arm the
+entry at the phone's MAC and read `dst_match` together with `vap_tx_packets` in the same
+window, the way run 14 did it. Run 10 had the right destination but background traffic
+swamped both counters.
+
 **Run 10 used a real station but cannot be read per frame.** It pointed the entry at the
 phone's own MAC, `6a:85:38:88:63:24`, an associated station:
 
