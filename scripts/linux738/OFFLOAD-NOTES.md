@@ -1932,3 +1932,23 @@ started by hand during the download that will be measured.
 
 The 20:24 run left no sample: the on phase never got traffic, so `bench-abon.txt`
 still holds the 20:07 sample and there is nothing new to analyze.
+
+The next attempt takes two scripts and one operator, in this order, and nothing
+fires by itself:
+
+    sh /root/mode-switch.sh bridged          # AP into br-lan
+    # reassociate the client
+    sh /root/bridge-ab-pair.sh 45            # on phase, reload, control, restore
+    # after the on phase reload: reassociate and restart the iperf3 download
+    # after the control reload:  reassociate and restart the iperf3 download
+    sh /root/mode-switch.sh routed           # when the measurement is over
+
+`bridge-ab-pair.sh` is the new half and exists because the two things the
+earlier runners did, switching the topology and firing on a download, are
+exactly what cut live traffic. It does neither: it refuses to start unless the
+access point is already in `br-lan`, it takes the same lock, it only does the
+two module loads and the two samples, and it leaves the topology bridged on
+purpose so nothing is cut at the end. `bench-hw.sh` waits for traffic itself for
+up to 800 s, so the download can be started before or after the script. Verified
+on the router with the access point still routed: it exits 1 with `the access
+point is in br-wlan, not br-lan`, and leaves no lock behind.
