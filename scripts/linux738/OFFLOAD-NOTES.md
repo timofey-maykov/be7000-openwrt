@@ -879,8 +879,11 @@ first, the control second.
 not throughput matched: the control pushed 57.6 MB per second mean against 35.0 on the
 same radio, with the same reported 720 Mbps station rate, so the client or the run
 differed between the two. CPU per MB falls as throughput rises on this box (the earlier
-routed A/B showed the same), which is the direction that would flatter the control. The
-control also has only two samples in the overlapping band: at 40 MB/s it costs 4.71 ms
+routed A/B showed the same), which is the direction that would flatter the control.
+That rate effect was later measured and is much smaller than this sentence
+implies, see the correlation audit at the end of this file: it explains about a
+fifth of the gap, not the gap. The control also has only two samples in the
+overlapping band: at 40 MB/s it costs 4.71 ms
 per MB against the offload phase 8.81 to 10.66 in its 30 to 40 MB/s range. Restricted to
 the overlap the offload phase is not cheaper, and the sample count there is too small to
 claim it is more expensive. The honest reading of this pair is that it shows no CPU win,
@@ -905,7 +908,9 @@ only control sample. That is the open measurement, not the decision. The offload
 is the reproducible one, and the pair as run shows no CPU win: the two offload runs cost
 9.70 and 8.93 ms per MB at 279 and 298 Mbps, while the control cost 7.15 ms per MB at
 460 Mbps, and CPU per MB falls with throughput here, so the control figure is the
-flattered one. If a throughput capped control run lands near the offload rate and keeps
+flattered one. That correction is worth about a fifth of the gap, not all of it,
+see the correlation audit at the end of this file. If a throughput capped control
+run lands near the offload rate and keeps
 its 7 to 8 ms per MB, the patch costs a small amount rather than saving one, which the
 routed A/B ceiling already predicted.
 
@@ -1008,8 +1013,10 @@ softirq ms per MB (whole run)             10.74           8.14
 ```
 
 The whole-run figures are not comparable because the two runs differ in rate,
-and CPU per MB falls as rate rises here. Rate banded, which is the comparison
-that matters:
+and CPU per MB falls as rate rises here. That rate effect was later measured to
+be small, r = -0.10 pooled over fourteen phases, see the correlation audit at
+the end of this file, so the banded comparison below is the one to trust.
+Rate banded, which is the comparison that matters:
 
 ```
                                     page_mode=1    page_mode=0    delta
@@ -1479,8 +1486,10 @@ unaffected.
 What is still open on the CPU question: the rate matched A/B for bridged
 offload. The control has one sample at 460 Mbps against two offload phases at
 279 and 298, and CPU per MB falls with rate on this box, so the control figure
-is the flattered one. A rate capped control in the offload band settles
-whether the patch costs a little or nothing. It needs no rebuild, but it is
+is the flattered one. That last clause was later measured and is much weaker
+than it reads, r = -0.10 pooled, worth about a fifth of the gap, see the
+correlation audit at the end of this file. A rate capped control in the offload
+band settles whether the patch costs a little or nothing. It needs no rebuild, but it is
 two downloads and not one, see the armed run at the end of this file, because
 `bridge_offload` is a 0444 module parameter and the reload cuts the link.
 
@@ -1808,3 +1817,30 @@ it either way, 7.6 against 6.8 retries per second, and per MB they read 0.162
 against 0.072 only because the off phase moved twice the bytes in the same time,
 while failed transmit attempts per MB are close, 2.9 against 2.7. The GRO
 bypass is the first thing to suspect if the rate loss is ever chased.
+
+**The claim that CPU per MB falls as the rate rises is much weaker than this
+file has been treating it.** It is repeated four times above, always to argue
+that a faster control phase flatters the control, and it has been carrying the
+argument that the bridged pair shows no CPU win. It was never measured as a
+slope. It comes from a per-second correlation between absolute CPU and rate,
+0.53 in the bridge baseline, which is bound to be positive because one rises
+with the other, and says nothing about the cost per byte.
+
+Read properly, from the per-second rows of every phase on this box, the
+relationship between cost per MB and rate is small and mostly absent. The
+correlations are +0.03 and -0.19 in the routed pair, -0.26, -0.14 and -0.39 in
+the three bridge phases of the 16:46 chain, +0.06 and +0.29 tonight, and -0.06,
+-0.01, -0.45, +0.01, -0.22, +0.09 and -0.15 in the remaining chains. Pooled
+over the fourteen phases that can be fitted, r is -0.10 at Z = -2.47, so the
+direction is real and the size is tiny. Put back on the scale of the phase
+gaps, a drop from 55 to 35 MB/s moves cost by about 0.5 ms per MB, against the
+2.55 ms per MB that separates the control from the offload phases in the 16:46
+chain, so the rate explains at most a fifth of that gap.
+
+The consequence is that the two conclusions the file has been drawing from the
+rate are both wrong. The faster control is not a flattered control, and the
+unmatched pair is not mostly an artefact of its rates. What does remain true is
+the narrower version, that an unmatched pair cannot be read as a result at all,
+which is why the rate capped A/B is still the open measurement. It is no longer
+the case that the open measurement is likely to overturn the reading: the
+direction it could move is a fifth of the gap, not the gap.
