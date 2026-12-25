@@ -2320,7 +2320,10 @@ inside it.
 At 1200.9 Mbit/s a 1514 byte frame needs 10.08 us of air time, so what the
 total holds beyond the payload is aggregate overhead, and that went up 3.8
 times. If an A-MPDU carries a fixed cost of about 50 us of preamble and block
-ack, the depth fell from about 20 frames to about 6. Retries per megabyte are
+ack, the depth fell from about 20 frames to about 6. That 50 us and the shipped
+depth of about 20 are both withdrawn: the 50 us was assumed, and the shipped
+depth measures 79.8 frames, so the 50 us cannot be right either. Retries per
+megabyte are
 0.045 on the off path and 0.023 on the on path, so a retry storm is not the
 explanation, and frame size is the same on both, so neither is smaller frames.
 
@@ -2395,14 +2398,51 @@ them is `mpdu_tried` in the type 1 `HTT_TX_PDEV_STATS_CMN_TLV` block, which read
 firmware's own transmit time, so the depth and the per frame air time can both
 be taken from the same pair of reads.
 
+## The off path aggregate depth, read from the counters, 2026-12-25
+
+The depth is no longer an inference, and it is not the 20 the 50 us assumption
+gave. This boot ran the shipped module from 22:38:49 until the swap at 23:00:54
+and has carried no traffic since, so the cumulative counters on the radio are
+the shipped path's download and nothing else. At 23:19 `phy1-ap0` has sent
+21,019,751 frames against `num_data_ppdus_tried_ota` 263,525, and both are whole
+radio, so the average aggregate holds 79.8 frames. The stations' own `tx
+packets` add up to 21,018,361, within 1,390 of the netdev count, so the two
+sides really are the same scope.
+
+Two careful readings of that. A PPDU addresses one receiver, so the phone's
+16,451,829 frames over the whole radio's 263,525 aggregates, 62.4, is a lower
+bound on the phone's own depth rather than the depth itself. And the fixed cost
+that a depth of 79.8 implies does not land where it should: the phone's
+2.34 us of overhead per frame over 79.8 frames is 186 us per aggregate, while a
+preamble, a SIFS and a block ack in HE are nearer 70 to 100. So `tx duration`
+carries more per aggregate than the frame sizes and the rate account for, or
+`num_data_ppdus_tried_ota` counts something other than the aggregates those
+frames went out in. I am not going to pick between them from these counters.
+
+What that costs the earlier reasoning is the chain that ran from an assumed
+50 us to a shipped depth of about 20 to a patched depth of about 6. The 50 us was
+assumed and the measurement says 79.8, so the patch's depth cannot be 6 by that
+route. The patched path's 8.84 us of overhead per frame is still 3.8 times the
+shipped 2.34, and that ratio does not depend on any depth assumption; the depth
+it implies does, and at 79.8 it would be near 21 rather than 6. The reading on
+the patched module is still owed and the probe on the device is what takes it.
+
+One more thing the counters say: `ppdu_ok` is 304,610 while the data PPDUs are
+263,525 and the beacons over 2,422 s at one every 100 ms are about 24,220, which
+leaves 16,865 PPDUs that are neither. So the 10 a second beacon estimate is a
+floor on the non-data traffic, not the whole of it, and the beacon free
+denominator in the type 1 block is the one to use rather than a subtraction.
+
 Both candidates for the penalty are software, so the answer to the question does
-not depend on which one it is. The depth is still an inference, and the
-measurement that would settle it is a pair of `num_data_ppdus_tried_ota`
-reads on each path over the same traffic, which the probe on the device now
-takes under the download. If the depth comes back near 18 the aggregation is
-intact and the extra air time is a lower MCS, if it comes back near 6 the
-aggregation is what was lost. The first would point at rate control, the
-second at the queue `dev_queue_xmit` is handed in `edma_rx_deliver_vp`.
+not depend on which one it is. What is still open is the patched depth, and the
+measurement that settles it is a pair of `num_data_ppdus_tried_ota` reads on
+each path over the same traffic, which the probe on the device now takes under
+the download. The shipped side reads 62.4 phone frames per aggregate at the
+lowest and the patched side falls somewhere below that. A patched figure near 21
+would mean the aggregation is the same and the air time went somewhere else, one
+near 6 that the aggregation is what was lost. The size of the fall is what the
+reading gives, and it points at the queue `dev_queue_xmit` is handed in
+`edma_rx_deliver_vp` either filling at a lower depth or collapsing.
 
 ## One reboot while the on path was carrying traffic, unexplained, 2026-12-25
 
