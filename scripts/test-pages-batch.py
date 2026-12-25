@@ -29,14 +29,14 @@ sleep() { test "$1" = 25; echo "$FINAL" > "$HEAD_FILE"; }
 
 
 class Batch(unittest.TestCase):
-    def select(self, live, first, final, mode='workflow', success=True):
+    def select(self, live, first, final, mode='workflow', success=True, event='push'):
         with tempfile.TemporaryDirectory() as directory:
             tip = Path(directory, 'tip')
             output = Path(directory, 'output')
             tip.write_text(first)
             output.touch()
             env = dict(os.environ, MODE=mode, LIVE=live, HEAD_FILE=str(tip), FINAL=final,
-                       GITHUB_RUN_ID='1', GITHUB_REPOSITORY='owner/repo', GITHUB_OUTPUT=str(output))
+                       GITHUB_EVENT_NAME=event, GITHUB_RUN_ID='1', GITHUB_REPOSITORY='owner/repo', GITHUB_OUTPUT=str(output))
             result = subprocess.run(['bash', '-c', MOCK + SELECT], env=env, capture_output=True)
             self.assertEqual(result.returncode == 0, success, result.stderr)
             return output.read_text().strip()
@@ -49,6 +49,10 @@ class Batch(unittest.TestCase):
         self.assertEqual(self.select('', a, b), 'revision=' + b)
         self.assertEqual(self.select(old, a, b, mode='legacy'), '')
         self.assertEqual(self.select(old, a, 'bad', success=False), '')
+
+    def test_manual_dispatch_republishes_current_revision(self):
+        tip = 'a' * 40
+        self.assertEqual(self.select(tip, tip, tip, event='workflow_dispatch'), 'revision=' + tip)
 
     def test_publishers_signal_and_store_checks_bytes(self):
         for name in ['build', 'linux738', 'extra-feed', 'hybrid-failover-feed',

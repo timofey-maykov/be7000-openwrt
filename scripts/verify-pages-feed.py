@@ -37,6 +37,12 @@ FIX = re.compile(
     r"(?:([a-f0-9]{64})|bundle-[a-z0-9][a-z0-9-]{0,23}-[0-9]{1,6}[.][0-9]{1,6}-r[1-9][0-9]{0,5})[.]apk"
 )
 
+# Recovery downloads use the signed v2 catalog instead of packages.adb.
+RESCUE = re.compile(
+    r"feed/rescue/v1/xiaomi,be7000/[0-9]+[.][0-9]+[.][0-9]+/"
+    r"[a-f0-9]{32}/([a-f0-9]{64})[.]apk"
+)
+
 
 def manifest(tree):
     if tree["truncated"]:
@@ -55,9 +61,15 @@ def manifest(tree):
     if not any(p.endswith("/packages.adb") for p in files):
         raise ValueError("No package indexes in feed")
     for path in files:
-        if path.endswith(".apk") and path.rsplit("/", 1)[0] + "/packages.adb" not in files:
-            if not FIX.fullmatch(path):
-                raise ValueError(f"No index beside {path}")
+        if not path.endswith(".apk"):
+            continue
+        folder = path.rsplit("/", 1)[0] + "/"
+        if path.startswith("feed/rescue/"):
+            if not RESCUE.fullmatch(path) or not all(
+                    folder + name in files for name in ("index-v2", "index-v2.sig")):
+                raise ValueError(f"Invalid recovery package or missing v2 catalog: {path}")
+        elif folder + "packages.adb" not in files and not FIX.fullmatch(path):
+            raise ValueError(f"No index beside {path}")
     return files
 
 
@@ -178,7 +190,7 @@ def download(path, expected):
             if len(body) != size:
                 conn.close()
                 return f"HTTP 200, got {len(body)} bytes, expected {size}"
-            fix = FIX.fullmatch(path)
+            fix = FIX.fullmatch(path) or RESCUE.fullmatch(path)
             if fix and fix[1] and hashlib.sha256(body).hexdigest() != fix[1]:
                 return "Fix payload SHA-256 differs from its filename"
             # Git object IDs include the object type and uncompressed size.

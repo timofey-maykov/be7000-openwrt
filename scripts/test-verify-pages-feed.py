@@ -52,6 +52,32 @@ class FeedCheck(unittest.TestCase):
                 error = check.download(path, (4, OID))
                 self.assertEqual(error is None, path == payload)
 
+    def test_rescue_apks_require_catalog_and_content_address(self):
+        folder = "feed/rescue/v1/xiaomi,be7000/1.6.10/" + "a" * 32 + "/"
+        catalog = [folder + "index-v2", folder + "index-v2.sig"]
+        name = hashlib.sha256(DATA).hexdigest() + ".apk"
+        payload = folder + name
+        self.assertEqual(set(check.manifest(tree(INDEX, *catalog, payload))),
+                         {INDEX, *catalog, payload})
+        for missing in catalog:
+            with self.subTest(missing=missing), self.assertRaises(ValueError):
+                check.manifest(tree(INDEX, payload, *set(catalog).difference([missing])))
+        for bad in (folder + "r4.apk", folder + name[1:], folder + "sub/" + name,
+                    folder + "bundle-maintenance-1.0-r7.apk"):
+            with self.subTest(path=bad), self.assertRaises(ValueError):
+                check.manifest(tree(INDEX, *catalog, bad))
+        for bad in (folder.replace("be7000", "other"), folder.replace("1.6.10", "latest"),
+                    folder.replace("a" * 32, "a" * 31)):
+            with self.subTest(folder=bad), self.assertRaises(ValueError):
+                check.manifest(tree(INDEX, bad + "index-v2", bad + "index-v2.sig", bad + name))
+        with patch.object(check.LOCAL, "conn", Mock(), create=True) as conn:
+            for path in (payload, folder + "0" * 64 + ".apk"):
+                response = io.BytesIO(DATA)
+                response.status = 200
+                conn.getresponse.return_value = response
+                error = check.download(path, (4, OID))
+                self.assertEqual(error is None, path == payload)
+
     def test_manifest(self):
         self.assertEqual(check.manifest(tree(INDEX, PACKAGE, "index.html")),
                          {INDEX: (4, OID), PACKAGE: (4, OID)})
