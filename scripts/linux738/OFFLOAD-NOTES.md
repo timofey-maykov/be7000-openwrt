@@ -2402,9 +2402,10 @@ than type 1, and it is what the next section uses.
 
 The depth is no longer an inference, and it is not the 20 the 50 us assumption
 gave. This boot ran the shipped module from 22:38:49 until the swap at 23:00:54,
-and the download that filled these counters happened in that window. Nothing has
-crossed the access point since the swap, so the cumulative counters on the radio
-are the shipped path's download and no other traffic. At 23:19 `phy1-ap0` has sent
+and the download that filled these counters happened in that window. No download
+has crossed the access point since the swap, so the cumulative radio counters are
+the shipped path's download plus a second station's trickle, which a later
+section sizes. At 23:19 `phy1-ap0` has sent
 21,019,751 frames against `num_data_ppdus_tried_ota` 263,525, and both are whole
 radio, so the average aggregate holds 79.8 frames. The stations' own `tx
 packets` add up to 21,018,361, within 1,390 of the netdev count, so the two
@@ -2443,17 +2444,35 @@ lower bound on the phone's own share rather than its depth, and the 79.8 mixes
 both stations. Neither number is wrong as stated, but the per station split
 cannot be read from these counters alone.
 
-The 3.78 frames per MPDU is worth putting beside the GRO A/B from earlier today,
-which put GRO at 3.77 frames per skb. The two are the same number to two decimal
-places, so the A-MSDU the firmware receives is very likely one skb each, and the
-coalescing the stack does on `lan1` is what becomes the A-MSDU the firmware
-nests into the A-MPDU. That reading is a coincidence of two measurements taken
-hours apart and should be tested rather than assumed, but if it holds it gives
-the two layer split a physical meaning: 3.77 frames per skb from GRO, 21 of
-those skbs per A-MPDU from the firmware queue. It also sharpens the on path
-question, because `edma_rx_deliver_vp` hands `dev_queue_xmit` one frame at a
-time, so the skb the access point gets on that path is a single frame and the
-A-MSDU layer would have nothing to build from.
+The 3.93 frames per MPDU that comes out of two counters in the same block and
+the same snapshot is the same-source reading, and the 3.78 used earlier in these
+notes mixes the netdev frame count with the type 3 MPDU sum. The 3.78 is worth
+putting beside the GRO A/B from earlier today, which put GRO at 3.77 frames per
+skb. That is a match to two decimal places between two counters of different
+origin, and it is where the agreement stops. Software A-MSDU is off here:
+`ieee80211_amsdu_aggregate` returns at `net/mac80211/tx.c:3493` unless `local->hw`
+has `TX_AMSDU`, ath12k never sets that flag, and the aggregate call sits at :3754
+on the non-offload path anyway. The encap-offload path does not build one either.
+`ieee80211_8023_xmit` at :4696 calls `ieee80211_tx_skb_fixup` at :4738, which
+segments a GSO skb by `skb_gso_segment` at :3702 and linearizes anything else at
+:3712, then sets `IEEE80211_TX_CTL_HW_80211_ENCAP` at :4751 and counts one
+netdev packet per frame at :4771. `scatter-gather` is off on `phy1-ap0` and
+enabled on `lan1`, so a coalesced skb is linearized rather than kept in
+fragments, and `wifi7/dp_tx.c:365` maps the whole skb in one buffer, so nothing
+in the driver can assemble an A-MSDU either.
+
+So the frames per MPDU has no mechanism on either side of the handoff, whichever
+numerator is used. One skb is one frame, the driver hands the firmware one buffer
+per frame, and the firmware reports about four frames per MPDU. The match with
+the GRO figure must be a coincidence, and the origin of the four is unresolved.
+Two candidates are worth naming: the firmware can be building the A-MSDU itself,
+or `msdu_count_tqm` does not mean what its name says. Neither is tested, and the
+earlier claim here that coalescing on `lan1` decides the payload of one MPDU is
+withdrawn, along with the claim that it explains the on path.
+
+The on path question stays open for the same reason. `edma_rx_deliver_vp` hands
+`dev_queue_xmit` one frame at a time, but a frame per skb is also what the
+shipped path delivers, so that difference cannot be what separates the two.
 
 That gives a prediction with no free parameter in it, and it lands on the
 measured patched figure. Take the two shipped numbers as fixed: 186.2 us of
@@ -2506,6 +2525,82 @@ would mean the aggregation is the same and the air time went somewhere else, one
 near 6 that the aggregation is what was lost. The size of the fall is what the
 reading gives, and it points at the queue `dev_queue_xmit` is handed in
 `edma_rx_deliver_vp` either filling at a lower depth or collapsing.
+
+## The counters hold two stations, and the patched layer split, 2026-12-25
+
+Every radio counter here is a sum over both associated stations, and the netdev
+`tx_packets` on `phy1-ap0` is too. At 23:25 the phone `34:86:da:ab:03:b6` stands
+at 16,452,137 frames and 24,899,132,449 bytes, 1,513.4 bytes per frame, with
+`tx duration` 204,389,531 us. The second station `ee:90:02:ce:c2:db` stands at
+4,566,798 frames and 348,241,298 bytes, 76.3 bytes per frame, so it is 21.7
+percent of the frames and 1.38 percent of the bytes. Its own `rx bytes` is 33.6
+GB, so it is uploading to the access point and the access point answers with
+tiny frames, which is what a 76 byte transmit average is. The two stations' frames
+add to 21,018,935 at 23:25 against 20,979,491 on the radio's `msdu_count_tqm` at
+23:02, within 0.2 percent, so the station sum and the radio counter are the same
+population.
+
+The consequence is that the shipped figures above are a two station average. The
+phone's own 12.42 us per frame at 23:25 is the shipped path's number for the
+1514 byte frames it sent, and the 10.61 us per frame from the radio counters is
+lower because station2's 4.5M frames cost 5.27 us each over the whole session.
+At 22:57 the radio's `msdu_count_tqm` was 20,979,193 against 16,451,321 phone
+frames, which leaves 4,527,872 frames for station2, so its shipped window cost
+was at most 5.16 us per frame and probably less, since its `tx duration` 24,046,222
+us at 23:19 also covers the 38,660 frames it sent after the swap.
+
+The first patched module aggregation read is between the post swap snapshot at
+23:02 and the one at 23:37, 2,104 s apart. Frames `msdu_count_tqm` rise 3,464,264,
+`mpdu_count_tqm` 823,967, `num_data_ppdus_tried_ota` 434,357,
+`num_total_ppdus_tried_ota` 455,777 and `tx_time_dur_data` 68,924,005 us. That is
+7.98 frames per PPDU, 1.90 MPDUs per PPDU, 4.20 frames per MPDU, 158.7 us per
+PPDU and 19.90 us per frame. Against the shipped 80.86, 20.59, 3.93, 857.8 and
+10.61, the A-MPDU layer is what collapsed, from 20.6 MPDUs per PPDU to 1.90,
+while the frames per MPDU did not move.
+
+Almost all of that window is station2. Its frames go 4,566,798 to 7,995,711 and
+its `tx duration` 24,073,431 to 86,371,182 us, a delta of 3,428,913 frames and
+62,297,751 us, which is 18.17 us per frame. The radio's frame delta over
+23:02 to 23:37 is 3,464,264, and station2's 3,428,913 over 23:25 to 23:37 is 99
+percent of it, so the phone added only 1,784 frames between 23:25 and 23:37.
+That gives a matched pair, the same station on both modules:
+5.16 us per frame at most across its shipped frames, from the bound above,
+against 18.17 us per frame after the swap, a factor of 3.5. The depth side is
+consistent, 7.89 frames per PPDU for station2 in the patched window against a
+lower bound of 17.6 in the shipped one, since a PPDU addresses one receiver and
+the radio's 259,454 data PPDUs bound it.
+
+The caveat is the payload. The shipped window is 1514 byte frames and the
+patched window is 76 byte frames, so this is not a like for like comparison even
+though it is the same station. An 8 frame PPDU at 1200.9 Mbit/s carries 4.1 us
+of payload inside a 158.7 us PPDU, so the patched PPDUs are being sent at a much
+lower rate than the station's best rate, and that is unexplained. What it does
+not explain is the direction: per frame air time went up while per MPDU frames
+stayed the same, on the same station, with no rate change to lean on since the
+station's rate is the same 1200.9 Mbit/s in both reads.
+
+Two facts about the counters themselves came out of an idle window, two parseable
+snapshots 439 s apart. `num_total_ppdus_tried_ota` rises 4,664 against
+`num_data_ppdus_tried_ota` 361, which is 9.8 non-data PPDUs a second and matches
+the 100 ms beacon interval, so while idle the beacons are the whole of the
+non-data traffic. That does not close the 16,865 PPDUs left over at 23:19, since
+in the shipped window the non-data count is 299,092 less 259,454 against about
+10,900 beacons over the 1,090 s from the reboot to the 22:57 read, so the excess
+is roughly 29,000 and belongs to the download period rather than to idle time.
+
+A second idle result answers a question the counters raised: `mpdu_count_tqm`
+does not count beacon MPDUs. Over those 439 s it rises 167 while type 3
+`mpdu_tried_cnt` summed over all queues rises 4,672, and the gap between the two
+rises by exactly that difference, 4,505, against 4,390 beacons a 439 s window at
+10 a second implies. In idle the gap grows at the beacon rate, so the two
+counters differ by beacons and nothing else. That makes the standing gap the
+number to ask about: at 23:37 type 3 exceeds `mpdu_count_tqm` by 273,193, which
+is far more than the roughly 34,900 beacons a 3,490 s uptime implies, so most of
+it accumulated during the download rather than accreting since boot. The
+download's `mpdu_requeued` of 228,294 is the right order of magnitude and is a
+candidate, untested. The gap is unexplained. The two counters agree within 4.4
+percent at the 23:37 read, which is why the A-MPDU reading is taken from
+`mpdu_count_tqm` and not from type 3.
 
 ## One reboot while the on path was carrying traffic, unexplained, 2026-12-25
 
