@@ -2064,26 +2064,23 @@ on 192.168.1.0/24 while the phone is on 192.168.77.0/24, and the host's own Wi-F
 is not associated with anything, so the host cannot act as the wireless client
 either.
 
-The AP transmit rate mask was tried as a lever that does not depend on the
-client, and it is not usable yet. `iw dev phy5-ap0 set bitrates legacy-5 6 12 24`
-is accepted and the station dump then shows `tx bitrate: 6.0 MBit/s`, so a mask
-can move the radio rate from the router. But the rest of the forms either error
-or are accepted and ignored: `he-mcs-5 2:MCS0-MCS3` and `vht-mcs-5 2:0-3` return
-`command failed: Invalid argument (-22)`, `legacy-5 36 48 54` and `legacy-5 54`
-also return -22, `ht-mcs-5 0 1 2 3` and `legacy-5 24 36` return rc 0 while the
-station stays at HE-MCS 9, so an rc of 0 does not mean the mask took effect. Only
-the 6/12/24 legacy mask did anything, and it drops the link to a rate far below
-the 40 to 80 Mbit/s band, with no usable middle setting found. So this is not a
-route to a matched phase today.
+The AP transmit rate mask is not a lever at all, and the earlier reading of it
+was wrong. `iw dev phy5-ap0 set bitrates legacy-5 6 12 24` returns rc 0 and the
+station dump then shows `tx bitrate: 6.0 MBit/s`, which looked like the mask
+taking effect. It was not: the station was idle and 6.0 is the rate of the last
+frame sent. Under real traffic the mask does nothing. With 100 pings at 1400 B
+after each mask, tx stayed at HE rates: baseline HE-MCS 9 960.7, after
+`legacy-5 24` HE-MCS 8 864.8, after `legacy-5 6` and after `legacy-5 12 24` and
+`legacy-5 6 12` each HE-MCS 7 720.6, so the value moved with the traffic and not
+with the mask. `he-mcs-5 2:MCS0-MCS3`, `vht-mcs-5 2:0-3`, `legacy-5 36 48 54` and
+`legacy-5 54` return `command failed: Invalid argument (-22)`; `ht-mcs-5 0 1 2 3`
+and `legacy-5 24 36` return rc 0 and are ignored. So an rc of 0 means nothing
+here, the driver accepts the mask and rate control ignores it.
 
-Clearing the mask is clean and verified: with no arguments it returns rc 0 and
-the station goes back to HE. Before the mask 1080.6 Mbit/s HE-MCS 10, 6.0 while it
-was on, then 12.0 and 24.0 on the polls while it cleared, 324.2 HE-MCS 6, and
-after clearing it and flooding 300 pings at 1400 B, 1080.6 Mbit/s HE-MCS 10 on tx
-and 1200.9 Mbit/s HE-MCS 11 on rx, the same as before. A downlink ping flood
-intended to speed that up earlier never ran, busybox ping rejected `-i 0.2`, so
-that recovery was the driver's own rate control. A reading of 6.0 Mbit/s at idle
-is the last frame rate and means nothing on its own.
+The lesson for this file: a station dump read while the link is idle shows the
+last frame's rate, so a `tx bitrate` figure only means anything after traffic.
+The way to read it is a ping flood first, as above. Clearing the mask with no
+arguments also returns rc 0 and changes nothing, since it never took effect.
 
 `bridge-ab-wait-band.sh` now gates on a band instead of a floor, 20 to 40 MB/s,
 which is 40 to 80 Mbit/s held over four consecutive 2 s polls. The old one fired
