@@ -1345,3 +1345,43 @@ back at its default 1 and the interrupt affinities are back at 0-3.
 
 Interrupt spread is the one real CPU saving so far, 16 percent of the host cost
 at the matched rate, and it is a boot time setting the image does not set.
+
+## Mitigation packet count at 64, measured, 2026-12-25
+
+The last reloadable knob, and the only EDMA parameter that reaches hardware:
+`edma_rx_mitigation_pkt_cnt=64` and `edma_tx_mitigation_pkt_cnt=64` against the
+default of 16. Loaded by `bench-mitigation.sh`, which carried over
+`bridge_offload=0 tx_bql=1` so the module differed from the control in that one
+value, then sampled 30 s routed.
+
+```
+phase    rows  steady  Mbps   cpu ms/MB        softirq ms/MB
+mit64      30      22   369.4  7.41 +- 0.33    6.00 +- 0.33
+capctl     30      29   428.8  7.70 +- 0.43    6.61 +- 0.39
+```
+
+`steady` counts the rows where the station stayed above 1000 Mbit/s, because
+this sample has seven rows at 24 Mbit/s: the reload took the wired netdevs down,
+the client reassociated on its own but the transfer only restarted partway in,
+so the first rows of the window are the tail of a comeback. All 30 rows give the
+same picture, 7.71 against 7.71 ms per MB.
+
+The difference is not a difference: 0.29 ms per MB, t = 0.5, and the softirq
+difference 0.61, t = 1.2. So raising the mitigation packet count fourfold saves
+nothing measurable on this box. Throughput came in 59 Mbps lower on the steady
+rows, t = 5.4, but the two samples are not in the same session (the reload
+separates them) so that half is confounded, and it is in the direction a longer
+interrupt hold would hurt, not help.
+
+That closes the EDMA tuning list. Measured with a controlled pair, only the
+interrupt spread saves anything: 1.15 ms per MB of 7.24, all of it receive
+softirq. page_mode=1 is 22 to 38 percent worse. AQL costs 28 Mbps of rate and
+saves no CPU. Mitigation packet count at 64 is flat.
+
+Router state after this: shipped `qcom-ppe` md5 `799ff31d`, loaded with
+`bridge_offload=0 tx_bql=1 edma_rx_mitigation_pkt_cnt=64
+edma_tx_mitigation_pkt_cnt=64`. AQL ath12k build md5 `702f89ee` still loaded,
+`aql_enable` at its default 1, interrupt affinities back at 0-3. The shipped
+ath12k pair is at `/lib/modules/7.3.8/ath12k.ship.ko` and `ath12k_wifi7.ship.ko`
+and `/root/restore-ath12k.sh` restores it in one step, with an explicit insmod
+order and an insurance reboot.
