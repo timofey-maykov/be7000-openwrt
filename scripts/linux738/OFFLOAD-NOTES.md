@@ -2392,11 +2392,13 @@ interval printed next to it, `list_mpdu_cnt_hist_intvl = 30` on the device, and
 `debugfs_htt_stats.h`. Bin 0 therefore holds every queue from 0 to 29 MPDUs, so
 a depth of 6 and a depth of 20 land in the same bin and the histogram cannot
 separate them. An idle read of type 6 returned `0:137, 1:0, 2:1` and the rest
-zero, so it is readable and it is not stale, just coarse. What does separate
-them is `mpdu_tried` in the type 1 `HTT_TX_PDEV_STATS_CMN_TLV` block, which read
-0 while idle and is now recorded by the probe alongside `tx_time_dur_data`, the
-firmware's own transmit time, so the depth and the per frame air time can both
-be taken from the same pair of reads.
+zero, so it is readable and it is not stale, just coarse. The field that would
+separate them, `mpdu_tried` in the type 1 `HTT_TX_PDEV_STATS_CMN_TLV` block, is
+dead on this firmware: it reads 0 while idle and still 0 after the radio has
+sent 21,019,441 frames this boot. So the depth has to come from the two
+counters that do move, `tx_packets` and `num_data_ppdus_tried_ota`, and what the
+probe adds is `tx_time_dur_data`, the firmware's own transmit time, next to the
+station's `tx duration`.
 
 ## The off path aggregate depth, read from the counters, 2026-12-25
 
