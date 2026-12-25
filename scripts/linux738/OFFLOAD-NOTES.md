@@ -1265,3 +1265,60 @@ What is left open, in the order it was queued: the AQL off/on pair, the
 interrupt spread pair and the matched-rate control window, chained into one
 client session and armed behind `/root/bench-aql-flip-wait.sh`; then the
 mitigation packet count reload on its own.
+
+## AQL and interrupt spread, measured in one session, 2026-12-25
+
+One client session, one continuous download, four measured windows back to
+back: AQL off, AQL on, interrupts parked, interrupts spread, then a plain
+control window at the end. Station held 1200.9 Mbit/s through all of them,
+signal -42 dBm, no association event during the run, all thermal zones at 44 to
+46 C. The control window is what checks the drift: it ran last and came back at
+the parked level, 7.71 against 7.24 ms per MB, which is inside the noise of the
+pair it should match.
+
+Every figure below is recomputed from the per second rows (mean, standard
+deviation of the mean), not taken from the sampler's rounded summary.
+
+**AQL off then on**
+
+```
+phase  rows  MB      Mbps  cpu ms/MB        softirq ms/MB
+off      30  1526.7  426.9  7.44 +- 0.31    6.87
+on       30  1425.9  398.7  7.03 +- 0.48    6.43
+```
+
+CPU per MB is 0.41 lower with AQL on, t = -0.7, which is not a difference. What
+is a difference is throughput: 28 Mbps lower, t = -7.9. Ten second blocks make
+it plain: off runs 429.6, 425.1, 426.1 Mbps, on runs 407.9, 401.4, 386.8. The
+scheduler holds frames back for airtime and the download pays for it in rate,
+and it does not buy back any CPU.
+
+So the earlier single run's 388 Mbps was real and the 275 to 298 Mbps baseline
+it was compared against was the wrong comparison: in the same session with the
+same station, AQL on is slower, not faster. Correction to my earlier note, which
+suggested the throughput gain lined up with the scheduler's purpose.
+
+**Interrupt spread**
+
+```
+phase   rows  MB      Mbps  cpu ms/MB        softirq ms/MB
+parked    30  1452.4  406.1  7.24 +- 0.32    6.65
+spread    30  1484.5  415.1  6.09 +- 0.28    5.53
+```
+
+That is 1.15 ms per MB less, t = -2.7, and the whole saving is in softirq, 1.12
+of the 1.15. The move really happened: the eight `DP_EXT_IRQ` vectors all sat on
+CPU0 before (vector 109 alone at 1,003,702 interrupts, the other three cores at
+zero), and after the write the per interrupt counts show 115,789 on CPU0,
+81,736 on CPU1, 29,825 on CPU2. Per core busy ticks over the window agree:
+parked 546/220/140/100, spread 215/383/187/82. So the load moved off CPU0 and
+onto CPU1, which is where half the vectors were pinned. Throughput moved 9 Mbps
+the same way, t = 1.7, so treat the rate as unchanged.
+
+The control window at 7.71 ms per MB, run after the vectors were put back, is
+the check that this is not drift: it returns to the parked figure.
+
+Spread is the one knob measured so far that actually saves CPU on this box.
+1.15 ms per MB of 7.24 is about 16 percent, and it is all receive softirq, which
+is where the remaining host cost lives. It costs nothing and needs no rebuild,
+but it is a boot time setting, not something the image does today.
