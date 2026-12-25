@@ -771,9 +771,56 @@ transmit or the EDMA ring. So a downlink patch is worth writing only if the brid
 decision is a large enough slice of that figure, and that slice is still unmeasured on
 this box for want of `perf` and ftrace.
 
+## The bridge offload patch, written 2026-12-25
+
+The patch is `patches/linux738/0931-net-qcom-ppe-bridge-offload-to-wifi-vp.patch`, applied
+after 0930 in `maintenance.sh`. Three pieces, all in the driver:
+
+**A virtual port per software port of the bridge.** `ppe_bridge.c` keeps a list of
+software ports of the offloaded bridges and their virtual ports. A wireless VAP gets
+one when it joins a bridge the driver offloads, or when a PPE port later joins that
+bridge with the VAP already in it, and it is released when the VAP leaves, when the
+last PPE port leaves, and on `NETDEV_UNREGISTER`. The acquisition needs
+`has_vports`, `ARPHRD_ETHER` and `ieee80211_ptr`, the same test the flowtable uses for
+an egress VAP at `ppe_flowtable.c:2174`.
+
+**The FDB destination change.** `ppe_bridge_fdb_work_fn()` still writes
+`entry.port = 0` for the bridge's own addresses, and now writes the virtual port id
+when the entry belongs to a software port that has one. A station address therefore
+installs once pointing at the radio, not at the CPU port. The entry is still static
+and still follows the software bridge.
+
+**Ownership without stealing the flowtable's slot.** The bridge takes its virtual port
+through a new `ppe_vp_get_dst()`, which shares the allocation path with
+`ppe_vp_get()` but registers no uplink ingress hook, because the bridge installs no
+routed flow on that port and the hook would otherwise iterate an empty flow table for
+every uplink frame. `ppe_vp_get()` keeps the priority rule intact: a flowtable that
+claims a slot the bridge took registers the hook on it, and two differently ordered
+flowtables still refuse to share one source port. The release path flushes the FDB
+entries pointing at the virtual port before the port is dropped, so no entry outlives
+its destination.
+
+A first version of the patch used a `PPE_VP_PRIO_NONE` sentinel of -1 in the existing
+priority argument. That is wrong: the priority is a netfilter priority set by
+userspace, any `int` is valid, so -1 would be read as destination-only. The separate
+entry point removes the ambiguity.
+
+What it does not do: a VLAN-aware bridge gets no virtual port here, the change keys on
+`bridge_offload` and the driver's single-VSI bridge path. The uplink half is untouched,
+as expected.
+
+Verification so far, no device run yet: compiles clean against 7.3.8 with the rest of
+the series applied (`gcc 14.2`, `KCFLAGS=-Wno-error=shift-count-overflow` for the
+pre-existing warning at `ppe_flowtable.c:1001`), the patch applies with `--fuzz=0` in
+repo order and the patched result is byte-identical to the compiled source,
+`check-owner-only-policy.sh` passes, and five of the six `test-ppe-*.py` checks pass
+with `test-ppe-perf.py` still failing on the 0928 hunk the scratch tree does not
+carry, which is pre-existing and not touched by this patch.
+
+The measurement that decides keep or drop is the bridge A/B: 6.95 ms CPU per MB and
+5.52 ms per MB softirq without the patch, so the two figures have to fall while the
+virtual port counters go non-zero on bridged traffic.
+
 Where that leaves the decision, plainly: the hardware honours a virtual-port
 destination, the delivery transmits when a station exists, and the remaining unknown is
-the size of the bridge slice, not whether the path works. A patch still needs the three
-pieces named in the L2 section: a bridge-side owner for the VAP's virtual port on join
-and leave, a contention rule with the flowtable for the same slot, and the FDB
-destination change from port 0 to the virtual port id.
+the size of the bridge slice, not whether the path works.
