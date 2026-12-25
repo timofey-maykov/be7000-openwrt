@@ -2100,3 +2100,11 @@ happened while the wireless and the firewall came up fine: it restarts dnsmasq
 if port 67 is not listening and prints the listener count and the process count.
 Both branches exercised on the router, port 67 listening takes no action and a
 port that is not listening reports that it would restart.
+
+The floor waiter is retired, not just left unarmed: it was renamed to
+`/root/bridge-ab-wait-floor.sh.superseded` on the router, because its trigger
+would still fire on any uncapped download and still hands over to
+`bridge-ab-run.sh` which switches the access point into br-lan. Nothing was
+armed at the end of this session, no sample is pending, and the access point is
+back in br-wlan with the shipped module, so the next capped attempt starts from
+the documented manual sequence.
