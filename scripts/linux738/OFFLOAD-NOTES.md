@@ -1938,10 +1938,15 @@ fires by itself:
 
     sh /root/mode-switch.sh bridged          # AP into br-lan
     # reassociate the client
-    sh /root/bridge-ab-pair.sh 45            # on phase, reload, control, restore
+    sh /root/bridge-ab-pair.sh 45 250        # on phase, reload, control, restore
     # after the on phase reload: reassociate and restart the iperf3 download
     # after the control reload:  reassociate and restart the iperf3 download
     sh /root/mode-switch.sh routed           # when the measurement is over
+
+The 250 is the shaper in Mbit, about 31 MB/s, applied to the access point for
+both phases so the pair is rate matched without depending on the client
+honouring `-b`. Leave it off and the control phase runs at the uncapped ceiling
+again. See the shaper section at the end of this file.
 
 `mode-switch.sh` now also restarts `dnsmasq` if port 67 is closed after the
 switch, and prints `dhcp=` and `dnsmasq_procs=` so a silent DHCP failure like the
