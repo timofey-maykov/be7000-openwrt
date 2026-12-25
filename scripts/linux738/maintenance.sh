@@ -111,7 +111,8 @@ if [[ $VERSION == 1.6.9* ]]; then
                0927-net-qcom-ppe-edma-close-tx-queue-stop-wake-races \
                0928-net-qcom-ppe-keep-uplink-vlan-tag \
                0930-net-qcom-ppe-count-vp-inject-failures \
-               0931-net-qcom-ppe-bridge-offload-to-wifi-vp; do
+               0931-net-qcom-ppe-bridge-offload-to-wifi-vp \
+               0932-net-qcom-ppe-publish-bridge-before-notifiers; do
         patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$repo/patches/linux738/$ppe.patch"
         cp "$repo/patches/linux738/$ppe.patch" src/replay/
     done

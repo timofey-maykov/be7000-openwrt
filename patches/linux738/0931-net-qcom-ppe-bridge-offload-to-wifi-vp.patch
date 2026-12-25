@@ -19,9 +19,74 @@ which later claims the same net device through the hooks gets the hook
 registered on the slot that already exists, and ppe_vp_get() still keeps
 two differently ordered flowtables off the same source port.
 
+The virtual ports are set up before the bridge offload in probe: a
+wireless port may already sit in its bridge when the first PPE port
+joins, and that join is what makes the driver take the virtual port.
+
 The station entries go first when the virtual port is released, so no FDB
 entry outlives the port it points at.
 ---
+--- a/drivers/net/ethernet/qualcomm/ppe/ppe.c
++++ b/drivers/net/ethernet/qualcomm/ppe/ppe.c
+@@ -234,31 +234,35 @@
+ 				     "PPE Port MAC initialization failed\n");
+ 	}
+ 
+-	ret = ppe_bridge_setup(ppe_dev);
++	/* Virtual ports come first: the bridge offload binds one to each
++	 * software port of an offloaded bridge, and the port joins which
++	 * trigger that can arrive as soon as the PPE net devices exist.
++	 */
++	ret = ppe_vp_setup(ppe_dev);
+ 	if (ret) {
+ 		ppe_port_mac_deinit(ppe_dev);
+ 		edma_destroy(ppe_dev);
+ 		return dev_err_probe(dev, ret,
+-				     "PPE bridge offload setup failed\n");
++				     "PPE virtual port setup failed\n");
+ 	}
+ 
+-	ret = ppe_flowtable_setup(ppe_dev);
++	ret = ppe_bridge_setup(ppe_dev);
+ 	if (ret) {
+ 		ppe_port_mac_deinit(ppe_dev);
+-		ppe_bridge_destroy(ppe_dev);
++		ppe_vp_teardown(ppe_dev);
+ 		edma_destroy(ppe_dev);
+ 		return dev_err_probe(dev, ret,
+-				     "PPE flowtable offload setup failed\n");
++				     "PPE bridge offload setup failed\n");
+ 	}
+ 
+-	ret = ppe_vp_setup(ppe_dev);
++	ret = ppe_flowtable_setup(ppe_dev);
+ 	if (ret) {
+ 		ppe_port_mac_deinit(ppe_dev);
+-		ppe_flowtable_destroy(ppe_dev);
+ 		ppe_bridge_destroy(ppe_dev);
++		ppe_vp_teardown(ppe_dev);
+ 		edma_destroy(ppe_dev);
+ 		return dev_err_probe(dev, ret,
+-				     "PPE virtual port setup failed\n");
++				     "PPE flowtable offload setup failed\n");
+ 	}
+ 
+ 	ppe_debugfs_setup(ppe_dev);
+@@ -281,11 +285,12 @@
+ 
+ 	/* Netdevice teardown unbinds the flow blocks and quiesces their
+ 	 * callbacks. Explicitly drain surviving rules while their virtual
+-	 * ports still exist.
++	 * ports still exist, then release the virtual ports the bridge
++	 * offload holds before tearing the virtual port layer down.
+ 	 */
+ 	ppe_flowtable_destroy(ppe_dev);
+-	ppe_vp_teardown(ppe_dev);
+ 	ppe_bridge_destroy(ppe_dev);
++	ppe_vp_teardown(ppe_dev);
+ 	ppe_debugfs_teardown(ppe_dev);
+ 	edma_destroy(ppe_dev);
+ }
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe_bridge.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe_bridge.c
 @@ -20,6 +20,7 @@
@@ -540,13 +605,11 @@ entry outlives the port it points at.
   * @vp: PPE port id returned by ppe_vp_get()
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe_vp.h
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe_vp.h
-@@ -78,7 +78,9 @@
+@@ -80,6 +80,7 @@
  
  int ppe_vp_get(struct ppe_device *ppe_dev, struct net_device *dev,
  	       int priority);
 +int ppe_vp_get_dst(struct ppe_device *ppe_dev, struct net_device *dev);
  void ppe_vp_put(struct ppe_device *ppe_dev, int vp);
-+int ppe_vp_find(struct ppe_device *ppe_dev, struct net_device *dev);
  struct net_device *ppe_vp_dev(struct ppe_device *ppe_dev, int vp);
  void ppe_vp_uplink_show(struct ppe_device *ppe_dev, struct seq_file *seq);
- void ppe_vp_count(struct ppe_device *ppe_dev, int vp, enum ppe_vp_stat stat,
