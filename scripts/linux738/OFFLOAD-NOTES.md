@@ -2212,3 +2212,177 @@ was re-run after this change and every row answers as before.
 
 An operator card for the run is at `/root/RUN-AB.txt` on the router, the four
 steps with the shaper rate in place.
+
+**Shipped module against the patched one, bridged, at a matched rate.** The
+question here was different from the parameter flip: the router on the module
+the image ships, the operator runs the download, then the module is swapped and
+the same download runs again, measuring the same things both times. Run on
+2026-12-25 with the access point in `br-lan` and a `tbf` at 250 Mbit on
+`phy5-ap0`, 45 s per round, order shipped, patched, patched, shipped so a drift
+in the clock could not dress up as a build difference. The phone was the client
+in every round, pulling from `192.168.1.2:5201`.
+
+| round | build in the kernel | MB/s | ms CPU/MB | irq+softirq | l2_rx | vp_dst |
+|---|---|---|---|---|---|---|
+| 22:21 | shipped `799ff31d` | 31.67 | 8.01 | 5.64 | 0 | 0 |
+| 22:23 | patched `416e6e6d` | 31.50 | 9.42 | 7.08 | 982512 | 982465 |
+| 22:26 | patched `416e6e6d` | 31.56 | 10.77 | 8.38 | 984226 | 984229 |
+| 22:28 | shipped `799ff31d` | 31.69 | 8.37 | 6.02 | 0 | 0 |
+
+Pooling both rounds of each build, 90 samples each: shipped 8.19 ms/MB against
+patched 10.09, a difference of +1.90 +- 0.41 at t = +4.68, median 7.73 against
+9.66. The throughput is matched to 0.5 percent by the shaper, 31.68 against
+31.53 MB/s, so this is the first comparison in the series where the rate is not
+a confound. The packet size is identical too, 1513 bytes both, so the per packet
+cost of the shaper cancels and the difference is the module.
+
+The extra cost is entirely in irq and softirq, 5.83 against 7.73 ms/MB, while
+everything else in the tick count is 2.36 ms/MB on both sides. The punt counter
+does not explain it: 15 punts in the shipped rounds and 13 in the patched ones,
+so nothing is being thrown to the CPU with a reason code. What the patched
+module does for the same money is the hardware path itself, 984226 L2 lookups
+tracking 984229 virtual port deliveries to within 0.0003 percent.
+
+So on this hardware, in bridge mode, at a rate both phases actually ran at, the
+destination path costs about 1.9 ms of CPU per MB more than letting the kernel
+bridge forward, which is a fifth of the phase's cost. That is the opposite sign
+to what the patch was written for and it is now measured rather than assumed.
+The earlier throughput penalty, five pairs at 1.23x to 2.02x, still stands as a
+separate result: those pairs were matched by nothing, so they say the offload
+slows the link, not what it costs per MB. The default stays 0.
+
+Three instrument faults were found while setting this up, each of them fatal to
+a comparison whose only variable is which build is running.
+
+The sample header recorded the md5 of the file in `/lib/modules`, and the swap
+scripts `insmod` the candidate straight out of `/root`, so the installed file
+stays the shipped one while the patched module runs. The header therefore said
+`module_qcom_ppe=799ff31d` through a patched phase, which is a lie about the one
+thing being varied, and it is what the two earlier hand run pairs recorded. The
+sampler now asks the kernel: `module_running` comes from whether
+`/proc/kallsyms` lists `ppe_vp_get_dst`, the entry point 0931 exports, and the
+installed md5 stays beside it as a separate field. 0933's
+`ppe_bridge_replay_joins` is not usable for this, it is inlined and leaves no
+symbol even in a build that has the patch. Verified on both loads: `shipped`
+with the image module, `patched` with the experiment one, and the analyzer now
+withholds its verdict when both phases report the same build.
+
+`tries` and `fails` were summed across samples as if they were per second
+deltas. They are absolute counters from the station dump, so summing them
+counts the same packets once per row. They are reported as the change over the
+phase now, 182 against 59 tries and 10023 against 5051 fails here, and the
+`fails` figure is the one worth a second look rather than a conclusion: the
+shipped rounds retry twice as much while carrying the same traffic.
+
+The rate regression cannot be fitted through a shaped pair. Both phases sit
+inside 0.7 MB/s of each other by construction, so the slope is all noise and the
+propagated error came out at +-47 ms/MB, which reads as a result. Under 2 MB/s
+of shared range the analyzer now says the range is too narrow to fit and points
+at the difference instead of printing a regression.
+
+Two smaller things: `mode-switch.sh` demanded port 67 after every switch, but in
+bridged mode `dhcp.lan` carries `ignore=1` and dnsmasq runs with
+`no-dhcp-interface=br-lan`, so port 67 is closed on purpose and the client gets
+its address from the upstream router. That check restarted a healthy dnsmasq on
+every bridged switch. And the `dmesg | grep -c 'oops|BUG:'` in the swap scripts
+counted `mtdoops` as an oops, which is why the logs have said `dmesg oops: 2`
+for days.
+
+`bridge-ab-phase.sh` is the single round runner this comparison needed: shaper
+on, sample, shaper off, one phase, and it never loads or unloads qcom-ppe, so it
+never takes `lan1` down and never cuts the ssh session. The two module loads stay
+in the operator's hands, which is what the request described.
+
+## The speed penalty is air time per frame, in the software path, 2026-12-25
+
+The open question was whether the on path runs at half speed because the
+implementation is bad or because the hardware limits it. It is not a hardware
+limit, and the radio proves that by doing 86 MB/s on the off path in the same
+session. Neither the radio nor the CPU is saturated on the on path: the off path
+reaches 86 MB/s with 75 percent of the air time in use, which puts the ceiling
+near 115 MB/s if air time were the only limit, while the on path sits at 49 MB/s
+with 61 percent of the air time and 10 percent of one core, the other three near
+idle. What the on path spends more of is air time per megabyte, and that is the
+whole penalty.
+
+Read-only measurements, station 34:86:da:ab:03:b6 associated at 1200.9 Mbit/s,
+1514 bytes per frame on both sides, taken from the access point counters and
+`iw station dump`, no shaper. Per frame air time is `tx duration` over
+`tx packets`, an average that does not depend on window length. The shipped
+figure is over the whole post reboot download, the patched one over a 15 s window
+inside it.
+
+| path | MB/s | per frame | overhead | retries per MB |
+|---|---|---|---|---|
+| shipped | 86 | 12.42 us | 2.34 us | 0.045 |
+| patched | 49 | 18.92 us | 8.84 us | 0.023 |
+
+At 1200.9 Mbit/s a 1514 byte frame needs 10.08 us of air time, so what the
+total holds beyond the payload is aggregate overhead, and that went up 3.8
+times. If an A-MPDU carries a fixed cost of about 50 us of preamble and block
+ack, the depth fell from about 20 frames to about 6. Retries per megabyte are
+0.045 on the off path and 0.023 on the on path, so a retry storm is not the
+explanation, and frame size is the same on both, so neither is smaller frames.
+
+The obvious candidate is the receive path the on path skips: the off path hands
+every frame up through `napi_gro_receive` (`edma_rx.c:320` and `edma_rx.c:578`),
+while `edma_rx_deliver_vp` returns before that and calls `dev_queue_xmit`
+directly (`edma_rx.c:466`), one frame per call, so the access point is handed a
+queue built out of single frames. That is worth stating and it is not enough to
+explain the numbers on its own. The GRO A/B earlier today put GRO at 3.77 frames
+per skb, not the 18.5 the firmware reports per PPDU on the shipped path, so most
+of the aggregation happens in the driver's own queue and not in GRO, and
+switching GRO off cost 0.44 ms/MB with t = 1.28, which is noise. Losing GRO
+therefore cannot account for a 3.8 fold rise in per frame air time, and the
+earlier CPU result, +1.90 ms/MB with the whole difference in irq and softirq,
+is quoted here as measured, not as explained.
+
+The A-MPDU depth was inferred from air time and is now half confirmed from the
+firmware. The per peer histograms live under `mac0/htt_stats` and
+`mac0/htt_stats_type`, mode 0600 and 0400 (debugfs_htt_stats.c:6435), so root
+can reach them, and a first attempt was made against the wrong directory one
+level up, which is why the write failed and the histograms were called out of
+reach. Type 1 read on the shipped path after the download returned
+`ppdu_ok = 288207` and `mpdu_count_tqm = 5341322`,
+18.5 MPDUs per PPDU, against about 20 inferred from the air time. Reading it
+twice three seconds apart gave `ppdu_ok` 288545 then 288577 and the same
+`mpdu_count_tqm` both times, so the counters are cumulative and a read does not
+clear them. The absolute count still covers only about a third of the 16.45
+million session packets, so its base is unknown, and only the ratio is used
+here. The same read on the patched path needs a module load and has not been
+done, so 18.5 against an unknown on path depth is half a measurement, not a
+comparison. The rate histogram does say the shipped path is not trading MCS for
+air time: type 9 reads MCS 11 at 252286 of 258580, 97.6 percent, NSS 2, 80 MHz.
+
+Both candidates for the penalty are software, so the answer to the question does
+not depend on which one it is, and the remaining work is to read the same two
+histograms on the patched path with the download running. If the depth comes
+back near 18 the aggregation is intact and the extra air time is a lower MCS, if
+it comes back near 6 the aggregation is what was lost. The first would point at
+rate control, the second at the queue `dev_queue_xmit` is handed in
+`edma_rx_deliver_vp`.
+
+## One reboot while the on path was carrying traffic, unexplained, 2026-12-25
+
+The router rebooted at 22:38:50, three minutes after the patched module was
+loaded at 22:35:40 with `bridge_offload=1` and with 49 MB/s flowing. There is
+one boot only in `dmesg` and in `logread`, an empty mtdoops record on mtd25, no
+oops, panic, lockup or watchdog line, and taint 4096 from the out of tree module
+alone. The module had previously carried 673 MB in 60 s and 825 MB in 90 s in
+earlier sessions without a reboot.
+
+The cause is not attributable to the module on this evidence. A
+`grep -rl vp_edma /sys/kernel/debug` of mine was running at the time, 47 seconds
+old and still going when the router went down, and reads under
+`/sys/kernel/debug/ath12k` issue WMI commands to the firmware:
+`ath12k_debugfs_htt_stats_req` sends one and then waits up to 3 s for the reply
+(`debugfs_htt_stats.c:6265`). A recursive sweep over those nodes is therefore
+not a read-only operation in the sense that matters, and it was a mistake to
+run it on a live box. It has not been repeated. The reboot is left unexplained
+rather than blamed on the patch.
+
+One artefact worth recording so it does not read as a second reboot: `logread`
+stamps the boot at 22:17:09 where `uptime` puts it at 22:38:50. `sysfixtime`
+sets the clock from the newest file mtime under `/etc` at boot, which was 22:16
+after the mode switch, and the clock was corrected later by time sync. The stamp
+is a clock artefact of that one boot, not another boot.
