@@ -985,3 +985,37 @@ clean to the prepared `ath-backports` tree: a dry run against
 of twenty-one hunks in `drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c`. It needs
 adaptation before it can be built, and then a device test against the 279 to 460
 Mbps realized throughput and the 271 to 441 `tx failed` per second.
+
+## EDMA page_mode measured, 2026-12-25
+
+The first of the leftover candidates was tested on the device, in the routed
+topology the restore left behind: access point in `br-wlan` behind a routed
+subnet, flow offload on, shipped `qcom-ppe` module. `page_mode` is a load-time
+parameter with permissions 0 (`edma.c:35`), so the test is a module reload with
+the parameter set, no rebuild. With `rx_buf_size` unset the driver copies it into
+`edma_ctx->rx_page_mode` at `edma.c:686` and the receive rings take
+`PAGE_SIZE` buffers with `dma_map_page` at `edma_cfg_rx.c:582`, so the parameter
+is live as soon as the module loads.
+
+`page_mode=1`, 45 one-second samples on `phy1-ap0`: 1.548 GB, mean 34.4 MB/s,
+1830 CPU ticks and 1586 softirq ticks, which is **12.39 ms of CPU per MB and
+10.74 ms per MB of softirq**. That is worse than the routed baseline of 8.64 ms
+per MB measured earlier with the same topology, by about 43 percent.
+
+The comparison is only as good as its pair, so one correction is noted: the
+baseline was taken on an earlier session and a different day, and the run above
+has the same rate band as that baseline (34.4 against a 35 MB/s band) but not the
+same session. A control run with `page_mode=0` on the same module, in the same
+session, and the same sampler is the fair comparison and is the next step before
+this number is treated as final. If it confirms the direction, page mode is the
+one candidate so far that makes the receive path slower rather than faster, and
+the reason would be in the receive handler: `page_mode` switches the receive
+delivery to `edma_rx_handle_nr_frags()` with a linear pull check
+(`edma_rx.c:217`, `271`), which is more work per frame than the fraglist path
+the default uses.
+
+What the run does show without the pair: page mode does not break anything. The
+module loads, the network comes back, flow offload stays on, `ppe_any_bytes`
+covers the download (1.601 GB against 1.548 GB of access point transmit, a ratio
+above one because the counter includes both directions), and `L3 flow miss
+action` stays at zero.
