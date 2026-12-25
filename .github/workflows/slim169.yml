@@ -21,6 +21,11 @@ concurrency:
   group: slim169-lab
   cancel-in-progress: false
 jobs:
+  translations:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/translations.yml
+    permissions:
+      contents: read
   preflight:
     if: github.repository == 'timofey-maykov/be7000-openwrt' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-24.04
@@ -47,7 +52,7 @@ jobs:
         run: test -n "$LABEL"
   candidate:
     name: Manual 1.6.9 base image lab
-    needs: preflight
+    needs: [preflight, translations]
     if: github.event_name == 'workflow_dispatch' && github.repository == 'timofey-maykov/be7000-openwrt' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main' && vars.BEAM_LAB_LABEL != ''
     runs-on: [self-hosted, macOS, ARM64, '${{ vars.BEAM_LAB_LABEL }}']
     environment: firmware-lab

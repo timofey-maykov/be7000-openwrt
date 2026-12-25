@@ -11,7 +11,12 @@ on:
 permissions:
   contents: read
 jobs:
+  translations:
+    uses: ./.github/workflows/translations.yml
+    permissions:
+      contents: read
   image:
+    needs: translations
     if: github.actor == github.repository_owner && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 95
