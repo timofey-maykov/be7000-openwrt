@@ -1901,3 +1901,34 @@ updated to match the changed msgid. The cookbook line in all three languages
 carries the same clause. `scripts/i18n-check.sh` reports the same 82 missing
 entries before and after the change, all of them in `beam-store.js`, so the new
 string is registered and nothing regressed.
+
+**The waiter fired a second time and the run could not finish, because the
+download it cut never came back.** At 20:24:49 the waiter tripped on a 48 MB/s
+download, the runner switched the access point into `br-lan`, the client
+reassociated, and the on phase loaded `bridge_offload=Y` at 20:26:26. No second
+download arrived, so the runner sat in its traffic wait logging `300 s` and
+`600 s` with the station still associated, and the router was left with the
+access point in `br-lan` and the test module loaded.
+
+I stopped it by hand rather than let it time out at 20:56, in this order: kill
+the waiter and the runner, `restore-ppe.sh`, `mode-switch.sh routed`, then check
+the configs md5 against the routed backups, all three match, `bridge_offload=N`,
+shipped `799ff31d`, station associated, dnsmasq running. One of the kills missed
+because the runner was inside a `sleep 2` poll, so it needed a second pass and a
+check for the process by pid, which is worth remembering: `kill` on a busybox
+shell in a sleep loop is not immediate.
+
+Two things learned from it. The old lease is not the reason there was no
+traffic: the client still showed `192.168.77.224` from the routed subnet during
+the 20:08 run as well, when it moved 6.2 GB through the bridge, so the lease
+survives the switch and is not what stops a download. And a 30 minute traffic
+wait after the reload is too long to hold a router in the bridged state, since
+the trigger cut a live download and the user cannot use the LAN until it ends,
+so `wait_traffic()` is now 240 polls, 8 minutes, while `wait_station()` stays at
+900 because reassociating after a reload is a manual step. The waiter is not
+re-armed: it fires on any sustained download, which means it would keep cutting
+real traffic on a router that is in daily use, so the next attempt should be
+started by hand during the download that will be measured.
+
+The 20:24 run left no sample: the on phase never got traffic, so `bench-abon.txt`
+still holds the 20:07 sample and there is nothing new to analyze.
