@@ -2041,6 +2041,13 @@ failed capped attempts left two questions: is the `-b` flag reaching the client
 at all, and is there a place the cap can be applied that does not depend on the
 phone. Tested on the host and the router today.
 
+There is no second client to put on the bridged subnet. The host reaches the
+router only through the socks5 proxy in the ssh wrapper: `ping 192.168.1.100` and
+`ping 192.168.1.1` from the host both give 100% loss, and the route for
+`192.168.77.224` goes to `utun0`, not `en0`. So the idea of running the iperf3
+client from the host against the phone, which would pace at a chosen rate and
+still cross br-lan and out `phy5-ap0`, does not work here.
+
 `iperf3` at 3.22.1 on the host and 3.21 on the router both honour `-b` exactly
 when the pacing end is the client: from the host, `-c 127.0.0.1 -b 100M` gave
 100 Mbit/s and `-b 300M` gave 300 Mbit/s, and in reverse mode a plain server
