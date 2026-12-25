@@ -2028,10 +2028,68 @@ routed download on its own and read the rate back before trusting a capped pair.
 
 **dnsmasq crashed and was left down by the topology switch.** After the last
 `mode-switch.sh routed`, `dnsmasq` was not running and the DHCP port was closed:
-procd showed `exit_code` 129 and `Instance dnsmasq::cfg01411c s in a crash loop
-6 crashes`, with the log showing `exiting on receipt of SIGTERM` then the jail
+procd showed `exit_code` 129 and `Instance dnsmasq::cfg01411c is in a crash
+loop, 6 crashes`, with the log showing `exiting on receipt of SIGTERM` then the jail
 exiting 0. The router was serving no DHCP until `/etc/init.d/dnsmasq restart`
 brought it back, after which `running: true` and port 67 listening. The mode
 switch does a wifi reload and three service reloads, and it seems dnsmasq can
 lose that race; worth checking `dnsmasq` is up after every switch, not only the
 config md5.
+
+**Where the rate cap can be applied, worked out instead of guessed.** The three
+failed capped attempts left two questions: is the `-b` flag reaching the client
+at all, and is there a place the cap can be applied that does not depend on the
+phone. Tested on the host and the router today.
+
+`iperf3` at 3.22.1 on the host and 3.21 on the router both honour `-b` exactly
+when the pacing end is the client: from the host, `-c 127.0.0.1 -b 100M` gave
+100 Mbit/s and `-b 300M` gave 300 Mbit/s, and in reverse mode a plain server
+sends at whatever the client asked for, 100M gave 100 and 400M gave 400. So the
+mechanics are sound and the limitation is the phone's app, not the protocol.
+
+The server side cannot substitute for the client. `--server-bitrate-limit 100M`
+at 3.22.1 rejects a client that asks above the limit, `iperf3: error - total
+required bandwidth is larger than server limit`, and ignores a client that does
+not ask at all: a plain reverse run with no `-b` against that server still pushed
+61.2 Gbit/s. So it is a gate on the requested rate, not a shaper, and it cannot
+cap an uncapped phone. The host also has no iperf3 server listening and is wired
+on 192.168.1.0/24 while the phone is on 192.168.77.0/24, and the host's own Wi-Fi
+is not associated with anything, so the host cannot act as the wireless client
+either.
+
+The AP transmit rate mask was tried as a lever that does not depend on the
+client, and it is not usable yet. `iw dev phy5-ap0 set bitrates legacy-5 6 12 24`
+is accepted and the station dump then shows `tx bitrate: 6.0 MBit/s`, so a mask
+can move the radio rate from the router. But the rest of the forms either error
+or are accepted and ignored: `he-mcs-5 2:MCS0-MCS3` and `vht-mcs-5 2:0-3` return
+`command failed: Invalid argument (-22)`, `legacy-5 36 48 54` and `legacy-5 54`
+also return -22, `ht-mcs-5 0 1 2 3` and `legacy-5 24 36` return rc 0 while the
+station stays at HE-MCS 9, so an rc of 0 does not mean the mask took effect. Only
+the 6/12/24 legacy mask did anything, and it drops the link to a rate far below
+the 40 to 80 Mbit/s band, with no usable middle setting found. So this is not a
+route to a matched phase today.
+
+Clearing the mask is clean and verified: with no arguments it returns rc 0 and
+the station goes back to HE. Before the mask 1080.6 Mbit/s HE-MCS 10, 6.0 while it
+was on, then 12.0 and 24.0 on the polls while it cleared, 324.2 HE-MCS 6, and
+after clearing it and flooding 300 pings at 1400 B, 1080.6 Mbit/s HE-MCS 10 on tx
+and 1200.9 Mbit/s HE-MCS 11 on rx, the same as before. A downlink ping flood
+intended to speed that up earlier never ran, busybox ping rejected `-i 0.2`, so
+that recovery was the driver's own rate control. A reading of 6.0 Mbit/s at idle
+is the last frame rate and means nothing on its own.
+
+`bridge-ab-wait-band.sh` now gates on a band instead of a floor, 20 to 40 MB/s,
+which is 40 to 80 Mbit/s held over four consecutive 2 s polls. The old one fired
+on anything above 80 Mbit/s and the uncapped ceiling on this link is 97 MB/s, so
+it would fire on any ordinary download; the band leaves uncapped traffic alone,
+tested against 20, 25, 32, 40, 52 and 97 MB/s: only 25 and 32 fire. It also no
+longer switches topology at all. It requires the access point to be in br-lan
+already and calls `bridge-ab-pair.sh`, which only does the two module loads and
+the two samples, so the older `bridge-ab-run.sh` that put the access point into
+br-lan and left it there is not reachable from the waiter.
+
+`mode-switch.sh` now checks dnsmasq after the switch, since the crash above
+happened while the wireless and the firewall came up fine: it restarts dnsmasq
+if port 67 is not listening and prints the listener count and the process count.
+Both branches exercised on the router, port 67 listening takes no action and a
+port that is not listening reports that it would restart.
