@@ -1999,3 +1999,39 @@ they actually ran. The analyzer still refuses a verdict on the pair, which is
 the correct behaviour: no band is shared, so the regressions have nothing to
 compare. The remaining step is unchanged and needs a lower cap, `iperf3 -R -b
 200M` or less, since 280M still let the phone pull 97 MB/s through the control.
+
+**A second hand-run pair, with `-b 200M` requested, and the cap still did not
+bind.** The operator asked for a 200 Mbit/s cap; the on phase pulled 51.7 MB/s
+and the control 97.7 MB/s, so the client ignored the cap again and the pair is
+unmatched for the third time. The numbers, on the HEAD-aligned module with
+`bridge_offload` 1 against 0, station at 1200.9 Mbit/s:
+
+```
+phase        n   MB/s mean        ms CPU/MB   softirq ms/MB
+on          45   51.72 +- 0.53    7.90        6.76
+off         45   97.73 +- 0.44    7.60        6.96
+```
+
+The on phase again shows the hardware path, `l2_rx` 1613210 against `vp_dst`
+1612876. Off minus on is 46.01 MB/s at a ratio of 1.89 and t = +66.5, the fifth
+time the offload phase came out slower and the second time in the same session
+with the same direction and size. Cost per MB unbanded is 7.90 +- 0.27 against
+7.60 +- 0.18, a difference of +0.30 at t = +0.92, indistinguishable again, which
+is now six phases in a row that land within a third of a millisecond per MB.
+
+**The `-b` flag is not reaching the client.** Two retries with 280M and 200M
+both produced a control phase near 97 MB/s, which is the uncapped rate for this
+link. Either the phone's app is ignoring the rate limit, or the limit is set
+below the achievable rate through the path the traffic takes, which is 97 MB/s
+at 1200 Mbit/s. The next attempt should check the client side first: run a
+routed download on its own and read the rate back before trusting a capped pair.
+
+**dnsmasq crashed and was left down by the topology switch.** After the last
+`mode-switch.sh routed`, `dnsmasq` was not running and the DHCP port was closed:
+procd showed `exit_code` 129 and `Instance dnsmasq::cfg01411c s in a crash loop
+6 crashes`, with the log showing `exiting on receipt of SIGTERM` then the jail
+exiting 0. The router was serving no DHCP until `/etc/init.d/dnsmasq restart`
+brought it back, after which `running: true` and port 67 listening. The mode
+switch does a wifi reload and three service reloads, and it seems dnsmasq can
+lose that race; worth checking `dnsmasq` is up after every switch, not only the
+config md5.
