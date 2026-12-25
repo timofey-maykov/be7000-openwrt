@@ -90,7 +90,7 @@ The 7.3.8 image was flashed on a real BE7000 and driven over SSH. It reported `B
 
 Offload survives that reload. Right after a hook reload the client showed seven `[HW_OFFLOAD]` rows in `/proc/net/nf_conntrack` and seven matching rows in `/sys/kernel/debug/ppe/flows`, and the counters drained only as the client went idle. The zeros seen between two reloads minutes apart were the transient in the middle of the reload, not a stuck state.
 
-**Bridge mode cannot offload today, and the reason is driver scope.** Measured on the same BE7000: a phone streaming on a bridged access point (AP in `br-lan`, same subnet as `lan1`) reached a median 501 Mbps and a peak of 872 Mbps with 5.6 ms of CPU per MB, 8.2 percent of the four cores. The same phone on the routed subnet with offload on cost 6.8 ms per MB and the routed run with offload switched off cost 8.7 ms per MB at 11.6 percent, so the CPU saving of routed offload is roughly a quarter on this traffic mix, and the bridged path costs about as much as the routed path without offload. Bridged traffic carried no PPE flow of its own: `/sys/kernel/debug/ppe/flows` held only the router's own rows while the access point pushed 739 MB in 10 s, and `L3 flow miss action` stayed at zero because the frames never reach the `inet fw4` forward chain. The traffic is therefore forwarded by the kernel bridge, and the softirq time lands on the CPU that runs the ath12k NAPI, which was `cpu0` in the per-CPU sample.
+**Bridge mode cannot offload today, and the reason is driver scope.** Measured on the same BE7000: a phone streaming on a bridged access point (AP in `br-lan`, same subnet as `lan1`) reached a median 501 Mbps and a peak of 872 Mbps with 5.6 ms of CPU per MB, 8.2 percent of the four cores. The same phone on the routed subnet with offload on cost 6.8 ms per MB and the routed run with offload switched off cost 8.7 ms per MB at 11.6 percent, so the CPU saving of routed offload is roughly a quarter on this traffic mix. The bridged path sat below both of them in that run. Bridged traffic carried no PPE flow of its own: `/sys/kernel/debug/ppe/flows` held only the router's own rows while the access point pushed 739 MB in 10 s, and `L3 flow miss action` stayed at zero because the frames never reach the `inet fw4` forward chain. The traffic is therefore forwarded by the kernel bridge, and the softirq time lands on the CPU that runs the ath12k NAPI, which was `cpu0` in the per-CPU sample.
 
 What blocks it, from the driver in this tree: `edma_port_dev_check()` compares `dev->netdev_ops` against `&edma_port_netdev_ops` (`edma_port.c:437`) so the bridge notifier returns `NOTIFY_DONE` at `ppe_bridge.c:1481` for any wireless netdev, before `bridge_offload` is even read. `bridge_offload` is `module_param(bridge_offload, bool, 0444)` (`ppe_bridge.c:1469`), load time only: writing `Y` on the device at runtime gives `Permission denied`, and the flag only gates the wired port join and the switchdev FDB handler, so it would not touch a VAP anyway. The virtual port path is routed by construction: the flow key holds addresses and ports, and `ppe_vp_ingress` declines a bridged frame on the wrong destination MAC. There is no bridge family flowtable in Linux, `nf_flow_table_*` covers ipv4, ipv6 and inet only, so no nftables rule can drive L2 forwarding offload. The hardware does define `PPE_FLOW_FWD_TYPE_BRIDGE` (`ppe_regs.h:715`) and the PPE has an FDB with VSI membership and nexthop CVID plus MAC rewrite, but no code sets that flow type and nothing programs an FDB destination that names a virtual port. Bridged Wi-Fi offload therefore needs driver work, not a configuration change, and whether the FDB can name a VP as its destination is not settled by reading this tree.
 
@@ -395,3 +395,46 @@ the counters show the steady state: `seen:4640768 no_flows:1 inject_accepted:463
 tuple_miss:2947 inject_failed:53`, so the hash lookup runs and hits. The remaining
 8.64 ms per MB is dominated by the ath12k receive path and the EDMA ring, which the
 radio being host driven makes unavoidable.
+
+## Bridge-mode download, measured again, 2026-12-25
+
+A second bridge run, 45 one-second samples, this time on the 5 GHz card with the access
+point in `br-lan` and the phone on `phy3-ap0`. Counters only, same sampler shape as the
+routed A/B: `/proc/stat`, `/proc/softirqs`, and `tx_bytes` at the access point.
+
+```
+                                  bridge        routed on    routed off
+download bytes in 45 s             1.68 GB       1.21 GB      1.49 GB
+mean throughput                    299 Mbps      216 Mbps     264 Mbps
+cpu busy                            11130 ms      9990 ms      16290 ms
+cpu ms per MB                         6.95          8.64         11.49
+median cpu ms per MB                  7.32          8.45         11.30
+softirq ms per MB                     5.52          6.63          9.92
+share of four cores                   6.2 %         5.6 %         9.1 %
+ppe flow bytes                            0        100 %            0
+```
+
+So the bridged path is not the expensive option here. It came out below routed with
+offload on both runs, and the earlier note that it "costs about as much as the routed path
+without offload" was wrong; that sentence is corrected in place above.
+
+The reason is that the bridge skips more than the routed offload path keeps. A routed
+frame that the PPE forwards still leaves on the CPU port and still crosses the EDMA ring,
+because the radio is host driven, and it also pays the flow lookup and the VP ingress
+hook. A bridged frame pays the software bridge instead, which on this traffic is a hash
+lookup and a `dev_queue_xmit`. Neither path avoids the ath12k receive and transmit work,
+and that is where most of the CPU goes in both.
+
+Caveats on the comparison. The three phases are not throughput matched: the bridge run
+pushed more bytes per second than either routed phase, and within the bridge run the CPU
+scales with the rate (per-second correlation 0.53). Restricted to the 30 to 45 MB/s band,
+where 43 bridge samples and 35 routed-off samples fall, the medians are 7.36 for bridge
+and 11.30 for routed off. Only three routed-on samples reach that band, so the ranked
+order of bridge against routed-on is not settled by this data; the bridge is clearly
+below routed-off and probably below routed-on. The retry rate differs too, 441 tx
+failures per second in bridge against 271 in routed-on, so the radio worked harder in the
+bridge run and the bridge figure is if anything the pessimistic one.
+
+What this does not change: bridged traffic carries no PPE flow, so L2 offload would still
+be worth having. It just is not the case that bridge mode is currently paying a large CPU
+penalty that offload would recover. The remaining cost is the host driven radio.
