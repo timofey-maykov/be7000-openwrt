@@ -364,3 +364,34 @@ What offload does not remove: the download still leaves on PPE port 0, the CPU p
 and the radio is host driven. So the CPU still touches every frame at the ath12k TX
 path and the EDMA ring; the saving is the bridge, netfilter and routing work in the
 middle.
+
+## Memory and CPU cost of the branch, measured, 2026-12-25
+
+**The RXDMA ring doubling is the one real memory cost.** Measured on the device by
+swapping the ath12k pair between the shipped r8 module (4096) and the patched one
+(8192), five samples each, same uptime window:
+
+```
+                                 shipped 4096   patched 8192
+MemFree, mean                    535.9 MB       526.4 MB / 523.7 MB
+MemAvailable, mean               563.1 MB       552.6 MB / 552.1 MB
+delta MemAvailable                              10.3 / 10.8 MB
+```
+
+The arithmetic matches: 4096 extra entries at `DP_RX_BUFFER_SIZE` 2048 plus
+`DP_RX_BUFFER_ALIGN_SIZE` 128 gives 8.5 MiB, and with `NET_SKB_PAD` plus
+`SKB_HEAD_ALIGN` around 9.75 MiB. One ring per `ath12k_base`, so one cost per radio.
+The claim of 9 to 10 MiB in the patch header is correct.
+
+**The VP slot increase is negligible.** `PPE_VP_SLOTS` 8 to 64 costs, per the source:
+per-CPU stats 19 counters x 8 bytes x 4 CPUs = 608 bytes per slot, so 33.2 KiB for the
+56 extra slots; `rhashtable_init()` allocates a bucket table eagerly (`HASH_DEFAULT_SIZE`
+64 buckets, `bucket_table` about 568 bytes), so another 31.1 KiB; the slot structs about
+11.5 KiB. Total roughly 76 KiB, about 115 times smaller than the ring.
+
+**CPU.** The per-packet ingress hook `ppe_vp_ingress()` is cheap when there is nothing to
+do: it early-outs on `miss_disabled`, then on `!nflows`, then on protocol. On the router
+the counters show the steady state: `seen:4640768 no_flows:1 inject_accepted:4637767
+tuple_miss:2947 inject_failed:53`, so the hash lookup runs and hits. The remaining
+8.64 ms per MB is dominated by the ath12k receive path and the EDMA ring, which the
+radio being host driven makes unavoidable.
