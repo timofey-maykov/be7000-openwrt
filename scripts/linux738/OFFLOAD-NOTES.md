@@ -1213,3 +1213,30 @@ router has been running all day. Current values, for the record:
 `edma_rx_napi_budget=128`, `edma_rx_mitigation_pkt_cnt=16`,
 `edma_rx_mitigation_timer=25`, `edma_tx_napi_budget=64`,
 `edma_tx_mitigation_timer=250`.
+
+## Three of the EDMA tuning knobs are dead, found before the reload, 2026-12-25
+
+Reading the driver before spending a module swap on it: of the four parameters
+the performance reviewer offered for the reload test, only the mitigation packet
+count reaches the hardware.
+
+`edma_rx_napi_budget` and `edma_tx_napi_budget` are validated against their
+MIN/MAX range, and then `netif_napi_add_weight()` is called with
+`hw_info->napi_budget_rx` and `hw_info->napi_budget_tx`, which are the compile
+time constants 128 and 64 (`edma.c:129`, `edma_cfg_rx.c:982`,
+`edma_cfg_tx.c:680`). The parameter never becomes the NAPI weight, and nothing
+else reads it. So a bigger budget would have shown no change and the reload
+would have proved nothing.
+
+`edma_rx_mitigation_timer` and `edma_tx_mitigation_timer` are the same story one
+step later: the register write uses `EDMA_RX_MITIGATION_TIMER_DEF` and
+`EDMA_TX_MITIGATION_TIMER_DEF`, not the parameter (`edma_cfg_rx.c:206`,
+`edma_cfg_tx.c:190`). The parameter appears only inside the out of range error
+message.
+
+`edma_rx_mitigation_pkt_cnt` and `edma_tx_mitigation_pkt_cnt` do reach the
+hardware, written into `EDMA_REG_RXDESC_UGT_THRE` and
+`EDMA_REG_TXCMPL_UGT_THRE` (`edma_cfg_rx.c:218`, `edma_cfg_tx.c:202`), range 0
+to 256, default 16. That is the only reload test worth doing, and it is the one
+`bench-mitigation.sh` runs, on its own because `rmmod` takes the wired netdevs
+down.
