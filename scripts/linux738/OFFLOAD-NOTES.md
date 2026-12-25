@@ -2579,6 +2579,16 @@ not explain is the direction: per frame air time went up while per MPDU frames
 stayed the same, on the same station, with no rate change to lean on since the
 station's rate is the same 1200.9 Mbit/s in both reads.
 
+A second patched window, 23:37 to 00:12, 2,152 s, lands on the same shape with
+203,000 more frames: `msdu_count_tqm` +3,667,710, `mpdu_count_tqm` +899,609,
+`num_data_ppdus_tried_ota` +501,643 and `tx_time_dur_data` +78,742,564 us, which
+is 7.31 frames per PPDU, 1.79 MPDUs per PPDU, 4.08 frames per MPDU, 157.0 us per
+PPDU and 21.47 us per frame. Station2 again carries it, +3,665,119 frames at
+19.68 us each, so the patched MPDU per PPDU sits at 1.8 to 1.9 across two windows
+while the frames per MPDU sits at 4.1 to 4.2. The phone sent 2,704 frames in
+that window at 171 us each, which is a rate fallback on an idle station and not
+a measurement of anything.
+
 Two facts about the counters themselves came out of an idle window, two parseable
 snapshots 439 s apart. `num_total_ppdus_tried_ota` rises 4,664 against
 `num_data_ppdus_tried_ota` 361, which is 9.8 non-data PPDUs a second and matches
