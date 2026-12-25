@@ -1702,6 +1702,16 @@ both loading `/root/qcom-ppe-rcu.ko` and differing in one parameter, and
 switch relies on were checked by md5 against the live configs, all three
 identical, so the switch is reversible.
 
+`~/.jcode/scratch/device-check/bridge-ab-wait.sh` sits in front of it so the
+whole thing can be left armed rather than started by hand at the right second:
+it polls the access point egress for two hours and starts the run when a
+download appears. The trigger is a rate, not the presence of bytes: more than
+80 Mbit/s held for four polls, about 8 s. A conntrack check for the iperf3
+port was tried and dropped, because the entries stay in the `HW_OFFLOAD` state
+long after the transfer stops, so the port is always there. The first download
+that fires the waiter is the trigger, not one of the two measured phases; the
+run then switches the topology and waits for its own two downloads.
+
 The analysis is written and lives on the host, since the router has no python:
 `~/.jcode/scratch/device-check/analyze-bridge-ab.py <on-file> <off-file>`
 prints the per-phase totals, the MB/s bucket table between the two phases, a
