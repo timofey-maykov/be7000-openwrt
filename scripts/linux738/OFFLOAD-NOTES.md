@@ -1178,3 +1178,38 @@ will stay. The wait wrapper now restarts `dnsmasq` first if it is not running.
 The AQL build is currently loaded (md5 `702f89ee8e7a6ec37e459082c80f3030`,
 coresize 552960). The shipped pair is kept as `ath12k.ship.ko` and
 `ath12k_wifi7.ship.ko`, and `/root/restore-ath12k.sh` puts it back in one step.
+
+## The host path queue, and why the tests are chained, 2026-12-25
+
+Three tests are left on the host path that need no rebuild and no reload:
+
+1. the AQL off/on pair, flipping the mac80211 static key mid download,
+2. the interrupt spread pair, moving the wifi `DP_EXT_IRQ` vectors off CPU0,
+3. a plain control window, which becomes the matched rate baseline when the
+   client is started with `iperf3 -b`.
+
+All three need one thing: a client that stays associated and a download that
+keeps running. The download is started by hand and the client only reassociates
+by hand, so each restart costs a round trip. `bench-chain.sh` runs all three
+back to back inside one session, one continuous transfer, 30 s per phase and six
+phases, so the transfer has to outlast roughly 200 s. The wait wrapper now calls
+the chain instead of the single flip sampler.
+
+The interrupt layout for the spread test, from `/proc/interrupts`: the four
+`txcmpl` vectors that matter (52 to 55) and the four `rxdesc` vectors (72 to 75)
+are already spread one per core, but all the wifi `DP_EXT_IRQ` vectors (109, 110,
+112, 113, 116) sit on CPU0. Vector 109 alone carried 198731 interrupts with the
+other cores at zero. `smp_affinity_list` is mode `rw-r--r--` and accepts writes:
+`echo 1` on vector 110 moved it and `echo 0` put it back. So the spread test is
+a live write, no reload, and the sampler saves each original affinity to restore
+it exactly rather than assuming CPU0.
+
+Not in the chain, deliberately: the qcom-ppe NAPI budget and mitigation timer
+test. Those are load-time parameters, so it is a module swap, and `rmmod` takes
+the wired netdevs down, which would cut the transfer in the middle of the chain.
+`bench-napi.sh` does that one on its own and reads the running
+`bridge_offload` and `tx_bql` first so the reload keeps the configuration the
+router has been running all day. Current values, for the record:
+`edma_rx_napi_budget=128`, `edma_rx_mitigation_pkt_cnt=16`,
+`edma_rx_mitigation_timer=25`, `edma_tx_napi_budget=64`,
+`edma_tx_mitigation_timer=250`.
