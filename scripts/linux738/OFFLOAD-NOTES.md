@@ -929,3 +929,37 @@ so there is no large penalty to recover, and the earlier claim in this file that
 offload would be worth having for CPU reasons is corrected here: on this box the only
 remaining candidates for it are the broadcast and multicast replication and the FDB
 learning moving off the CPU, and neither is measured.
+
+## A correctness defect in 0933, found by review and fixed, 2026-12-25
+
+The first version of `ppe_bridge_replay_joins()` walked the PPE ports with
+`for (i = 1; i < ppe_dev->num_ports; i++)` over `edma_ctx->netdev_arr[i - 1]`.
+The array does not have that many entries: it is allocated with
+`hw_info->max_ports`, 6 on IPQ9574 (`edma.c:128` and the allocation at
+`edma.c:668`), while `num_ports` is `PPE_PORT_MAX`, 8 (`ppe.c:208`). The loop read
+two pointers past the end of a heap array at every insmod with `bridge_offload=1`.
+It did not fault on this box only because the memory after the allocation was
+mapped, so the device run could not have caught it.
+
+The fix bounds the loop by `hw_info->max_ports`, the same count that sizes the
+allocation, and skips a port whose `pb->ports[i].bridge` is already set, so a port
+cannot be joined twice if a join event lands in the same window as the replay.
+Commit `2f636f1b`. Verified on the router with the rebuilt module, md5
+`fca49b0fbcd77d171392c0eb3fa5a4bc`: loads clean, `replay join dev=lan1` and `lan2`
+in the log, `pb_vsi 0 ... members:1c`, both ports forwarding, `L2 RX` and `vp_dst`
+counting on live traffic, no oops.
+
+Two review findings from the same round, neither a defect in the patch. The first
+is that `CONFIG_HZ_100=y` (`scripts/rc5/config.be7000:431`) confirms the 10 ms per
+tick that the sampler arithmetic assumes. The second is that the rate-normalised
+fit of the three phases puts the offload-on path about 11 percent dearer per MB at
+a matched rate rather than cheaper, so the one-sided "no CPU win" claim holds and
+the size of the loss is still confounded by the unmatched control.
+
+Candidates left for a future run, none of them bridge offload and none measured
+here: EDMA `page_mode=1` (per-packet `dev_alloc_skb` plus `dma_map_single` on
+refill, `edma.c:686`, `edma_rx.c:792`, expected 5 to 15 percent of softirq), the
+ath12k IRQ spread, the read-only NAPI budget and mitigation timers, and
+`scripts/linux738/ath12k-aql.patch`, the RC06 AQL scheduler, which sits in the
+tree but not in the applied set and targets the queueing loss behind the 279 to
+460 Mbps realized against a 1200 Mbit/s rate.
