@@ -248,12 +248,28 @@ rows was punted back to the CPU. The rows are keyed on the post-NAT address,
 packets and 400 MB across ten such rows in 10 s. One connection's uplink rides the
 same rows.
 
-Egress is port 0, not the virtual port: `ppe_vp_hw_set()` backs a wireless VP with
-`PPE_VP_CPU_PORT`, which is 0 (`ppe_vp.c:54`), so the download leaves the PPE on the
-CPU port and reaches the access point through the EDMA ring. An earlier reading of
-the `VPORT RX/RX_DROP` index 64 counter at `PPE_VP_PORT_BASE` as egress evidence was
-wrong: that counter is the ingress port counter, and the virtual port appears there
-as the ingress of the uplink direction.
+Egress is the virtual port, not port 0. Two different fields are easy to confuse
+here. `PPE_VP_CPU_PORT` = 0 (`ppe_vp.c:54`) is the port that backs the virtual port's
+queue resources: it is written to `PHYSICAL_PORT` in the L2 virtual port table
+(`ppe_vp.c:129`) and it is the port whose unicast resources
+`ppe_port_resource_get()` reserves (`ppe_vp.c:136`). The flow nexthop port is the
+virtual port id instead. `ppe_vp_get()` returns `PPE_VP_PORT_BASE + i`
+(`ppe_vp.c:410`), the flowtable assigns it to `nh.port` (`ppe_flowtable.c:2241`) and
+to `flow->eport` (`:2244`), and `ppe_nexthop_set()` writes it into
+`PPE_NEXTHOP_W0_PORT` (`ppe_flow.c:631`, `GENMASK(8, 1)` at `ppe_regs.h:731`). So a
+routed download to the phone leaves the PPE aimed at port 64, the hardware queues it
+to the CPU through the map `ppe_vp_hw_set()` wrote for `dest_port` = the virtual port
+(`ppe_vp.c:141`), and `edma_rx_deliver_vp()` hands it to the access point
+(`edma_rx.c:441`).
+
+An earlier version of this section said two things that do not hold. It said the egress
+is port 0, the CPU port, which as the two fields above show is not the flow nexthop. It
+also withdrew an earlier reading of the `VPORT RX/RX_DROP` index 64 counter at
+`PPE_VP_PORT_BASE` as egress evidence. That withdrawal rested on the port 0 claim, so it
+does not follow from the corrected path. Whether that debugfs row counts ingress or
+egress is still not settled by the driver source either way, and the exp7 runs did not
+measure it: they read the module's own `deliver_vp_calls` and `delivered vp 64`
+counters. So treat the direction of that row as open.
 
 ## Bridged mode: what the hardware will and will not do for a Wi-Fi port
 
@@ -323,10 +339,11 @@ frames addressed to the armed MAC.
 
 Separately, the CPU leg is not avoidable for Wi-Fi even with offload: the radio is
 host driven, so a frame for a VAP always lands in host memory and is transmitted by
-the CPU through the ath12k TX path. The routed measurement shows this directly, the
-offloaded download egresses on PPE port 0, the CPU port, and then goes out the EDMA
-ring. So in bridge mode the most an offload can skip is the software bridge
-forwarding decision, not the trip through the host.
+the CPU through the ath12k TX path. The routed measurement shows this directly: the
+offloaded download egresses to the access point's virtual port, and the driver then
+hands it to the netdev through `edma_rx_deliver_vp()` and the EDMA ring. So in bridge
+mode the most an offload can skip is the software bridge forwarding decision, not
+the trip through the host.
 
 ## Offload A/B on the routed access point, 2026-12-25
 
@@ -362,10 +379,10 @@ throughput matched. Restricting both to the 25 to 30 MB/s band leaves 34 on-samp
 and 8 off-samples: median 8.45 against 11.69 ms per MB, the same gap. The saving is
 therefore the forwarding decision, not a throughput artefact.
 
-What offload does not remove: the download still leaves on PPE port 0, the CPU port,
-and the radio is host driven. So the CPU still touches every frame at the ath12k TX
-path and the EDMA ring; the saving is the bridge, netfilter and routing work in the
-middle.
+What offload does not remove: the download still passes through the CPU on its way to
+the radio, which is host driven. So the CPU still touches every frame at the ath12k
+TX path and the EDMA ring; the saving is the bridge, netfilter and routing work in
+the middle.
 
 ## Memory and CPU cost of the branch, measured, 2026-12-25
 
@@ -422,8 +439,9 @@ without offload" was wrong; that sentence is corrected in place above.
 
 Why the two come out close, and why the bridge is not obviously the loser: both paths
 cross the host once. The routed measurement from the same day showed the offloaded
-download egressing on PPE port 0, the CPU port, and then going out the EDMA ring, because
-the radio is host driven. A bridged frame goes to the CPU port as a punt and the software
+download egressing to the access point's virtual port and then being handed to the
+netdev through the EDMA ring, because the radio is host driven. A bridged frame goes
+to the CPU port as a punt and the software
 bridge hands it to the access point. Neither path avoids the ath12k receive and transmit
 work, and that is where most of the CPU goes in both, which is why the difference is a
 couple of ms per MB and not a multiple.
@@ -532,7 +550,9 @@ What is not on the list: offloading the bridge itself. The measurement above say
 mode is not paying a large CPU penalty today, so an L2 offload would show up on the
 wireless receive path only if it also bypassed the host, and the radio is host driven, so
 it cannot. The honest ceiling for bridged L2 offload is the software bridge decision,
-which is a small part of 6.95 ms per MB.
+whose size inside the 6.95 ms per MB is not measured here: this box has no `perf` and no
+ftrace. The forward path is settled and works, see the section near the end of this
+file; the size of that one slice is the remaining unknown.
 
 ## What an L2 offload patch would have to change, 2026-12-25
 
@@ -700,8 +720,60 @@ unarmed, in three separate runs, measured by a counter that matches the destinat
 address. Whether the frame is then transmitted for an associated station is untested by a
 clean measurement. The spoofed-address runs cannot answer it and run 10 is too noisy.
 
-That is the open question the downlink half rests on. Either `edma_rx_deliver_vp()` hands
-the frame to the VAP in a state mac80211 drops, or the delivery reaches the device queue
-and transmits for a real station as it should. The first measurement that would settle it
-is the `dst_match` counter with the phone's MAC armed, the way run 14 did it, against
-`vap_tx_packets` in the same window.
+One more measurement that would settle it: the `dst_match` counter with the phone's MAC
+armed, the way run 14 did it, against `vap_tx_packets` in the same window. It is no
+longer needed, and the next section says why.
+
+## The offloaded download does transmit, answered from source and the A/B, 2026-12-25
+
+A fresh FDB-to-VP probe is not needed, because the routed A/B already ran the same
+delivery path through the same function with traffic that has a real station behind it.
+Two separate readings, either one decisive on its own.
+
+**The egress path is the same function for routed and bridged.** The routed flow's
+egress is the access point's virtual port, not port 0, as corrected earlier in this
+file. `ppe_nexthop_set()` puts the virtual port id in the nexthop port
+(`ppe_flow.c:631`), the hardware queues the frame to the CPU for that virtual port, and
+`edma_rx_deliver_vp()` (`edma_rx.c:441`) decodes the destination virtual port from the
+receive descriptor, looks up `ppe_vp_dev(ppe_dev, vp)` and calls `dev_queue_xmit()` on
+the bound device. Its three call sites (`edma_rx.c:183`, `311`, `573`) are all the same
+function. So a routed download offloaded to the access point and a bridged frame
+forwarded to a virtual port arrive by one code path; nothing in the delivery step
+distinguishes them.
+
+**The counters show that path reaches the radio.** In the routed A/B of the same day,
+45 samples with offload on gave `tx_bytes` 1,213,092,675 against `ppe_dl_bytes`
+1,213,850,414, a ratio of 0.9994, or 99.9 percent coverage. The two track each other
+within a tenth of a percent. The access point's `tx_bytes` is fed only by
+`dev_sw_netstats_tx_add()`, which is the `NETDEV_PCPU_STAT_TSTATS` per-cpu counter
+(`net/mac80211/iface.c:2335` sets `pcpu_stat_type`), and it is added on the transmit
+paths at `tx.c:3760`, `4579` and `4925`, all of them after the station lookup. The core
+stack does not bump netdev transmit bytes on `dev_queue_xmit()`, only
+`dev_core_stats_tx_dropped_inc()`, so those bytes cannot come from the queue alone. So
+every byte the PPE delivered to that virtual port was counted as transmitted by
+mac80211, and the transmit went through the station and authorisation checks on the way.
+Rows from run 11, 12 and 14 say the same from the other side: the same slot delivered
+frames with the FDB entry unarmed, which can only be the routed flow, and run 14
+matched 23 of 120 frames at VP 64.
+
+So the open question this file ended on is closed, and in the direction the code
+predicted. `edma_rx_deliver_vp()` does hand the frame to the access point in a state
+mac80211 transmits, for a station that exists. The spoofed-address runs were dropped
+for want of a station, not for any defect in the forward, which is exactly what run 13
+showed: `vap_tx_delta` 0 with a destination address that has no station behind it.
+
+What that costs the L2 patch is the smaller number, not the bigger one. The routed A/B
+is the ceiling on any offload on this box, about 25 percent of the download cost, and
+it is reached with the same host transmit and the same EDMA ring still in the path.
+A bridge-mode L2 offload can only remove the software bridge decision, which sits
+inside the `NET_RX` softirq figure of 5.52 ms per MB. It cannot remove the ath12k
+transmit or the EDMA ring. So a downlink patch is worth writing only if the bridge
+decision is a large enough slice of that figure, and that slice is still unmeasured on
+this box for want of `perf` and ftrace.
+
+Where that leaves the decision, plainly: the hardware honours a virtual-port
+destination, the delivery transmits when a station exists, and the remaining unknown is
+the size of the bridge slice, not whether the path works. A patch still needs the three
+pieces named in the L2 section: a bridge-side owner for the VAP's virtual port on join
+and leave, a contention rule with the flowtable for the same slot, and the FDB
+destination change from port 0 to the virtual port id.
