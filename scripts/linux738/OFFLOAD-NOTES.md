@@ -1691,3 +1691,15 @@ both loading `/root/qcom-ppe-rcu.ko` and differing in one parameter, and
 `/root/restore-ppe.sh` for the restore. The three config backups the mode
 switch relies on were checked by md5 against the live configs, all three
 identical, so the switch is reversible.
+
+The analysis is written and lives on the host, since the router has no python:
+`~/.jcode/scratch/device-check/analyze-bridge-ab.py <on-file> <off-file>`
+prints the per-phase totals, the MB/s bucket table between the two phases, a
+within-phase regression predicted at 30, 33, 37 and 40 MB/s with the standard
+errors propagated, and a verdict line. It refuses the verdict when the phases
+are more than 5 MB/s apart in mean or when the overlap is one band or a cell
+under five samples, which is exactly the state of the old pair. Run against the
+old pair it reproduces the numbers above exactly, 33.3 against 55.0 MB/s mean
+and the thin overlap, and a synthetic rate matched pair at 34 and 35 MB/s with
+a known slope passes the check and prints the regression, so both branches are
+exercised.
