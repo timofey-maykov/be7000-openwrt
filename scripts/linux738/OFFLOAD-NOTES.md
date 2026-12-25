@@ -2166,3 +2166,13 @@ The trap note is worth keeping: `tc qdisc add dev X root tbf ...` is the only
 accepted order. `tc qdisc add root tbf ... dev X` fails with `tbf: unknown
 parameter "dev"`, which my first version of the script did and which looked
 like the shaper not binding.
+
+The shaper costs a little host CPU and the same amount in both phases, so it
+cancels in the difference the pair reports. Measured on loopback with the same
+volume each way, 298 MB at 250 Mbit/s over 10 s: 36 busy ticks without the qdisc
+and 40 with it, 1.21 against 1.34 ms per MB, so about 0.13 ms per MB added. The
+first attempt at this comparison was wrong and discarded: it sent 10.2 GB
+without a qdisc against 149 MB with one and divided by the transfer, which
+compares nothing. The pair's own figure will carry at most this much extra on
+both sides, and it is an order of magnitude below the gap the pair is trying to
+resolve.
