@@ -1147,12 +1147,33 @@ start, measures 30 one-second samples with `aql_enable=0`, writes 1, measures 30
 more, and restores the bit. `/root/bench-aqlflip.txt` holds the per-second rows
 and the two phase totals.
 
-What blocks it right now is the client, not the driver. Since the reload that
-loaded the AQL build the access point is `phy4-ap0`, it beacons normally
-(hostapd up, channel 36, 28 dBm, tx_packets moving) but no station has
-reassociated for over ten minutes. A wrapper, `/root/bench-aql-flip-wait.sh`,
-polls for a station for up to 30 minutes and runs the sampler on its own as soon
-as one appears, so the measurement does not need anyone watching the console.
+What blocks it right now is not the driver and not the radio. Since the reload
+that loaded the AQL build the access point is `phy4-ap0`, hostapd reports it
+ENABLED on channel 36 at 28 dBm. A wrapper,
+`/root/bench-aql-flip-wait.sh`, polls for a station for up to 30 minutes and
+runs the sampler on its own as soon as one appears, so the measurement does not
+need anyone watching the console.
+
+Correction to an earlier line in this note: the access point was reported
+beaconing with tx_packets moving. It was not. Two reads four seconds apart gave
+tx_packets=473 both times. That is expected with no station joined, but it was
+wrong to write it as evidence the radio was healthy.
+
+What the client was actually doing, from the hostapd log: between 18:09:33 and
+18:13:35 it associated and completed the four way handshake fifteen times, each
+association lasting 18 seconds, then stopped trying. Every one of those
+associations failed at DHCP, because `dnsmasq` was dead: procd had the instance
+in a crash loop, `exit_code` 129, `running: false`, from 18:09:30. The trigger
+was the phy teardown at 18:09:10 that came with the module swap. Tearing wifi
+down marked the `wlan` interface down, netifd reloaded, and the procd instance
+never came back. Restarting the service by hand, `/etc/init.d/dnsmasq restart`,
+brought it back at incarnation 34, and the config itself was always valid
+(`dnsmasq --test` passes, the lease file still had the old client entry).
+
+So the 18 second loop was a missing lease, not an AQL fault. Two consequences
+for the next reload: check `dnsmasq` after any swap that tears the phy down, and
+remember that the sampled window needs the DHCP service alive before the client
+will stay. The wait wrapper now restarts `dnsmasq` first if it is not running.
 
 The AQL build is currently loaded (md5 `702f89ee8e7a6ec37e459082c80f3030`,
 coresize 552960). The shipped pair is kept as `ath12k.ship.ko` and
