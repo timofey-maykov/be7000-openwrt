@@ -1423,9 +1423,15 @@ its `S99` rc.d link for every version both build routes stage. Re-running it
 is safe, and every other interrupt keeps its affinity. Verified against the
 real `/proc/interrupts` lines (the eight vectors 109 to 116 alternate
 1,2,1,2 and `ce1` and `txcmpl` stay untouched) with a fake `/proc` tree,
-and both changed scripts pass `sh -n` / `bash -n`. The measured saving this
-ships: host CPU 7.24 to 6.09 ms per MB at a matched 1200.9 Mbit/s rate,
-t = -2.7, 1.12 of the 1.15 ms in softirq, control window back at 7.71.
+and both changed scripts pass `sh -n` / `bash -n`. Then run on the router
+itself, where the vectors are 109 to 116 as well: the `boot()` function
+pinned all eight to 1,2,1,2,1,2,1,2 and logged `pinned 8 DP_EXT_IRQ vectors
+off CPU0`; a second run left them there, `txcmpl_12` on 52 stayed on CPU0
+and `txcmpl_13` on 53 stayed on CPU1, and the affinities were put back to
+`0-3` afterwards. The temp copy on the router was removed. The measured
+saving this ships: host CPU 7.24 to 6.09 ms per MB at a matched 1200.9
+Mbit/s rate, t = -2.7, 1.12 of the 1.15 ms in softirq, control window back
+at 7.71.
 
 ## The software port list is RCU protected, 2026-12-25
 
