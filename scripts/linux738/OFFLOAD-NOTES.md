@@ -1952,3 +1952,14 @@ purpose so nothing is cut at the end. `bench-hw.sh` waits for traffic itself for
 up to 800 s, so the download can be started before or after the script. Verified
 on the router with the access point still routed: it exits 1 with `the access
 point is in br-wlan, not br-lan`, and leaves no lock behind.
+
+Two defects in that new script were found while checking it. The first version
+slept 50 s after each module load, which was pointless because both
+`swap-rcu.sh` and `swap-rcu-off.sh` already block until the reload finishes and
+wait for `br-lan` to come back, so the sleeps are gone. The real one: it decided
+whether a phase captured anything by grepping `cpu_ms_per_MB` out of the sample
+file, but `bench-hw.sh` only truncates that file after it has seen traffic, so
+the 20:07 sample was still on the router with its `cpu_ms_per_MB=7` line intact.
+An on phase that got no traffic would have passed the check on the old file and
+gone on to reload the control phase. The runner now removes each sample file
+before starting that phase, which makes the check mean what it says.
