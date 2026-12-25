@@ -303,7 +303,7 @@ patch, not a hardware limit.
 The forwarded frames did not leave the radio, and that is expected: the destination was a
 spoofed address with no associated station, so mac80211 had nowhere to send them. The test
 shows the forward happens, not that a real station would receive it. The later runs that
-used the phone's own MAC are in the section below; they measure the forward cleanly and
+used the phone's own MAC are in the section below. They measure the forward cleanly and
 leave the transmit question open.
 
 Three measurements had to be discarded before that one, and the reason matters to anyone
@@ -646,7 +646,7 @@ frame.
 The code says the same thing and names the exact check. `edma_rx_deliver_vp()` calls
 `dev_queue_xmit()` on the bound net device, which enters `ieee80211_subif_start_xmit()` and
 then `__ieee80211_subif_start_xmit()`. At `net/mac80211/tx.c:4536` the driver looks the
-receiver up with `ieee80211_lookup_ra_sta()`; for an AP interface it is
+receiver up with `ieee80211_lookup_ra_sta()`. For an AP interface it is
 `sta_info_get(sdata, skb->data)` and a miss comes back as `ERR_PTR(-ENOENT)`, which the
 caller turns into `sta = NULL` at `tx.c:4540` to `4541`. The station is then unauthorised
 by construction, and the unicast drop condition at `tx.c:3063` fires: `!multicast &&
