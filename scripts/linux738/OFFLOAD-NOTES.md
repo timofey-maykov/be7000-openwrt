@@ -2407,7 +2407,11 @@ the shipped path's download and nothing else. At 23:19 `phy1-ap0` has sent
 21,019,751 frames against `num_data_ppdus_tried_ota` 263,525, and both are whole
 radio, so the average aggregate holds 79.8 frames. The stations' own `tx
 packets` add up to 21,018,361, within 1,390 of the netdev count, so the two
-sides really are the same scope.
+sides really are the same scope. The counters also survive the `qcom-ppe` swap:
+the reads saved at 23:02, just after it, hold
+`num_data_ppdus_tried_ota` 259,737 against 263,525 later, so 98.6 percent of the
+denominator is the shipped period and the 1.4 percent after the swap is idle,
+the beacon rate and nothing else.
 
 Two careful readings of that. A PPDU addresses one receiver, so the phone's
 16,451,829 frames over the whole radio's 263,525 aggregates, 62.4, is a lower
