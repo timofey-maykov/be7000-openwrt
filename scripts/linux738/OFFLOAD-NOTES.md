@@ -2454,6 +2454,23 @@ question, because `edma_rx_deliver_vp` hands `dev_queue_xmit` one frame at a
 time, so the skb the access point gets on that path is a single frame and the
 A-MSDU layer would have nothing to build from.
 
+That gives a prediction with no free parameter in it, and it lands on the
+measured patched figure. Take the two shipped numbers as fixed: 186.2 us of
+overhead per PPDU, which is 2.33 us of per frame overhead over the measured
+79.76 frames per PPDU, and 21.10 MPDUs per PPDU. If losing the A-MSDU layer makes
+every MPDU a single frame and the A-MPDU depth stays at 21.10, then an aggregate
+carries 21.10 frames instead of 79.76 and the 186.2 us is shared over 21.10
+frames, which is 8.82 us of overhead per frame against the 10.09 us of payload,
+18.91 us in total. The measured patched figure is 18.92 us per frame. The other
+branch is an A-MPDU collapse with the A-MSDU intact, which needs the depth to
+fall to 5.6 MPDUs for the same air time. Both fit the air time, so the air time
+cannot pick between them, and type 3 on the patched module reads the MPDU per
+PPDU directly, which is the one number that does pick. A reading near 21 with
+every MPDU a single frame means the A-MSDU layer is what was lost and the queue
+the access point is handed is one frame per skb, which is exactly what
+`edma_rx_deliver_vp` skipping `napi_gro_receive` would do. A reading near 6 means
+the A-MPDU collapsed instead and the A-MSDU survived.
+
 What that costs the earlier reasoning is the chain that ran from an assumed
 50 us to a shipped depth of about 20 to a patched depth of about 6. The 50 us was
 assumed, and the measurement is 79.8 frames per aggregate over 21.1 MPDUs, so
