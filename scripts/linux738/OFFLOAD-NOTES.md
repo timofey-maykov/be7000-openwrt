@@ -1792,9 +1792,24 @@ shared the topology, the module and the log. Nothing was damaged, the router
 was restored by hand and the configs were checked md5 against the routed
 backups, all three match. The runner now takes `/root/.bridge-ab.lock` as a
 directory, busybox has no flock here, releases it from an exit trap, and
-refuses to start while another run holds it. Both branches were checked on the
-router: the lock is taken and released, and a held lock prints
-`another bridge A/B run holds /root/.bridge-ab.lock`.
+refuses to start while another run holds it. A held lock prints
+`another bridge A/B run holds /root/.bridge-ab.lock`. That first version
+leaked the lock, see the next paragraph.
+
+**The lock as first written could never have been released.** It held the pid
+in a file inside the directory and released with `rmdir` on that file, which
+fails on a regular file, so the directory would have stayed behind after every
+run and blocked the next one forever. The check that caught this was the one
+that mattered: running the lock block in isolation on the router and looking at
+the directory after the script exited, rather than trusting that the trap ran.
+The trap itself is fine, `EXIT` and `EXIT INT TERM` both fire in this busybox,
+the bug was the `rmdir` on a file. Fixed to `rm -f` the pid file then `rmdir`
+the directory. The lock also now names the pid of the holder and takes over a
+lock whose pid is gone, since a run killed with `SIGKILL` cannot release
+anything, which is exactly how the stale lock arose during the double run
+above. Rehearsed on the router: a held lock blocks the real runner with rc 1,
+a lock whose pid does not exist is taken over, and the real lock block
+acquires and releases cleanly on exit.
 
 **The offload costs throughput, and that has been read as noise three times.**
 Every pair run so far put fewer bytes per second through with the offload than
