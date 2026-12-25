@@ -1754,3 +1754,14 @@ So the open item stands, and the fix is on the traffic side, not the script
 side: the trigger download has to be rate capped, `iperf3 -R -b 280M` or so,
 because the runner takes whatever rate it is given and the analyzer will refuse
 anything that is not matched.
+
+**Two runners at once, found and fixed.** While re-arming the waiter I killed
+the one that had already fired, and it had already started its runner. A second
+waiter then started a second runner at 20:12, and for about a minute two runs
+shared the topology, the module and the log. Nothing was damaged, the router
+was restored by hand and the configs were checked md5 against the routed
+backups, all three match. The runner now takes `/root/.bridge-ab.lock` as a
+directory, busybox has no flock here, releases it from an exit trap, and
+refuses to start while another run holds it. Both branches were checked on the
+router: the lock is taken and released, and a held lock prints
+`another bridge A/B run holds /root/.bridge-ab.lock`.
