@@ -2415,23 +2415,42 @@ the reads saved at 23:02, just after it, hold
 denominator is the shipped period and the 1.4 percent after the swap is idle,
 the beacon rate and nothing else.
 
-Two careful readings of that. A PPDU addresses one receiver, so the phone's
-16,451,829 frames over the whole radio's 263,525 aggregates, 62.4, is a lower
-bound on the phone's own depth rather than the depth itself. And the fixed cost
-that a depth of 79.8 implies does not land where it should: the phone's
-2.34 us of overhead per frame over 79.8 frames is 186 us per aggregate, while a
-preamble, a SIFS and a block ack in HE are nearer 70 to 100. So `tx duration`
-carries more per aggregate than the frame sizes and the rate account for, or
-`num_data_ppdus_tried_ota` counts something other than the aggregates those
-frames went out in. I am not going to pick between them from these counters.
+That 79.8 is frames per aggregate, not A-MPDU depth. The MPDU layer is in a
+different stats type: `htt_stats_type` 3 is `PDEV_TX_HWQ` and its per queue
+`mpdu_tried_cnt` sums to 5,560,875 over 21 hardware queues, with the traffic on
+`hwq_id` 7 at 5,502,353. Over the same 263,525 data PPDUs that is 21.1 MPDUs per
+PPDU, and 21,019,751 frames over 5,560,875 MPDUs is 3.78 frames per MPDU. So the
+shipped path aggregates twice: an A-MSDU of about 3.8 frames, and an A-MPDU of
+about 21 of those. The type 1 `mpdu_tried` field reads 0 and is dead, the MPDU
+count only exists in type 3.
+
+The fixed cost that follows is 186 us per aggregate. That is 2.34 us of per
+frame overhead over 79.8 frames, and it is larger than a HE preamble, a SIFS and
+a block ack together, which are nearer 70 to 100 us. Against 21.1 MPDUs it is
+8.8 us per MPDU, which happens to be the patched path's overhead per frame. That
+coincidence is worth stating and it is not a result: it means the patched path's
+`8.84 us` per frame equals the shipped `186 us` divided by the shipped MPDU
+per PPDU, and the arithmetic cannot say which of the two aggregation layers
+went away. If the A-MSDU layer collapsed and the MPDU per PPDU stayed at 21,
+the patched path would carry 21 frames per PPDU and cost 8.8 us per frame. If
+the MPDU per PPDU collapsed to 5.6 and the frames per MPDU stayed at 3.78, it
+would carry the same 21 frames per PPDU and cost the same. Air time cannot
+tell those apart and the type 3 counters can, which is why the probe now reads
+type 3 beside type 1 and type 9.
+
+One correction to an earlier reading here: a PPDU addresses one receiver, so the
+phone's 16,451,829 frames over the whole radio's 263,525 aggregates, 62.4, is a
+lower bound on the phone's own share rather than its depth, and the 79.8 mixes
+both stations. Neither number is wrong as stated, but the per station split
+cannot be read from these counters alone.
 
 What that costs the earlier reasoning is the chain that ran from an assumed
 50 us to a shipped depth of about 20 to a patched depth of about 6. The 50 us was
-assumed and the measurement says 79.8, so the patch's depth cannot be 6 by that
-route. The patched path's 8.84 us of overhead per frame is still 3.8 times the
-shipped 2.34, and that ratio does not depend on any depth assumption; the depth
-it implies does, and at 79.8 it would be near 21 rather than 6. The reading on
-the patched module is still owed and the probe on the device is what takes it.
+assumed, and the measurement is 79.8 frames per aggregate over 21.1 MPDUs, so
+the chain does not stand. The patched path's 8.84 us of overhead per frame is
+still 3.8 times the shipped 2.34, and that ratio does not depend on any depth
+assumption. Which layer lost its aggregation is what the reading on the patched
+module has to say, and the probe on the device now reads both.
 
 One more thing the counters say: `ppdu_ok` is 304,610 while the data PPDUs are
 263,525 and the beacons over 2,422 s at one every 100 ms are about 24,220, which
