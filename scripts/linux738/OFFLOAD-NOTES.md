@@ -2189,5 +2189,17 @@ at 30.9 against 31.0 MB/s are accepted, and the two real false pairs, 97.7
 against 51.7 and 97.5 against 48.3, are still refused. The empty phase and the
 missing file paths still answer as before.
 
+That fix was still not enough, and a second test caught it: a pair shaped to 22
+MB/s falls below the lowest bucket edge, so the band table printed 0 shared bands
+and the close-means branch waved it through with `0 shared band(s), smallest 0
+samples`. A gate that depends on a fixed bucket grid is the wrong instrument. It
+now asks the question directly and independently of the edges: count the samples
+within 2 MB/s of the rate the two phases share, and refuse when the thinner side
+has fewer than 5. Full matrix after the change: tight, loose and the 22 MB/s pair
+are accepted with 45, 41 and 45 overlapping samples, a phase truncated to 3
+samples at the same rate is refused with `3 samples near 31.0 MB/s on the
+thinnest side`, and all three real false pairs are still refused. The bucket
+table gained a 20 MB/s row so a shaped phase is visible in it at all.
+
 An operator card for the run is at `/root/RUN-AB.txt` on the router, the four
 steps with the shaper rate in place.
