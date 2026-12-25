@@ -1385,3 +1385,28 @@ edma_tx_mitigation_pkt_cnt=64`. AQL ath12k build md5 `702f89ee` still loaded,
 ath12k pair is at `/lib/modules/7.3.8/ath12k.ship.ko` and `ath12k_wifi7.ship.ko`
 and `/root/restore-ath12k.sh` restores it in one step, with an explicit insmod
 order and an insurance reboot.
+
+## Router restored, 2026-12-25 19:21
+
+Back to the resting configuration after the measurements:
+
+```
+ath12k       0d89a0ae (shipped), ath12k_wifi7  ac550f06 (shipped)
+qcom-ppe     799ff31d (shipped)
+params       bridge_offload=0 tx_bql=1 mit_pkt_cnt=16/16 napi_budget=128
+ap           phy5-ap0, ssid alecuba2, station associated
+bridges      br-lan 192.168.1.100, br-wlan 192.168.77.1
+dnsmasq      running
+aql_enable   1 (default), DP_EXT_IRQ affinity 0-3
+```
+
+The access point index is now `phy5` because every ath12k reload renames it. No
+experiment module and no sampler is left running on the box.
+
+The net result of the whole session, in one place: bridge L2 offload works and
+saves nothing, so it ships as groundwork (owner decision). Of everything tried on
+the host path, only the interrupt spread saves CPU, 1.15 ms per MB of 7.24 at a
+matched rate, and it is a boot time affinity setting, not something the image
+does today. page_mode=1, AQL and the mitigation packet count are all flat or
+worse. The EDMA NAPI budget and mitigation timer parameters do not reach the
+hardware at all.
