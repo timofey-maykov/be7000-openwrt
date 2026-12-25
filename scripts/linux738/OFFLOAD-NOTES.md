@@ -1458,3 +1458,40 @@ RCU calls and the order of the publish against the two notifier
 registrations, and runs in `maintenance.sh` and `scripts/rc5/validate`: a
 maintenance loop that dropped 0933 would now fail instead of building
 silently.
+
+## Review verdicts and the open measurement, 2026-12-25
+
+A second correctness lane read all three bridge patches against the mainline
+driver and the kernel bridge and switchdev sources and came back clean: 16
+candidate areas cleared, including the probe and teardown ordering, the RTNL
+serialization of the join and leave paths, the device hold races, the error
+path state clearing in 0932, and the virtual port ids fitting the u8 port
+field. One bounds note matters: the join replay walks
+`i <= hw_info->max_ports`, which sizes `netdev_arr` and stays inside
+`pb->ports[]`, and no other loop in the patches mixes the two counts.
+
+The blast radius lane confirmed all new paths sit behind `bridge_offload`
+(default 0, read only) or the wireless port guard, so the default
+configuration cannot reach them: wired only traffic, routed traffic, a
+bridge without a wireless port and a wireless port without a bridge are all
+unaffected.
+
+What is still open on the CPU question, one session, no rebuild needed: the
+rate matched A/B for bridged offload. The control has one sample at 460 Mbps
+against two offload phases at 279 and 298, and CPU per MB falls with rate on
+this box, so the control figure is the flattered one. A rate capped control
+in the offload band settles whether the patch costs a little or nothing.
+
+The other open item is the host transmit chain. One downloaded MB reaches the
+driver as about 667 frames of 1500 B, or about 85 A-MSDUs of 8 KB, or about 16
+units if the GRO aggregation survives the handoff. Nothing measures which it
+is today. The ath12k lane ranked a broken GRO or TSO handoff as the only
+remaining candidate worth more than a couple of percent, 1 to 2 ms per MB,
+because that chain is the one per packet amortizer in the path. The probe is
+a counter read during the usual download: forwarded packets per MB on the
+station facing access point. About 16 packets per MB means the chain works and
+nothing left is worth more than a couple of percent. Around 667 means the
+host is segmenting and the fix is worth a bisect with `ethtool -K <wan> tso
+off`. Everything else the lane ranked is 1 to 2 percent (the GTK5 debug scan)
+or below 0.2 (duplicate peer lookup), or already measured dead: AQL, page
+mode, the mitigation count, the NAPI budgets and the offload itself.
