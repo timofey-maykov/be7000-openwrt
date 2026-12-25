@@ -2442,6 +2442,18 @@ lower bound on the phone's own share rather than its depth, and the 79.8 mixes
 both stations. Neither number is wrong as stated, but the per station split
 cannot be read from these counters alone.
 
+The 3.78 frames per MPDU is worth putting beside the GRO A/B from earlier today,
+which put GRO at 3.77 frames per skb. The two are the same number to two decimal
+places, so the A-MSDU the firmware receives is very likely one skb each, and the
+coalescing the stack does on `lan1` is what becomes the A-MSDU the firmware
+nests into the A-MPDU. That reading is a coincidence of two measurements taken
+hours apart and should be tested rather than assumed, but if it holds it gives
+the two layer split a physical meaning: 3.77 frames per skb from GRO, 21 of
+those skbs per A-MPDU from the firmware queue. It also sharpens the on path
+question, because `edma_rx_deliver_vp` hands `dev_queue_xmit` one frame at a
+time, so the skb the access point gets on that path is a single frame and the
+A-MSDU layer would have nothing to build from.
+
 What that costs the earlier reasoning is the chain that ran from an assumed
 50 us to a shipped depth of about 20 to a patched depth of about 6. The 50 us was
 assumed, and the measurement is 79.8 frames per aggregate over 21.1 MPDUs, so
