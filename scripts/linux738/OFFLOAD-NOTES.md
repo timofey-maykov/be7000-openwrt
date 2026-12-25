@@ -1332,11 +1332,11 @@ took the wired netdevs down and killed the download that was running, so the
 station came back on its own but the transfer did not. `/root/mit-wait.sh` waits
 up to two hours for a download and then samples 30 s into `/root/bench-mit64.txt`.
 
-The reference for that comparison is the control window of the chained run,
-`shelf` numbers: 428 Mbps, 7.71 +- 0.42 ms per MB, softirq 6.63, on the same
-routed topology with the same module parameters except the packet count. That
-window is the closest thing to a matched control this box has produced: same
-session, same station, same rate.
+The reference for that comparison is the control window of the chained run:
+428 Mbps, 7.71 +- 0.42 ms per MB, softirq 6.63, on the same routed topology with
+the same module parameters except the packet count. That window is the closest
+thing to a matched control this box has produced: same session, same station,
+same rate.
 
 AQL stays off. It measured 28 Mbps slower with no CPU saved, so the ported
 scheduler is not a win on this box even though it is the only throughput idea
