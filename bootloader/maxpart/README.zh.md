@@ -86,7 +86,11 @@ scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 
 ```sh
 bdata=$(awk '$1 == "bdata" { print $2 }' be7000-backup/manifest.txt)
-tail -c +131073 "be7000-backup/$bdata" | LC_ALL=C tr -d '\377' | wc -c
+if tail -c +131073 "be7000-backup/$bdata" > bdata-tail.bin; then
+	LC_ALL=C tr -d '\377' < bdata-tail.bin | wc -c
+else
+	echo "bdata tail read failed: do not flash"
+fi
 md5sum be7000-backup/manifest.txt
 ```
 

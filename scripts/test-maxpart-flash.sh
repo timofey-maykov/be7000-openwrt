@@ -56,8 +56,10 @@ mk_dump() { # path size-in-128k-blocks marker
 }
 
 # bdata with an all-0xff tail: conversion copies only the first 0x20000 bytes.
+# LC_ALL=C is required: in a UTF-8 locale GNU awk writes 0xff as two bytes,
+# which makes the fixture twice the partition size.
 mk_bdata() { # marker
-	awk 'BEGIN { for (i = 0; i < 524288; i++) printf "%c", 255 }' >dev/mtd25
+	LC_ALL=C awk 'BEGIN { for (i = 0; i < 524288; i++) printf "%c", 255 }' >dev/mtd25
 	printf '%s\n' "$1" | dd of=dev/mtd25 conv=notrunc 2>/dev/null
 }
 
