@@ -74,7 +74,7 @@ ssh root@192.168.31.1 'chmod +x /tmp/flash_be7000_uboot.sh && /tmp/flash_be7000_
 ```sh
 scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 (cd be7000-backup && md5sum -c CHECKSUMS.md5)
-(cd be7000-backup && awk '{print $2}' CHECKSUMS.md5 | sort > covered.list && awk '{print $2}' manifest.txt | sort > manifest.list && cmp covered.list manifest.list && echo "every manifest file is covered by CHECKSUMS.md5")
+(cd be7000-backup && awk '{print $2, $4}' manifest.txt | sort > manifest.digests && awk '{print $2, $1}' CHECKSUMS.md5 | sort > checksums.digests && cmp manifest.digests checksums.digests && echo "every manifest dump matches its CHECKSUMS.md5 digest")
 ```
 
 На хосте без `md5sum` сверьте тот же список через `md5`:
@@ -89,13 +89,17 @@ scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 bdata=$(awk '$1 == "bdata" { print $2 }' be7000-backup/manifest.txt)
 if tail -c +131073 "be7000-backup/$bdata" > bdata-tail.bin; then
 	LC_ALL=C tr -d '\377' < bdata-tail.bin | wc -c
-	md5sum be7000-backup/manifest.txt
+	if command -v md5sum >/dev/null 2>&1; then
+		md5sum be7000-backup/manifest.txt
+	else
+		md5 -q be7000-backup/manifest.txt
+	fi
 else
 	echo "bdata tail read failed: do not flash"
 fi
 ```
 
-На хосте без `md5sum` то же значение печатает `md5 -q be7000-backup/manifest.txt`.
+Скрипт берёт `md5sum`, а на хосте без него `md5 -q`. Оба варианта внутри ветки успешного чтения, поэтому при ошибке чтения хеш не печатается в любом случае.
 
 5. Запустите второй шаг на роутере с хешем манифеста, который компьютер напечатал в шаге 4. Для проверенной установки это точка невозврата: второй шаг меняет четыре значения NVRAM и пишет `0:APPSBL`. Решение продолжать принимается здесь, а не после проверки плохих блоков в шаге 7. Та проверка возможна только в консоли сменного U-Boot, потому что заводская Linux-система не показывает заводские плохие блоки NAND, поэтому она выполняется после этого шага, и остановка там оставляет роутер уже на сменном U-Boot. Проверенный образ восстановления и заводские дампы должны быть на руках до этого шага.
 

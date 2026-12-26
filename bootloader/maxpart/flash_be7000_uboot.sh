@@ -129,6 +129,7 @@ do_backup() {
 	echo "必须先把备份拷回电脑并核对,这是刷机的前提:"
 	echo "    scp -O -r root@<路由器IP>:$BK ."
 	echo "    (cd be7000-backup && md5sum -c CHECKSUMS.md5)"
+	echo "    (cd be7000-backup && awk '{print \$2, \$4}' manifest.txt | sort > manifest.digests && awk '{print \$2, \$1}' CHECKSUMS.md5 | sort > checksums.digests && cmp manifest.digests checksums.digests)"
 	echo "然后在电脑上算备份清单的 md5:"
 	echo "    md5sum be7000-backup/manifest.txt"
 	echo "把电脑上打印的那个值填进第二条命令。路由器不打印这个值:它证明的是电脑上有核对过的备份。"

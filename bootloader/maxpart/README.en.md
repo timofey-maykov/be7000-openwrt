@@ -74,7 +74,7 @@ The script refuses a table that is not the factory dual-slot one, checks every p
 ```sh
 scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 (cd be7000-backup && md5sum -c CHECKSUMS.md5)
-(cd be7000-backup && awk '{print $2}' CHECKSUMS.md5 | sort > covered.list && awk '{print $2}' manifest.txt | sort > manifest.list && cmp covered.list manifest.list && echo "every manifest file is covered by CHECKSUMS.md5")
+(cd be7000-backup && awk '{print $2, $4}' manifest.txt | sort > manifest.digests && awk '{print $2, $1}' CHECKSUMS.md5 | sort > checksums.digests && cmp manifest.digests checksums.digests && echo "every manifest dump matches its CHECKSUMS.md5 digest")
 ```
 
 On a host without `md5sum`, check the same list with `md5`:
@@ -89,13 +89,17 @@ Before the second step, check the tail of the `bdata` dump on the computer, and 
 bdata=$(awk '$1 == "bdata" { print $2 }' be7000-backup/manifest.txt)
 if tail -c +131073 "be7000-backup/$bdata" > bdata-tail.bin; then
 	LC_ALL=C tr -d '\377' < bdata-tail.bin | wc -c
-	md5sum be7000-backup/manifest.txt
+	if command -v md5sum >/dev/null 2>&1; then
+		md5sum be7000-backup/manifest.txt
+	else
+		md5 -q be7000-backup/manifest.txt
+	fi
 else
 	echo "bdata tail read failed: do not flash"
 fi
 ```
 
-On a host without `md5sum`, print the same value with `md5 -q be7000-backup/manifest.txt`.
+The snippet picks `md5sum`, or `md5 -q` on a host without it. Both are inside the successful-read branch, so a failed read prints no hash either way.
 
 5. Run the second step on the router, with the manifest hash the computer printed in step 4. This is the point of no return for a validated install: the second step changes four NVRAM values and writes `0:APPSBL`. Decision to continue belongs here, not after the bad-block check in step 7. That check can only run in the replacement U-Boot console, because the factory Linux system cannot report the NAND factory bad blocks, so it happens after this step and a stop there leaves the router already in the replacement U-Boot. Have the verified recovery image and the factory dumps in hand before running this step.
 
