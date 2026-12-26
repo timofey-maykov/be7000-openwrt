@@ -2904,9 +2904,10 @@ module or its one parameter changed:
 The shipped module and the patched module agree to within noise with the
 parameter off, 905 against a mean of 891, so nothing else in the patched build
 costs anything and the earlier 2x figure at the tablet distance was not a
-property of the tablet. Turning `bridge_offload` on in the same binary costs 52
+property of the tablet. Turning `bridge_offload` on in the same binary costs 50
 to 57 percent of the download, 420 Mbit/s mean against 891, a factor of 2.1 in
-the mean and 1.97 to 2.06 run against run. The upload moves by a comparable
+the mean, and the two sets do not overlap at all: 872 to 906 Mbit/s with the
+parameter off against 389 to 451 with it on. The upload moves by a comparable
 factor, 365 against 881, but with a spread from 273 to 460 that is wider than
 any gap between the individual runs, so the direction is established there and
 the factor is not. The upload is also the direction 0931 does not claim to
