@@ -2617,9 +2617,25 @@ The rows after the first are too thin to use and are recorded for that reason
 rather than dropped silently. Row1 to row2 is 36 frames and reads 0.74 frames per
 PPDU, row2 to row3 is 357 frames and reads 1.49, both at under a fifth of a
 megabyte per second, so they measure the tail of a transfer that had already
-stopped. The listen window starts on the five second trigger and the four reads
-follow it, so a download shorter than about fifteen seconds is captured only at
-its end. A longer transfer is what makes the four reads sit inside traffic.
+stopped. The listen window starts on the five second trigger and the reads follow
+it, so with the original four reads a download shorter than about fifteen seconds
+is captured only at its end. That was a real limitation of the harness and it is
+fixed: the probe now takes ten reads two seconds apart, so a twenty second
+transfer keeps all ten inside traffic. The change is on the router only, in
+`/root/htt-probe.sh` with the previous file kept as `/root/htt-probe.sh.bak2`,
+and it was made between the patched run and the shipped one. It does not touch
+the counters or how they are printed, so the two paths stay comparable.
+
+A second harness fault worth writing down, because it cost two hours: the
+watcher was relaunched while an older instance was still alive, and the router
+has no `pkill`, so my `pkill` was a silent no-op. `ps` then showed two
+`htt-watch.sh` and one `htt-probe.sh`, and both scripts truncate their log at
+start (`: > $LOG` in `/root/htt-watch.sh:5` and `/root/htt-probe.sh:12`), so a
+second probe wipes the first one's rows. The symptom was a log that held one
+probe's start line at 01:38:09 and another's `no traffic in 60 min, exit` at
+02:32:11, which is a mixture no single probe can produce. Both processes were
+killed by PID and one watcher restarted. From then on the probe log head carries
+the start time of the live probe, so a stale instance is visible at a glance.
 
 Two facts about the counters themselves came out of an idle window, two parseable
 snapshots 439 s apart. `num_total_ppdus_tried_ota` rises 4,664 against
