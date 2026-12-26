@@ -3295,11 +3295,36 @@ saving is not an artefact of a slower arm moving fewer bytes.
 Two limits on the claim. The rates are not matched exactly, mean 883 parked
 against 863 spread, and CPU per byte falls as the rate rises here, which
 flatters the spread arm, but the spread arm was the slower one so the bias runs
-against the result. And this was measured on the wifi only path with the router
-terminating TCP, not on the bridged offload path, because the Mac has no wired
-link and the bridged topology needs a topology switch that costs the client its
-association. Whether the bridged offload path keeps the same saving is
-unmeasured.
+against the result. And that was the wifi only path with the router terminating
+TCP, not the bridged offload path. That test was run afterwards and the spread
+does not pay there, see the next section.
+
+### On the bridged offload path the spread buys nothing, 2026-12-26
+
+The same A/B was run with the access point back in `br-lan`, the 0934 module
+loaded with `bridge_offload=1`, and the wired server 192.168.1.2 on `lan1`, so
+the traffic takes the hardware L2 forward this work is about. The offload is
+confirmed engaged in every window: `l2_forward` advanced 661011 to 662883 per
+GB, about the expected frame count, and `vp_dst` tracked it within a few
+hundred frames.
+
+| arm | Mbit/s | busy core s per GB |
+|---|---|---|
+| parked on CPU0 | 921, 892, 901 | 6.20, 6.69, 6.63 |
+| spread 1,2,1,2 | 851, 884, 892 | 6.19, 6.39, 6.66 |
+
+Paired differences 0.02, 0.30 and -0.03, mean 0.10 s per GB with a standard
+error of 0.10, t = 0.92, and one pair runs the wrong way. That is zero. The
+parked arm is 6.51 s per GB, against 8.74 s per GB parked on the routed path
+measured an hour earlier, so the offload has already taken the CPU the spread
+was winning back: the spread relieves softirq contention on the software bridge
+path, and on this path that contention is gone.
+
+So the interrupt spread is a win for the routed software path only. On the
+bridged offload path 0934 delivered it already, and there is nothing left for
+the spread to recover. The script still belongs in the image for the routed
+case, exactly as the 2026-12-25 section argued, but it is not an improvement to
+the bridge offload numbers recorded above.
 
 What follows is not a code change. The script exists; the router needs the
 image that carries it, or the script copied over and `S99be7000-wifi-irq` linked
