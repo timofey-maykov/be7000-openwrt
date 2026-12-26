@@ -75,6 +75,8 @@ grep -E "^(kmod-ath11k-ahb|kmod-ath12k|kmod-qcom-ppe|wpad-mbedtls|luci-ssl) " *.
 
 LuCI 的翻译放在 `i18n`，英文是 `be7000.en.po`，中文是 `be7000.zh-cn.po`，编译好的 `.lmo` 文件和其他固件文件放在一起。`scripts/i18n-check.sh` 会检查我们页面上的每个字符串在两种语言里都有翻译。
 
+GitHub Actions 在提交 PR 和构建固件之前运行 LuCI i18n，检查 `_()` 中的俄语字符串、菜单标题、英语和中文翻译、格式占位符以及 LMO 文件与源文件的一致性。本地完整检查请运行 `scripts/i18n-check.sh /path/to/po2lmo`，不带参数时仅检查源文件。请使用 `feeds-pins.txt` 中指定的 LuCI 版本提供的 `po2lmo`。
+
 ## 验证已发布的软件源
 
 GitHub Pages 部署成功后，[软件源检查](../.github/workflows/verify-pages-feed.yml)会将整个 `feed/` 目录与上次验证成功的版本比较。仅通过 apk 实际使用的网址下载新增或修改的文件，并与 Git 核对大小和内容。之前跳过或失败的检查所涉及的更改也会包含在内。

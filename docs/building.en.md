@@ -75,6 +75,8 @@ A second workflow, `.github/workflows/hybrid-failover-feed.yml`, keeps a separat
 
 LuCI translations live in `i18n`, English `be7000.en.po` and Chinese `be7000.zh-cn.po`, the built `.lmo` files sit with the other firmware files. `scripts/i18n-check.sh` checks that every string of our pages has a translation in both languages.
 
+GitHub Actions runs LuCI i18n on pull requests and before firmware builds. It checks Russian literals in `_()` and menu titles, English and Chinese translations, format placeholders and compiled LMO files. Run `scripts/i18n-check.sh /path/to/po2lmo` for a full local check. Without an argument it checks only the sources. Use `po2lmo` from the LuCI revision in `feeds-pins.txt`.
+
 ## Checking the published feed
 
 After a successful Pages deployment, the [feed check](../.github/workflows/verify-pages-feed.yml) compares the entire `feed/` tree with the last verified revision. It downloads only new or changed files from the URLs used by apk and checks their size and contents against Git. This includes changes from skipped or failed runs.
