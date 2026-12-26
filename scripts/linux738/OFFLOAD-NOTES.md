@@ -2851,7 +2851,7 @@ its attempt on the tablet's upload again. The upload files were kept as
 
 After the shipped upload phase the module was swapped to the HEAD aligned build
 `/root/qcom-ppe-rcu.ko`, md5 `416e6e6dfb1a7bfd6bd425dbaa4acf55`, with
-`bridge_offload=1 tx_bql=1`. Loaded at 10:16 by `/root/wait-quiet-swap.sh`,
+`bridge_offload=1 tx_bql=1`. Loaded at 10:17:15 by `/root/wait-quiet-swap.sh`,
 which waited for 45 s of quiet first because the swap takes lan1 down and the
 tablet's upload was still running. After the reload the access point came back
 as `phy1-ap0` again, coresize 172032, `ppe_vp_get_dst` present in kallsyms and
