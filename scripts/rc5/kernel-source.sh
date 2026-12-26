@@ -26,7 +26,7 @@ if [[ $VERSION == 1.6.9* ]]; then
                0930-net-qcom-ppe-count-vp-inject-failures; do
         patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$repo/patches/linux738/$ppe.patch"
     done
-    for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024; do
+    for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024 irq-affinity; do
         patch --batch --fuzz=0 -d src/ath-backports -p1 < "$here/ath12k-$fix.patch"
     done
 fi

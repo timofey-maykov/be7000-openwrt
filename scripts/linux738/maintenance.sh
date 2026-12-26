@@ -121,7 +121,7 @@ if [[ $VERSION == 1.6.9* ]]; then
     python3 "$here/test-ppe-perf.py" src/linux-7.3.8
     python3 "$here/test-ppe-bridge.py" src/linux-7.3.8
     python3 "$here/test-ppe-vp-inject-stats.py" src/linux-7.3.8
-    for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024; do
+    for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024 irq-affinity; do
         patch --batch --fuzz=0 -d src/ath-backports -p1 < "$here/ath12k-$fix.patch"
     done
     bash "$here/test-ath12k-perf.sh" src/ath-backports

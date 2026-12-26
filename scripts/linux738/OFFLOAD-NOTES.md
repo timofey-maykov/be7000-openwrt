@@ -32,7 +32,7 @@ One firewall4 patch, `scripts/linux738/fw4-wifi-offload.patch`, ports the upstre
 
 The shipped `overlay-files/etc/config/firewall` carries `flow_offloading` and `flow_offloading_hw` on for a new install; the uci-defaults script from earlier revisions is gone. An upgrade restores the saved firewall config, so a choice already made is kept. `stage-overlay.sh` installs it and the fw4 patch only for `VERSION == 1.6.9*`. Bridge offload stays opt-in.
 
-Four ath12k patches in `scripts/linux738/`, taken from upstream Qualcomm submissions:
+Four ath12k patches in `scripts/linux738/`, taken from upstream Qualcomm submissions, plus one local:
 
 | Patch | Effect | Upstream |
 | --- | --- | --- |
@@ -40,6 +40,7 @@ Four ath12k patches in `scripts/linux738/`, taken from upstream Qualcomm submiss
 | `ath12k-rxdma-ring.patch` | `DP_RXDMA_BUF_RING_SIZE` 4096 to 8192 | `15f7603b69a8` |
 | `ath12k-cong-ctrl.patch` | `supports_cong_ctrl_max_msdus` hw flag, true only on the two QCN9274 entries | `e23d90cfcbe2` |
 | `ath12k-ba-1024.patch` | BA mode for any HE BSS, 1024 MPDUs on EHT, 256 otherwise | `9b4da51a7d78` and `ff4c7359e310` |
+| `ath12k-irq-affinity.patch` | pins each `DP_EXT_IRQ` off CPU0 at request time, replacing the removed boot script | local |
 
 The rxdma-ring patch is adapted: the local tree has no `rxdma_buf_ring_size` field, so it raises the constant instead. Verified that the hal maximum entries allow 8192, that nothing else assumes 4096, and that `num_rxdma_per_pdev` is 1 on qcn9274 hw2.0 so the value is not multiplied.
 
@@ -1418,15 +1419,15 @@ does today. page_mode=1, AQL and the mitigation packet count are all flat or
 worse. The EDMA NAPI budget and mitigation timer parameters do not reach the
 hardware at all.
 
-## The interrupt spread now ships, 2026-12-25
+## The interrupt spread shipped as a boot script, 2026-12-25
 
-`overlay-files/etc/init.d/be7000-wifi-irq` pins the ath12k `DP_EXT_IRQ`
+`overlay-files/etc/init.d/be7000-wifi-irq` pinned the ath12k `DP_EXT_IRQ`
 vectors off CPU0 at boot, alternating CPU1 and CPU2, the layout the
-measurement above used. It matches the vectors by name in
-`/proc/interrupts`, never by irq number, waits up to 120 s for the ath12k
-PCIe device to probe, and is a no-op on a boot without the vectors, so it
-needs no version gate. `scripts/linux738/stage-overlay.sh` installs it and
-its `S99` rc.d link for every version both build routes stage. Re-running it
+measurement above used. It matched the vectors by name in
+`/proc/interrupts`, never by irq number, waited up to 120 s for the ath12k
+PCIe device to probe, and was a no-op on a boot without the vectors, so it
+needed no version gate. `scripts/linux738/stage-overlay.sh` installed it and
+its `S99` rc.d link for every version both build routes staged. Re-running it
 is safe, and every other interrupt keeps its affinity. Verified against the
 real `/proc/interrupts` lines (the eight vectors 109 to 116 alternate
 1,2,1,2 and `ce1` and `txcmpl` stay untouched) with a fake `/proc` tree,
@@ -1439,6 +1440,11 @@ and `txcmpl_13` on 53 stayed on CPU1, and the affinities were put back to
 saving this ships: host CPU 7.24 to 6.09 ms per MB at a matched 1200.9
 Mbit/s rate, t = -2.7, 1.12 of the 1.15 ms in softirq, control window back
 at 7.71.
+
+2026-12-26: the script was then removed, because the pin moved into the
+driver. `scripts/linux738/ath12k-irq-affinity.patch` does the same thing at
+irq request time, and no userspace boot task runs. The numbers in this
+section are the evidence for that pin and stand as recorded.
 
 ## The software port list is RCU protected, 2026-12-25
 
@@ -3259,16 +3265,18 @@ md5, and the `.text` section is byte identical to the measured build at md5
 `799ff31d` with `bridge_offload=N`, the routed topology, one station and
 dnsmasq running, and the station was verified associated afterwards.
 
-## The interrupt spread still pays, and the router does not run it, 2026-12-26
+## The interrupt spread still pays, and the router did not run it, 2026-12-26
 
-Asked whether any CPU or rate lever was left, the answer is yes, one, and it
-is already written and not installed. `overlay-files/etc/init.d/be7000-wifi-irq`
-pins the eight ath12k `DP_EXT_IRQ` vectors alternately on CPU1 and CPU2, it is
-staged for every build route by `stage-overlay.sh`, and the 2026-12-25 section
-measured it at 1.15 ms per MB. The router runs the Dec 24 image and does not
-have the script: `/etc/init.d/be7000-wifi-irq` is absent, and all eight vectors
-carry affinity `0-3` and sit on CPU0, 55.9 M of the interrupts on vector 109
-alone.
+Asked whether any CPU or rate lever was left, the answer is yes, one: pin
+the eight ath12k `DP_EXT_IRQ` vectors alternately on CPU1 and CPU2, which
+the 2026-12-25 section measured at 1.15 ms per MB. When this was written
+the pin lived in `overlay-files/etc/init.d/be7000-wifi-irq`, staged by
+`stage-overlay.sh`, and the router ran the Dec 24 image without it:
+`/etc/init.d/be7000-wifi-irq` was absent, and all eight vectors
+carried affinity `0-3` and sat on CPU0, 55.9 M of the interrupts on vector
+109 alone. The script has since been removed: the pin now happens in the
+driver, `scripts/linux738/ath12k-irq-affinity.patch`, at irq request time,
+and no userspace boot task runs.
 
 Measured again live, in one session, so the question is whether the lever
 survives this work rather than whether it worked in December. The Mac has no
@@ -3322,15 +3330,16 @@ path, and on this path that contention is gone.
 
 So the interrupt spread is a win for the routed software path only. On the
 bridged offload path 0934 delivered it already, and there is nothing left for
-the spread to recover. The script still belongs in the image for the routed
-case, exactly as the 2026-12-25 section argued, but it is not an improvement to
-the bridge offload numbers recorded above.
+the spread to recover. The pin still belongs in the driver for the routed
+case, exactly as the 2026-12-25 section argued, but it is not an improvement
+to the bridge offload numbers recorded above.
 
-What follows is not a code change. The script exists; the router needs the
-image that carries it, or the script copied over and `S99be7000-wifi-irq` linked
-by hand. Verified here: `sh /root/irqset.sh 1` sets the eight to `12121212`,
-`0` restores `00000000`, and the vectors do fire under traffic, 85707652 to
-85725896 across an 8 s download.
+What follows is not a code change. The script this section started with has
+since been removed in favour of the driver pin, so the router needs the
+image that carries `ath12k-irq-affinity.patch`, and copying a boot script
+over by hand is no longer the route. Verified here: `sh /root/irqset.sh 1`
+sets the eight to `12121212`, `0` restores `00000000`, and the vectors do
+fire under traffic, 85707652 to 85725896 across an 8 s download.
 
 ## Packaging the series: the live route does not carry 0931 to 0934, 2026-12-26
 
@@ -3392,7 +3401,7 @@ the repo already does.
 
 - The ppe patches: kernel patches plus the existing repackage step. Needs the
   four missing entries in `scripts/rc5/kernel-source.sh`.
-- `be7000-wifi-irq`: an init script in `overlay-files`, staged by
-  `stage-overlay.sh`. Not a module, not a package; it writes
-  `/proc/irq/*/smp_affinity_list` at boot.
+- `ath12k-irq-affinity.patch`: the DP ext irq pin, in the driver at
+  request time. Local patch, not a module, not a package, no boot script.
+  It replaces the removed `be7000-wifi-irq` init script.
 - firewall config, beam-home, rc5 scripts: rootfs files, image build only.
