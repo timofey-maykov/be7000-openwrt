@@ -3341,6 +3341,41 @@ over by hand is no longer the route. Verified here: `sh /root/irqset.sh 1`
 sets the eight to `12121212`, `0` restores `00000000`, and the vectors do
 fire under traffic, 85707652 to 85725896 across an 8 s download.
 
+## The ath12k pin patch is verified against the live route kernel, 2026-12-26
+
+The pin patch applies `--fuzz=0` to the ath-backports `pci.c` and builds clean
+against 7.3.8, which is recorded above. That tree is the dead route. Both
+routes extract the same sha256-pinned ath-backports tarball, so the `pci.c`
+the patch applies to is byte-identical in all four build volumes, sha256
+`445ad0024d566cf1e95790ac13d54116c5ba00ff3e719b6e8d450a6471bda1bd`. The
+ath12k patch loop runs against `src/ath-backports` before the 7.3.10 renames
+and increments, so the kernel version difference cannot shift the patch
+context.
+
+Verification against 7.3.10 was then done for real. A 7.3.10 tree was built in
+a throwaway volume, the patch applied, and the ath12k modules compiled against
+it with the same recipe `scripts/rc5/modules` uses. The unpatched baseline and
+the patched build both exited 0 with zero compiler warnings, and the warning
+sets were identical: nine pre-existing modpost `MODULE_DESCRIPTION` lines,
+nothing new. Patched `ath12k.ko` md5 `b25e9190183c26bb51472be8ee913ed6`,
+baseline `272981233a3db9574f8691d2082c16a3`, vermagic
+`7.3.10 SMP preempt mod_unload aarch64`. The two new warn strings and the
+undefined symbol `__irq_apply_affinity_hint` are present in the module, as in
+the 7.3.8 build.
+
+One caveat. The vendor's pinned inc9/inc10 increment bundles were not present
+on this machine, so the 7.3.10 tree used for this check was reconstructed from
+upstream 7.3.8, 7.3.9 and 7.3.10 tarballs through the same patch pipeline, not
+from the vendor's exact increment archives. The module build is verified
+against 7.3.10 source, and the vendor increment path was exercised only in
+shape, not against the real archives.
+
+Failure behaviour, if the patch ever stops applying:
+`scripts/rc5/kernel-source.sh` runs under `set -euo pipefail` and `patch
+--batch` returns nonzero on a rejected hunk with `--fuzz=0`, so the kernel
+stage would abort and no image would be produced. It fails loudly, not
+silently.
+
 ## Packaging the series: the live route does not carry 0931 to 0934, 2026-12-26
 
 Asked how the changes could ship as a package. The answer has three parts and
