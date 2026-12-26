@@ -113,7 +113,8 @@ if [[ $VERSION == 1.6.9* ]]; then
                0930-net-qcom-ppe-count-vp-inject-failures \
                0931-net-qcom-ppe-bridge-offload-to-wifi-vp \
                0932-net-qcom-ppe-publish-bridge-before-notifiers \
-               0933-net-qcom-ppe-join-ports-already-in-bridge; do
+               0933-net-qcom-ppe-join-ports-already-in-bridge \
+               0934-net-qcom-ppe-set-network-header-on-delivered-frames; do
         patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$repo/patches/linux738/$ppe.patch"
         cp "$repo/patches/linux738/$ppe.patch" src/replay/
     done

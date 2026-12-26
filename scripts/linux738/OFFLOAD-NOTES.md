@@ -3160,3 +3160,101 @@ Files are `htt-depth-ship.log`, `htt-depth-on.log`, `htt-depth-off-p1.log` and
 `htt-depth-on-p1.log` on the host, with `depth-phase.sh` the driver that runs
 the probe and the client together. The router was on `bridge_offload=N` with the
 patched module when this section was written.
+
+## The missing network header was the whole penalty, 2026-12-26
+
+The previous section left the four queue split as a hypothesis and put
+batching first. The split is the cause, and the whole penalty is one missing
+header field. Fixing it alone, with no batching work, restores the download to
+the control's rate.
+
+### What the delivery path leaves unset
+
+`edma_rx_deliver_vp()` sets the mac header and the protocol from the Ethernet
+header and calls `dev_queue_xmit()` directly. `eth_type_trans()` never runs,
+and that is the call which normally sets the network header, so the frame goes
+out with none. The wireless transmit path then picks the access category
+through `cfg80211_classify8021d()`, which reads the DSCP field with
+`ip_hdr(skb)`, and `ip_hdr()` follows the network header. With the header
+unset, the classifier read whatever was at the head of the buffer instead of
+the IP header, and the hardware queue follows the TID it picked.
+
+Setting the header to `ETH_HLEN` past the Ethernet header is the same offset
+GRO leaves, and the protocol is already set, so the non IP cases still classify
+to 0 as they did.
+
+### The queue split closes, measured from type 3
+
+The MPDU destination per hardware queue, summed over the rows that carried more
+than 500 MPDUs, from the same 10 stream download:
+
+| module | hwq7 | hwq5 | hwq6 | hwq8 |
+|---|---|---|---|---|
+| series 0925 to 0933 | 47.5 percent | 31.8 | 17.7 | 2.9 |
+| with the header set | 99.8 percent | 0.1 | 0.0 | 0.0 |
+
+And the depth recovers with it, beacon free frames per PPDU over the rows that
+carried real traffic: 12.5 to 19.5, mean 16.1, on the series module against
+92.3 to 181.2, mean 152.7, with the header set.
+
+### The A/B, both modules built from the same tree
+
+Both modules are the 0925 to 0933 series applied to the 1.6.4 ppe driver, built
+in `beam169rc1-builder:1` by the same command, differing only in this patch.
+Ten stream iperf3 phases of 20 s, station `ce:2e:95:22:51:a7`, wired server
+192.168.1.2 on `lan1`, `bridge_offload=1 tx_bql=1` throughout, and the offload
+confirmed engaged in every phase: `pb_sw_port phy1-ap0 vp:64` in
+`bridge_state`, the client MAC at `dst:64` in `fdb`, and `l2_forward` and
+`vp_dst` advancing by about the frame count of the transfer while the punt
+counter stayed in single digits.
+
+| direction | series module | with the header set |
+|---|---|---|
+| download, 3 runs | 387, 461, 459 Mbit/s | 898, 920, 916 |
+| upload, 3 runs | 418, 432, 508 Mbit/s | 916, 874, 911 |
+
+CPU per gigabyte of payload moved, from the busy core seconds over the bytes in
+each phase. The download drops clearly, 7.59 to 8.23 s per GB on the series
+module against 6.20 to 6.42 with the header set, so the fix is cheaper per byte
+as well as twice the rate. The upload is 2.44 to 3.58 against 3.32 to 3.53,
+which overlaps and does not support a per byte claim either way; the base
+upload phases moved only half the bytes, 1.11 to 1.34 GB against 2.29 to 2.41,
+so that comparison is the weaker of the two. What the upload numbers do show is
+that the rate follows the download, which is the acknowledgement clock, as the
+previous section predicted from the code.
+
+### A combined build with batching was measured and dropped
+
+A variant that also hoisted the RCU read lock out of the per frame delivery
+into `edma_rx_reap()` and flushed a per ring batch of delivered frames was
+built and measured on the same tree. Download 874, 890, 910 and upload 486, 636,
+919, which is the same as the header alone within the upload's spread, so the
+batching and the lock hoist buy nothing measurable and are not part of the
+patch. The header fix is one call in the delivery function.
+
+### The earlier build that showed this recovery was invalid
+
+A previous attempt built the same combined fix on the ppe tree in the
+`beam169rc1-build` volume and reported 846 to 908 Mbit/s. That tree carries no
+0931 at all: its `ppe_bridge.c` is the 51181 byte file with no virtual port
+code, so `bridge_offload=1` had no bridge to virtual port mapping behind it and
+the traffic took the software path. The tell was in the counters, the client
+MAC sat at `dst:0` in `fdb`, `vp_dst` was absent from `flow_rows`,
+`bridge_state` did not exist, and `l2_forward` advanced by 11 frames across a
+2.4 GB transfer where it advances by about 789000 when the offload is live.
+Those numbers are withdrawn. Every number in this section was taken with the
+offload confirmed engaged as described above.
+
+### Method and state
+
+The series state tree is the one that passes the whole ppe static suite and
+builds a module whose strings carry `pb_sw_port` and `bridge_state`; the volume
+tree does not and is not a source for anything above. Modules measured: the
+series module md5 `200a3ece5b18eebb04de34a77f235f82`, the header fix md5
+`29a26eaeea6b023754f661a2a5d84f32`, the dropped combined fix md5
+`d1ade60713135ad9194a8cce2dbf4ab5`. The comment over the added call was
+shortened after the runs, which shifts the debug line numbers and the module
+md5, and the `.text` section is byte identical to the measured build at md5
+`655bfe59fc164c98376d78669eea236d`. The router was put back to the shipped
+`799ff31d` with `bridge_offload=N`, the routed topology, one station and
+dnsmasq running, and the station was verified associated afterwards.
