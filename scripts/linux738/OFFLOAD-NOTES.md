@@ -2998,3 +2998,165 @@ the penalty sits. The patched upload numbers are also spread wide, 273 to 460
 against 846 and 916 on the control, enough to say the direction is affected and
 not enough to put a factor on it, and the cause of that spread in the upload is
 not something these runs identify.
+
+## Why the offload is slower: it loses batching, 2026-12-26
+
+The question was why `bridge_offload=1` is slower while using less CPU, with
+the goal being the least CPU at the highest rate. Both halves of the premise
+turn out to be half wrong, and the measurement that settles it was already in
+the counters but had never been read under traffic on both paths.
+
+### Two corrections to the premise
+
+The offload does spend fewer CPU ticks, but it also moves half the bytes, and
+per byte it is not cheaper. Taking the busy core seconds over the bytes moved
+in each 20 s phase, with the idle baseline of 9 ticks removed:
+
+| phase | Mbit/s | busy core | ticks per GB |
+|---|---|---|---|
+| download, `bridge_offload=N` (4 runs) | 872 to 906 | 0.79 | 691 |
+| download, `bridge_offload=Y` (3 runs) | 389 to 451 | 0.47 | 807 |
+
+So the offload path costs 17 percent more CPU per gigabyte than the path it
+replaces. The earlier note that it spends fewer ticks to move half the bytes is
+arithmetic that cancels out. There is no version of this patch that is cheaper
+per byte today, so the honest framing is not "less CPU, less speed" but "more
+CPU per byte, and much less speed".
+
+The second correction is that the patched build is not slower than the shipped
+one when the parameter is off, 891 Mbit/s mean against 905, which was measured
+earlier in this file. Everything below is a property of `bridge_offload=1`.
+
+### The depth, read from type 3, which was the missing number
+
+The 2026-12-25 section left the aggregate depth as an inference from air time
+because the type 6 histogram is 30 MPDUs per bin. The probe already reads
+type 3 `mpdu_tried_cnt` per hardware queue, so under traffic the depth is a
+ratio of two cumulative counters:
+
+| path | streams | Mbit/s | frames per PPDU | us per frame |
+|---|---|---|---|---|
+| `bridge_offload=N` | 10 | 898 | 133 to 148 | 11.62 |
+| `bridge_offload=Y` | 10 | 429 | 6.6 to 18.5 | 21.0 |
+| `bridge_offload=N` | 1 | 711 | 68.2 | 12.02 |
+| `bridge_offload=Y` | 1 | 253 | 8.4 | 23.50 |
+
+The collapse is not a consequence of offered load. A single stream still
+aggregates 68 frames per PPDU on the control path and 8 on the offload path,
+so the depth is a property of the path and not of how much traffic is on it.
+
+### The arithmetic that turns depth into rate
+
+Per PPDU, at 1200.9 Mbit/s and 1512 bytes a frame:
+
+| path | frames | payload time | PPDU time | fixed cost | fixed cost per frame |
+|---|---|---|---|---|---|
+| `bridge_offload=N` | 145 | 1461 us | 1685 us | 224 us | 1.54 us |
+| `bridge_offload=Y` | 9 | 91 us | 189 us | 98 us | 10.9 us |
+
+The fixed cost of putting one PPDU on the air is in the same order on both
+paths, 98 against 224 us, and it is paid either way. What changes is what it is
+divided by. Amortised over 145 frames it is 1.5 us a frame, and over 9 frames it
+is 10.9 us. That is the whole of the gap in the table above: the measured 11.62
+and 21.0 us a frame are 10.07 us of payload time plus 1.55 and 10.9. The radio
+is 75 percent busy on the offload path against 91 percent on the control
+because it is spending its air time on preambles and block acks rather than
+payload.
+
+This also retires the earlier guess that the penalty sits in the delivery
+path's per frame cost. The per frame CPU cost is not what went up. The
+per frame air cost went up because frames arrive at the radio one at a time.
+
+### Why the frames arrive one at a time
+
+The driver hands the frame over in `edma_rx_deliver_vp()`
+(`patches/tree/014-qualcommbe-ppe-offload.patch:15731`):
+
+```
+	skb->dev = dev;
+	skb_reset_mac_header(skb);
+	skb->protocol = eth_hdr(skb)->h_proto;
+	dev_queue_xmit(skb);
+	rcu_read_unlock();
+```
+
+One skb, one `dev_queue_xmit`, inside an RCU read section, per received
+descriptor. The control path instead falls through to the stack and is
+coalesced by GRO before anything reaches the wireless device
+(`:15753`, `napi_gro_receive`). So the control path delivers aggregates and the
+offload path delivers single frames, and there is no burst interface anywhere in
+between: `tx_bql` gates only the uplink inject path
+(`patches/linux738/0930-net-qcom-ppe-count-vp-inject-failures.patch:52`), not the
+bridged downlink, and `skb_clone` appears only on the uplink side (`:60`).
+
+A single `dev_queue_xmit` per frame is not the problem by itself, since the
+wireless stack would normally build an aggregate from a queue. The measurement
+says it does not here, and there is one more observable that points at why.
+
+### One flow, four hardware queues
+
+Type 3 reports MPDU counts per hardware queue. On the control path one flow
+lands on one queue, and on the offload path the same one flow is spread:
+
+| path | streams | queues carrying traffic |
+|---|---|---|
+| `bridge_offload=N` | 10 | hwq7 100 percent |
+| `bridge_offload=Y` | 10 | hwq7 50, hwq5 29, hwq6 18, hwq8 3 |
+| `bridge_offload=N` | 1 | hwq7 100 percent |
+| `bridge_offload=Y` | 1 | hwq7 47, hwq5 29, hwq6 21, hwq8 4 |
+
+The split is the same at one stream as at ten, so it is not per flow hashing
+and not a consequence of the offered load. That leaves a per frame attribute
+that differs between the two paths, and in the wireless stack the TID that picks
+the hardware queue comes from the frame's priority field. The offload path hands
+the receive descriptor's skb straight to `dev_queue_xmit` without going through
+that would have set or cleared that field, so the hypothesis is that it carries
+a priority the control path does not, and that the frames are divided across
+four queues which each aggregate separately. That is a hypothesis and it is not
+confirmed here: the field is not readable from the counters, and the check is a
+one line read of `skb->priority` in `edma_rx_deliver_vp()`. What is confirmed is
+that the same flow uses four queues on the offload path and one on the control.
+
+### Why the upload is slower too, which 0931 does not claim to touch
+
+The upload's bulk direction is the receive side of the access point, which the
+patch does not change, but the upload is clocked by the acknowledgements the
+wired server sends back towards the client, and those are LAN to radio frames.
+Under `bridge_offload=1` they take the same single frame delivery, at the same
+per PPDU cost, and the acknowledgement clock is what the upload rate follows.
+Measured upload is 846 and 916 Mbit/s on the control against 460, 403, 273, 385
+and 304 with the offload on, and the same two mechanisms explain it. This is a
+code reading, not a measurement: the acknowledgement frames are small, so what
+would confirm it is a look at the type 3 depth during an upload rather than
+during a download.
+
+### What the goal implies
+
+The goal is the least CPU at the highest rate. Today the patch delivers neither:
+it is slower and it is 17 percent more expensive per byte. The two costs are
+independent and the fix has to address the depth, not the CPU:
+
+- The CPU the offload saves is real but small next to the air time it loses.
+  Restoring the depth to 145 frames per PPDU recovers the rate to the control's
+  900 Mbit/s and keeps whatever the delivery path saves, which is the only
+  version of this that meets the goal.
+- The candidate causes are ranked by what the counters already show. Missing
+  receive side aggregation before `dev_queue_xmit`, with a burst or a NAPI
+  context instead of one call per descriptor, is the first. The four queue split
+  is the second, and it is the cheaper of the two to test since a single read in
+  the delivery function says whether the priority differs.
+- A negative result is also possible and would be worth knowing. If the
+  four queue split is the cause and it is fixed, the depth should recover
+  without any batching work at all.
+
+### Method and state
+
+Measurements taken in the bridged topology, `phy1-ap0` in `br-lan`, station
+`ce:2e:95:22:51:a7` at 1200.9 Mbit/s, wired server 192.168.1.2 on `lan1`, 22 s
+iperf3 phases, the probe reading all four stats types ten times across each
+transfer. The depth rows used are the ones where the interval carried more than
+5000 frames and more than 80 data PPDUs, so a row is traffic and not beacons.
+Files are `htt-depth-ship.log`, `htt-depth-on.log`, `htt-depth-off-p1.log` and
+`htt-depth-on-p1.log` on the host, with `depth-phase.sh` the driver that runs
+the probe and the client together. The router was on `bridge_offload=N` with the
+patched module when this section was written.
