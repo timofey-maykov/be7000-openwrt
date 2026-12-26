@@ -2839,3 +2839,10 @@ fields and type 2 beside type 1 and 9. The three files this phase produced are
 The phase still has to be taken in the download direction on the shipped module
 before the patched module is loaded, because that is the direction the patch
 changes and the one every earlier number in this file was taken in.
+
+The direction filter was added after that capture. `bench-dir.sh` now takes a
+third argument, `any`, `tx` or `rx`, and `phase-measure.sh` and `phase-watch.sh`
+pass it through with `tx` as the default, so a watcher left armed cannot spend
+its attempt on the tablet's upload again. The upload files were kept as
+`*-up-shipped.*` and the labels for the download phases are `shipped`, `on` and
+`off` as before.
