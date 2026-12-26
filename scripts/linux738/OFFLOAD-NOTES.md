@@ -3258,3 +3258,51 @@ md5, and the `.text` section is byte identical to the measured build at md5
 `655bfe59fc164c98376d78669eea236d`. The router was put back to the shipped
 `799ff31d` with `bridge_offload=N`, the routed topology, one station and
 dnsmasq running, and the station was verified associated afterwards.
+
+## The interrupt spread still pays, and the router does not run it, 2026-12-26
+
+Asked whether any CPU or rate lever was left, the answer is yes, one, and it
+is already written and not installed. `overlay-files/etc/init.d/be7000-wifi-irq`
+pins the eight ath12k `DP_EXT_IRQ` vectors alternately on CPU1 and CPU2, it is
+staged for every build route by `stage-overlay.sh`, and the 2026-12-25 section
+measured it at 1.15 ms per MB. The router runs the Dec 24 image and does not
+have the script: `/etc/init.d/be7000-wifi-irq` is absent, and all eight vectors
+carry affinity `0-3` and sit on CPU0, 55.9 M of the interrupts on vector 109
+alone.
+
+Measured again live, in one session, so the question is whether the lever
+survives this work rather than whether it worked in December. The Mac has no
+wired link available and the routed topology puts the wired server behind
+utun0, so the router runs `iperf3 -s` itself and the test is a 10 stream 12 s
+download to 192.168.77.1: the radio and the two TCP endpoints, no bridge in
+the path. Three pairs of windows, alternating the arms so drift cannot favour
+one, affinities restored to `0-3` at the end.
+
+| arm | Mbit/s | busy core s per GB | softirq s per GB |
+|---|---|---|---|
+| parked on CPU0 | 885, 901, 863 | 9.01, 8.71, 8.50 | 8.61, 8.34, 8.11 |
+| spread 1,2,1,2 | 908, 873, 807 | 7.50, 6.69, 7.73 | 7.14, 6.33, 7.26 |
+
+Paired per GB differences 1.51, 2.03 and 0.78 in favour of the spread, mean
+1.44 s per GB with a standard error of 0.36, t = 3.97 on two degrees of
+freedom. That clears a one tailed test at 0.05 (2.920) and not a two tailed one
+(4.303), so it is suggestive rather than settled on its own; it agrees in sign
+and magnitude with the 1.15 ms per MB measured on the software path in
+December, which is what makes it credible. Absolute busy seconds per window
+were 12.28 parked against 10.02 spread, on 1.41 and 1.37 GB moved, so the
+saving is not an artefact of a slower arm moving fewer bytes.
+
+Two limits on the claim. The rates are not matched exactly, mean 883 parked
+against 863 spread, and CPU per byte falls as the rate rises here, which
+flatters the spread arm, but the spread arm was the slower one so the bias runs
+against the result. And this was measured on the wifi only path with the router
+terminating TCP, not on the bridged offload path, because the Mac has no wired
+link and the bridged topology needs a topology switch that costs the client its
+association. Whether the bridged offload path keeps the same saving is
+unmeasured.
+
+What follows is not a code change. The script exists; the router needs the
+image that carries it, or the script copied over and `S99be7000-wifi-irq` linked
+by hand. Verified here: `sh /root/irqset.sh 1` sets the eight to `12121212`,
+`0` restores `00000000`, and the vectors do fire under traffic, 85707652 to
+85725896 across an 8 s download.
