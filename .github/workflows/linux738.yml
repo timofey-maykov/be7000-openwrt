@@ -18,7 +18,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  translations:
+    uses: ./.github/workflows/translations.yml
+    permissions:
+      contents: read
   firmware:
+    needs: translations
     if: github.repository == 'timofey-maykov/be7000-openwrt' && github.actor == github.repository_owner
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180

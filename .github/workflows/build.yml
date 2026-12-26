@@ -64,7 +64,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  translations:
+    uses: ./.github/workflows/translations.yml
+    permissions:
+      contents: read
   build:
+    needs: translations
     runs-on: ubuntu-latest
     timeout-minutes: 340
 
