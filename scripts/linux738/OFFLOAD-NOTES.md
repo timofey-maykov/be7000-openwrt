@@ -2869,3 +2869,131 @@ destination to the wireless virtual port, which is the LAN to radio direction,
 and an upload is forwarded by the software bridge to lan1 the way it always
 was. What the phase can show is whether the receive path's aggregation or the
 answers' transmit side moved at all with the patch loaded.
+
+## The bridged A/B at the new distance, both directions, 2026-12-26
+
+The gap left by the 2026-12-25 runs was that the client was a tablet that
+uploads, so the patched module had never been measured in the download
+direction it actually changes. That measurement exists now, taken with the Mac
+station `ce:2e:95:22:51:a7` at 192.168.1.158, wired iperf3 server
+`192.168.1.2:5201`, ten parallel streams, twenty seconds a phase, and the
+counters read immediately before and immediately after each transfer.
+
+Two things had to be fixed before this could run. The first was the traffic
+source: the wired server had been left reporting "the server is busy running a
+test" for more than an hour after killed clients, from both hosts and the
+router, and it answers only to a restart with the key on the box
+(`iperf3 -s -D`, PID 19931, listening on 5201). The second was the sampler. The
+trigger in `phase-measure.sh` waits for access point egress and missed a
+444 Mbit/s download entirely, reporting `download_mbps=0`, so the numbers here
+come from `sync-phase.sh` on the host, which takes a snapshot, runs the client,
+and takes the snapshot again. Every counter is a monotonic total, so the
+difference is exact and the window cannot be missed.
+
+### The 2x penalty is real and it is the patch
+
+The same wired server, the same station and the same ten streams, with only the
+module or its one parameter changed:
+
+| module | `bridge_offload` | download Mbit/s | upload Mbit/s |
+|---|---|---|---|
+| shipped `799ff31d` | N | 905 | 756 |
+| patched `416e6e6d` | N | 896, 906, 872 | 846, 916 |
+| patched `416e6e6d` | Y | 451, 389, 420 | 460, 403, 273, 385, 304 |
+
+The shipped module and the patched module agree to within noise with the
+parameter off, 905 against a mean of 891, so nothing else in the patched build
+costs anything and the earlier 2x figure at the tablet distance was not a
+property of the tablet. Turning `bridge_offload` on in the same binary costs 52
+to 57 percent of the download, 420 Mbit/s mean against 891, a factor of 2.1 in
+the mean and 1.97 to 2.06 run against run. The upload moves by a comparable
+factor, 365 against 881, but with a spread from 273 to 460 that is wider than
+any gap between the individual runs, so the direction is established there and
+the factor is not. The upload is also the direction 0931 does not claim to
+touch, so a penalty there is a second effect and not the one the patch sets out
+to implement.
+
+### The offload carries every frame of it
+
+The counters do move, and they say the hardware path is not a bystander. Over
+the 20 s patched download: `ap_tx_bytes` +1,193,885,916, `lan1_rx_bytes`
++1,197,037,710, `vp_dst port:64 dst_rx` +789,233 packets and `l2_forward`
+`L2 RX` +789,254. At 1512 bytes a frame that is 789,607 frames of access point
+egress against 789,233 counted at the delivery only virtual port, so 99.95
+percent of the frames in that window took the hardware delivery path. The same
+ratio holds in the repeats: 679,449 against 679,430 and 733,428 against
+733,064.
+
+Two readings that earlier sections of this file used were misled by the same
+thing. `ppe_any_bytes` and the `cpu_punt` total stay at zero and 0 to 3 across
+every bridge phase, which is consistent and is not a sign that the offload is
+off: `flows` only lists nft flowtable flows and 0931 installs none, so the
+counter that moves for a bridged offload is `vp_dst` and `L2 RX`, not the flow
+byte sum. The flat `ap_tx_bytes` in the earlier `phase-measure.sh` runs came
+from the sampler missing the traffic window, not from frames bypassing the
+netdev counter, and the netdev counter does move whenever the measurement
+window actually brackets the transfer.
+
+### What the frames cost, and where the penalty sits
+
+`iw dev phy1-ap0 station dump` gives `tx duration` alongside `tx packets`, so
+per frame air time can be read on both paths in the same session, twenty
+seconds each, same station at 1200.9 Mbit/s.
+
+| path | Mbit/s | frames | bytes/frame | us/frame | air time |
+|---|---|---|---|---|---|
+| `bridge_offload=N` | 896 | 1,561,058 | 1513.3 | 11.71 | 91.4% |
+| `bridge_offload=Y` | 474 | 829,144 | 1512.6 | 18.13 | 75.2% |
+
+Frame size is identical on both paths, so this is not smaller payloads, and
+retries do not explain it either: over those two windows the retry counter grew
+12 on the offload path and 27 on the control, so a retry storm is not what the
+extra air time buys. At 1200.9 Mbit/s a 1512 byte frame needs 10.07 us of air
+time, so the control path runs 1.64 us above the payload time and the offload
+path runs 8.06 us above it. The air on the offload path is 75 percent busy
+against 91 percent on the control, which removes air time saturation as the
+cause: the offload path is slower while the radio has idle time in the window.
+
+That is the same shape the tablet measurement found on 2026-12-25, 12.42 us per
+frame on the shipped path against 18.92 on the patched, taken on a different
+station at a different distance. The conclusion recorded then stands and now has
+a second, closer client behind it: the penalty is air time per frame in the
+delivery path, not throughput ceiling on the radio and not CPU.
+
+### CPU is not what is being spent
+
+The CPU counters go the wrong way for a CPU bound explanation. Over the 20 s
+windows the patched download spent 943 busy ticks and 914 softirq ticks where
+the control downloaded twice the bytes in 1,592 and 1,561. Per byte the patched
+path is therefore not cheaper in the sense that matters, it just moved half as
+much, and neither path approaches saturation of a core. The upload shows the
+same pattern, 293 busy ticks patched against 699 on the control.
+
+### Method and state
+
+Station `ce:2e:95:22:51:a7`, 192.168.1.158, -26 to -28 dBm, 1200.9 Mbit/s
+HE-MCS 11 NSS 2 at 80 MHz channel 36, which is the Mac this work runs on.
+There is no second laptop, and the 192.168.1.4 address on the LAN is the SOCKS
+proxy on the same machine. Server 192.168.1.2 on `lan1`, so the traffic takes
+the lan1 ingress to `phy1-ap0` egress path through br-lan, which is the path
+0931 changes. Two module reloads through `/root/swap-shipped.sh` and
+`/root/swap-rcu.sh`, both detached with the usual insurance reboot, both
+bringing `phy1-ap0`, br-lan and both stations back. The host needs the WARP
+local network override armed per phase (`stop` then `allow`, since a second
+`allow` does not reset the 299 s timer) or 192.168.1.0/24 goes into utun0 and
+the client cannot reach the server at all.
+
+The files are `sync-*.txt` and `sync-*.iperf` for the six phases and their
+repeats on the host under `~/.jcode/scratch/device-check/`, with the swap logs
+on the router as `/root/swap-shipped.log` and `/root/swap-rcu.log`.
+
+### What is still open
+
+The aggregate depth the air time implies is still inferred and not read. The
+2026-12-25 section established that the firmware's type 6 histogram is too
+coarse (30 MPDU bins) and that `mpdu_tried` in type 1 is dead on this firmware,
+so nothing here adds to it beyond confirming that the per frame cost is where
+the penalty sits. The patched upload numbers are also spread wide, 273 to 460
+against 846 and 916 on the control, enough to say the direction is affected and
+not enough to put a factor on it, and the cause of that spread in the upload is
+not something these runs identify.
