@@ -74,6 +74,7 @@ The script refuses a table that is not the factory dual-slot one, checks every p
 ```sh
 scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 (cd be7000-backup && md5sum -c CHECKSUMS.md5)
+(cd be7000-backup && awk '{print $2}' CHECKSUMS.md5 | sort > covered.list && awk '{print $2}' manifest.txt | sort > manifest.list && cmp covered.list manifest.list && echo "every manifest file is covered by CHECKSUMS.md5")
 ```
 
 On a host without `md5sum`, check the same list with `md5`:
@@ -82,16 +83,16 @@ On a host without `md5sum`, check the same list with `md5`:
 (cd be7000-backup && while read -r want file; do [ "$(md5 -q "$file")" = "$want" ] || { echo "$file FAILED"; exit 1; }; done < CHECKSUMS.md5 && echo "all files OK")
 ```
 
-Before the second step, check the tail of the `bdata` dump on the computer, and take the manifest hash from the same verified copy. These commands copy only the first `0x20000` bytes, so any other byte after that offset would be dropped. The count must be 0; if it is not, stop. The last line prints the value for `<manifest md5>` in step 5. The manifest names the `bdata` file:
+Before the second step, check the tail of the `bdata` dump on the computer, and take the manifest hash from the same verified copy. These commands copy only the first `0x20000` bytes, so any other byte after that offset would be dropped. The count must be 0; if it is not, stop. On a failed tail read the snippet prints no hash: do not flash. The hash for `<manifest md5>` in step 5 is printed only after a successful tail read. The manifest names the `bdata` file:
 
 ```sh
 bdata=$(awk '$1 == "bdata" { print $2 }' be7000-backup/manifest.txt)
 if tail -c +131073 "be7000-backup/$bdata" > bdata-tail.bin; then
 	LC_ALL=C tr -d '\377' < bdata-tail.bin | wc -c
+	md5sum be7000-backup/manifest.txt
 else
 	echo "bdata tail read failed: do not flash"
 fi
-md5sum be7000-backup/manifest.txt
 ```
 
 On a host without `md5sum`, print the same value with `md5 -q be7000-backup/manifest.txt`.

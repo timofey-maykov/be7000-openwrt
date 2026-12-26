@@ -537,6 +537,15 @@ done
 
 make_ok
 run 1 'flash with no arguments'
+# The stray-argument refusal must come from the argument check, not from the
+# existing-backup-directory error. Run it with no backup directory present and
+# require the usage text.
+reset_case
 run 1 'backup with a stray argument' backup extra
+grep -q '用法: sh' out || fail 'a stray backup argument prints no usage text'
+if grep -q '已存在' out; then
+	fail 'a stray backup argument hit the existing-directory check instead of the argument check' </dev/null
+fi
+no_writes backup-stray-argument
 
 echo "flash_be7000_uboot.sh checks passed"
