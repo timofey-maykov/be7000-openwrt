@@ -2597,8 +2597,9 @@ is the like for like read the earlier windows could not give, and it is only 3 s
 long. It reads 5.68 frames per PPDU, 2.51 MPDUs per PPDU and 2.26 frames per
 MPDU, over 1,380 data PPDUs, 3,464 MPDUs and 7,843 frames, 193.6 us per PPDU,
 34.06 us per frame on the radio counters and 37.95 us per frame on the phone's
-own `tx duration`. The phone was at 1200.9 Mbit/s at that read, the shipped
-download ran with the phone at 432.3 Mbit/s.
+own `tx duration`. That rate column is read at the end of each window, so the
+phone was at 1200.9 Mbit/s at the start of this one and 960.7 at the end, and the
+shipped download ran with the phone at 432.3 Mbit/s.
 
 Three things follow and one does not. The A-MPDU layer is low on the phone's own
 traffic as well, 2.51 MPDUs per PPDU against the shipped 20.59, so the collapse
