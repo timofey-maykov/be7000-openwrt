@@ -2846,3 +2846,26 @@ pass it through with `tx` as the default, so a watcher left armed cannot spend
 its attempt on the tablet's upload again. The upload files were kept as
 `*-up-shipped.*` and the labels for the download phases are `shipped`, `on` and
 `off` as before.
+
+### The patched module is loaded for the upload phase
+
+After the shipped upload phase the module was swapped to the HEAD aligned build
+`/root/qcom-ppe-rcu.ko`, md5 `416e6e6dfb1a7bfd6bd425dbaa4acf55`, with
+`bridge_offload=1 tx_bql=1`. Loaded at 10:16 by `/root/wait-quiet-swap.sh`,
+which waited for 45 s of quiet first because the swap takes lan1 down and the
+tablet's upload was still running. After the reload the access point came back
+as `phy1-ap0` again, coresize 172032, `ffe_vp_get_dst` present in kallsyms and
+both stations re-associated, the tablet at 680.6 Mbit/s receive and the phone at
+432.3 Mbit/s.
+
+The installed `/lib/modules/7.3.8/qcom-ppe.ko` is still `799ff31d`, which is the
+shipped file: the swap scripts insmod straight out of `/root`, so the installed
+file does not change and `module_running=patched` in the samples is what
+identifies the build.
+
+The upload phase on this module is what the next capture is for. It is a null
+control rather than the main measurement: the patch changes the bridge FDB
+destination to the wireless virtual port, which is the LAN to radio direction,
+and an upload is forwarded by the software bridge to lan1 the way it always
+was. What the phase can show is whether the receive path's aggregation or the
+answers' transmit side moved at all with the patch loaded.
