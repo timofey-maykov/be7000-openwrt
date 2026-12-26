@@ -296,6 +296,10 @@ if grep -Fq "$token" out; then
 fi
 grep -q 'md5sum be7000-backup/manifest.txt' out ||
 	fail 'backup does not tell the operator to hash the manifest on the computer'
+# The hint must also compare the digests, not just verify CHECKSUMS.md5 against
+# itself: a stale dump with its own checksum line passes that alone.
+grep -q 'manifest.digests' out && grep -q 'checksums.digests' out ||
+	fail 'backup hint does not compare manifest digests with CHECKSUMS.md5'
 run 1 'flash with a wrong manifest hash' flash tmp/be7000-backup 0000000000000000000000000000000
 no_writes flash-wrong-token
 # The router no longer prints the manifest hash, so no message may tell the

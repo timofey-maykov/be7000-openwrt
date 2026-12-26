@@ -74,7 +74,7 @@ ssh root@192.168.31.1 'chmod +x /tmp/flash_be7000_uboot.sh && /tmp/flash_be7000_
 ```sh
 scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 (cd be7000-backup && md5sum -c CHECKSUMS.md5)
-(cd be7000-backup && awk '{print $2}' CHECKSUMS.md5 | sort > covered.list && awk '{print $2}' manifest.txt | sort > manifest.list && cmp covered.list manifest.list && echo "every manifest file is covered by CHECKSUMS.md5")
+(cd be7000-backup && awk '{print $2, $4}' manifest.txt | sort > manifest.digests && awk '{print $2, $1}' CHECKSUMS.md5 | sort > checksums.digests && cmp manifest.digests checksums.digests && echo "every manifest dump matches its CHECKSUMS.md5 digest")
 ```
 
 如果主机上没有 `md5sum`，用 `md5` 校验同一份清单：
@@ -89,13 +89,17 @@ scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 bdata=$(awk '$1 == "bdata" { print $2 }' be7000-backup/manifest.txt)
 if tail -c +131073 "be7000-backup/$bdata" > bdata-tail.bin; then
 	LC_ALL=C tr -d '\377' < bdata-tail.bin | wc -c
-	md5sum be7000-backup/manifest.txt
+	if command -v md5sum >/dev/null 2>&1; then
+		md5sum be7000-backup/manifest.txt
+	else
+		md5 -q be7000-backup/manifest.txt
+	fi
 else
 	echo "bdata tail read failed: do not flash"
 fi
 ```
 
-主机上没有 `md5sum` 时，用 `md5 -q be7000-backup/manifest.txt` 打印同一个值。
+脚本选用 `md5sum`，没有它的主机用 `md5 -q`。两者都在读取成功的分支里，所以读取失败时两种情况都不打印哈希。
 
 5. 用电脑在第 4 步打印的清单哈希在路由器上运行第二步。对于经过验证的安装，这是不可回头的一步：第二步会改四个 NVRAM 值并写入 `0:APPSBL`。是否继续要在这里决定，而不是在第 7 步的坏块检查之后。那个检查只能在替换 U-Boot 控制台里做，因为原厂 Linux 系统显示不出 NAND 的原厂坏块，所以它发生在这一步之后，在那里停下就意味着路由器已经在替换 U-Boot 上。执行这一步之前必须已经手里有已验证的恢复镜像和原厂转储。
 
