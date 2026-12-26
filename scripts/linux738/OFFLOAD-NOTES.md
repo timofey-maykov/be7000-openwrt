@@ -2698,16 +2698,16 @@ is a clock artefact of that one boot, not another boot.
 ## The devices moved, so the link has to be measured again, 2026-12-26
 
 Both clients were moved farther from the router and the rate every figure above
-rests on is gone. The phone `34:86:da:ab:03:b6` stands at -66 dBm where the
-earlier sessions ran at -42 dBm, and the access point now sends to it at 136.1
-Mbit/s, 80 MHz HE-MCS 3 HE-NSS 1 HE-GI 1, after reading 288.2 Mbit/s HE-MCS 3
-HE-NSS 2 HE-GI 0 a minute earlier. It was 1200.9 Mbit/s at the old location. The
-laptop `ee:90:02:ce:c2:db` reads -59 dBm with the access point sending to it at
-576.4 Mbit/s, against 864.8 before. So the 1200.9 Mbit/s behind the 10.08 us of
-payload per frame is not reachable here, the depth that the air time implied
-cannot be compared against the old 79.8 and 20.6, and the 3.5 fold per frame gap
-between the two modules has to be taken again at the new distance rather than
-carried over.
+rests on is gone. The phone `34:86:da:ab:03:b6`, 192.168.1.147, stands at -66 dBm
+where the earlier sessions ran at -42 dBm, and the access point now sends to it
+at 136.1 Mbit/s, 80 MHz HE-MCS 3 HE-NSS 1 HE-GI 1, after reading 288.2 Mbit/s
+HE-MCS 3 HE-NSS 2 HE-GI 0 a minute earlier. It was 1200.9 Mbit/s at the old
+location. The tablet `ee:90:02:ce:c2:db`, 192.168.1.154, reads -59 dBm with the
+access point sending to it at 576.4 Mbit/s, against 864.8 before. So the
+1200.9 Mbit/s behind the 10.08 us of payload per frame is not reachable here,
+the depth that the air time implied cannot be compared against the old 79.8 and
+20.6, and the 3.5 fold per frame gap between the two modules has to be taken
+again at the new distance rather than carried over.
 
 Nothing else about the box changed. Both stations are still associated, 38,727 s
 and 14,673 s connected at 09:28, so the move did not drop either of them. The
@@ -2725,18 +2725,18 @@ two modules now differ by less than the old 1.8 to 2.0 ratio, the phases will
 have to be matched by rate band as before, and the shaper goes back on.
 
 The second station is not the small population it was when the counters were
-first separated. In a 15 s window the laptop uploaded at 33.8 MB/s, 507,313,978
+first separated. In a 15 s window the tablet uploaded at 33.8 MB/s, 507,313,978
 bytes in 335,373 frames, 1,512.6 bytes per frame, so 270 Mbit/s of receive
 traffic at the access point. The answers the access point sends it in the same
 window were 72,254 bytes per second in 1,083 frames, 66.7 bytes per frame, which
 is the same shape as the 76.3 byte average the earlier session measured on that
 station. In a 20 s window the whole of `phy1-ap0` transmit was 6,192,190 bytes
-against the laptop's own 6,193,002, so the radio was carrying that device's tiny
+against the tablet's own 6,193,002, so the radio was carrying that device's tiny
 answers and nothing for the phone at all.
 
-Two consequences. The radio counters during a laptop upload are a population of
+Two consequences. The radio counters during a tablet upload are a population of
 67 byte frames, and the phone's download will sit on top of it, so the like for
-like read needs the laptop quiet or the split has to be taken from the per
+like read needs the tablet quiet or the split has to be taken from the per
 station counters as it was before. And a 15 s traffic check that sees 33 MB/s
 now proves nothing about a download, because an upload produces the same shape
 in `rx_bytes` on the station while the frames being aggregated in the direction
