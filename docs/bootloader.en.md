@@ -2,7 +2,7 @@
 
 [Русская версия](bootloader.md) · [中文](bootloader.zh.md)
 
-This page describes the factory U-Boot. On single-slot QWRT there is no spare slot. [Layouts and upgrades](qwrt-install.md)
+This page describes the factory U-Boot. On single-slot QWRT and on the ubootmax maxpart table there is no spare slot. Maxpart requires the replacement U-Boot in [`bootloader/maxpart/`](../bootloader/maxpart/README.en.md); the Beam WRT image does not contain it. [Layouts and upgrades](qwrt-install.md) · [maxpart](maxpart-install.en.md)
 
 ## Slots
 

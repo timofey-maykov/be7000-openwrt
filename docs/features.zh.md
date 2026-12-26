@@ -40,7 +40,7 @@ Beam WRT 是适用于小米 BE7000 RC06 的 OpenWrt 固件。
 - **附加组件** 后台更新索引，修复 Hybrid Failover 和 roamd 的安装状态检测及 LuCI 面板恢复。
 - **Extroot** 升级中断后重试恢复主题、文件系统模块及 Hybrid Failover 的 DNS 配置。
 
-同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB 及 #10 中的 111 MiB Beam WRT 1.6.5 测试版。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。单槽无法自动回退。factory.ubi 仅用于原厂分区。
+同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB、#10 中的 111 MiB Beam WRT 1.6.5 测试版，以及 ubootmax 的 108.5 MiB maxpart 分区。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。maxpart 需要一个大小为 `06c80000` 的 `rootfs`、同样的三个卷，以及 `bootloader/maxpart/` 中的替换 U-Boot。已发布的 1.6.8 镜像不会执行 maxpart 的三卷检查，使用该镜像时请手工完成这项检查。固件镜像不包含 U-Boot。单槽无法自动回退。factory.ubi 仅用于原厂分区。[maxpart](maxpart-install.zh.md)
 
 ## 1.6.5 · BQL
 

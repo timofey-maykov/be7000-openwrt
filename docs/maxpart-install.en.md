@@ -1,0 +1,51 @@
+# ubootmax / maxpart layout on the Xiaomi BE7000
+
+The 108.5 MiB maxpart layout requires the replacement U-Boot in [`bootloader/maxpart/`](../bootloader/maxpart/README.en.md). Beam WRT images do not contain that U-Boot. They do not write the bootloader and they do not replace the MIBIB.
+
+The factory dual-slot install keeps the Xiaomi U-Boot. Use this page only after the maxpart table is already on the router. To convert a factory router, follow the files and steps in [`bootloader/maxpart/`](../bootloader/maxpart/README.en.md).
+
+## How to recognise the layout
+
+Run `cat /proc/mtd` on the router. MTD numbers can differ. The sizes in the second column must match.
+
+| Partition | Size |
+| --- | --- |
+| one `rootfs` | `06c80000` (108.5 MiB) |
+| `0:APPSBLENV` | `00080000` |
+| `0:ART` | `00100000` |
+| `0:TRAINING` | `00080000` |
+| `bdata` | `00080000` |
+| `crash` | `00080000` |
+| `kf` | `00040000` |
+
+Every partition in that table must exist exactly once, with erase size `00020000`. The table must not contain `rootfs_1`, a separate `overlay`, or `crash_syslog`. These are the sizes in the supported maxpart MIBIB; no other variant is supported.
+
+The firmware then reports the layout as `maxpart`. A table that looks close to this one but differs in one of those sizes, or that carries `kf` or a moved `bdata` with another `rootfs` size, is rejected before any write instead of being treated as a generic single-slot layout. Those layouts have different UBI volume checks.
+
+Settings live in the UBI volume `rootfs_data` inside that single `rootfs`. No MTD `overlay` partition is required. `bigoverlay` does not move `/overlay` on this layout.
+
+Confirm that the running bootloader is the replacement U-Boot. The first 530724 bytes of `0:APPSBL` must match `openwrt-ipq9574_xiaomi_be7000-u-boot.mbn` with MD5 `6300d5899ffbb515805758fedf4c71ca`. The kernel command line must contain `ubi.mtd=rootfs`.
+
+## Upgrading an installed Beam WRT
+
+Use the same `sysupgrade.bin` as the other supported layouts. Before writing, check:
+
+```sh
+cat /proc/mtd
+cat /proc/cmdline
+ubinfo -a
+```
+
+The kernel command line must contain `ubi.mtd=rootfs`. `ubi0` must have exactly three healthy dynamic volumes in the order `kernel`, `rootfs`, `rootfs_data`. If the check fails, stop and do not use `-F`.
+
+**A single slot has no automatic rollback.** The upgrade formats the single `rootfs` and restores the settings archive. Files that are not in that archive are removed and are not restored automatically. Back up those files separately. An MTD backup keeps a raw copy, but sysupgrade does not restore those files from it. Save the settings archive and the MTD backup to a computer first. `factory.ubi` and `install-from-stock.sh` are only for the factory dual 40 MiB slots and the Xiaomi U-Boot.
+
+**Stop if you have no verified recovery method.** A backup is not a way back: an interrupted upgrade can leave the only slot unbootable. The Xiaomi dual-slot fallback does not apply here, and this repository does not ship a recovery image for the replacement U-Boot recovery page. Before upgrading, have a verified image and a recovery procedure that you have already checked. If you have none, do not start the upgrade.
+
+No published release carries this branch's maxpart three-volume check: not 1.6.8, not 1.6.9 and not 1.6.10. The running system decides whether the single `rootfs` is formatted, and selecting a new sysupgrade file does not install its checks in advance. On those builds a maxpart table is treated as the generic single-slot layout and reaches the format even with an extra volume. The first build with the guard is the first release built from this branch after this change is merged. Until then, perform the `ubinfo -a` check above on the running system before writing, and stop on any extra volume or inconsistent geometry.
+
+## Converting from the factory table
+
+This repository and the current 1.6.8 release do not contain a verified first-install image for the replacement U-Boot recovery page. Do not start the conversion until such an image has been named and checked. `sysupgrade.bin` is a tar archive for a Beam WRT system that is already running. The stock `factory.ubi` is only for the dual 40 MiB slots and the Xiaomi U-Boot.
+
+Moving a stock router onto maxpart is a bootloader and partition-table change. The firmware image does not perform it. The required U-Boot image, maxpart MIBIB, flash script and conversion commands are in [`bootloader/maxpart/`](../bootloader/maxpart/README.en.md). Back up the full `bdata` partition, the factory `overlay`, the MIBIB, both U-Boot copies and the environment first. The conversion erase overwrites part of the factory overlay. After the erase there is no validated way back to the stock firmware, so treat the conversion as forward-only and start it only with the verified recovery image for this layout and the factory dumps in hand. After the conversion, confirm the table above. Later updates of an already running Beam WRT system use sysupgrade.

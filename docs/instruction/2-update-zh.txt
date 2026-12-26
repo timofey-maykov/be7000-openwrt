@@ -1,6 +1,6 @@
 升级已安装的固件
 
-同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB 及 #10 中的 111 MiB Beam WRT 1.6.5 测试版。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。单槽无法自动回退。factory.ubi 仅用于原厂分区。
+同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB、#10 中的 111 MiB Beam WRT 1.6.5 测试版，以及 ubootmax 的 108.5 MiB maxpart 分区。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。maxpart 需要一个大小为 06c80000 的 rootfs、同样的三个卷，以及 bootloader/maxpart/ 中的替换 U-Boot。任何已发布的构建都不执行三卷检查，包括 1.6.8、1.6.9 和 1.6.10：在这些版本上 maxpart 分区会被当作普通单槽处理。写入前请在运行中的系统上手工完成这项检查，遇到多余的卷或不一致的几何参数就停下来。升级 maxpart 之前，请先准备好已校验的恢复镜像和已经验证过的恢复步骤，并把不在设置归档里的文件另行复制到电脑：升级会格式化唯一的 rootfs，所以这些文件会被删除且不会恢复。没有恢复方式就请停下来。maxpart 没有第二个槽位，所以没有自动回退，另一个槽位里也没有原厂固件。固件镜像不包含 U-Boot。单槽无法自动回退。factory.ubi 仅用于原厂分区。
 
 升级到 1.6.10
 
@@ -93,7 +93,7 @@ be7000-update apply
 scp -O openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin root@192.168.1.1:/tmp/
 ssh root@192.168.1.1 "sysupgrade -v /tmp/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin"
 
-升级会写入路由器当前启动的槽位。另一个槽位里的原厂固件不受影响。设置、软件包和已启用的服务都会自动保留下来。
+升级会写入路由器当前启动的槽位。在原厂双槽分区上，另一个槽位里的原厂固件不受影响；包括 maxpart 在内的单槽分区没有第二个槽位。设置、软件包和已启用的服务都会自动保留下来。
 
 
 如果你的版本低于 1.2.3

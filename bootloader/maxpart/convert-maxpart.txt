@@ -1,0 +1,81 @@
+# Xiaomi BE7000: move bdata and write the maxpart table
+# Run these commands in the replacement U-Boot console (IPQ9574#).
+# The replacement U-Boot must already be installed, and the stock table
+# must still be in place.
+#
+# Before the first erase, the computer must already hold the factory
+# dumps of MIBIB, APPSBL, APPSBLENV, ART, the full bdata partition and
+# the factory overlay. `nand erase 0x7dc0000` overwrites blocks that
+# still belong to the factory overlay. Settings or packages in those
+# blocks are lost unless that overlay dump is already off the router.
+#
+# These commands copy and compare only the first 0x20000 bytes of bdata.
+# Keep the full bdata dump. The check that the dump has no byte other than
+# 0xff after offset 0x20000 must already have passed on the computer before
+# the flash step; if it did not, this copy would drop those bytes. Stop.
+#
+# Stop if `nand bad` lists any block in 0x06140000-0x0615ffff or
+# 0x07dc0000-0x07e3ffff. A bad block in either range makes this move
+# unsafe.
+#
+# Stop before `nand erase` if `nand read 0x44000000 0x6140000 0x20000`
+# prints an error, or if `md.b` does not show text such as SN= and
+# CountryCode=. The source copy is unverified in either case, and the
+# erase cannot be undone.
+#
+# `cmp.b` must report that 131072 bytes were the same.
+#
+# Interrupted conversion:
+# - Before `nand erase 0x7dc0000`, the factory overlay and old bdata
+#   are still intact, but the router is already running the replacement
+#   U-Boot and the flash script already changed boot_wait, uart_en,
+#   ipaddr and serverip. Restoring APPSBL from the saved dump through the
+#   U-Boot web page is documented. There is no validated way to write the
+#   four APPSBLENV values back from the replacement U-Boot console, so the
+#   undo is not validated either. Only the flash step itself is a
+#   validated point of no return: decide before it.
+# - After that erase, and before the maxpart MIBIB is uploaded, the
+#   stock table is still active, but the erased overlay blocks and the
+#   new bdata location are already overwritten. Retrying the bdata copy
+#   does not restore the overlay.
+# - After the maxpart MIBIB is uploaded, do not boot the old firmware.
+#   Write a verified recovery image for this layout.
+#
+# This conversion is forward-only after the erase of 0x7dc0000. There is
+# no validated way to abort back to the stock firmware from that point:
+# writing the saved overlay dump back needs a working stock boot, the
+# replacement U-Boot cannot boot the stock table, and restoring
+# 0:APPSBLENV from its console is not validated. Going forward needs a
+# verified maxpart recovery image and the rest of this procedure. Do not
+# run the erase unless you already hold that recovery image and the
+# factory dumps, and are prepared to finish the move to maxpart.
+#
+# The bad-block check below can only run here: it needs `nand bad` in the
+# replacement U-Boot console, and the factory Linux system cannot report
+# the NAND factory bad blocks. It therefore happens after the flash step.
+# If it stops the conversion, the router is already in the replacement
+# U-Boot without a validated way back, which is why the recovery image and
+# the dumps must be in hand before the flash step, not before this one.
+
+nand device 0
+nand bad
+
+# STOP when `nand bad` lists any block in these ranges:
+# STOP RANGE old-bdata 0x06140000 0x0615ffff
+# STOP RANGE new-bdata 0x07dc0000 0x07e3ffff
+#
+# The forward conversion never erases 0x06160000-0x061bffff, so a bad block
+# there does not stop this step. Those blocks matter for restore-stock.txt.
+
+nand read 0x44000000 0x6140000 0x20000
+md.b 0x44000004 0x40
+nand erase 0x7dc0000 0x80000
+nand write 0x44000000 0x7dc0000 0x20000
+nand read 0x45000000 0x7dc0000 0x20000
+cmp.b 0x44000000 0x45000000 0x20000
+
+# Then open the U-Boot web page, upload be7000-mibib-maxpart.bin on the
+# partition-table page, and keep RESET held so the board returns to that
+# page. Confirm one rootfs of 0x6c80000 and bdata at 0x7dc0000 before
+# writing any firmware.
+# Never write 0:SBL*, 0:QSEE*, 0:CDT* or 0:ART.

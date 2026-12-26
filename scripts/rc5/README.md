@@ -20,6 +20,10 @@ Use a new destination. The first command invokes scripts/linux738/build.sh in an
 - LAB/compat as specified in scripts/linux738/compat168.sha256 and LAB/../shared-deps-168/feed
 - For migration tests LAB/../optional168/vm, LAB/rescue and the 1.6.8 fixtures listed in vm/mkoverlay and vm/mkplus, including the catalog and old package versions. The full migration case requires the signed kmod-ath12k-7.3.8.7.2-r9.apk in LAB/compat alongside beam-fixes-1.6.8-r30.apk
 
+## Maxpart layout
+
+This path does not support the ubootmax / maxpart 108.5 MiB layout. It inherits the pinned 1.6.9 layout helper and `bigoverlay`, which have no maxpart profile and no three-volume check, and the ubootmax path needs the replacement U-Boot from `bootloader/maxpart/` and its own conversion. Do not install a build from here on a maxpart router. Use the documented flow in [`bootloader/maxpart/`](../../bootloader/maxpart/README.en.md) and the published sysupgrade images instead.
+
 ## GitHub Actions
 
 The manual workflow in `.github/workflows/slim169.yml` runs on main for the repository owner. Provision a dedicated ephemeral macOS ARM64 runner with the tools and read-only fixtures above. Set repository variable BEAM_LAB_LABEL to its unique label. Set BEAM_LAB and BEAM_KERNEL_INPUTS to absolute input paths. Protect the firmware-lab environment and restrict runner access to trusted workflows. Use a runner without signing volumes. No release, feed upload or registry push is performed. Only the checksum is added to the step summary.
