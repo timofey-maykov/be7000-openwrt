@@ -3331,3 +3331,68 @@ image that carries it, or the script copied over and `S99be7000-wifi-irq` linked
 by hand. Verified here: `sh /root/irqset.sh 1` sets the eight to `12121212`,
 `0` restores `00000000`, and the vectors do fire under traffic, 85707652 to
 85725896 across an 8 s download.
+
+## Packaging the series: the live route does not carry 0931 to 0934, 2026-12-26
+
+Asked how the changes could ship as a package. The answer has three parts and
+one of them is a gap, not a packaging choice.
+
+### The series reaches an image only through the 7.3.8 route, which is dead
+
+`scripts/linux738/maintenance.sh` applies 0925 to 0934, builds the module and
+then `ppe-image.py` repackages the rebuilt `qcom-ppe.ko` into a signed
+`kmod-qcom-ppe-7.3.8-r4` and installs it into the image root. That script is
+already the packaging answer: private staging key, `apk mkpkg`, an `apk add
+--upgrade` into the chroot against a temporary repository, and a check that the
+world and the installed payload are what they should be. The published ABI feed
+is never touched.
+
+It is unreachable. Line 96 is `if [[ $VERSION == 1.6.9 ]]; then exit 0; fi`, and
+upstream moved the 1.6.9 release to the Slim pipeline on Linux 7.3.10, so the
+7.3.8 route cannot run for the version that ships. `ath-image.py` shows the
+same dead wiring.
+
+### The live 7.3.10 route applies 0925 to 0930 only
+
+`scripts/rc5/kernel-source.sh` is what builds the released kernel. Under
+`VERSION == 1.6.9*` it applies `0925`, then `0926`, `0927`, `0928` and
+`0930`, and stops. 0931, 0932, 0933 and 0934 are not in that list, so the
+image this branch would produce has no bridge offload to a virtual port and no
+network header fix. That also explains the router: its
+`kmod-qcom-ppe-7.3.8-r4` is the older 7.3.8 build, its module carries the
+`bridge_offload` parameter only because the pristine driver already had it
+(`volppe/ppe_bridge.c` line 1468, module_param and MODULE_PARM_DESC), and it
+has no `ppe_bridge_sw_port` and no `skb_set_network_header` at all.
+
+So the work of this branch is complete only in the 7.3.8 tree, and the tree
+that ships stops four patches short. Carrying it forward means adding 0931 to
+0934 to the `rc5/kernel-source.sh` list, which is the smallest change that
+makes the shipped image contain what was measured.
+
+### Why a kmod package is not the natural vehicle
+
+The driver is in tree and already packaged: `CONFIG_QCOM_PPE=m`, and the module
+is `/lib/modules/7.3.8/qcom-ppe.ko` owned by `kmod-qcom-ppe-7.3.8-r4`. Nothing
+in 0925 to 0934 adds an `EXPORT_SYMBOL`, and every touched file is inside
+`drivers/net/ethernet/qualcomm/ppe/`, so the module can be swapped alone: I ran
+exactly that on the router all session with `insmod`, because `CONFIG_MODVERSIONS`
+and `CONFIG_MODULE_SIG` are both off and vermagic is identical.
+
+That is a lab route, not a shipping one. `/lib/modules/` and `/etc/modules.conf`
+are not in `/etc/sysupgrade.conf`, so a dropped-in module is lost at the next
+sysupgrade, and a later `kmod-qcom-ppe` install would shadow it. A
+`beam-apps-feed` `KernelPackage` in the style of `kmod-be7000-crashstash` is
+possible and would be sysupgrade safe, but it would ship a driver that shadows
+an in-tree kmod, and every kernel bump would require the feed rebuilt against
+the new ABI. For a driver already in the tree, patching the tree and letting
+`ppe-image.py` or `modules.py` repackage it is the cheaper path, which is what
+the repo already does.
+
+### What ships as what
+
+- The ppe patches: kernel patches plus the existing repackage step. Needs the
+  four missing entries in `scripts/rc5/kernel-source.sh`.
+- `be7000-wifi-irq`: an init script in `overlay-files`, staged by
+  `stage-overlay.sh`. Not a module, not a package; it writes
+  `/proc/irq/*/smp_affinity_list` at boot.
+- firewall config, beam-home, rc5 scripts: rootfs files, image build only.
