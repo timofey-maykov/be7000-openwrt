@@ -74,6 +74,7 @@ ssh root@192.168.31.1 'chmod +x /tmp/flash_be7000_uboot.sh && /tmp/flash_be7000_
 ```sh
 scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 (cd be7000-backup && md5sum -c CHECKSUMS.md5)
+(cd be7000-backup && awk '{print $2}' CHECKSUMS.md5 | sort > covered.list && awk '{print $2}' manifest.txt | sort > manifest.list && cmp covered.list manifest.list && echo "every manifest file is covered by CHECKSUMS.md5")
 ```
 
 如果主机上没有 `md5sum`，用 `md5` 校验同一份清单：
@@ -82,16 +83,16 @@ scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 (cd be7000-backup && while read -r want file; do [ "$(md5 -q "$file")" = "$want" ] || { echo "$file FAILED"; exit 1; }; done < CHECKSUMS.md5 && echo "all files OK")
 ```
 
-在电脑上执行第二步之前，检查 `bdata` 转储的尾部，并从同一份已校验的副本里取清单哈希。这些命令只复制前 `0x20000` 个字节，所以偏移之后任何其他字节都会被丢掉。计数必须为 0；如果不是 0 就停止。最后一行输出就是第 5 步中的 `<manifest md5>`。`bdata` 文件名从清单里取：
+在电脑上执行第二步之前，检查 `bdata` 转储的尾部，并从同一份已校验的副本里取清单哈希。这些命令只复制前 `0x20000` 个字节，所以偏移之后任何其他字节都会被丢掉。计数必须为 0；如果不是 0 就停止。尾部读取失败时脚本不打印哈希：不要刷写。第 5 步中的 `<manifest md5>` 只在尾部读取成功后才打印。`bdata` 文件名从清单里取：
 
 ```sh
 bdata=$(awk '$1 == "bdata" { print $2 }' be7000-backup/manifest.txt)
 if tail -c +131073 "be7000-backup/$bdata" > bdata-tail.bin; then
 	LC_ALL=C tr -d '\377' < bdata-tail.bin | wc -c
+	md5sum be7000-backup/manifest.txt
 else
 	echo "bdata tail read failed: do not flash"
 fi
-md5sum be7000-backup/manifest.txt
 ```
 
 主机上没有 `md5sum` 时，用 `md5 -q be7000-backup/manifest.txt` 打印同一个值。

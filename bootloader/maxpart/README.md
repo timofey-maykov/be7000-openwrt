@@ -74,6 +74,7 @@ ssh root@192.168.31.1 'chmod +x /tmp/flash_be7000_uboot.sh && /tmp/flash_be7000_
 ```sh
 scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 (cd be7000-backup && md5sum -c CHECKSUMS.md5)
+(cd be7000-backup && awk '{print $2}' CHECKSUMS.md5 | sort > covered.list && awk '{print $2}' manifest.txt | sort > manifest.list && cmp covered.list manifest.list && echo "every manifest file is covered by CHECKSUMS.md5")
 ```
 
 На хосте без `md5sum` сверьте тот же список через `md5`:
@@ -82,16 +83,16 @@ scp -O -r root@192.168.31.1:/tmp/be7000-backup .
 (cd be7000-backup && while read -r want file; do [ "$(md5 -q "$file")" = "$want" ] || { echo "$file FAILED"; exit 1; }; done < CHECKSUMS.md5 && echo "all files OK")
 ```
 
-На компьютере перед вторым шагом проверьте хвост дампа `bdata` и возьмите хеш манифеста из той же проверенной копии. Эти команды копируют только первые `0x20000` байт, поэтому любой другой байт после этого смещения будет потерян. Счётчик должен быть 0; если нет, остановитесь. Последняя строка печатает значение для `<manifest md5>` в шаге 5. Имя файла `bdata` берётся из манифеста:
+На компьютере перед вторым шагом проверьте хвост дампа `bdata` и возьмите хеш манифеста из той же проверенной копии. Эти команды копируют только первые `0x20000` байт, поэтому любой другой байт после этого смещения будет потерян. Счётчик должен быть 0; если нет, остановитесь. При ошибке чтения хвоста скрипт не печатает хеш: не прошивайте. Хеш для `<manifest md5>` в шаге 5 печатается только после успешного чтения хвоста. Имя файла `bdata` берётся из манифеста:
 
 ```sh
 bdata=$(awk '$1 == "bdata" { print $2 }' be7000-backup/manifest.txt)
 if tail -c +131073 "be7000-backup/$bdata" > bdata-tail.bin; then
 	LC_ALL=C tr -d '\377' < bdata-tail.bin | wc -c
+	md5sum be7000-backup/manifest.txt
 else
 	echo "bdata tail read failed: do not flash"
 fi
-md5sum be7000-backup/manifest.txt
 ```
 
 На хосте без `md5sum` то же значение печатает `md5 -q be7000-backup/manifest.txt`.

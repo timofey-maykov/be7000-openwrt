@@ -69,11 +69,30 @@ sh -n "$kit/flash_be7000_uboot.sh"
 # backup copy and against a missing one.
 probe_case=$(mktemp -d)
 trap 'rm -rf "$probe_case"' EXIT
-mkdir -p "$probe_case/be7000-backup"
+mkdir -p "$probe_case/be7000-backup" "$probe_case/bin"
+# The README block ends with `md5sum be7000-backup/manifest.txt`. Provide it
+# on hosts without md5sum, using the checker's own md5/shasum fallbacks, so a
+# valid tail check is never rejected for the hash tool being absent. The shim
+# calls the real binary by absolute path: it is named md5sum, so a bare name
+# would exec the shim itself.
+if real_md5sum=$(command -v md5sum); then
+	printf '#!/bin/sh\nexec %s "$@"\n' "$real_md5sum" > "$probe_case/bin/md5sum"
+elif real_md5=$(command -v md5); then
+	printf '#!/bin/sh\ncase "$1" in -q) exec %s -q "$2" ;; *) exec %s "$@" ;; esac\n' \
+		"$real_md5" "$real_md5" > "$probe_case/bin/md5sum"
+elif real_shasum=$(command -v shasum); then
+	printf '#!/bin/sh\nexec %s -a 256 "$@"\n' "$real_shasum" > "$probe_case/bin/md5sum"
+else
+	echo 'need md5sum, md5 or shasum' >&2
+	exit 1
+fi
+chmod +x "$probe_case/bin/md5sum"
 printf 'SN=1 CountryCode=CN\n' >"$probe_case/be7000-backup/mtd25_bdata.bin"
 dd if=/dev/zero bs=131072 count=2 2>/dev/null | LC_ALL=C tr '\0' '\377' >>"$probe_case/be7000-backup/mtd25_bdata.bin"
 printf 'bdata mtd25_bdata.bin 00080000 00000000000000000000000000000000\n' \
 	>"$probe_case/be7000-backup/manifest.txt"
+manifest_hash=$(PATH="$probe_case/bin:$PATH" md5sum "$probe_case/be7000-backup/manifest.txt" | awk '{print $1}')
+[ -n "$manifest_hash" ] || { echo 'could not hash the probe manifest' >&2; exit 1; }
 for readme in README.en.md README.md README.zh.md; do
 	block=$(awk '
 		/^```sh$/ { n++; open = (n == 6); next }
@@ -89,7 +108,7 @@ for readme in README.en.md README.md README.zh.md; do
 			rm -f "$work/be7000-backup/mtd25_bdata.bin"
 		fi
 		rc=0
-		(cd "$work" && sh -c "$block") >"$work/out" 2>&1 || rc=$?
+		(cd "$work" && PATH="$probe_case/bin:$PATH" sh -c "$block") >"$work/out" 2>&1 || rc=$?
 		if [ "$readme_case" = missing ]; then
 			grep -q 'do not flash' "$work/out" || {
 				echo "$readme: a missing bdata dump did not report a failed read:" >&2
@@ -100,11 +119,22 @@ for readme in README.en.md README.md README.zh.md; do
 				echo "$readme: a missing bdata dump still prints 0" >&2
 				exit 1
 			fi
+			# A failed tail read must not hand out the manifest hash that
+			# step 5 needs: that would be the continuation token.
+			if grep -Fq "$manifest_hash" "$work/out"; then
+				echo "$readme: a failed tail read still prints the manifest hash" >&2
+				exit 1
+			fi
 		else
 			[ "$rc" = 0 ] || { echo "$readme: the clean probe failed" >&2; cat "$work/out" >&2; exit 1; }
 			lines=$(tr -d ' \t' <"$work/out" | grep -v '^$')
 			printf '%s\n' "$lines" | grep -qx '0' || {
 				echo "$readme: a clean all-0xff tail did not print 0" >&2
+				cat "$work/out" >&2
+				exit 1
+			}
+			grep -Fq "$manifest_hash" "$work/out" || {
+				echo "$readme: a clean tail read did not print the manifest hash" >&2
 				cat "$work/out" >&2
 				exit 1
 			}
@@ -123,5 +153,47 @@ grep -q 'LC_ALL=C awk' "$root/scripts/test-maxpart-flash.sh" || {
 	echo 'test-maxpart-flash.sh does not pin LC_ALL=C for the binary fixture' >&2
 	exit 1
 }
+
+# The checksum list must cover every manifest entry: a truncated CHECKSUMS.md5
+# lets `md5sum -c` pass while a manifest dump is absent. Run the coverage line
+# from README block 4 against a full and a truncated list.
+for readme in README.en.md README.md README.zh.md; do
+	cover=$(awk '
+		/^```sh$/ { n++; open = (n == 4); next }
+		/^```$/ { open = 0; next }
+		open && /covered\.list/ { print }
+	' "$kit/$readme")
+	[ -n "$cover" ] || { echo "no manifest coverage line in $readme" >&2; exit 1; }
+	for cover_case in full truncated; do
+		work="$probe_case/cover-$cover_case-$(basename "$readme")"
+		rm -rf "$work" && mkdir -p "$work/be7000-backup"
+		: >"$work/be7000-backup/manifest.txt"
+		: >"$work/be7000-backup/CHECKSUMS.md5"
+		for part in 0:MIBIB 0:APPSBLENV 0:APPSBL 0:APPSBL_1 0:ART bdata overlay; do
+			file="mtd_$(echo "$part" | tr -d ':').bin"
+			printf '%s %s 00100000 00000000000000000000000000000000\n' "$part" "$file" \
+				>>"$work/be7000-backup/manifest.txt"
+			if [ "$cover_case" = full ] || [ "$part" = 0:MIBIB ] || [ "$part" = bdata ]; then
+				printf '00000000000000000000000000000000  %s\n' "$file" \
+					>>"$work/be7000-backup/CHECKSUMS.md5"
+			fi
+		done
+		rc=0
+		(cd "$work" && sh -c "$cover") >"$work/out" 2>&1 || rc=$?
+		if [ "$cover_case" = truncated ]; then
+			[ "$rc" != 0 ] || {
+				echo "$readme: a truncated CHECKSUMS.md5 passes the coverage check" >&2
+				cat "$work/out" >&2
+				exit 1
+			}
+		else
+			[ "$rc" = 0 ] || {
+				echo "$readme: a full CHECKSUMS.md5 fails the coverage check" >&2
+				cat "$work/out" >&2
+				exit 1
+			}
+		fi
+		done
+done
 
 echo "maxpart U-Boot kit checks passed"
