@@ -2637,6 +2637,16 @@ probe's start line at 01:38:09 and another's `no traffic in 60 min, exit` at
 killed by PID and one watcher restarted. From then on the probe log head carries
 the start time of the live probe, so a stale instance is visible at a glance.
 
+The watcher's own budget was the next thing to go. It was written as 12 attempts
+of one hour each, which put a hard stop at about 14:36 on a probe that had only
+been armed at 02:33, so a download later in the day would have found nothing
+listening. The budget is raised to 96 attempts and the watcher was restarted by
+PID rather than edited under a running shell, since a POSIX shell reads a script
+incrementally and rewriting it in place can make the live instance execute a
+shifted file. The counter is the one to watch rather than the clock: the log
+lines carry `attempt N start`, and only that shows whether a window is still
+being listened to.
+
 Two facts about the counters themselves came out of an idle window, two parseable
 snapshots 439 s apart. `num_total_ppdus_tried_ota` rises 4,664 against
 `num_data_ppdus_tried_ota` 361, which is 9.8 non-data PPDUs a second and matches
