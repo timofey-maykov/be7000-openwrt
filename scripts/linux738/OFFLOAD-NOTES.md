@@ -2755,13 +2755,14 @@ analyzer prints that as `other_frames` and does not subtract it, because the
 other device's frames are aggregated too and taking one frame per MPDU back out
 would be an invented correction.
 
-`phase-measure.sh` runs the two samplers in one download: `bench-hw.sh` for 45 s
-of throughput and CPU, then `htt-probe-now.sh` for ten reads 2 s apart while the
-same transfer is still running, then saves the station dump. It swaps no module
-and touches no topology, so the two reloads and the three reassociations stay
-with the operator. It aborts on an empty throughput sample instead of reading a
-stale one, because `bench-hw.sh` truncates its output only once it has seen
-traffic.
+`phase-measure.sh` runs the two samplers in one download: the throughput sampler
+for 45 s of rate and CPU, then `htt-probe-now.sh` for ten reads 2 s apart while
+the same transfer is still running, then saves the station dump. It swaps no
+module and touches no topology, so the two reloads and the three reassociations
+stay with the operator. It aborts on an empty throughput sample instead of
+reading a stale one, because the sampler truncates its output only once it has
+seen traffic. The sampler it calls is `bench-dir.sh` and not `bench-hw.sh`,
+which is explained in the next section.
 
 `phase-watch.sh` re-arms that up to 96 times, since one launch only waits 800 s
 for traffic, and stops as soon as a phase produced a throughput sample.
@@ -2769,3 +2770,72 @@ for traffic, and stops as soon as a phase produced a throughput sample.
 The three phases are the shipped module, the patched module with
 `bridge_offload=1`, and the same patched binary with `bridge_offload=0` as the
 control, in that order, each with a reassociation after the reload.
+
+## The tablet uploads, so the first phase is the receive side, 2026-12-26
+
+The first phase at the new distance ran on the shipped module, `799ff31d`,
+`bridge_offload=N`, `tx_bql=Y`, coresize 167936, access point `phy1-ap0` in
+br-lan, qdisc cleared. It caught a sustained transfer and it was the wrong
+direction: the tablet `ee:90:02:ce:c2:db` uploads, so the access point received
+320 Mbit/s and sent 3 Mbit/s back.
+
+The counters say so directly. Over the 45 s window `ap_rx_bytes` rose
+1,802,699,003 in 1,191,856 frames, 1,512.5 bytes per frame, and `ap_tx_bytes`
+17,040,393 in 250,010 frames, 68.2 bytes per frame. The answers are 21.0 percent
+of the frames and 0.95 percent of the bytes. The two stations' own counters add
+up to the same population, `sta_rx_bytes` 1,803,633,141 and `sta_tx_bytes`
+17,039,263, so the second device contributed nothing measurable. Per second the
+upload ran 38.20 +- 6.46 MB/s, 23.7 to 46.3, rising through the window from
+about 31 to about 46 MB/s, and the CPU cost was 5.56 +- 0.23 ms per MB with
+4.40 ms of that in softirq.
+
+`ppe_any_bytes` is zero in all 45 rows and `cpu_punt` totals 62 packets, so the
+hardware path carried none of this traffic and the shipped module did not
+offload any of it either. That is the first thing the phase establishes.
+
+### What the receive side aggregates, and why that is a different question
+
+Type 2 of the firmware histograms is the receive block and it has the counters
+this direction needs. Over the probe's ten reads, 18 s, `ppdu_recvd` rises 7,765,
+`mpdu_cnt_fcs_ok` 289,341 and `mpdu_cnt_fcs_err` 20,651, against 568,910 frames
+on `ap_rx_packets` and 860.1 MB. That is 73.3 frames per PPDU, 37.3 good MPDUs
+per PPDU, 1.97 frames per MPDU, 2,318 us per PPDU and 31.6 us per frame. Per
+window the frames per PPDU ran 61.5 to 85.2 and the MPDUs per PPDU 31.6 to 43.2
+with the frames per MPDU steady at 1.94 to 1.98.
+
+The 1.97 frames per MPDU is a property of the traffic and not of the driver. It
+is the tablet building the A-MPDU and the access point only counting what
+arrived. The transmit side of this same capture reads 4.5 to 4.8 frames per MPDU
+in `analyze-htt.py`, where the access point builds the aggregate of 68 byte
+answers, so the two directions differ and the receive figure says nothing about
+the driver under test.
+
+Two limits on what this phase can be used for, both from the counters:
+
+* `rx duration` is 0 on both stations, `iw station dump` reports it and the
+  driver does not fill it, so there is no per frame air time for received
+  frames the way `tx duration` gives one for transmitted frames.
+* `mpdu_cnt_fcs_err` runs 2.5 to 12.1 percent of all MPDUs per window and 6.66
+  percent over the whole 18 s, which is one failed frame in fifteen. The
+  transmit side's retry counters do not cover this and it is not corrected for
+  anywhere here.
+
+So the upload measures the receive path's aggregation, which the patch does not
+touch at all: 0931 changes the FDB destination of a bridge entry to the wireless
+virtual port, which is the direction from the LAN into the radio, and the
+receive direction goes up through the bridge to the CPU as it always did.
+
+### The harness had to change to see this at all
+
+`bench-hw.sh` waits for access point egress above 2,000,000 bytes in 2 s, so it
+never fired on a 320 Mbit/s upload, and two attempts timed out at 800 s each
+before the upload was noticed. `bench-dir.sh` is the same sampler with the
+trigger on either direction and both reported, `phase-measure.sh` now calls it,
+and the probe records `ap_rx_bytes` and `ap_rx_packets` beside the transmit
+fields and type 2 beside type 1 and 9. The three files this phase produced are
+`phase-shipped.log`, `bench-shipped.txt` and `htt-shipped.log` on the host under
+`~/.jcode/scratch/device-check/`, and `/root/sta-shipped.txt` on the router.
+
+The phase still has to be taken in the download direction on the shipped module
+before the patched module is loaded, because that is the direction the patch
+changes and the one every earlier number in this file was taken in.
