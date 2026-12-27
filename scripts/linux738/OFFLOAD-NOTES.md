@@ -107,7 +107,7 @@ What blocks it, from the driver in this tree: `edma_port_dev_check()` compares `
 
 Earlier, static only: no cross toolchain on the development machine.
 
-Fresh extraction of the pinned `beam-wrt-v1.6.4-linux7.3.8-source.tar.zst` (sha256 `2b705b79...`, matches `scripts/linux738/maintenance.sha256`), then the exact chain from the edited `kernel-source.sh`: 0924, `ppe-unwind.sh` reverse and forward, 0925, 0926, 0927, 0928, the six ath12k patches, then `wifi.patch` and `ath12k-roam.patch`. Every patch applied `--fuzz=0`, zero `.rej` files, and the 28 `.orig` files are pre-existing in the archive.
+Fresh extraction of the pinned `beam-wrt-v1.6.4-linux7.3.8-source.tar.zst` (sha256 `2b705b79...`, matches `scripts/linux738/maintenance.sha256`), then the patch chain of the era from the edited `kernel-source.sh`: 0924, `ppe-unwind.sh` reverse and forward, 0925, 0926, 0927, 0928, the six ath12k patches, then `wifi.patch` and `ath12k-roam.patch`. Every patch applied `--fuzz=0`, zero `.rej` files, and the 28 `.orig` files are pre-existing in the archive. The chain has since grown: the Slim route now applies 0930 and 0931 to 0934 and the seventh ath12k patch, irq-affinity, and the recipe below follows the current `scripts/rc5/kernel-prepare.sh` order.
 
 Tests passing on that patched tree: `test-ppe-vp-slots.py`, `test-ppe-perf.py`, `test-ppe-tx-stats.py`, `test-ppe-unwind.py`, `test-ath12k-perf.sh`, `scripts/rc5/test-ppe-vp-gso.py`. Baselines: `test-ppe-vp-slots.py`, `test-ppe-perf.py` and `test-ath12k-perf.sh` all fail on pristine. The slot test now asserts 64 slots, base 64 and the tunnel pool at 128 with 128 ids, so it fails on the reverted tree with `expected 64 VP slots, got 8`; putting the tunnel base back to 72 in a patched copy fails with `tunnel VP pool 72..199 overlaps wireless VP ids 64..127`. The overlap and size checks run before the exact values for that reason.
 
@@ -132,10 +132,15 @@ patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$W/patches/linux738/0924-esmt-q
 patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$W/patches/linux738/0925-net-qcom-ppe-wifi-vp-slots.patch"
 for ppe in 0926-net-qcom-ppe-flush-flows-on-block-release \
            0927-net-qcom-ppe-edma-close-tx-queue-stop-wake-races \
-           0928-net-qcom-ppe-keep-uplink-vlan-tag; do
+           0928-net-qcom-ppe-keep-uplink-vlan-tag \
+           0930-net-qcom-ppe-count-vp-inject-failures \
+           0931-net-qcom-ppe-bridge-offload-to-wifi-vp \
+           0932-net-qcom-ppe-publish-bridge-before-notifiers \
+           0933-net-qcom-ppe-join-ports-already-in-bridge \
+           0934-net-qcom-ppe-set-network-header-on-delivered-frames; do
   patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$W/patches/linux738/$ppe.patch"
 done
-for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024; do
+for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024 irq-affinity; do
   patch --batch --fuzz=0 -d src/ath-backports -p1 < "$W/scripts/linux738/ath12k-$fix.patch"
 done
 patch -d src/ath-backports -p1 -F0 --batch < "$W/scripts/rc5/wifi.patch"
@@ -170,7 +175,7 @@ No exported symbol is touched by any of the seven patches, so `Module.symvers` C
 **1. Compile the patched tree.** This is the only thing that can still catch a build error. Two routes:
 
 - Slim candidate, which is what actually exercises 7.3.10: `.github/workflows/slim169.yml` on the upstream repository, gated on `github.repository == 'timofey-maykov/be7000-openwrt'` and `github.actor == github.repository_owner`, on a self-hosted macOS ARM64 runner with `vars.BEAM_LAB_LABEL`, `vars.BEAM_LAB` and `vars.BEAM_KERNEL_INPUTS`.
-- Legacy 7.3.8 on a GitHub-hosted ARM64 runner: `.github/workflows/linux738.yml` with `version=1.6.9-rc1`. Its inputs download themselves from public URLs (`scripts/linux738/tools.sh`), the two pinned refs exist, and the fork's `gh-pages` carries the needed feed paths. It compiles the four PPE patches through `maintenance.sh`, on 7.3.8. It does not compile the four ath12k patches. The workflow is gated on repository and actor as well, so on this fork only the owner can dispatch it.
+- Legacy 7.3.8 on a GitHub-hosted ARM64 runner: `.github/workflows/linux738.yml` with `version=1.6.9-rc1`. Its inputs download themselves from public URLs (`scripts/linux738/tools.sh`), the two pinned refs exist, and the fork's `gh-pages` carries the needed feed paths. It compiles the four PPE patches through `maintenance.sh`, on 7.3.8, and the same script applies and compiles the ath12k performance patches into `src/ath-backports`, packaged as `kmod-ath12k-7.3.8.7.2-r9` (the rebuild entry at `3cbb1a99` records the first image that carries them). The workflow is gated on repository and actor as well, so on this fork only the owner can dispatch it.
 
 **2. Why the Slim workflow cannot simply be copied into the fork.** The candidate job needs private lab fixtures that are not derivable from public sources: `LAB/compat`, `LAB/../pr33-b8eacc79/{security/feed,tools,inputs,pages}`, `LAB/../shared-deps-168/feed`, `LAB/../optional168/vm`, `LAB/rescue`, the Docker images `local/beam168-check:1` and `local/manager168-patch` (no Dockerfile in the repo), the volume `beam-rc2-go`, and `inc9.xz`/`inc10.xz` in `scripts/rc5/increments.sha256`, which are not plain kernel.org patches (their sha256 differs from `patch-7.3.9.xz` and `patch-7.3.10.xz`). The fork currently has zero self-hosted runners and zero repository variables. Copying the YAML would fail at `test -d "${LAB:?}/compat"`.
 
@@ -868,7 +873,7 @@ first, the control second.
                                     offload on     offload off
     download bytes in 45 s             1.57 GB        2.59 GB
     mean throughput                    279 Mbps       460 Mbps
-    cpu busy                            1455 ms        1768 ms
+    cpu busy                       14550 ms        17680 ms
     cpu ms per MB                          9.70           7.15
     softirq ms per MB                      7.81           6.07
     share of four cores                     8 %            10 %
@@ -2107,7 +2112,7 @@ The way to read it is a ping flood first, as above. Clearing the mask with no
 arguments also returns rc 0 and changes nothing, since it never took effect.
 
 `bridge-ab-wait-band.sh` now gates on a band instead of a floor, 20 to 40 MB/s,
-which is 40 to 80 Mbit/s held over four consecutive 2 s polls. The old one fired
+which is 160 to 320 Mbit/s held over four consecutive 2 s polls. The old one fired
 on anything above 80 Mbit/s and the uncapped ceiling on this link is 97 MB/s, so
 it would fire on any ordinary download; the band leaves uncapped traffic alone,
 tested against 20, 25, 32, 40, 52 and 97 MB/s: only 25 and 32 fire. It also no
@@ -2249,10 +2254,14 @@ so nothing is being thrown to the CPU with a reason code. What the patched
 module does for the same money is the hardware path itself, 984226 L2 lookups
 tracking 984229 virtual port deliveries to within 0.0003 percent.
 
-So on this hardware, in bridge mode, at a rate both phases actually ran at, the
-destination path costs about 1.9 ms of CPU per MB more than letting the kernel
-bridge forward, which is a fifth of the phase's cost. That is the opposite sign
-to what the patch was written for and it is now measured rather than assumed.
+So on this hardware, in bridge mode, at a rate both phases actually ran at,
+this patched build costs about 1.9 ms of CPU per MB more than the shipped
+build, a fifth of the phase's cost. What the comparison isolates is the two
+builds, not bridge offload alone: the patched module carries the whole PPE
+series and the test instrumentation, and a same binary `bridge_offload` on
+and off pair, which this session never ran at matched rate, would be needed
+to put the cost on the destination path itself. The opposite sign to what
+the patch was written for is still the honest reading of the pair as run.
 The earlier throughput penalty, five pairs at 1.23x to 2.02x, still stands as a
 separate result: those pairs were matched by nothing, so they say the offload
 slows the link, not what it costs per MB. The default stays 0.
@@ -2576,14 +2585,15 @@ consistent, 7.89 frames per PPDU for station2 in the patched window against a
 lower bound of 17.6 in the shipped one, since a PPDU addresses one receiver and
 the radio's 259,454 data PPDUs bound it.
 
-The caveat is the payload. The shipped window is 1514 byte frames and the
-patched window is 76 byte frames, so this is not a like for like comparison even
-though it is the same station. An 8 frame PPDU at 1200.9 Mbit/s carries 4.1 us
-of payload inside a 158.7 us PPDU, so the patched PPDUs are being sent at a much
-lower rate than the station's best rate, and that is unexplained. What it does
-not explain is the direction: per frame air time went up while per MPDU frames
-stayed the same, on the same station, with no rate change to lean on since the
-station's rate is the same 1200.9 Mbit/s in both reads.
+The caveat is the payload attribution. The 1514 byte figure belongs to the
+phone, not to the matched pair: the pair above is station2 on both modules,
+and station2's transmit average is 76.3 bytes per frame on both sides, tiny
+acknowledgement frames against its 33.6 GB of uploads. Payload therefore does
+not confound the station2 comparison, same station, same payload size, same
+1200.9 Mbit/s rate: what stays unexplained is per frame air time rising by a
+factor of 3.5. An 8 frame PPDU at 1200.9 Mbit/s carries 4.1 us of payload
+inside a 158.7 us PPDU, so the patched PPDUs are being sent far below the
+station's best rate, and the depth collapse is real on the matched pair.
 
 A second patched window, 23:37 to 00:12, 2,152 s, lands on the same shape with
 203,000 more frames: `msdu_count_tqm` +3,667,710, `mpdu_count_tqm` +899,609,
@@ -3393,12 +3403,15 @@ The routed cells ran on a transport that has to be stated before any of their
 numbers are read. The Mac is on link only in 192.168.77.0/24 and WARP pins
 192.168.0.0/18 into utun0, so the wired server 192.168.1.2 was unreachable and
 the router itself, 192.168.77.1, served iperf3. The router terminates TCP
-instead of forwarding it. Download stays comparable to bridged download, the
-same server send path out the access point. Upload does not: it measures the
-router terminating TCP, softirq and receive processing on the endpoint, and
-no forwarded cell flow exists. Because of that, the forwarding evidence parts
-of the routed gate, `ppeany` covering 90 to 110 percent of access point bytes
-and `HW_OFFLOAD` conntrack rows proving the cell flow is offloaded, are not
+instead of forwarding it, so both routed cells are endpoint measurements:
+download measures the router's own TCP send path out the access point plus
+the endpoint cost on the router, not the bridged server's forwarding path,
+and upload measures the router terminating TCP, softirq and receive
+processing on the endpoint. No forwarded cell flow exists in either
+direction, and routed forwarding stays unmeasured in both directions in
+this campaign. Because of that, the forwarding evidence parts of the routed
+gate, `ppeany` covering 90 to 110 percent of access point bytes and
+`HW_OFFLOAD` conntrack rows proving the cell flow is offloaded, are not
 applicable and were recorded as such, not passed. The routed cells passed the
 software path, affinity and provenance checks, so their gate is weaker than
 the bridged cells' gate. The `HW_OFFLOAD` rows seen in those windows, 27 to
@@ -3532,13 +3545,15 @@ points the same way, less busy time per GB on the patched side, 0.90x
 download and 0.65x upload on medians, one comparison clears the bar and the
 other does not. Routed download shows the same saving, 8.57 against 7.05
 s per GB, with paired differences that agree to within 0.04 s per GB, and
-routed upload shows nothing, as expected on an endpoint transport. What
-remains open: the routed upload was never a forwarding measurement, so it
-needs a transport where the wired server is reachable or a second forwarding
-hop. Three runs cannot settle any of the four pairs, and the design already
-says extend to five before concluding on CPU. And the campaign used `irqset`
-instead of the driver pin, so `ath12k-irq-affinity.patch` itself, the code path
-that now ships, was not exercised on the device, only its exact effect was.
+routed upload shows nothing, as expected on an endpoint transport, but the
+routed cells are endpoint measurements, so neither is a forwarding result.
+What remains open: routed forwarding was never measured, in either
+direction, so it needs a transport where the wired server is reachable or a
+second forwarding hop. Three runs cannot settle any of the four pairs, and
+the design already says extend to five before concluding on CPU. And the
+campaign used `irqset` instead of the driver pin, so
+`ath12k-irq-affinity.patch` itself, the code path that now ships, was not
+exercised on the device, only its exact effect was.
 
 ## Bridged upload and bridged download CPU extended to five runs, 2026-12-26
 
@@ -3603,22 +3618,22 @@ upstream moved the 1.6.9 release to the Slim pipeline on Linux 7.3.10, so the
 7.3.8 route cannot run for the version that ships. `ath-image.py` shows the
 same dead wiring.
 
-### The live 7.3.10 route applies 0925 to 0930 only
+### The live 7.3.10 route now applies the full series
 
-`scripts/rc5/kernel-source.sh` is what builds the released kernel. Under
-`VERSION == 1.6.9*` it applies `0925`, then `0926`, `0927`, `0928` and
-`0930`, and stops. 0931, 0932, 0933 and 0934 are not in that list, so the
-image this branch would produce has no bridge offload to a virtual port and no
-network header fix. That also explains the router: its
-`kmod-qcom-ppe-7.3.8-r4` is the older 7.3.8 build, its module carries the
-`bridge_offload` parameter only because the pristine driver already had it
-(`volppe/ppe_bridge.c` line 1468, module_param and MODULE_PARM_DESC), and it
-has no `ppe_bridge_sw_port` and no `skb_set_network_header` at all.
-
-So the work of this branch is complete only in the 7.3.8 tree, and the tree
-that ships stops four patches short. Carrying it forward means adding 0931 to
-0934 to the `rc5/kernel-source.sh` list, which is the smallest change that
-makes the shipped image contain what was measured.
+`scripts/rc5/kernel-prepare.sh`, which `kernel-source.sh` sources, is what
+builds the released kernel. Under `VERSION == 1.6.9*` it applies `0925`, then
+`0926` through `0930`, then the bridge series `0931` to `0934`, and the
+seventh ath12k patch, irq-affinity. The gap this entry originally recorded,
+0931 to 0934 missing from the live list, is closed: the four bridge patches
+and the irq-affinity entry were added to the shared `kernel-prepare.sh` loop,
+which both build routes consume. A later maintainer adding to the series
+edits that shared list, not `kernel-source.sh`, so the Slim route and the
+review Clang route stay in step. The router observation below is unchanged
+history: its `kmod-qcom-ppe-7.3.8-r4` is the older 7.3.8 build, its module
+carries the `bridge_offload` parameter only because the pristine driver
+already had it (`volppe/ppe_bridge.c` line 1468, module_param and
+MODULE_PARM_DESC), and it has no `ppe_bridge_sw_port` and no
+`skb_set_network_header` at all.
 
 ### Why a kmod package is not the natural vehicle
 
@@ -3630,8 +3645,14 @@ exactly that on the router all session with `insmod`, because `CONFIG_MODVERSION
 and `CONFIG_MODULE_SIG` are both off and vermagic is identical.
 
 That is a lab route, not a shipping one. `/lib/modules/` and `/etc/modules.conf`
-are not in `/etc/sysupgrade.conf`, so a dropped-in module is lost at the next
-sysupgrade, and a later `kmod-qcom-ppe` install would shadow it. A
+are not in `/etc/sysupgrade.conf`, so a fresh sysupgrade drops a dropped-in
+module from the new ROM, but two qualifiers matter. When the shared overlay
+survives an upgrade with the same kernel ABI, the stale-module guard leaves
+its module directory intact and the overlay refresh excludes `lib/modules`,
+so a manually replaced `qcom-ppe.ko` on the overlay can continue to shadow
+the new image module: remove or replace it explicitly instead of relying on
+sysupgrade to discard it. And across an ABI change a later `kmod-qcom-ppe`
+install would shadow it anyway. A
 `beam-apps-feed` `KernelPackage` in the style of `kmod-be7000-crashstash` is
 possible and would be sysupgrade safe, but it would ship a driver that shadows
 an in-tree kmod, and every kernel bump would require the feed rebuilt against
@@ -3690,8 +3711,10 @@ the module: a later control cell on the same shipped module averaged 748.3, and
 an interleaved same-hour P4 pair (four of four streams live both sides) read
 patched 349.0, 659.8, 763.2 against stock 297.9, 754.0, 573.6, which overlaps
 completely and puts any upload delta well inside noise. No upload go or no-go
-is defensible from this session; only interleaved pairs, never sequential
-arms, can answer an upload question here.
+is defensible from this session, and nothing here establishes that the patch
+has no upload effect either: the flow death limits every cell, so the upload
+effect remains unmeasured. Only interleaved pairs, never sequential arms, with
+flow death fixed or filtered, can answer an upload question here.
 
 The interrupt deltas over both patched legs match the software-path analysis
 above: all eight ath12k DP ext irq vectors and the ce lines land entirely on
@@ -3820,8 +3843,14 @@ stream data either way.
 
 This confirms the flow gate sits in the client's kernel egress path, the
 NECP filtered stack, without singling out which extension holds the verdict:
-the bypass leg sidesteps both. Pinning the specific provider would still need
-the quit test, but the firmware question is closed. Raw legs and the server
+the bypass leg sidesteps both. Two limits stay on the conclusion. The bypass
+legs ride a different stack and run near 90 Mbit/s aggregate against the
+kernel legs' 504 to 923 Mbit/s, so this comparison alone neither isolates the
+network extensions nor excludes a load-dependent failure somewhere else in
+the client. What it does establish, on legs that lose flows at half the rate
+of the kernel path, is that the router firmware is not where the flow gate
+lives. Pinning the specific provider would still need the quit test, and a
+matched-rate control would close the load question. Raw legs and the server
 and router side captures are on the client host under
 `~/.jcode/scratch/flowdeath/socks5/`, and the earlier quit-test harness
 `owner-confirm.sh` beside the bisect report stays only for that optional

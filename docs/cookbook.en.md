@@ -169,15 +169,15 @@ From the console it is turned on like this.
 /usr/libexec/be7000-ppe bridge on     # after a reboot
 ```
 
-This command shows how many connections go through the PPE now.
+This command shows how many connections go through the PPE now. It matches the hardware marker only: a hardware offloaded connection shows `[HW_OFFLOAD]`, a software-only offloaded one shows `[OFFLOAD]`.
 
 ```
-grep -c HW_OFFLOAD /proc/net/nf_conntrack
+grep -c OFFLOAD /proc/net/nf_conntrack
 ```
 
 ### How to check the offload on your router
 
-Offload of routed flows through fw4 needs the wireless clients on their own subnet. An access point bridged into the same subnet as the LAN never reaches the firewall forwarding chain the flowtable hangs off, so a routed flow through it never enters the table. Bridged traffic offloads separately, through the PPE itself: with patches 0931 to 0934 the station entries point at the Wi-Fi virtual port, it costs no throughput once the network header fix is in, and the CPU saving is small, the patch section has the details. For offload through fw4 give the access points a bridge with its own address and a firewall zone, for example 192.168.77.1/24, with forwarding to the LAN zone and masquerade on the LAN zone towards the upstream router.
+The separate-subnet requirement below applies to the case where the tested traffic crosses the router only at layer 2. An access point sharing the LAN subnet still reaches the internet through the router's normal lan-to-wan forwarding, and that routed traffic can use the flowtable as usual. Offload of routed flows through fw4 needs the wireless clients on their own subnet only when the traffic itself is bridged: an access point bridged into the same subnet as the LAN never reaches the firewall forwarding chain the flowtable hangs off, so a routed flow through it never enters the table. Bridged traffic offloads separately, through the PPE itself: with patches 0931 to 0934 the station entries point at the Wi-Fi virtual port, it costs no throughput once the network header fix is in, and the CPU saving is small, the patch section has the details. For offload through fw4 give the access points a bridge with its own address and a firewall zone, for example 192.168.77.1/24, with forwarding to the LAN zone and masquerade on the LAN zone towards the upstream router.
 
 Run one routed stream, for example an `iperf3` download from the internet to a wireless client, and compare the three settings: off, software and hardware. Ping alone proves nothing, a ping is one small flow.
 
@@ -199,13 +199,13 @@ nft list flowtable inet fw4 ft
 Check the stream's own connection for the offload marker.
 
 ```
-grep HW_OFFLOAD /proc/net/nf_conntrack
+grep OFFLOAD /proc/net/nf_conntrack
 ```
 
-An offloaded connection keeps the marker while it runs, so the marker does not tell whether the PPE is carrying it. Read the PPE flow table twice during the stream and compare `packets` and `bytes` on the line of the stream, the one whose `sw:` addresses and ports match the connection.
+In hardware mode an offloaded connection shows `[HW_OFFLOAD]`, in software-only mode it shows `[OFFLOAD]`. Either marker stays while the connection runs, so the marker does not tell whether the PPE is carrying it. Read the PPE flow table twice during the stream and compare `packets` and `bytes` on the line of the stream, the one whose `sw:` addresses and ports match the connection. The `sw:` line lives in `flow_rows`, not in `flows`: `flows` prints the same addresses without the prefix.
 
 ```
-cat /sys/kernel/debug/ppe/flows
+cat /sys/kernel/debug/ppe/flow_rows
 ```
 
 If that line is missing, or its counters stay the same, the PPE is not taking the flow. Repeat the same check after a radio restart and after a client reconnects over MLO. Traffic of a VPN set up on the router itself is not offloaded, so check with the VPN switched off. If you use policy routing or select queues by marks, check that such connections still go where they should.
