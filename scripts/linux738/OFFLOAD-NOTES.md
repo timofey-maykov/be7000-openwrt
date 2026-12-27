@@ -1155,6 +1155,12 @@ mode 0600. Writing 0 enables `aql_disable`, which makes
 restores the scheduler. That is the only switch between the two phases: one
 module load, one association, one download, and the bit flipped in the middle.
 
+This pair is an airtime-gating comparison, not a measure of the full AQL
+patch: both phases run the patched module, and the patch also changes TX
+completion budgeting (`ath12k-aql.patch`), which this flip does not touch.
+The patch's own throughput effect still needs an unpatched-module control,
+the shipped-ath12k run above is the closest one on record.
+
 `bench-aql-flip.sh` on the router implements it: it waits for a download to
 start, measures 30 one-second samples with `aql_enable=0`, writes 1, measures 30
 more, and restores the bit. `/root/bench-aqlflip.txt` holds the per-second rows
