@@ -156,7 +156,64 @@ try {
   }
   assert.equal(dispatches,0);
   assert.equal(db.prepare('SELECT count(*) AS count FROM image_jobs').get().count,0);
+  const primaryFetch = globalThis.fetch;
+  const mirror = 'https://beamwrt-site.pages.dev';
+  let fault = 'timeout', mirrorVersion = stable, mirrorRequests = [];
+  globalThis.fetch = async (url, opts) => {
+    if (url.startsWith(host + '/')) {
+      if (fault === 'timeout' || fault === 'both') throw new DOMException('Timed out', 'TimeoutError');
+      if (fault === 'catalog' && url === host + '/rc06.json') return new Response(null,{status:502});
+      if (fault === 'broken-json') return new Response('{');
+      if (url === host + fault) return new Response(new ReadableStream({
+        start(controller) { controller.error(new TypeError('stream interrupted')); },
+      }));
+      if (fault === 'denied') return new Response(null,{status:403});
+    }
+    if (url.startsWith(mirror + '/')) {
+      assert.equal(opts.redirect, 'manual');
+      mirrorRequests.push(url.slice(mirror.length));
+      if (fault === 'both') return new Response(null,{status:503});
+      if (url === mirror + '/stable.json') return Response.json({rc06:mirrorVersion});
+      if (url === mirror + '/rc06.json') return primaryFetch(host + '/rc06.json', opts);
+      throw Error('unexpected mirror request');
+    }
+    return primaryFetch(url,opts);
+  };
+  assert.equal((await image({...kit,packages:['blocked']})).status,400);
+  assert.deepEqual(mirrorRequests,['/stable.json','/rc06.json']);
+  mirrorRequests = [];
+  fault = 'both';
+  assert.equal((await image(kit)).status,503);
+  assert.deepEqual(mirrorRequests,['/stable.json']);
+  mirrorRequests = [];
+  fault = 'timeout';
+  mirrorVersion = '1.6.6';
+  assert.equal((await image(kit)).status,409);
+  fault = 'catalog';
+  assert.equal((await image(kit)).status,409);
+  assert.deepEqual(mirrorRequests,['/stable.json','/stable.json']);
+  mirrorRequests = [];
+  mirrorVersion = stable;
+  for (const file of ['/stable.json', '/rc06.json']) {
+    fault = file;
+    assert.equal((await image({...kit,packages:['blocked']})).status,400);
+    assert.deepEqual(mirrorRequests,['/stable.json','/rc06.json']);
+    mirrorRequests = [];
+  }
+  fault = 'broken-json';
+  assert.equal((await image(kit)).status,503);
+  fault = 'denied';
+  assert.equal((await image(kit)).status,503);
+  fault = 'none';
+  assert.equal((await image({...kit,version:'1.6.8'})).status,409);
+  assert.deepEqual(mirrorRequests,[]);
+  assert.equal(dispatches,0);
+  assert.equal(db.prepare('SELECT count(*) AS count FROM image_jobs').get().count,0);
+  fault = 'catalog';
+  mirrorVersion = stable;
   const job=await (await image(kit)).json();
+  assert.deepEqual(mirrorRequests,['/stable.json','/rc06.json']);
+  globalThis.fetch = primaryFetch;
   assert.equal(job.run,88);
   assert.equal((await (await image({...kit,packages:kit.packages.slice().reverse()})).json()).id,job.id);
   assert.equal(dispatches,1);
