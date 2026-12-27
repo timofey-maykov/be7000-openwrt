@@ -3920,7 +3920,10 @@ instruction to the taken path. With it on they are two `this_cpu_add`
 calls on failure paths. The second artifact is 0926's `pr_info` on
 flowtable block release, one line per fw4 ruleset replacement that
 actually freed entries, a bounded operational record of the fix the
-patch makes. The mhi patch's `bhi_error` capture and its retry belong to
+patch makes. 0931 adds two error path log calls of the same kind, a
+`netdev_warn` when the VP uplink hook cannot bind and a `netdev_err`
+when an FDB flush fails and a slot leaks, both outside the packet
+path. The mhi patch's `bhi_error` capture and its retry belong to
 the earlier series: the patch predates this branch, and this PR only
 regenerated its colliding hunk context, zero behavioral delta.
 
