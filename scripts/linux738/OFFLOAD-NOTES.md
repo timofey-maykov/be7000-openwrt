@@ -3895,3 +3895,67 @@ too, so the accurate statement is that both sets come from the
 substitute archives. The pinned increments, the check image and the
 signing fixtures live only on the owner lab, so the full build and
 clang.sh run remain owner steps.
+
+
+## The debug gate audit: every counter the series adds sits behind a flag, 2026-12-27
+
+The question was whether the series leaves test weight in the final
+build: counters or files that exist only for the investigation and cost
+the shipped image something. The answer is no, with the evidence below,
+and no code change came out of it.
+
+The series adds exactly two observability artifacts to the PPE code.
+Patch 0930 adds two enum slots, `PPE_VP_TX_QUEUE_BUSY` and
+`PPE_VP_TX_NO_MEM`, and counts them in `edma_tx_vp_inject()` on the
+three ways the frame comes back before the submit: stopped queue, failed
+GSO clone, no descriptor room. All three count sites are inside
+`if (edma_tx_bql)` blocks, and `tx_bql` is a module parameter,
+`module_param_named(tx_bql, edma_tx_bql, bool, 0444)` in the base driver,
+default false. `be7000-ppe` writes the uci value into
+`/etc/modules.d/qcom-ppe` at install, so the flag is the same knob the
+firmware already ships. With it off the count sites are unreachable:
+each sits in a branch whose enclosing condition tests `edma_tx_bql`
+first, base code the driver already ran, so the counters add no
+instruction to the taken path. With it on they are two `this_cpu_add`
+calls on failure paths. The second artifact is 0926's `pr_info` on
+flowtable block release, one line per fw4 ruleset replacement that
+actually freed entries, a bounded operational record of the fix the
+patch makes. The mhi patch's `bhi_error` capture and its retry belong to
+the earlier series: the patch predates this branch, and this PR only
+regenerated its colliding hunk context, zero behavioral delta.
+
+What looks like heavier instrumentation around the VP code is not this
+series. The per packet `tx_packets` and `tx_bytes` counts, the ingress
+buckets, the per CPU stat arrays and the debugfs `vp_edma` line all
+exist in the 1.6.4 base tree that kernel-prepare.sh extracts: patch 014
+creates the debugfs files (`flows`, `flow_rows`, `pipeline_state`,
+`reason_counters`), and the elimination over every layer that touches
+the tree, 014, 0902, the increments, board.patch, finds no `ppe_vp_count`
+call anywhere outside the base. The `netdev_dbg` lines near the 0927
+queue fixes are preexisting context the patch keeps, under dynamic
+debug, on the descriptor exhaustion path. The failure counters 0930 adds
+print on the existing debugfs line, and nothing in the overlay or the
+rootfs scripts mounts debugfs, so reading them needs a manual mount.
+
+The test scripts never reach the image either. `scripts/rc5/validate`
+runs eight kernel facing tests against the prepared tree at build
+time, gso, tx-stats, unwind, bridge, vp-slots, perf, vp-inject-stats
+and ath12k-perf; the ninth, the mhi test, runs from scripts/review/clang.sh,
+the owner review harness, against the ath-backports tree. image.sh
+copies the three runtime probes into a `check`
+chroot that its own trap removes, `trap 'rm -rf "$tmp"' EXIT`, after
+they pass; nothing test shaped survives into the squashfs. The scripts
+stay in the repository for the owner lab and CI, which is where the
+full build runs them.
+
+The working artifacts for this fix live outside the repository, under
+`~/.jcode/scratch/`. `pr149-mhifix/` holds the pristine trio extracted
+from the 1.6.4 tarball, the hunk variants that proved hand edited
+context unreliable, the clean-room trees a, b and c, the full ath12k
+comparison tree, and the fresh single pass run, 7.8 GB total; the four
+archived rcX build volumes sit in `pr149-mhifix/volume-archives/` with
+md5 manifests, 1.1 GB each compressed; `pr149-slim/` holds the local
+substitute increments with their sha256. Nothing in that set is needed
+to reproduce the result: the clean-room procedure, the byte-identical
+md5s and the patch order are recorded in the entries above, and the
+repository carries the fixed patch itself.
