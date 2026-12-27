@@ -1,0 +1,97 @@
+#!/bin/sh
+set -e
+test "$$" = 1
+exec >/dev/console 2>&1
+trap 'echo END_RC=$?;sync;poweroff -f' EXIT
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
+grep -qw module_fixture=1 /proc/cmdline
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+test "$(uname -r)" = 7.3.10
+k=lib/modules/7.3.10
+mkdir -p /tmp/nand /tmp/usb
+mount -t ext4 /dev/vdb /tmp/nand
+t=/tmp/nand
+if grep -qw 'ext=1' /proc/cmdline;then
+    mount -t ext4 /dev/vda /tmp/usb
+    t=/tmp/usb
+    echo usb-test >/tmp/volume
+else
+    echo internal >/tmp/volume
+fi
+old="$t/upper"
+test -f "$old/$k/xfrm_algo.ko"
+test -L "$old/$k/tunnel4.ko"
+test -L "$old/etc/rc.d/S01guard-old"
+test -f "$old/etc/modules.d/guard-old"
+grep -qx OLD "$old/sbin/kmodloader"
+grep -qx OLD "$old/etc/init.d/boot"
+# Positive control in a separate boot: the genuine virt dependency is loadable.
+if grep -qw control=1 /proc/cmdline;then
+    insmod "$old/$k/xfrm_algo.ko"
+    modprobe xfrm_user
+    test -d /sys/module/xfrm_algo
+    test -d /sys/module/xfrm_user
+    echo PASS-control
+    exit 0
+fi
+. /lib/functions/preinit.sh
+INITRAMFS=0
+. /lib/preinit/79_zz_beam_guard
+do_mount_root(){ exit 1; }
+beam_guard_preinit
+test -e /tmp/beam-guard-safe
+test -s /tmp/beam-guard-shadow
+grep -q '^safe .* invalid-snapshot ' /tmp/nand/.beam-guard/current
+set +e
+do_mount_root
+set -e
+grep ' / overlay .*upperdir=/tmp/root/root,' /proc/mounts
+test -d /rom/lib
+test ! -e /etc/init.d/guard-old
+test ! -L /etc/rc.d/S01guard-old
+test ! -L /etc/modules-boot.d/guard-old
+test ! -e /etc/modules.d/guard-old
+test ! -e /opt/modules/7.3.10/tunnel4.ko
+test ! -e "/$k/xfrm_algo.ko"
+test ! -L "/$k/tunnel4.ko"
+test -z "${LD_LIBRARY_PATH:-}"
+test -f "$old/$k/xfrm_algo.ko"
+for f in sbin/kmodloader etc/init.d/boot etc/modules.d/guard-virt/sit "$k/tunnel4.ko" "$k/ip_tunnel.ko" "$k/sit.ko" "$k/xfrm_user.ko";do
+    cmp "/$f" "/rom/$f"
+done
+if [ -e /rom/etc/modules.conf ];then cmp /etc/modules.conf /rom/etc/modules.conf;else test ! -e /etc/modules.conf;fi
+grep -qx sit /etc/modules.d/guard-virt/sit
+# Compare the entire tree before any remaining safe-mode service policy runs.
+manifest() (
+    cd "$1"
+    set -- etc/init.d etc/modules.d etc/modules-boot.d "$k"
+    find "$@" | sort
+    find "$@" -type f | sort | xargs sha256sum
+    find "$@" -type l | sort | while IFS= read -r link;do
+        echo "$link $(readlink "$link")"
+    done
+)
+manifest /rom >/tmp/list-rom
+manifest / >/tmp/list-live
+test -s /tmp/list-rom
+cmp /tmp/list-rom /tmp/list-live
+test "$(readlink -f /sbin/modprobe)" = /sbin/kmodloader
+echo PASS-rom-paths
+echo PASS-module-manifest
+if modprobe xfrm_user;then exit 1;fi
+test ! -d /sys/module/xfrm_algo
+test ! -d /sys/module/xfrm_user
+echo PASS-unavailable-dependency
+test ! -d /sys/module/sit
+test ! -d /sys/module/tunnel4
+test ! -d /sys/module/ip_tunnel
+/sbin/kmodloader /etc/modules.d/guard-virt/
+for m in sit tunnel4 ip_tunnel;do
+    grep "^$m " /proc/modules
+    test -d "/sys/module/$m"
+done
+test ! -d /sys/module/xfrm_algo
+test ! -d /sys/module/xfrm_user
+echo PASS-rom-autoload

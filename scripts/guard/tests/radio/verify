@@ -1,0 +1,14 @@
+#!/bin/bash
+# Inputs are trusted local build artifacts. Only new VM disk files are writable.
+set -euo pipefail
+[[ $# == 4 ]] || { echo "Usage: bash verify VIRT_TREE IMAGE PKG NEW_OUT";exit 2; }
+t=$(cd "$(dirname "$0")/..";pwd -P)
+[[ -f "$1/.config" && -f "$2" && -f "$3" ]]
+mkdir "$4"
+out=$(cd "$4";pwd -P)
+dk=(docker run --rm --network none --pull=never --platform linux/arm64 -v "$t:/tests:ro" -v "$out:/lab" --entrypoint bash)
+img=local/beam168-check:1
+"${dk[@]}" -v "$1:/ws/virt:ro" "$img" /tests/radio/kernel
+"${dk[@]}" -v "$2:/firmware.bin:ro" -v "$3:/pkg.apk:ro" "$img" /tests/radio/prepare
+cd "$out"
+python3 -B "$t/radio/matrix.py"

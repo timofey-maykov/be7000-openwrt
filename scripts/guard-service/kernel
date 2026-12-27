@@ -1,0 +1,21 @@
+#!/bin/bash
+# Build an isolated ARM64 virt kernel with local-only DNS and policy routing.
+set -euo pipefail
+: "${BEAM_CONFIG:?base virt config}" "${BEAM_SOURCE:?linux-7.3.10.tar.xz}" "${BEAM_OUTPUT:?directory}"
+docker run --rm --network none -v "$BEAM_CONFIG:/input/config:ro" -v "$BEAM_SOURCE:/input/linux.tar.xz:ro" -v "$BEAM_OUTPUT:/output" -i local/beam168-check:1 timeout 540 bash -eu <<'BUILD'
+export ARCH=arm64 KBUILD_BUILD_USER=beam KBUILD_BUILD_HOST=lab
+mkdir /kernel
+cd /kernel
+tar xf /input/linux.tar.xz --strip-components=1
+cp /input/config .config
+for c in NETFILTER NETFILTER_ADVANCED NF_TABLES NF_TABLES_INET NF_TABLES_IPV4 NF_TABLES_IPV6 NF_CONNTRACK NF_NAT NF_NAT_REDIRECT NF_NAT_MASQUERADE NFT_NAT NFT_REDIR NFT_MASQ NFT_TPROXY NFT_SOCKET NFT_CT NFT_LOG NFT_COUNTER NFT_REJECT NFT_REJECT_INET NFT_FIB_INET NFT_FIB_IPV4 NFT_FIB_IPV6 NFT_COMPAT NF_DEFRAG_IPV4 NF_DEFRAG_IPV6 NF_TPROXY_IPV4 NF_TPROXY_IPV6 NFT_LIMIT NFT_QUOTA NETFILTER_XTABLES IP_ADVANCED_ROUTER IP_MULTIPLE_TABLES IP_ROUTE_MULTIPATH IPV6_MULTIPLE_TABLES DUMMY BRIDGE VETH PACKET UNIX UNIX_DIAG NETLINK_DIAG PROC_FS PROC_SYSCTL POSIX_MQUEUE NET_NS NAMESPACES CONFIGFS_FS IP_ROUTE_VERBOSE;do
+ scripts/config -e "$c"
+done
+make olddefconfig
+for c in NF_TABLES NF_TABLES_INET NFT_TPROXY NFT_REDIR NFT_NAT NF_CONNTRACK IP_MULTIPLE_TABLES DUMMY BRIDGE;do grep -qx "CONFIG_$c=y" .config || { echo "Missing $c";exit 1; };done
+cp .config /output/config
+make -j8 Image modules
+mkdir -p /output/mod
+find net crypto -name '*.ko' -exec cp {} /output/mod/ \;
+cp arch/arm64/boot/Image /output/Image
+BUILD

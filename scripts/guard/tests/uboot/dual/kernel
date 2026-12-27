@@ -1,0 +1,43 @@
+#!/bin/bash
+# Private disposable copy of the ARM64 virt kernel, never run on the target.
+set -euo pipefail
+cp -a /ws/virt /tmp/virt
+cd /tmp/virt
+scripts/config -e MTD -e MTD_RAW_NAND -m MTD_NAND_NANDSIM -e MTD_NAND_ECC_SW_HAMMING -e MTD_UBI -e MTD_UBI_BLOCK -e MISC_FILESYSTEMS -e UBIFS_FS -e UBIFS_FS_LZO -e UBIFS_FS_ZLIB -e UBIFS_FS_ZSTD -e SQUASHFS -e SQUASHFS_XZ -e SQUASHFS_ZLIB -e SQUASHFS_ZSTD -e SQUASHFS_LZ4 -e WATCHDOG -e SOFT_WATCHDOG
+# Upstream cache_file forgets its nonempty page bitmap and erases only in RAM.
+# This lab uses a dedicated, pre-erased backing disk with OOB included.
+python3 - <<'PY'
+from pathlib import Path
+f=Path("drivers/mtd/nand/raw/nandsim.c")
+s=f.read_text()
+s=s.replace("ns->cfile = cfile;", """ns->cfile = cfile;
+        bitmap_fill(ns->pages_written, ns->geom.pgnum);""")
+i=s.index("if (ns->cfile) {",s.index("static void ns_erase_sector("))
+j=s.index("mypage = NS_GET_PAGE",i)
+s=s[:i]+"""if (ns->cfile) {
+        size_t len = ns->geom.pgsec * ns->geom.pgszoob;
+        loff_t at = (loff_t)ns->regs.row * ns->geom.pgszoob;
+        void *blank = kvmalloc(len, GFP_NOFS);
+        if (!blank)
+            panic("lab erase buffer");
+        memset(blank, 0xff, len);
+        if (kernel_write(ns->cfile, blank, len, &at) != len)
+            panic("lab erase write");
+        kvfree(blank);
+        return;
+    }
+
+    """+s[j:]
+s=s.replace("O_CREAT | O_RDWR | O_LARGEFILE", "O_RDWR | O_LARGEFILE | O_DSYNC")
+assert "bitmap_fill(ns->pages_written" in s and "O_DSYNC" in s
+f.write_text(s)
+PY
+if [ "${1:-}" = wifi ];then bash /tests/radio/configure;fi
+make olddefconfig
+for c in MTD_NAND_NANDSIM MTD_UBI_BLOCK UBIFS_FS SOFT_WATCHDOG SQUASHFS_XZ;do grep "^CONFIG_$c=" .config; done
+make -j8 Image modules >/tmp/compile.log || { tail -25 /tmp/compile.log;exit 1; }
+cp arch/arm64/boot/Image drivers/mtd/nand/raw/nandsim.ko .config /lab/
+if [ "${1:-}" = wifi ];then
+ grep -qx CONFIG_MAC80211_MESH=y .config
+ cp drivers/net/wireless/virtual/mac80211_hwsim.ko /lab/
+fi

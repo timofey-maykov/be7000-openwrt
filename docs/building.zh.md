@@ -2,9 +2,15 @@
 
 [Русский](building.md) · [English](building.en.md)
 
-**1.6.9 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+**1.6.11 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
 
-[构建与验证](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 186 APK
+[构建与验证](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 192 APK
+
+`7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1`
+
+构建 1.6.11 时请使用 r12 输入集，按 [`rc2-r12-inputs.sha256`](../scripts/rc5/rc2-r12-inputs.sha256) 校验。固件仅内置原生 ath12k r12，索引与模块的 ABI 必须一致。保留内部 RC 路径以便复现。以下章节对应旧版。
+
+在虚拟路由器上分别从 1.6.8、1.6.9 和 1.6.10 直接升级，启用和未启用 extroot 的六种组合均通过首次启动和重启检查。共 135 个阶段，包含六次中断 USB 迁移后的恢复，以及未安装修复包的 1.6.8 升级。
 
 ## Beam WRT 1.6.8 · GitHub Actions · Linux 7.3.8
 

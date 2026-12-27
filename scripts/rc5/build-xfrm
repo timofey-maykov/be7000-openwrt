@@ -1,0 +1,78 @@
+#!/bin/bash
+# Isolated 1.6.11 lab profile. Same mounts as rc5/kernel, plus the verified
+# 1.6.9 universal sysupgrade at /release. Never publish the generated key.
+source /repo/scripts/rc5/env
+export BEAM_CONFIG=config.xfrm VERSION=1.6.9
+base_root() {
+mkdir prep
+cp -a /repo/scripts /repo/overlay-files prep/
+BEAM_STORE_COMPAT=1 bash prep/scripts/rc5/maintenance-1610.sh /release/*-universal-sysupgrade.bin /build
+tar -xf beam-1.6.10-slim-local-sysupgrade.bin sysupgrade-xiaomi_be7000
+unsquashfs -quiet -no-progress -d root sysupgrade-xiaomi_be7000/root
+}
+case "${1:-lab}" in
+lab|prepare)
+bash /repo/scripts/rc5/kernel
+bash /repo/scripts/linux738/fit.sh
+dumpimage -T flat_dt -p 0 -o check.lzma kernel.fit
+xz -dc --format=lzma check.lzma | cmp - "$K/arch/arm64/boot/Image"
+base_root
+ln -s /pages/feed/targets/qualcommbe/ipq95xx/825a9d3c0166c5993030446b09619906/packages old
+export SIGN_KEY=/build/rc5.key
+(umask 077; openssl ecparam -name prime256v1 -genkey -noout -out "$SIGN_KEY")
+openssl ec -in "$SIGN_KEY" -pubout -out root/etc/apk/keys/rc5.pem
+python3 -B /repo/scripts/rc5/modules.py
+(cd feed; sha256sum ./*.apk packages.adb >sha256sums.txt)
+if [ "${1:-lab}" = prepare ];then
+ mkdir /result/provisional
+ cp -r feed root/etc/apk/keys/rc5.pem /result/provisional/
+ exit 0
+fi
+;;
+rc2)
+ # Keep the pinned RC1 FIT and ABI. The separate r12 fixture contains
+ # a new signed target index, native ath12k and matching manifest.
+ (cd /previous && sha256sum -c /repo/scripts/rc5/rc2-r12-inputs.sha256 && sha256sum -c feed.sha256 >/dev/null)
+ tar -xOf /previous/beam-1.6.11-slim-rc1.bin sysupgrade-xiaomi_be7000/kernel >kernel.fit
+ dumpimage -l kernel.fit >/dev/null
+ cp /previous/{abi,manifest.json,kernel-pins.sha256} .
+ cp kernel-pins.sha256 /result/
+ base_root
+ cp -a "/previous/feed/targets/qualcommbe/ipq95xx/$(cat abi)/packages" feed
+ (cd feed;sha256sum -c sha256sums.txt)
+ test "$(printf '%s\n' feed/kmod-ath12k-*.apk)" = feed/kmod-ath12k-7.3.10.7.2-r12.apk
+ apk --keys-dir /build/root/etc/apk/keys verify feed/packages.adb feed/*.apk
+ export BEAM_RC_SIGNED=1 BEAM_RC_NUMBER=2
+;;
+signed)
+ test -s abi
+ rm root/etc/apk/keys/rc5.pem
+ (cd /signed;sha256sum -c sha256sums.txt)
+ # Only the detached signatures and index may change between phases.
+ for pkg in feed/*.apk;do
+  apk adbdump "$pkg" | sed '/^#/d' >before.adb
+  apk adbdump "/signed/${pkg##*/}" | sed '/^#/d' >after.adb
+  test -s before.adb
+  cmp before.adb after.adb
+ done
+ mv feed lab-feed
+ cp -r /signed feed
+ export BEAM_RC_SIGNED=1
+ apk --keys-dir /build/root/etc/apk/keys verify feed/packages.adb feed/*.apk
+;;
+*) exit 2;;
+esac
+abi=$(cat abi)
+dest=/result/feed/targets/qualcommbe/ipq95xx/$abi
+mkdir -p "$dest"
+test ! -e "$dest/packages"
+cp -a feed "$dest/packages"
+cp abi manifest.json /result/
+if [ "${1:-lab}" = lab ];then cp root/etc/apk/keys/rc5.pem /result/;fi
+cp -a feed root/tmp/kmods
+echo /tmp/kmods/packages.adb >root/tmp/kmods.list
+mapfile -t installed < <(sed -n 's/^P:\(kmod-.*\)/\1/p' root/lib/apk/db/installed)
+test "${#installed[@]}" -gt 0
+chroot root /usr/bin/apk --repositories-file /tmp/kmods.list --no-network add --no-scripts --upgrade \
+    "kernel=7.3.10~$abi-r1" "${installed[@]}"
+bash /repo/scripts/rc5/finish-xfrm

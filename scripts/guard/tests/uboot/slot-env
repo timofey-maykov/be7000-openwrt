@@ -1,0 +1,111 @@
+#!/bin/sh
+# Exercise only the reader. No raw devices, installed system or network.
+set -eu
+root=
+if [ "$#" = 1 ];then root=$(cd "$1" && pwd -P);fi
+cd "$(dirname "$0")"/../../../..
+. ./scripts/guard/files/lib/functions/beam-guard-slot.sh
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+fw_printenv() {
+    [ "$1" = -c ] && [ "$2" = fixture ] && [ "$3" = -n ] && [ "$#" = 4 ] || exit 2
+    awk -F= -v key="$4" '$1==key{print $2;n++}END{exit !n}' "$2"
+}
+fw_setenv() { touch write;exit 2; }
+reject() { if bg_slot_env_ok fixture "$1";then echo "accepted wrong slot $1" >&2;exit 1;fi; }
+for slot in 0 1;do
+    key=flag_try_sys$((slot+1))_failed
+    printf 'flag_boot_rootfs=%s\n%s=0\n' "$slot" "$key" >fixture
+    reject "$slot" # The two flags recreated by APPSBL after an invalid CRC.
+    printf 'flag_last_success=%s\nflag_boot_success=1\nflag_ota_reboot=0\n' "$slot" >>fixture
+    bg_slot_env_ok fixture "$slot" >/dev/null
+    reject "$((1-slot))"
+    cp fixture good
+    for name in flag_boot_rootfs "$key" flag_last_success flag_boot_success flag_ota_reboot;do
+        sed "/^$name=/d" good >fixture
+        reject "$slot"
+        sed "s/^$name=.*/$name=x/" good >fixture
+        reject "$slot"
+    done
+    # An OTA selects the other slot and has not yet confirmed it.
+    sed -e "s/^flag_last_success=.*/flag_last_success=$((1-slot))/" \
+        -e 's/^flag_boot_success=.*/flag_boot_success=0/' \
+        -e 's/^flag_ota_reboot=.*/flag_ota_reboot=1/' good >fixture
+    bg_slot_env_ok fixture "$slot" >/dev/null
+    sed "s/^$key=.*/$key=6/" good >fixture
+    bg_slot_env_ok fixture "$slot" >/dev/null # Retry policy is a separate decision.
+done
+[ ! -e write ]
+echo PASS-slot-environment
+
+# Optional assembled-image check. Redirect all hardware references to a
+# scratch directory and substitute both fw_* commands before sourcing.
+[ -n "$root" ] || exit 0
+mkdir -p lib/functions var/lock
+for f in lib/functions/be7000-layout.sh lib/functions/beam-guard-slot.sh lib/preinit/76_be7000_extroot_guard;do
+    sed -e 's@/proc/cmdline@cmdline@g;s@/proc/mtd@mtd@g;s@/tmp/@./@g' \
+        -e 's@/lib/functions/@./lib/functions/@g;s@/var/lock@./var/lock@g;s@/dev/kmsg@kmsg@g' "$root/$f" >"${f#lib/preinit/}"
+done
+INITRAMFS=1
+fw_printenv() {
+    touch read-env
+    [ "$1" = -c ] && [ "$3" = -n ] || exit 2
+    awk -F= -v key="$4" '$1==key{print $2;n++}END{exit !n}' fixture
+}
+. ./76_be7000_extroot_guard
+be7000_usb_disk_present(){ return 0; }
+be7000_usb_isolate(){ exit 2; }
+echo ubi.mtd=rootfs >cmdline
+echo 'mtd0: 05000000 00020000 "rootfs"' >mtd
+be7000_extroot_guard
+test ! -e read-env
+test ! -e beam-guard-env-lost
+echo PASS-single
+printf 'mtd0: 02800000 00020000 "rootfs"\nmtd1: 02800000 00020000 "rootfs_1"\nmtd2: 00040000 00020000 "0:appsblenv"\n' >mtd
+for id in 0 1;do
+    part=rootfs
+    if [ "$id" = 1 ];then part=rootfs_1;fi
+    echo "ubi.mtd=$part ubi.mtd=overlay" >cmdline
+    printf 'flag_boot_rootfs=%s\nflag_try_sys%s_failed=1\nflag_boot_success=1\nflag_last_success=%s\nflag_ota_reboot=0\n' "$id" "$((id+1))" "$id" >fixture
+    be7000_extroot_guard
+    test -e read-env
+    test ! -e beam-guard-env-lost
+    # A slow device must have a chance to enumerate before the one USB retry.
+    (
+        sed 's/_failed=1/_failed=2/' fixture >retry-env
+        mv retry-env fixture
+        elapsed=0
+        sleep() { elapsed=$((elapsed+1)); [ "$elapsed" -le 25 ] || exit 3; }
+        be7000_usb_disk_present() { [ "$elapsed" -ge 18 ]; }
+        fw_setenv() {
+            test "$3" = "beam_usb_retry_$id" && test "$4" = 1 || exit 4
+            echo "$3=$4" >> fixture
+        }
+        be7000_extroot_guard
+        test "$elapsed" = 18
+        grep -qx "beam_usb_retry_$id=1" fixture
+    )
+    echo "PASS-late-retry-$id"
+    printf 'flag_boot_rootfs=%s\nflag_try_sys%s_failed=2\n' "$id" "$((id+1))" >fixture
+    be7000_extroot_guard
+    test -e beam-guard-env-lost
+    test -e beam-guard-safe
+    test ! -e write
+    rm read-env beam-guard-env-lost beam-guard-safe
+    echo "PASS-stock-$id"
+done
+
+for fault in no-slot conflict no-env;do
+    echo "ubi.mtd=rootfs" >cmdline
+    case "$fault" in
+        no-slot) echo ubi.mtd=overlay >cmdline;;
+        conflict) echo ubi.mtd=rootfs_1 >>cmdline;;
+        no-env) sed '/appsblenv/d' mtd >missing;mv missing mtd;;
+    esac
+    be7000_extroot_guard
+    test -e beam-guard-env-lost
+    test ! -e write
+    rm beam-guard-env-lost beam-guard-safe
+    echo "PASS-$fault"
+done

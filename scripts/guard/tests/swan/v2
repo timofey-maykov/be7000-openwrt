@@ -1,0 +1,13 @@
+#!/bin/sh
+# Loopback-only copy of a ready store response, using the signed local files.
+set -eu
+case "$PATH_INFO" in
+    /main-d958caf/aarch64_cortex-a73/7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1/strongswan-default) file=info.json;;
+    /main-d958caf/aarch64_cortex-a73/7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1/strongswan-default/*)
+        file=${PATH_INFO##*/}
+        case "$file" in packages.adb|*.apk) ;; *) exit 1;;esac;;
+    *) exit 1;;
+esac
+echo "$file" >>/tmp/store-served
+printf 'Content-Type: application/octet-stream\r\n\r\n'
+cat "/pkgs/$file"

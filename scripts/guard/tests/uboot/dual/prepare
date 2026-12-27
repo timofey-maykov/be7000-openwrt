@@ -1,0 +1,53 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(mktemp -d)"
+for gen in old new;do
+ mkdir "$gen"
+ tar -xf /input/$gen.bin -C "$gen" --strip-components=1 sysupgrade-xiaomi_be7000/{kernel,root}
+ (cd "$gen"; sha256sum kernel root >hashes)
+done
+unsquashfs -no-progress -d ctrl new/root >/dev/null
+mkdir -p ctrl/{old,new}/pkgs ctrl/merged
+cp /lab/nandsim.ko ctrl/
+cp /input/{kmod-dummy-7.3.10-r3.apk,r7.apk} /feed/main-d958caf/aarch64_cortex-a73/packages/{htop-3.5.1-r1.apk,tree-2.3.1-r1.apk} ctrl/old/pkgs/
+mkdir ctrl/new/pkgs/{mods,packages}
+cp /feed/targets/*/*/d1612314de91e93cef8bb13dae47aa1b/packages/{packages.adb,kmod-dummy-7.3.10-r4.apk} ctrl/new/pkgs/mods/
+cp /feed/main-d958caf/aarch64_cortex-a73/packages/{packages.adb,htop-3.5.1-r1.apk,tree-2.3.1-r1.apk} ctrl/new/pkgs/packages/
+cp -r old new ctrl/
+for gen in old new;do
+  (cd ctrl/$gen;sha256sum -c hashes)
+done
+if [[ ${1:-} == hooks ]];then
+ # Instrument only the RAM shim in the test VM. Keep both slot images intact.
+ mkdir -p root/lib/functions root/usr/libexec ctrl/fixtures
+ cp ctrl/lib/functions/{beam-guard,beam-guard-hooks}.sh root/lib/functions/
+ cp ctrl/usr/libexec/beam-guard-apk root/usr/libexec/
+ python3 -B /tests/power/inject.py
+ mv root ctrl/points
+ cp /lab/fixtures/{guardprobe.pem,guardprobe-1.0-r1.apk,guardprobe-1.0-r2.apk} ctrl/fixtures/
+ sed 's|etc/sentinel|etc/config/beam_demo lib/modules/7.3.10/dummy.ko|' /tests/power/check >ctrl/check-hooks
+ grep -Fq "etc/config/beam_demo lib/modules/7.3.10/dummy.ko" ctrl/check-hooks
+fi
+cp /tests/migrate/guest ctrl/guest
+sed -i "s|PLACEHOLDER|$(openssl passwd -6 test-only-not-real)|" ctrl/guest
+chmod 755 ctrl/guest
+sed '/^# Replace MTD/,$d' /tests/fake >ctrl/adapter
+cat >ctrl/control <<'START'
+#!/bin/sh
+exec >/dev/console 2>&1
+set -eu
+trap 'echo END_RC=$?;sync;poweroff -f' EXIT
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
+cd /tmp
+dd if=/dev/vdd bs=65536 skip=2 2>/dev/null | tar -xf -
+. ./boot
+START
+chmod 755 ctrl/control
+truncate -s 320M base.img
+mkfs.ext4 -q -F -d ctrl base.img
+truncate -s 80M usb.img
+mkfs.ext4 -q -F -U 12345678-1111-2222-3333-abcdefabcdef usb.img
+cp base.img usb.img /lab/

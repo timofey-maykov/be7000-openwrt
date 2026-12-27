@@ -20,5 +20,16 @@
       "include/config/auto.conf": "a58d771d79045949c5fee991ef6cb6cdb5009b76ee12bbb10aefc6b386c6d465",
       "Module.symvers": "2ae8054bbe28b673faae84805d70855404615e222e6fad2b72494fb8b12e82e4"
     }
+  },
+  "7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1": {
+    "release": "v1.6.11",
+    "image": "5a287dd2bb0f60744b0c31f8abdcf9b08bde4104fe744fc5649164f0713aa49c",
+    "recipe": "slim1611",
+    "pins": {
+      ".config": "93f6b4185c01f8f50cb9a15ba92a348f23e5ea059a8e0bf7012912ce527c0650",
+      "include/generated/autoconf.h": "cb65b3a0a04a761b18b23e76ef578ead872ea28c7741b96bc5eee6e809de4b14",
+      "include/config/auto.conf": "468c6dc3c575302c16975f45176422f30f715641180eea6442b2b421c36e479c",
+      "Module.symvers": "779c7712cba7f5b787576c3b5024febfc2ec5dc11b160b8339263d5021fa122d"
+    }
   }
 }

@@ -1,0 +1,80 @@
+#!/bin/sh
+# Local readiness only. A missing WAN, client or Mesh peer is not a boot fault.
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+page=$(mktemp /tmp/bg-page.XXXXXX)
+trap 'rm -f "$page"' EXIT
+lan() {
+    ubus -t 3 call network.interface.lan status | jsonfilter -e '@["ipv4-address"][0].address'
+}
+http() {
+    case "$1" in ''|*[!0-9.]*) return 1;;esac
+    code=$(curl -q --noproxy '*' -sS --connect-timeout 2 --max-time 4 --max-filesize 2097152 -w '%{http_code}' -o "$page" "http://$1/$2") || return 1
+    case "$2:$code" in
+        cgi-bin/luci/:200|cgi-bin/luci/:403) grep -q 'luci_password' "$page";;
+        luci-static/beam-home/home.js:200) cmp -s "$page" /www/luci-static/beam-home/home.js;;
+        *) return 1;;
+    esac
+}
+hf() {
+    ubus -t 3 call service list '{"name":"hybrid-failover"}' | jsonfilter -e '@["hybrid-failover"].instances.*.running' | grep -qx true
+}
+# Record only capabilities observed on this router. The consumer compares
+# against this baseline, so a custom DNS forwarder remains optional.
+hf_local_ready() {
+    if timeout 2 ip -4 rule show | grep -Eq 'fwmark 0x105( |/).*lookup (105|hybrid_failover)( |$)' &&
+       timeout 2 ip -4 route show table 105 | grep -q '^local default dev lo' &&
+       timeout 2 nft list table inet hybrid_failover | grep -q tproxy;then
+        echo hf-route
+    fi
+    case "$(uci -q get hybrid-failover.settings.dont_touch_dhcp || :)" in
+        1|yes|true) return 0;;
+    esac
+    case "$(uci -q get dhcp.@dnsmasq[0].server || :)" in
+        127.0.0.42|127.0.0.42#16053) :;;
+        *) return 0;;
+    esac
+    # Test only the synthetic local domain via the router's own LAN IP.
+    if timeout 3 nslookup -type=A fakeip.hybrid-failover "$addr" |
+       grep -Eq '(^|[[:space:]])198[.](18|19)[.][0-9]+[.][0-9]+$';then
+        echo hf-dns
+    fi
+}
+wifi() {
+    local p device found=0
+    for p in /sys/class/ieee80211/phy*;do
+        [ -d "$p" ] || continue
+        device=$(readlink -f "$p/device") || return 1
+        [ -n "$device" ] || return 1
+        echo "radio ${device##*/}"
+        found=1
+    done
+    [ "$found" = 1 ] || return 0
+    # Do not let awk hide a failed or partial netlink dump.
+    timeout 3 iw dev >"$page" || return 1
+    # Each marker is a minimum. Extra BSSs must not invalidate the old baseline.
+    awk '
+        $1=="Interface"{type=""}
+        $1=="type"{type=$2}
+        $1=="channel" && (type=="AP" || type=="mesh"){
+            freq=substr($3,2)+0
+            role=type " " (freq<3000 ? 2 : (freq<5925 ? 5 : 6))
+            if(freq>0) print "wifi",role,++count[role]
+        }
+    ' "$page"
+}
+addr=$(lan)
+[ -n "$addr" ] && http "$addr" cgi-bin/luci/ || exit 1
+echo "lan $addr"
+wifi
+if [ -s /www/luci-static/beam-home/home.js ];then
+    http "$addr" luci-static/beam-home/home.js || exit 1
+    echo home
+fi
+if hf;then
+    echo hf
+    hf_local_ready
+elif [ "$(uci -q get hybrid-failover.settings.enabled || :)" = 1 ];then
+    exit 1
+fi

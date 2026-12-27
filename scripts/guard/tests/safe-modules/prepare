@@ -1,0 +1,55 @@
+#!/bin/bash
+# Only disposable VM rootfs. All module inputs must come from the virt kernel build.
+set -euo pipefail
+cd "$(mktemp -d)"
+tar -xf /firmware.bin sysupgrade-xiaomi_be7000/root
+unsquashfs -no-progress -d root sysupgrade-xiaomi_be7000/root >/dev/null
+cd root
+grep -qx 'VERSION=1.6.11' etc/be7000-release
+test -x usr/sbin/beam-guard
+cat /tests/fake >>lib/functions/beam-guard.sh
+install -m755 /tests/safe-modules/guest check
+mkdir -p merged rom overlay etc/modules.d/guard-virt
+k=lib/modules/7.3.10
+for m in sit ip_tunnel tunnel4 xfrm_user;do
+    test ! -e "$k/$m.ko"
+    install -m644 "/virt/$m.ko" "$k/$m.ko"
+done
+test ! -e "$k/xfrm_algo.ko"
+install -m644 /virt/xfrm_algo.ko /tmp/dependency
+echo sit >etc/modules.d/guard-virt/sit
+truncate -s 230M /tmp/rootdisk
+mkfs.ext4 -q -F -d . /tmp/rootdisk
+cp /tmp/rootdisk /out/base.img
+cd ..
+mkdir -p old/upper/{lib/modules/7.3.10,etc/{init.d,rc.d,modules.d/guard-virt,modules-boot.d},sbin,opt/modules/7.3.10} old/work old/.beam-guard
+cp /tmp/dependency old/upper/lib/modules/7.3.10/xfrm_algo.ko
+printf 'old-overlay-fixture\n' >old/upper/etc/init.d/guard-old
+ln -s ../init.d/guard-old old/upper/etc/rc.d/S01guard-old
+echo xfrm_user >old/upper/etc/modules.d/guard-virt/sit
+echo xfrm_user >old/upper/etc/modules.d/guard-old
+ln -s ../modules.d/guard-old old/upper/etc/modules-boot.d/guard-old
+echo OLD >/tmp/marker
+cp /tmp/marker old/upper/sbin/kmodloader
+cp /tmp/marker old/upper/etc/init.d/boot
+cp /tmp/marker old/upper/etc/modules.conf
+cp /tmp/marker old/upper/lib/modules/7.3.10/ip_tunnel.ko
+ln -s /opt/modules/7.3.10/tunnel4.ko old/upper/lib/modules/7.3.10/tunnel4.ko
+cp /tmp/marker old/upper/opt/modules/7.3.10/tunnel4.ko
+echo test-current >old/upper/.beam-generation
+img=$(sha256sum root/etc/be7000-release | cut -d' ' -f1)
+for kind in internal extroot;do
+    mkdir -p "$kind/nand/.beam-guard" "$kind/usb"
+    target=nand; volume=internal
+    if [ "$kind" = extroot ];then target=usb; volume=usb-test;fi
+    cp -a old/. "$kind/$target/"
+    j="$kind/nand/.beam-guard"
+    printf 'rollback test-current base test-current user 0 %s %s\n' "$volume" "$img" >"$j/current"
+    # Intentionally no matching last/ snapshot. A rollback must recover to RAM.
+    printf 'root:%s:0:0:99999:7:::\n' "$(openssl passwd -6 fixture-only)" >"$j/admin"
+    for media in nand usb;do
+        truncate -s 40M "/tmp/$kind-$media"
+        mkfs.ext4 -q -F -d "$kind/$media" "/tmp/$kind-$media"
+        cp "/tmp/$kind-$media" "/out/$kind-$media.img"
+    done
+done

@@ -13,5 +13,5 @@ source "$repo/scripts/rc5/kernel-prepare.sh"
 # Kbuild sets these in its Makefile, so environment variables alone are insufficient.
 tools=(RUSTC=/nonexistent/rustc BINDGEN=/nonexistent/bindgen PAHOLE=/nonexistent/pahole)
 make "${tools[@]}" olddefconfig
-diff -u "$repo"/scripts/rc5/config.be7000 .config
+diff -u "$beam_kernel_config" .config
 make "${tools[@]}" -j"${kernel_jobs:-14}" Image modules

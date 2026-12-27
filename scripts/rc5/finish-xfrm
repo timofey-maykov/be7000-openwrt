@@ -1,0 +1,80 @@
+#!/bin/bash
+# Run in the isolated Slim builder, after switching all installed kmods.
+source /repo/scripts/rc5/env
+abi=$(cat abi)
+test "$abi" = d1612314de91e93cef8bb13dae47aa1b
+old=57e9df598282deb3ba311cb1ec2638b1
+dir=sysupgrade-xiaomi_be7000
+cp kernel.fit "$dir/kernel"
+fwtool -i meta1610 beam-1.6.10-slim-local-sysupgrade.bin
+python3 - <<'PY'
+import json
+v=json.load(open('meta1610'))
+assert v['version']['version']=='1.6.10'
+v['version']['version']='1.6.11'
+json.dump(v,open('meta1611','w'))
+PY
+bash /repo/scripts/rc5/theme slim1611
+cd root
+python3 /repo/scripts/rc5/package-updates.py .
+# Only patch the pinned base. Recheck the upstream buffer limit on any
+# SDK or package change instead of replacing a different library.
+echo '81f088c2879c16dfa94c5715f95d2deb5823cc9a7c06ff4da07326f052d1868e  usr/lib/libuclient.so' | sha256sum -c -
+bash /repo/scripts/rc5/build-uclient /build/libuclient.so
+install -m755 /build/libuclient.so usr/lib/libuclient.so
+usage=$(chroot . /usr/bin/wget --help 2>&1 || :)
+grep -q 'Usage: /usr/bin/wget' <<<"$usage"
+# The pinned Slim base predates the storage translations. Only exact old
+# overlay copies are eligible for retirement during an extroot migration.
+for f in usr/lib/lua/luci/i18n/be7000.{en,zh-cn}.lmo;do
+ if ! cmp -s "$f" "/repo/overlay-files/$f";then
+  printf '%s %s\n' "$f" "$(sha256sum "$f" | cut -d' ' -f1)" >>usr/share/beam-169/legacy
+  install -m644 "/repo/overlay-files/$f" "$f"
+ fi
+ cmp "$f" "/repo/overlay-files/$f"
+done
+rm -rf tmp/kmods tmp/kmods.list
+grep -Fxq "kernel=7.3.10~$abi-r1" etc/apk/world
+! grep -q "$old" lib/apk/db/installed
+install -m755 /repo/overlay-files/usr/libexec/beam-store usr/libexec/beam-store
+install -m755 /repo/overlay-files/lib/functions/be7000-layout.sh lib/functions/be7000-layout.sh
+for f in usr/share/beam-rescue/{dashboard-repair,legacy-fixes}.sh;do
+ before=$(sha256sum "$f"|cut -d' ' -f1)
+ sed -i "s/$old/$abi/g;s/1[.]6[.]10/1.6.11/g;s/(9|10)/(9|10|11)/g" "$f"
+ after=$(sha256sum "$f"|cut -d' ' -f1)
+ grep -Fq "$before" usr/sbin/beam-rescue
+ sed -i "s/$before/$after/g" usr/sbin/beam-rescue
+done
+sed -i "s/$old/$abi/g;s/1[.]6[.]10/1.6.11/g;s/(9|10)/(9|10|11)/g" \
+ etc/{be7000-release,openwrt_release,apk/repositories.d/customfeeds.list,init.d/beam-lite,init.d/be7000-romsync} \
+ usr/lib/os-release usr/share/beam-169/{legacy-fixes.sh,restore-guard} usr/share/rpcd/ucode/beam-profile \
+ usr/libexec/beam-bdf{,24} usr/sbin/{beam-fixes,beam-profile,beam-rescue} \
+ usr/share/beam-rescue/clean/usr/sbin/beam-fixes www/luci-static/resources/view/beam-bdf/profile.js
+sed -i "/^ grep -q '\^V:7.3.8~/s/ || exit 0/ || grep -Fxq 'V:7.3.10~$old-r1' \"\$db\/installed\" || exit 0/" etc/init.d/beam-lite
+grep -Fq "V:7.3.10~$old-r1" etc/init.d/beam-lite
+bash /repo/scripts/rc5/bdf-default
+sha256sum usr/sbin/beam-fixes usr/share/beam-fixes/mlo-compat >usr/share/beam-rescue/installed.sha256
+(cd usr/share/beam-rescue/clean;sha256sum -c ../installed.sha256)
+cd ..
+if [ "${BEAM_RC_NUMBER:-1}" = 2 ];then
+ sed -i 's/^BUILD=linux7.3.10-local-slim-rc1$/BUILD=linux7.3.10-local-slim-rc2/' root/etc/be7000-release
+ grep -Fxq BUILD=linux7.3.10-local-slim-rc2 root/etc/be7000-release
+fi
+bash /repo/scripts/guard/build-root root
+# Reject a stale driver even if its kernel ABI and signature are valid.
+chroot root /usr/bin/apk list -I kmod-ath12k | grep -F 'kmod-ath12k-7.3.10.7.2-r12 '
+test ! -e root/etc/init.d/beam-r12 && test ! -e root/usr/share/beam-r12 || exit 1
+chroot root /usr/bin/apk --no-network --repositories-file /dev/null add --simulate --no-scripts
+mksquashfs root "$dir/root" -noappend -comp xz -b 262144 -no-xattrs -all-root -no-progress -processors 4
+tar --sort=name --owner=0 --group=0 --numeric-owner -cf sys.bin "$dir"
+fwtool -I meta1611 sys.bin
+fwtool -i check.meta sys.bin
+cmp meta1611 check.meta
+for name in root kernel;do tar -xOf sys.bin "$dir/$name" |cmp - "$dir/$name";done
+test "$(stat -c%s sys.bin)" -lt $((32116*1024))
+image=beam-1.6.11-slim-lab.bin
+if [ "${BEAM_RC_SIGNED:-0}" = 1 ];then image=beam-1.6.11-slim-rc${BEAM_RC_NUMBER:-1}.bin;fi
+cp sys.bin "/result/$image"
+cp -r root/etc/apk /result/
+cp root/etc/be7000-release /result/
+(cd /result;sha256sum "$image" >sha256sums.txt)

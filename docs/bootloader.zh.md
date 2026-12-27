@@ -4,6 +4,8 @@
 
 本页说明原厂 U-Boot。QWRT 单槽分区没有备用槽。[分区和升级](qwrt-install.md)
 
+从小米原厂固件首次安装时使用非活动槽位。在 LuCI 中正常升级 Beam WRT 时写入当前槽位。[Beam Guard](beam-guard.zh.md) 恢复软件包和配置，不切换固件槽位，也无法撤销 sysupgrade。
+
 ## 槽位
 
 小米的引导程序保存两份固件。

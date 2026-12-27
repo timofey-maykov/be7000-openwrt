@@ -1,0 +1,24 @@
+set -eu
+run_set() {
+ d=$1
+ for c in staging copy apk switch moved activated; do bash run "$d" init "cut-$c" restored restored;done
+ bash run "$d" init cut-boot trial restored restored
+ bash run "$d" init cut-confirmed good good rollback manual
+ for c in revert restored;do bash run "$d" init confirm rollback "cut-$c" manual manual;done
+ bash run "$d" init trial trial restored restored
+ bash run "$d" init tamper restored
+ bash run "$d" init failed failed restored
+ bash run "$d" init confirm rollback damaged safe
+ bash run "$d" init planned planned confirm good rollback manual
+ case "$d" in *ext*) bash run "$d" init missing trial confirm good;;esac
+ echo DONE
+}
+pids=""
+for d in single dual single-ext dual-ext;do
+ run_set "$d" >"$d.out" 2>&1 &
+ pids="$pids $!"
+done
+rc=0
+for p in $pids;do wait "$p" || rc=1;done
+for f in single.out dual.out single-ext.out dual-ext.out;do echo "$f";tail -6 "$f"|cut -c1-140;done
+exit "$rc"

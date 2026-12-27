@@ -1,35 +1,5 @@
 <p align="center"><img src="docs/img/beam-wrt-logo.svg" width="60" height="60" alt=""></p>
 <h1 align="center">Beam WRT</h1>
-<p align="center"><strong>OpenWrt for the Xiaomi BE7000 RC06</strong><br>
-Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
-<p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.10"><strong>Download 1.6.10 Slim</strong></a> ·
-  <a href="docs/release-notes/v1.6.10.md#english">Release notes</a> ·
-  <a href="#choose-the-right-file">Install</a> ·
-  <a href="#documentation">Documentation</a>
-</p>
-
-<p align="center"><a href="README.md">Русский</a> · <strong>English</strong> · <a href="README.zh.md">中文</a></p>
-
-**[Beam Home on your phone](docs/beam-home.en.md)**
-
-With 1.6.10 Slim you can set up the router from your phone, import Xiaomi Wi-Fi settings and check for updates. Arrakis is the only bundled LuCI theme.
-
-Updated Linux to 7.3.10, ath12k to r10 and PPE to r5. Device names assigned by MAC appear in LuCI, Beam Home and exclusion lists.
-
-**1.6.10** · [Remote router management · SSH / LuCI](docs/remote-management.en.md)
-
-**1.6.10** · [Services → Beam WRT Package Store](docs/store.en.md)
-
-<details><summary>Find and build packages in LuCI</summary>
-
-[![Beam WRT Package Store](docs/img/store/catalog.png)](docs/store.en.md)
-
-</details>
-
-> Upgrade from 1.6.2 or 1.6.3 to 1.6.10. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
-
-**Ethernet BQL is on by default.** It limits the bytes queued for transmission and can reduce latency under load. Open **Network → Hardware offload → Ethernet queue (BQL)** in LuCI to see the current state and change the setting for the next boot. You can undo a pending change before rebooting. Hardware NAT and LAN bridging have separate controls.
 
 <p align="center">
   <a name="support-the-project"></a><a href="docs/support.md"><strong>💙 Support the project</strong></a><br>
@@ -38,29 +8,108 @@ Updated Linux to 7.3.10, ath12k to r10 and PPE to r5. Device names assigned by M
   <a href="docs/support.md#crypto"><img src="docs/img/support/crypto.svg" height="28" alt="Crypto · USDT, ETH, SOL, BTC"></a>
 </p>
 
-<p align="center"><a href="docs/beam-home.en.md"><img src="docs/img/home/en-dashboard.png" width="260" alt="Beam Home"></a> <a href="docs/beam-home.en.md"><img src="docs/img/home/en-updates.png" width="260" alt="Beam Home"></a></p>
-[Arrakis](docs/arrakis.md) · [LuCI](docs/themes.en.md)
+<p align="center"><strong>OpenWrt for the Xiaomi BE7000 RC06</strong><br>
+Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
+
+<p align="center">
+  <a href="https://beamwrt.cc/"><strong>Beam WRT website</strong></a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases"><strong>Download firmware</strong></a> ·
+  <a href="#beam-installer">Beam&nbsp;Installer</a> ·
+  <a href="docs/release-notes/v1.6.11.md#english">Release notes</a> ·
+  <a href="docs/themes.en.md">LuCI themes</a> ·
+  <a href="#choose-the-right-file">Install</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
+
+<p align="center"><a href="README.md">Русский</a> · <strong>English</strong> · <a href="README.zh.md">中文</a></p>
+
+## 1.6.11 Slim
+
+Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI.
+
+**[Beam Guard](docs/beam-guard.en.md)** helps keep your router working when you install apps, drivers or fixes. If core functions fail their checks after a protected installation, the router tries to restore the previous software and settings automatically. Saving settings in LuCI does not create a restore point. Check the result under **System → Beam Guard**.
+
+Arrakis wraps horizontal menus on desktop and offers a section list on phones. Beam Home shows Beam Guard status. Names assigned by MAC appear in LuCI, Beam Home and exclusion lists.
+
+[Beam Home](docs/beam-home.en.md) · [Remote router management · SSH / LuCI](docs/remote-management.en.md)
+
+[Services → Beam WRT Package Store](docs/store.en.md) · [Fixes](docs/fixes.en.md)
+
+<details><summary>Find and build packages in LuCI</summary>
+
+[![Beam WRT Package Store](docs/img/store/catalog.png)](docs/store.en.md)
+
+</details>
+
+> Upgrade from 1.6.2 or 1.6.3 to 1.6.11. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
+
+**Ethernet BQL is on by default.** It limits the bytes queued for transmission and can reduce latency under load. Open **Network → Hardware offload → Ethernet queue (BQL)** in LuCI to see the current state and change the setting for the next boot. You can undo a pending change before rebooting. Hardware NAT and LAN bridging have separate controls.
+
+## LuCI themes
+
+Slim includes Arrakis. To add Nimbus, install `luci-theme-nimbus` from the package store and select it under **System → System → Language and Style**.
+
+| [Arrakis](docs/themes.en.md#arrakis) · Default | [Nimbus](docs/themes.en.md#nimbus) · From the store |
+| :---: | :---: |
+| [![Arrakis · Overview](docs/img/arrakis/overview.jpg)](docs/img/arrakis/overview.jpg) | [![Nimbus · Dark mode](docs/img/themes/nimbus-dark.webp)](docs/img/themes/nimbus-dark.webp) |
+
+Captured in LuCI 1.6.11 Slim on a virtual BE7000 with sample network data. Select a screenshot to open it full size.
+
+<details>
+<summary>Both themes on a phone</summary>
+
+<p align="center"><a href="docs/img/arrakis/mobile.jpg"><img src="docs/img/arrakis/mobile.jpg" width="240" alt="Arrakis"></a> <a href="luci-theme-nimbus/screenshots/mobile-dark.png"><img src="luci-theme-nimbus/screenshots/mobile-dark.png" width="240" alt="Nimbus"></a></p>
+
+</details>
+
+### [Beam Home](docs/beam-home.en.md)
+
+<p align="center"><a href="docs/img/home/en-dashboard.png"><img src="docs/img/home/en-dashboard.png" width="240" alt="Beam Home · Overview"></a> <a href="docs/img/home/en-updates.png"><img src="docs/img/home/en-updates.png" width="240" alt="Beam Home · Fixes"></a></p>
+
+
+## Beam Installer
+
+I made Beam Installer for people switching from the original Xiaomi firmware to Beam WRT on a BE7000 (RC06). It runs on Windows, macOS and Linux.
+
+In theory, Beam Installer should work with any version of the stock Xiaomi firmware on a BE7000 (RC06) with its original partition layout.
+
+I tested the installation on a BE7000 running Xiaomi firmware 1.1.41.
+
+You can choose a release in the app or use a local image whose name ends in `squashfs-factory.ubi`.
+
+Back up your settings and compare the image’s SHA-256 with `sha256sums.txt` before installing. The app does not compare local files with the release automatically.
+
+If you changed the partition layout or use [QWRT](docs/qwrt-install.md), this installer is not suitable.
+
+**Already running Beam WRT?** You can [update through LuCI](docs/instruction/2-update-en.txt) without Beam Installer.
+
+<details>
+<summary>Beam Installer downloading a 1.6.8 image · example</summary>
+
+![Beam Installer download progress and log](scripts/beam-install/screenshots/gui-progress.png)
+
+</details>
 
 ## Choose the right file
 
-Back up your settings to your computer first. Choose the row that matches the firmware running on your router.
+Select **1.6.11 Slim** in [Releases](https://github.com/timofey-maykov/be7000-openwrt/releases) and choose the file for your layout. Back up settings and USB data separately.
 
 | Current firmware | What to use |
 | --- | --- |
-| **Beam WRT** | LuCI updater or [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin) on supported layouts<br>[Upgrade](docs/instruction/2-update-en.txt) |
-| **Xiaomi stock** | Extract [be7000-openwrt-v1.6.10.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/be7000-openwrt-v1.6.10.zip) and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
+| **Beam WRT** | LuCI updater or `sysupgrade.bin` on supported layouts<br>[Upgrade](docs/instruction/2-update-en.txt) |
+| **Xiaomi stock** | See [Beam Installer](#beam-installer) for a first install. If you downloaded the ZIP, extract it and open `instruction-en.txt`<br>[First install](docs/instruction/1-install-en.txt) |
 | **QWRT or other** | Check the bootloader and partition sizes first. Do not use the stock installer.<br>[Check layout](docs/qwrt-install.md) |
 
 One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB and the 111 MiB Beam WRT 1.6.5 test build from #10. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only. [Check the partition layout](docs/qwrt-install.md)
 
 <details>
-<summary>Why there are two sysupgrade files and how to verify them</summary>
+<summary>How to verify the image</summary>
 
-For a manual upgrade use the filename below. The 1.6.0 updater looks for the copy ending in `-universal-sysupgrade.bin`. Both files in 1.6.10 are identical. Install just one.
+For 1.6.8, 1.6.9 and 1.6.10 use the file below. Keep extroot attached. After boot check the backing device for `/overlay` and package restoration.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/sha256sums.txt). Do not force a failed check with `-F`.
+Check the SHA-256 against `sha256sums.txt`. Do not force a failed check with `-F`.
 
 </details>
 
@@ -73,17 +122,25 @@ Check the SHA-256 against [sha256sums.txt](https://github.com/timofey-maykov/be7
 | Storage | USB extroot for settings and packages, Docker installation on disk |
 | Diagnostics | Boot log and [crash reports](docs/crash-reports.md). Uploads are off by default. |
 
-After `apk update`, you can install Zapret, Zapret 2, Zapret Manager, Steer, Hybrid Failover and USB printer packages. The signed Linux 7.3.10 ABI feed contains 186 kernel module packages, including AmneziaWG, WireGuard, ath11k, ath12k and PPE. [Module index](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/57e9df598282deb3ba311cb1ec2638b1/packages/packages.adb)
+The signed target feed for Linux 7.3.10 contains 192 packages. Check the full ABI before installing kernel modules. `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1` · [Package store](docs/store.en.md)
 
 ## Documentation
 
-- **Setup** · [Features](docs/features.en.md) · [How-to guides](docs/cookbook.en.md) · [ZIP reference](docs/instruction/4-features-en.txt) · [LuCI themes](docs/themes.en.md)
-- **Install and recover** · [Rollback and issues](docs/instruction/3-rollback-and-problems-en.txt) · [QWRT](docs/qwrt-install.md) · [Bootloader](docs/bootloader.en.md) · [MTD backup](docs/mtd-backup.md) · [Slots and extroot](docs/storage.en.md)
+- **Setup** · [Features](docs/features.en.md) · [How-to guides](docs/cookbook.en.md) · [ZIP reference](docs/instruction/4-features-en.txt) · [LuCI themes](docs/themes.en.md) · [Beam Guard](docs/beam-guard.en.md)
+- **Install and recover** · [Beam Installer](#beam-installer) · [Rollback and issues](docs/instruction/3-rollback-and-problems-en.txt) · [QWRT](docs/qwrt-install.md) · [Bootloader](docs/bootloader.en.md) · [MTD backup](docs/mtd-backup.md) · [Slots and extroot](docs/storage.en.md)
 - **Testing** · [Benchmarks](docs/benchmarks.en.md) · [Boot logs](docs/debugging.en.md) · [Crash logs](docs/crash-reports.md) · [Report a problem](https://github.com/timofey-maykov/be7000-openwrt/issues)
-- **Development** · [Patches](docs/patches.en.md) · [Build guide](docs/building.en.md) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/timofey-maykov/be7000-openwrt/releases)
+- **Development** · [Patches](docs/patches.en.md) · [Build guide](docs/building.en.md) · [Changelog](CHANGELOG.en.md) · [All releases](https://github.com/timofey-maykov/be7000-openwrt/releases)
 
 <details>
 <summary>What has been tested</summary>
+
+**On a physical Xiaomi BE7000** we installed 1.6.11 Slim in slot 0 with USB extroot. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 286 package versions and 33 configuration files were preserved. The router replayed the ext4 journal on the second boot. Beam Guard did not trigger a rollback.
+
+We then installed ath12k r12 separately on the same router and verified transitions between 5 and 2.4 GHz in both directions across two boots. Both driver modules matched the release image byte for byte. The image with r12 built in passed `sysupgrade -T` on the BE7000 without reflashing. [Roaming measurements](docs/benchmarks.en.md#ath12k-r12)
+
+**On virtual routers** we verified direct upgrades from 1.6.8, 1.6.9 and 1.6.10 with and without extroot. All six cases passed first boot and reboot. The 135 stages included six interrupted USB migrations and a separate upgrade from 1.6.8 without fixes.
+
+**Earlier releases**
 
 I upgraded a factory-layout BE7000 from 1.6.2 to 1.6.4 with the built-in updater. The settings and all 277 extroot packages were preserved. Both Wi-Fi bands, PPPoE, Hybrid Failover and AmneziaWG worked. The leak did not recur in the [PPE upload test](docs/benchmarks.en.md#ppe). Single-slot QWRT was checked locally only. The measurements below are from earlier builds.
 
@@ -124,7 +181,7 @@ Services that are not in regular OpenWrt live in overlay-files.
 - `bigoverlay` · on first boot moves /overlay to the stock settings partition, see [storage.en.md](docs/storage.en.md)
 - `be7000-wifi-defaults` · on a clean install enables both radios with the OpenWrt-BE7000 network
 - `be7000-feeds` · brings the kernel modules feed path in line with the hash of the kernel in ROM
-- `be7000-romsync` · after an image change resets the copy of the apk database in overlay and reinstalls the user's packages
+- `be7000-romsync` checks system files against the new image and restores compatible packages. Downloads from the feed require internet access.
 - `be7000-bootlog` · writes a boot log to flash (crash_syslog), see [debugging.en.md](docs/debugging.en.md)
 - `79_be7000_stale_modules` · in preinit moves aside kernel modules from the previous image so they do not shadow the modules from ROM
 - `be7000-stock-import` · on the first boot after an install from stock takes Wi-Fi, the internet connection and the router address from there

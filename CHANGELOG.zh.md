@@ -2,6 +2,16 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
+**[1.6.11 Slim](docs/release-notes/v1.6.11.md#中文)**
+
+内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r6。内核已启用 XFRM，IPsec 模块通过匹配新 ABI 的软件源单独安装。 Arrakis 的横向菜单在桌面端自动换行，在手机上可展开分区列表。可在 Beam Home 中查看 Beam Guard 状态。
+
+Beam Guard 会在安装前检查受支持的软件包和修复包。操作进入队列后，请重启路由器，在**系统 → Beam Guard**中查看结果。可以恢复到上一次快照，包括当时的设置，当前管理员密码会保留。
+
+**[1.6.10 Slim](docs/release-notes/v1.6.10.md#中文)**
+
+升级时会修复 APK 数据库，在恢复软件包前清理四个已集成修复包的旧记录。商店会刷新索引并显示当前内核。
+
 **[1.6.9 Slim](docs/release-notes/v1.6.9.md)**
 
 新增 Beam Home 手机设置向导，内核升级到 7.3.10，更新了 Wi-Fi 驱动。精简版仅内置 Arrakis 一款 LuCI 主题。

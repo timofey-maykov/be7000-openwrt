@@ -1,0 +1,207 @@
+#!/bin/sh
+set -ex
+cat /etc/be7000-release
+ubusd &
+sleep 1
+rpcd &
+if [ "$1" = old ];then
+ echo 'root:PLACEHOLDER:0:0:99999:7:::' >/etc/shadow
+ echo "config interface 'lan'" > /etc/config/network
+ echo " option proto 'static'" >>/etc/config/network
+ echo " option ipaddr '192.168.71.1'" >>/etc/config/network
+ echo "config wifi-iface 'lab'" >/etc/config/wireless
+ echo " option ssid 'BeamLab-Migration'" >>/etc/config/wireless
+ echo "config test 'saved'" >/etc/config/beam_demo
+ echo " option user 'retained'" >>/etc/config/beam_demo
+ if grep -q usb /tmp/volume;then
+ printf "config mount 'extroot'\n option uuid '12345678-1111-2222-3333-abcdefabcdef'\n option enabled '1'\n option target '/overlay'\n option fstype 'ext4'\n" >/etc/config/fstab
+ fi
+ if grep -qw guarddeny=1 /proc/cmdline;then
+    # 1.6.10 predates Guard. Seed its keep list to simulate an inherited ban.
+    echo /etc/beam-guard.deny >>/etc/sysupgrade.conf
+    echo tree=2.3.1-r1 >/etc/beam-guard.deny
+ else
+    mkdir /tmp/inactive
+    mv /pkgs/tree-*.apk /tmp/inactive/
+ fi
+ from=$(sed -n 's/^VERSION=//p' /etc/be7000-release)
+ if [ "$from" = 1.6.8 ] && grep -qw extended=1 /proc/cmdline;then
+    apk --no-network --repositories-file /dev/null add /pkgs/*.apk /driver/*.apk
+    apk list -I kmod-ath12k |grep -F '7.3.8.7.2-r9'
+ else
+    apk --no-network --repositories-file /dev/null add /pkgs/*.apk
+ fi
+ if grep -qw guarddeny=1 /proc/cmdline;then tree --version;fi
+ htop --version
+ apk info -e kmod-dummy
+ case "$from" in
+    1.6.8)
+        apk info -e beam-fixes luci-app-beam-bdf
+        test -s /lib/modules/7.3.8/dummy.ko
+        if grep -qw guarddeny=1 /proc/cmdline && grep -q usb /tmp/volume;then
+            echo '# user change' >>/usr/sbin/beam-profile
+            sha256sum /usr/sbin/beam-profile >/tmp/nand/custom.sha
+        fi;;
+    1.6.9)
+        if grep -qw extended=1 /proc/cmdline;then
+            apk --no-network --repositories-file /dev/null add /fixes/*.apk
+            apk info -e beam-store-index beam-rescue-dashboard
+        fi;;
+    1.6.10) apk info -e beam-maintenance-1610;;
+    *) exit 1;;
+ esac
+ apk list -I kernel kmod-ath12k kmod-dummy beam-fixes luci-app-beam-bdf beam-store-index beam-rescue-dashboard beam-maintenance-1610
+ sha256sum /etc/config/beam_demo /etc/config/wireless /etc/config/network /etc/shadow >/tmp/nand/keep
+ if grep -q usb /tmp/volume;then echo survivor >/root/custom-data;fi
+ sysupgrade -k -b /tmp/nand/sysupgrade.tgz
+ tar -tzf /tmp/nand/sysupgrade.tgz|grep -E 'world|backup|beam_demo|shadow'
+ tar -xOzf /tmp/nand/sysupgrade.tgz etc/backup/installed_packages.txt |grep -E 'dummy|htop|beam-maintenance'
+ exit
+fi
+/etc/init.d/beam-guard boot
+/etc/init.d/beam-169 boot
+/etc/init.d/beam-lite boot
+test ! -e /tmp/beam-lite.incomplete
+grep -Fxq VERSION=1.6.11 /etc/be7000-release
+if [ "$1" = upgrade ] || [ "$1" = again ];then sha256sum -c /tmp/nand/keep;fi
+if grep -q usb /tmp/volume;then
+ grep -qx survivor /root/custom-data
+ uci get fstab.extroot.uuid |grep -Fx 12345678-1111-2222-3333-abcdefabcdef
+fi
+if [ -f /tmp/nand/custom.sha ];then sha256sum -c /tmp/nand/custom.sha;else cmp /usr/sbin/beam-profile /rom/usr/sbin/beam-profile;fi
+for f in usr/libexec/beam-store usr/share/rpcd/ucode/beam-store www/luci-static/resources/view/beam-store.js etc/init.d/beam-store-index \
+         usr/sbin/beam-fixes usr/libexec/beam-bdf usr/libexec/beam-bdf24 etc/init.d/beam-lite etc/init.d/be7000-romsync \
+         lib/modules/7.3.10/ath12k.ko lib/modules/7.3.10/ath12k_wifi7.ko;do
+ cmp "/$f" "/rom/$f"
+done
+test ! -e /lib/modules/7.3.8
+if [ -f /etc/be7000-reinstall ];then
+ ! grep -Ex 'beam-store-index|beam-fixes|luci-app-beam-bdf|beam-rescue-dashboard' /etc/be7000-reinstall || exit 71
+fi
+apk list -I kernel kmod-ath12k
+apk list -I kmod-ath12k |grep -F 'kmod-ath12k-7.3.10.7.2-r12 '
+if apk info -e beam-ath12k-r12;then exit 1;fi
+test ! -e /etc/init.d/beam-r12
+test ! -e /usr/share/beam-r12
+test "$(uci get beam_demo.saved.user)" = retained
+test ! -e /etc/init.d/beam-maintenance-1610
+test ! -L /etc/rc.d/S02beam-maintenance-recover
+test ! -d /usr/share/beam-maintenance-1610
+! apk info -e beam-maintenance-1610 || exit 1
+grep -q 'd1612314de91e93cef8bb13dae47aa1b' /etc/apk/repositories.d/customfeeds.list
+deny=0
+if grep -qw guarddeny=1 /proc/cmdline;then
+ deny=1
+ grep -qx tree=2.3.1-r1 /etc/beam-guard.deny
+ grep -qx tree /etc/be7000-reinstall
+fi
+if [ "$1" = upgrade ] || [ "$deny" = 1 ];then
+ cat /etc/be7000-reinstall
+ if [ "$1" = upgrade ];then
+ test ! -e /lib/modules/7.3.10/dummy.ko
+ cmp /lib/apk/db/installed /rom/lib/apk/db/installed
+ grep -qx htop /etc/be7000-reinstall
+ grep -qx kmod-dummy /etc/be7000-reinstall
+ fi
+ . /etc/init.d/be7000-romsync
+ . /rom/usr/share/beam-169/restore-guard
+ restore_ready
+ apk(){ /usr/bin/apk --no-network --repositories-file /dev/null -X /pkgs/packages/packages.adb -X /pkgs/mods/packages.adb --no-progress "$@"; }
+ # The air-gapped guest reads the unmodified signed indexes on the test disk.
+ FEED_HOST=timofey-maykov.github.io/be7000-openwrt
+ ip(){ echo default; }
+ sleep(){ :; }
+ reinstall_pending
+ worker=$!;wait "$worker"
+ if [ "$deny" = 1 ];then
+    test "$(cat /etc/be7000-reinstall)" = tree
+    grep -Fq 'Quarantined: tree=2.3.1-r1' /tmp/be7000-reinstall.log
+    if apk info -e tree;then exit 1;fi
+    test ! -e /usr/bin/tree
+    echo PASS-deny-restored
+ elif [ -s /etc/be7000-reinstall ];then cat /tmp/be7000-apk-update.log /tmp/be7000-reinstall.log;exit 1;fi
+ unset -f sleep ip apk
+fi
+apk info -e htop kmod-dummy
+htop --version
+apk list -I kmod-dummy |grep -F 7.3.10-r4
+test -e /lib/modules/7.3.10/dummy.ko
+if grep -Eq "633d07812d0a02b6c9911f82074f5e29|57e9df598282deb3ba311cb1ec2638b1" /lib/apk/db/installed;then exit 1;fi
+if [ "$deny" = 1 ];then exit 0;fi
+if [ "$1" = again ] || [ "$1" = luci ];then
+ mkdir /tmp/feeds
+ mv /etc/apk/repositories.d/*.list /tmp/feeds/
+ printf '/pkgs/packages/packages.adb\n/pkgs/mods/packages.adb\n' >/etc/apk/repositories.d/lab.list
+ if [ "$1" = luci ];then
+    if [ -s /pkgs/compat/packages.adb ];then
+        echo /pkgs/compat/packages.adb >>/etc/apk/repositories.d/lab.list
+        r=$(/usr/libexec/package-manager-call install tree dos2unix jq-full pigz xxd kmod-veth)
+    else
+        r=$(/usr/libexec/package-manager-call install tree)
+    fi
+    echo "$r"
+    test "$(jsonfilter -s "$r" -e @.code)" = 0
+    test "$(jsonfilter -s "$r" -e @.guard_pending)" = true
+ else
+    /usr/libexec/beam-store refresh
+    sleep 1
+    /usr/libexec/beam-store prepare tree
+    sleep 1
+    r=$(/usr/libexec/beam-store status tree);echo "$r"
+    hash=$(jsonfilter -s "$r" -e @.hash)
+    mode=guard-install
+    if grep -qw ext=1 /proc/cmdline;then mode=install;fi
+    /usr/libexec/beam-store "$mode" tree "$hash"
+    sleep 2
+    r=$(/usr/libexec/beam-store status tree)
+    if [ "$(jsonfilter -s "$r" -e @.state)" != guard_pending ];then cat /tmp/beam-store/last.log;exit 1;fi
+ fi
+ grep -q '^queued ' /tmp/nand/.beam-guard/current
+ if [ "$1" = luci ] && [ -s /pkgs/compat/packages.adb ];then
+    printf '%s\n' tree=2.3.1-r1 dos2unix=7.5.5-r1 jq-full=1.8.1-r2 oniguruma5=6.9.10-r4 pigz=2.8-r1 xxd=2026.06.16-r1 kmod-veth=7.3.10-r4 |sort >/tmp/expected
+    sort /tmp/nand/.beam-guard/packages |cmp /tmp/expected -
+    test ! -e /lib/modules/7.3.10/veth.ko
+    test ! -e /usr/bin/jq
+ else
+    test "$(cat /tmp/nand/.beam-guard/packages)" = tree=2.3.1-r1
+ fi
+ if apk info -e tree;then exit 1;fi
+ rm /etc/apk/repositories.d/lab.list;mv /tmp/feeds/*.list /etc/apk/repositories.d/
+ test ! -e /usr/bin/tree
+elif [ "$1" = trial ];then
+ tree --version
+ if [ -s /pkgs/compat/packages.adb ] && grep -qw extended=1 /proc/cmdline;then
+    test -s /lib/modules/7.3.10/veth.ko
+    test "$(echo 123 | jq '.+1')" = 124
+    test "$(echo hello | pigz | pigz -d)" = hello
+    test "$(printf abc | xxd -p)" = 616263
+    test "$(printf 'abc\r\n' |dos2unix)" = abc
+    test "$(readlink /usr/bin/mac2unix)" = dos2unix
+    echo PASS-compatible
+ fi
+ beam-guard confirm
+ set +x
+ printf 'guest-password-rotated\nguest-password-rotated\n' | /bin/passwd root
+ set -x
+ echo PASS-rotate
+elif [ "$1" = back ];then
+ tree --version
+ beam-guard rollback "$(cat /.beam-generation)" base
+elif [ "$1" = done ];then
+ if grep -qw extended=1 /proc/cmdline;then
+    for pkg in kmod-veth dos2unix jq-full oniguruma5 pigz xxd;do
+        if apk info -e "$pkg";then exit 1;fi
+    done
+    test ! -e /lib/modules/7.3.10/veth.ko
+    test ! -L /usr/bin/mac2unix
+ fi
+ if apk info -e tree;then exit 1;fi
+ sleep 1
+ set +x
+ if ubus call session login '{"username":"root","password":"test-only-not-real"}' 2>/dev/null |grep -q ubus_rpc_session;then exit 1;fi
+ ubus call session login '{"username":"root","password":"guest-password-rotated"}' |grep -q ubus_rpc_session
+ if grep -qw ext=1 /proc/cmdline;then
+    printf 'after-rollback-guest\nafter-rollback-guest\n' | /bin/passwd root
+ fi
+ echo PASS-new-credential
+fi

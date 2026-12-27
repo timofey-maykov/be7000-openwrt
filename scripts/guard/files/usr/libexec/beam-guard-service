@@ -1,0 +1,139 @@
+#!/bin/sh
+# Root only. Test one complete UCI config from stdin using a transient bind,
+# so a power loss before the final rename leaves the old config in place.
+set -eu
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+die(){ echo "guard-service: $1" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || die root
+svc=${2:-}
+case "$svc" in uhttpd|hybrid-failover) :;; *) die service;;esac
+init=/etc/init.d/$svc
+[ -x "$init" ] && [ "$(readlink -f "$init")" = "$init" ] || die init
+[ ! -L /tmp/beam-guard.lock ] || die lock
+exec 8>>/tmp/beam-guard.lock
+flock -n 8 || die busy
+restart(){ timeout 25 "$init" restart 8>&-; }
+case "${1:-}" in
+    restart) [ "$#" = 2 ] && [ ! -e /tmp/beam-guard-shutdown ] || die usage; restart; exit;;
+    apply) [ "$#" = 3 ] || die usage;;
+    *) die usage;;
+esac
+rom=
+[ ! -r /rom/lib/functions/beam-guard.sh ] || rom=/rom
+(
+    . "$rom/lib/functions/be7000-factory-reset-guard.sh"
+    . "$rom/lib/functions/beam-guard.sh"
+    BR_MNT=
+    be7000_reset_open ro
+    trap 'be7000_reset_close' EXIT
+    J=$BR_DIR/.beam-guard
+    [ ! -L "$J" ] && [ ! -e "$BR_DIR/.be7000_factory_reset" ] && [ ! -e "$BR_DIR/sysupgrade.tgz" ] || die pending
+    bg_read
+    bg_allow_plan </dev/null
+)
+cfg=/etc/config/$svc
+expect=$3
+health=$rom/usr/libexec/beam-guard-health
+digest(){ sha256sum "$1" | cut -d' ' -f1; }
+clean(){
+    [ ! -e /tmp/beam-guard-shutdown ] && [ ! -e /tmp/beam-guard-testing ] &&
+    [ ! -e "/var/run/uci/$svc" ] && [ ! -L "/var/run/uci/$svc" ] &&
+    timeout 3 uci -q changes "$svc" 8>&- >"$d/pending" && [ ! -s "$d/pending" ]
+}
+original(){
+    clean && [ "$(readlink -f "$cfg")" = "$cfg" ] &&
+    ucode -e 'import { lstat } from "fs"; let f=lstat(ARGV[0]);
+        if (!f || f.type!="file" || f.nlink!=1 || f.uid || f.gid || f.size>262144 || (f.mode & 0xe12)) exit(1);' "$cfg" &&
+    awk -v p="$cfg" '$2==p {exit 1}' /proc/mounts &&
+    [ -n "$expect" ] && [ "$(digest "$cfg")" = "$expect" ]
+}
+owner_alive(){
+    # Read our shell's own PPID, even in ash where $$ in a subshell
+    # remains the original shell PID. An orphan is reparented by the kernel.
+    read -r stat_pid stat_name stat_state stat_parent rest < /proc/self/stat || return 1
+    [ "$stat_parent" = "$$" ]
+}
+stable(){
+    for n in 1 2 3;do
+        sleep 2
+        if [ "$trial" = 1 ];then owner_alive || return 1;fi
+        timeout 15 "$health" >"$d/have" 8>&- &&
+        awk 'FILENAME==ARGV[1]{ok[$0]=1;next} !($0 in ok){exit 1}' "$d/have" "$d/base" || return 1
+    done
+}
+d=$(mktemp -d /tmp/bg-service.XXXXXX)
+stage=
+bound=0
+trial=0
+unmount(){
+    [ "$bound" = 1 ] || return 0
+    [ "$cfg" -ef "$d/$svc" ] && umount "$cfg" || return 1
+    bound=0
+}
+finish(){
+    exec 9<&-
+    trap - EXIT
+    trap '' HUP INT TERM
+    unmount || die mount-changed
+    if [ "$trial" = 1 ];then
+        trial=0
+        if original && restart && stable;then echo "guard-service: restored" >&2
+        else echo "guard-service: recovery not confirmed" >&2;fi
+    fi
+    [ -z "$stage" ] || rm -f "$stage"
+    rm -rf "$d"
+}
+trap finish EXIT
+trap 'exit 1' HUP TERM INT
+original || die stale
+timeout 10 head -c 262145 8>&- >"$d/$svc"
+[ -s "$d/$svc" ] && [ "$(wc -c <"$d/$svc")" -le 262144 ] || die size
+uci -q -s -c "$d" show "$svc" >"$d/show" && grep -q "^$svc[.]" "$d/show" || die syntax
+cmp -s "$cfg" "$d/$svc" && exit 0
+timeout 15 "$health" >"$d/base" 8>&-
+grep -q '^lan ' "$d/base" || die baseline
+if [ "$svc" = hybrid-failover ];then grep -qx hf "$d/base" || die inactive;fi
+original || die stale
+# The worker owns the transient mount and keeps fd 8 even when the
+# caller is killed. The waiting parent cleans up if the worker dies instead.
+trap - EXIT
+(
+    trap finish EXIT
+    trap 'exit 1' HUP TERM INT
+    owner_alive || die owner
+    bound=1
+    mount -o bind "$d/$svc" "$cfg" || { bound=0; die mount; }
+    mount -o remount,bind,ro "$d/$svc" "$cfg"
+    trial=1
+    owner_alive && restart || die start
+    stable || die health
+    clean || die changed
+    unmount || die mount-changed
+    original || die changed
+    stage=$(mktemp /etc/config/.guard.XXXXXX)
+    cp "$d/$svc" "$stage"
+    chmod 600 "$stage"
+    cmp -s "$stage" "$d/$svc" && original || die changed
+    exec 9<"$cfg"
+    flock -n 9 || die concurrent-write
+    [ "$cfg" -ef /proc/self/fd/9 ] && [ "$(digest "$cfg")" = "$expect" ] || die stale
+    owner_alive || die owner
+    mv -f "$stage" "$cfg"
+    trial=0
+    exec 9<&-
+    stage=
+    sync
+    echo "guard-service: committed"
+) &
+worker=$!
+trap 'kill -TERM "$worker" 2>/dev/null || :' HUP INT TERM
+rc=0
+wait "$worker" || rc=$?
+if kill -0 "$worker" 2>/dev/null;then wait "$worker" || rc=$?;fi
+if [ -d "$d" ];then
+    if [ "$cfg" -ef "$d/$svc" ];then bound=1;trial=1;fi
+    finish
+    exit 1
+fi
+exit "$rc"

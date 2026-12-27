@@ -1,0 +1,11 @@
+#!/bin/bash
+# Standalone ARM64 virt kernel. No physical Wi-Fi hardware is attached.
+set -euo pipefail
+cp -a /ws/virt /tmp/virt
+cd /tmp/virt
+bash /tests/radio/configure
+make olddefconfig
+grep -qx CONFIG_MAC80211_HWSIM=m .config
+grep -qx CONFIG_MAC80211_MESH=y .config
+make -j8 Image modules >/tmp/compile.log || { tail -25 /tmp/compile.log;exit 1; }
+cp arch/arm64/boot/Image drivers/net/wireless/virtual/mac80211_hwsim.ko .config /lab/

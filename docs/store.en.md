@@ -2,11 +2,21 @@
 
 [Русский](store.md) · [English](store.en.md) · [中文](store.zh.md)
 
-Open **Services → Магазин пакетов Beam WRT** in 1.6.9 or follow the store link under Add-ons. Internet access is required. You can turn off your PC once a request is accepted.
+Open **Services → Beam WRT Package Store**. Search and downloads require internet access. Check the displayed firmware and kernel versions.
 
 **Package store.** The primary endpoint is now api.beamwrt.cc. The store retries on a backup endpoint if the connection fails and uses the corresponding package index for installation. No manual URL changes are needed.
 
 **Website builder.** [Build a sysupgrade](https://beamwrt.cc/#build) with your packages. Supported recipes can build missing dependencies and kernel modules require an exact ABI match. The LuCI store can open a JSON package list for the same device and version or save a local network, memory and storage snapshot.
+
+## Compatibility in 1.6.11
+
+A73 has priority. Only verified builds are available for A53 and Generic. The compatibility feed includes `dos2unix`, `xxd`, `pigz`, `jq-full` and its dependency `oniguruma5`. Keep the supplied feeds.
+
+Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI. `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1`
+
+For a first IPsec installation, search for `strongswan-default`. The verified set contains 43 userspace packages and 10 kernel modules. Back up any existing IPsec settings and review the plan. A conflict stops installation.
+
+Beam Guard checks supported packages and fixes before installation. If an operation is queued, reboot and check **System → Beam Guard**. You can restore one previous state, including the settings saved in that snapshot. The current administrator password is retained. [Beam Guard](beam-guard.en.md)
 
 ## Search
 
@@ -29,8 +39,10 @@ Notifications appear in the open store or when you return in the same browser wi
 
 ## Install
 
-Open **План установки**, review dependencies and space, then select **Установить**. Reopen the plan if it changes. Free space here is from the test system.
+Open **План установки** (installation plan) and review dependencies and free space. Reopen the plan if it changes. Select **Install with rollback**. Once the store confirms the package is queued, reboot and check **System → Beam Guard**.
 
 ![Installation plan for tree](img/store/plan.png)
 
-Check the failed stage or read `cat /tmp/beam-store/last.log` before rebooting if an installation log exists. The service receives search terms and filters, package name, feed profile, architecture and the kernel version and ABI for modules. Screenshots show a local LuCI 1.6.6 instance using Arrakis and simulated build states.
+Check the failed stage or read `cat /tmp/beam-store/last.log` before rebooting if an installation log exists. The service receives search terms and filters, package name, feed profile, architecture and the kernel version and ABI for modules.
+
+Screenshots show Arrakis on LuCI 1.6.11 Slim with sample catalog entries, build progress, notifications and free space.

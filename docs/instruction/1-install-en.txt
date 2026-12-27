@@ -1,5 +1,8 @@
 Installing from stock
 
+For the factory Xiaomi BE7000 RC06 layout only. For Beam WRT upgrades read 2-update-en.txt. If the layout has changed, check it first using the guide below.
+https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
+
 
 What you need first
 

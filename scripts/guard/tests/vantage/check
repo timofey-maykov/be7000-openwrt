@@ -1,0 +1,38 @@
+# This test uses the real, signed Vantage APK from the lab feed.
+name=luci-app-vantage
+file=/fixtures/vantage.apk
+case "$cmd" in
+ init)
+    test ! -e /merged/etc/config/vantage
+    (cd /merged && sha256sum lib/apk/db/installed etc/apk/world etc/sentinel) >/tmp/nand/before
+    # Guard cannot discard a preexisting backup on behalf of package defaults.
+    echo saved >/merged/etc/config/vantage-opkg
+    if g queue "$file";then exit 1;fi
+    grep -qx saved /merged/etc/config/vantage-opkg
+    rm /merged/etc/config/vantage-opkg
+    g queue "$file"
+    test ! -e /merged/usr/share/rpcd/ucode/luci.vantage
+    (cd /merged && sha256sum -c /tmp/nand/before);;
+ trial|stable)
+    chroot /merged apk info -e "$name"
+    chroot /merged uci get vantage.main | grep -qx vantage
+    test ! -e /merged/etc/uci-defaults/30_luci-app-vantage
+    chroot /merged ubusd &
+    sleep 1
+    chroot /merged rpcd &
+    chroot /merged uhttpd -f -h /www -p 127.0.0.1:80 -x /cgi-bin -u /ubus &
+    sleep 1
+    chroot /merged ubus call luci.vantage routes
+    curl -fsS --max-time 4 http://127.0.0.1/luci-static/resources/view/vantage/overview.js >/tmp/page
+    cmp /tmp/page /merged/www/luci-static/resources/view/vantage/overview.js
+    if [ "$cmd" = trial ];then g confirm;else g rollback "$(cat /merged/.beam-generation)" base;fi;;
+ restored)
+    g status | grep -q '"state":"restored"'
+    (cd /merged && sha256sum -c /tmp/nand/before)
+    if chroot /merged apk info -e "$name";then exit 1;fi
+    for f in etc/config/vantage usr/share/rpcd/ucode/luci.vantage usr/libexec/rpcd/luci.vantage.ports www/luci-static/resources/view/vantage/overview.js;do
+        test ! -e "/merged/$f"
+    done;;
+ *) exit 1;;
+esac
+echo "PASS-vantage-$cmd"

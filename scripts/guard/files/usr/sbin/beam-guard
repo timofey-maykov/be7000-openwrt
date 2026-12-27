@@ -1,0 +1,94 @@
+#!/bin/sh
+# BG-01. The boot hook runs from squashfs before mount_root. No eval or
+# sourcing of data from the writable volume. Never change the bootloader.
+set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+rom=; [ ! -r /rom/lib/functions/beam-guard.sh ] || rom=/rom
+. "$rom"/lib/functions/be7000-factory-reset-guard.sh
+. "$rom"/lib/functions/beam-guard.sh
+cmd=${1:-status}
+[ "$#" = 0 ] || shift
+# With incomplete boot flags even opening rootfs_data for writing is unsafe.
+if [ -e /tmp/beam-guard-env-lost ];then
+    [ "$cmd" = status ] || exit 1
+    echo '{"state":"safe","active":"base","previous":"none","transaction":"none","reason":"slot-env-lost","can_rollback":false,"history":[]}'
+    exit 0
+fi
+exec 8>/tmp/beam-guard.lock
+flock -n 8 || exit 1
+BR_MNT= external= merged= own=
+trap 'bg_close' EXIT
+case "$cmd" in
+ early) [ -z "$rom" ] || exit 1;;
+ queue) [ -x /rom/usr/libexec/beam-guard-clone ] || exit 1;;
+esac
+# The persisted job must survive removal of its volume. Project the
+# current RAM-only boot to clients and refuse all mutation in this boot.
+if [ -e /tmp/beam-guard-safe ];then
+    case "$cmd" in
+        status|blocked|early) :;;
+        *) exit 1;;
+    esac
+fi
+mode=rw
+case "$cmd" in status|allow-plan|blocked) mode=ro;;esac
+if ! be7000_reset_open "$mode";then
+    # On a fresh flash rootfs_data is an erased UBI volume until mount_root.
+    # Do not turn an I/O error or a damaged filesystem into a first boot.
+    if [ "$cmd" = early ] && [ -n "${BR_DEV:-}" ] &&
+       [ ! -e /tmp/be7000-extroot-seed.uuid ] && [ ! -e /tmp/be7000-cfg-seed ] &&
+       [ "$(dd if="$BR_DEV" bs=4 count=1 2>/dev/null | hexdump -v -e '4/1 "%02x"')" = ffffffff ];then
+        exit 0
+    fi
+    exit 1
+fi
+J=$BR_DIR/.beam-guard
+[ ! -L "$J" ] || exit 1
+case "$cmd" in
+ early)
+    . /lib/functions/beam-guard-upgrade.sh
+    . /lib/functions/beam-guard-slot.sh
+    # A standalone invocation keeps errexit active inside the subshell.
+    if [ -e /tmp/beam-guard-usb-restore ] || [ -e /tmp/beam-guard-usb-resume ];then
+        bg_read
+        if [ -e /tmp/beam-guard-usb-resume ];then
+            [ ! -e /tmp/beam-guard-usb-restore ] && [ "$(cat /tmp/beam-guard-usb-resume)" = "$tx" ] || exit 1
+            case "$state:$attempts:$reason" in testing:[01]:interrupted) ;; *) exit 1;; esac
+        else
+            [ "$(cat /tmp/beam-guard-usb-restore)" = "$tx" ] || exit 1
+            case "$state:$attempts" in testing:2|rollback:*) ;; *) exit 1;; esac
+        fi
+        [ ! -e "$BR_DIR/sysupgrade.tgz" ] && [ ! -e "$J/migrating" ] || exit 1
+    fi
+    bg_slot_prepare
+    bg_migrate
+    [ -d "$J" ] || exit 0;;
+ password|sync-admin) :;;
+ queue) mkdir -p "$J";;
+ status) [ -d "$J" ] || { bg_empty;exit 0; };;
+ allow-plan) :;;
+ blocked) [ -d "$J" ] || exit 1;;
+ *) [ -d "$J" ] || exit 1;;
+esac
+bg_read
+case "$cmd" in
+ early)
+    bg_early
+    if [ -e /tmp/beam-guard-usb-restore ];then
+        [ "$state" = restored ] || exit 1
+    fi;;
+ password) bg_password "$@";;
+ sync-admin) bg_admin_sync;;
+ queue) bg_queue "$@";;
+ status) bg_status;;
+ rollback)
+    [ "$#" = 2 ] && [ "$1" = "$active" ] && [ "$2" = "$previous" ] &&
+    [ "$previous" != none ] && [ "$state" = confirmed ] || exit 1
+    bg_admin_sync
+    bg_record rollback user;;
+ allow-plan) bg_allow_plan;;
+ blocked) grep -Fxq "$1" "$J/quarantine";;
+ confirm|failed|shutdown) bg_finish "$cmd";;
+ *) exit 2;;
+esac

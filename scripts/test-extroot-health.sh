@@ -12,7 +12,10 @@ line="/dev/sda1: UUID=\"$id\" TYPE=\"ext4\""
 fixture=$line
 timeout() {
 	case "$4" in
-	block) printf '%s\n' "$fixture";;
+	block)
+        if [ -f "$lab/transient" ]; then rm "$lab/transient"; return 1; fi
+        if [ -f "$lab/missing" ]; then return 0; fi
+        printf '%s\n' "$fixture";;
 	/usr/sbin/e2fsck) [ "$5" = -fn ] || exit 99; echo "$log"; return "$result";;
 	*) exit 98 ;;
 	esac
@@ -34,12 +37,48 @@ er_idle() { [ "$busy" = 0 ]; }
 busy=0 result=0 log=''
 er_preflight "$id"
 [ ! -e "$er_state" ]
+# Preinit can run before USB storage enumerates, even with no USB port state file.
+(
+    ticks=0
+    sleep() {
+        ticks=$((ticks+1))
+        [ "$ticks" -lt 45 ] || exit 98
+        if [ "$ticks" = 18 ]; then rm "$lab/missing"; fi
+    }
+    touch "$lab/missing"
+    er_preflight "$id"
+    [ ! -e "$lab/missing" ]
+    touch "$lab/transient"
+    er_preflight "$id"
+    [ ! -e "$er_state" ]
+    fixture="$line
+$line"
+    reject er_preflight "$id"
+    grep -q '^ambiguous ' "$er_state"
+    rm "$er_state"
+    fixture=$line
+    ticks=0
+    touch "$lab/missing"
+    sleep() { ticks=$((ticks+1)); [ "$ticks" -lt 45 ] || exit 98; }
+    reject er_preflight "$id"
+    grep -q '^missing ' "$er_state"
+    rm "$lab/missing" "$er_state"
+)
+echo 'PASS delayed USB, transient probe, duplicate UUID and bounded wait'
 for pair in 4:damaged 8:failed 143:timeout 137:timeout; do
 	result=${pair%:*}
 	reject er_preflight "$id"
 	grep -q "^${pair#*:} " "$er_state"
 done
 result=0 log='Warning: skipping journal recovery because doing a read-only filesystem check.'
+reject er_preflight "$id"
+grep -q '^damaged ' "$er_state"
+# e2fsck sometimes returns success despite declining both counter fixes.
+log='Free blocks count wrong (11, counted=7).
+Fix? no
+
+Free inodes count wrong (15, counted=14).
+Fix? no'
 reject er_preflight "$id"
 grep -q '^damaged ' "$er_state"
 log=''

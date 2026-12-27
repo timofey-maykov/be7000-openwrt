@@ -40,6 +40,12 @@ jobs:
           persist-credentials: false
           path: pages
           sparse-checkout: ${{ steps.resolve.outputs.paths }}
+      - name: Verify checked out feed revision
+        env:
+          REVISION: ${{ steps.resolve.outputs.revision }}
+        run: test "$(git -C pages rev-parse HEAD)" = "$REVISION"
+      - name: Prepare offline ARM64 trial for Guard releases
+        run: bash scripts/guard-apk/ci-prepare release.json
       - name: Build and verify personal image
         id: build
         run: |

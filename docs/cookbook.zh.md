@@ -1,10 +1,12 @@
 # 常用做法
 
-[1.6.9 · 在 LuCI 中搜索和构建软件包](store.zh.md)
+[1.6.11 · 在 LuCI 中搜索和构建软件包](store.zh.md)
 
 [Русский](cookbook.md) · [English](cookbook.en.md)
 
 这里是常见任务的现成做法。命令通过 SSH 在路由器上执行（`ssh root@192.168.1.1`）。软件包从固件的软件源安装，所以路由器需要能上网。如果哪里不成功，请把命令输出发到 4PDA 的帖子或 issues 里。
+
+以下 `apk` 命令会立即修改系统。如需回滚，请先在[商店](store.zh.md)中核对安装计划，再通过 [Beam Guard](beam-guard.zh.md) 安装受支持的软件包。
 
 ## LTE 或 5G USB 调制解调器
 

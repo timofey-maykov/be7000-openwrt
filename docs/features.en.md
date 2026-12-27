@@ -2,9 +2,13 @@
 
 [Русский](features.md) · [中文](features.zh.md)
 
-**1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.11 Slim** · [Beam Home on your phone](beam-home.en.md)
 
-With 1.6.9 Slim you can set up the router from your phone, import Xiaomi Wi-Fi settings and check for updates. Arrakis is the only bundled LuCI theme. Updated Linux to 7.3.10, ath12k to r10 and PPE to r5. Device names assigned by MAC appear in LuCI, Beam Home and exclusion lists.
+Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI. Arrakis wraps horizontal menus on desktop and offers a section list on phones. Beam Home shows Beam Guard status.
+
+Beam Guard checks supported packages and fixes before installation. If an operation is queued, reboot and check **System → Beam Guard**. You can restore one previous state, including the settings saved in that snapshot. The current administrator password is retained. [Beam Guard](beam-guard.en.md)
+
+Beam WRT uses Xiaomi board data on both bands and retains per-device calibration. You can try the previous Beam WRT data for each band. The 2.4 GHz trial requires a reboot. If you do not confirm the trial in time, the previous selection is restored.
 
 [LuCI themes, screenshots and setup](themes.en.md)
 
@@ -12,13 +16,13 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 ## How Beam WRT differs from other firmware
 
-**Kernel and Wi-Fi.** Beam WRT 1.6.9 uses Linux 7.3.10 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
+**Kernel and Wi-Fi.** Beam WRT 1.6.11 uses Linux 7.3.10 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
 
 [Build and verification](../scripts/rc5/README.md)
 
-**Its own package feed.** More than 600 packages install with apk right on the router. Among them are modem drivers, Docker, tcpdump, htop and much more. AmneziaWG is already built into the firmware. hybrid-failover lives in a separate feed and updates itself there as soon as a new version is out. It installs with one button on the Services, Add-ons page, which also explains what it is and why.
+**Packages.** AmneziaWG is included. Install add-ons such as Hybrid Failover from the package store. Availability depends on the release and ABI. [Store](store.en.md)
 
-**One-click updates.** The System, Build update page finds a new version, checks its checksum and installs it keeping your settings. Packages you installed yourself come back automatically after the update. The router tells you about a new release by itself, with a button in the top bar and a block on Status, Overview.
+**Upgrades.** LuCI can preserve settings. Compatible packages are restored after boot. If the feed is offline or packages are quarantined, review the pending queue.
 
 **Slots and rollback.** The factory layout has a spare slot and bootloader rollback for a failed trial boot. You can switch back to stock if it is still in the other slot. Single-slot QWRT uses bootloader recovery. [Install and upgrade guide](qwrt-install.md)
 
@@ -28,13 +32,15 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 <a id="store"></a>
 
-## 1.6.8 · Package store
+## Package store
 
 **[Services → Beam WRT Package Store](store.en.md)**
 
 Search by name or description and check availability. If the feed lacks a package, select **Build** for a supported recipe. GitHub Actions builds dependencies too. Your PC can be off. Kernel modules require an exact ABI match. Review the plan and free space before confirming installation.
 
 **My builds** shows queue position and progress. Estimates appear once enough builds have finished. Notifications appear in the open store or when you return in the same browser. Search terms, package names and firmware compatibility details go to the build service.
+
+### Changes in 1.6.8
 
 - **5 GHz.** Retain settings across mode changes, show channel and power per MLO link and recover from failed radio startup.
 - **Add-ons.** Refresh indexes in the background, detect installed Hybrid Failover and roamd and repair missing LuCI panels.
@@ -124,18 +130,22 @@ The full list of changes is in [CHANGELOG.en.md](../CHANGELOG.en.md).
 - Moving settings and packages to a USB disk with one button on System, Storage.
 - Docker with ready-made container sets (AdGuard Home, Home Assistant, Portainer and more) on Services, "Docker: stacks". The firewall for the containers is set up by itself, including the networks of compose stacks, and Docker works together with Hybrid Failover.
 - LEDs: the LED Configuration page has a State (Beam WRT) trigger, any LED can show a process, an address or the result of a command. The amber network LED shows Wi-Fi 2.4 GHz traffic.
-- The Nimbus theme.
+- Slim includes Arrakis. To add Nimbus, install `luci-theme-nimbus` from the package store and select it under **System → System → Language and Style**.
 - The interface in Russian, English and Chinese.
 - UPnP, off by default.
 - Kernel modules for transparent proxying.
 
-## What is not tested yet
+## Hardware and lab checks
 
-One thing needs testing on live routers, and there is no way to run such a test yet.
+**On a physical Xiaomi BE7000** we installed 1.6.11 Slim in slot 0 with USB extroot. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 286 package versions and 33 configuration files were preserved. The router replayed the ext4 journal on the second boot. Beam Guard did not trigger a rollback.
 
-- **Settings import from the factory firmware** was tested on test data but has not run on a real factory firmware yet. You can safely see what the firmware finds with `be7000-stock-import preview`, it changes nothing.
+We then installed ath12k r12 separately on the same router and verified transitions between 5 and 2.4 GHz in both directions across two boots. Both driver modules matched the release image byte for byte. The image with r12 built in passed `sysupgrade -T` on the BE7000 without reflashing.
 
-If you can help, post the results in the 4PDA topic or in issues. How to measure is described in [benchmarks.en.md](benchmarks.en.md).
+**On virtual routers** we verified direct upgrades from 1.6.8, 1.6.9 and 1.6.10 with and without extroot. All six cases passed first boot and reboot. The 135 stages included six interrupted USB migrations and a separate upgrade from 1.6.8 without fixes.
+
+Xiaomi settings import was exercised with sample configurations. Run `be7000-stock-import preview` to inspect detected settings without writing them.
+
+[Methods and measurements](benchmarks.en.md#ath12k-r12)
 
 ## Optional installation counts
 

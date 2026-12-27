@@ -1,0 +1,448 @@
+#!/bin/sh
+# Offline admission for a disposable candidate generation, never the live root.
+# Discard the generation on any failure. APK hooks disabled. Offline hooks use the isolated helper.
+set -eu
+umask 077
+export LC_ALL=C PATH=/usr/sbin:/usr/bin:/sbin:/bin
+reject() { echo "guard-apk: $*" >&2; exit 1; }
+check=0
+if [ "${1:-}" = --check ];then check=1;shift;fi
+[ "$#" -ge 2 ] || reject usage
+root=$1
+shift
+case "$root" in ''|*[!a-zA-Z0-9_./-]*) reject candidate;; /*) :;; *) reject candidate;;esac
+[ "$(readlink -f "$root")" = "$root" ] || reject candidate
+if [ "$root" -ef / ];then
+    [ "$check" = 1 ] && [ "$root" = / ] || reject candidate
+    root=
+fi
+rom=/rom
+[ -s "$rom/etc/be7000-release" ] || rom=
+db=/lib/apk/db/installed
+for path in "$db" /etc/apk/world /etc/apk/arch /etc/be7000-release;do
+    [ -s "$root$path" ] && [ "$(readlink -f "$root$path")" = "$root$path" ] || reject candidate
+done
+# Refuse embedded bind mounts and symlinks to a live database or state directory.
+if [ -n "$root" ];then
+    awk -v p="$root/" 'index($2,p)==1 {exit 1}' /proc/mounts || reject mounts
+    for path in /etc/apk /lib/apk /lib/apk/db;do
+        [ ! "$root$path" -ef "$path" ] || reject candidate
+    done
+fi
+cmp "$rom/etc/be7000-release" "$root/etc/be7000-release" >/dev/null || reject release
+arch=$(head -n1 "$rom/etc/apk/arch")
+[ "$arch" = aarch64_cortex-a73 ] && [ "$(head -n1 "$root/etc/apk/arch")" = "$arch" ] || reject architecture
+kernel=$(awk '/^P:kernel$/{getline;print substr($0,3)}' "$rom$db")
+abi=$(sed -n 's/^KERNEL=//p' "$rom/etc/be7000-release")
+case "$kernel" in *'~'"$abi"-r[0-9]*) [ -n "$abi" ] || reject abi;; *) reject abi;;esac
+tmp=$(mktemp -d /tmp/guard-apk.XXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+keys=$rom/etc/apk/keys
+[ -d "$keys" ] || reject keys
+ap() {
+    apk --no-network --repositories-file /dev/null --no-cache --no-logfile \
+        --keys-dir "$keys" "$@"
+}
+candidate() {
+    ap --root "${root:-/}" --no-scripts --no-commit-hooks add "$@"
+}
+# Only the three stock OpenWrt wrappers are supported. They are inert with
+# IPKG_INSTROOT when there are no users, alternatives, services, opkg actions
+# or rootfs-overlay files. Check the actual bytes, never source the wrappers.
+stock_hooks() {
+    ucode -e '
+        import { readfile } from "fs";
+        let name = ARGV[0], dir = ARGV[1];
+        let head = "#!/bin/sh\n";
+        let common = "[ -s ${IPKG_INSTROOT}/lib/functions.sh ] || exit 0\n" +
+                     ". ${IPKG_INSTROOT}/lib/functions.sh\n" +
+                     "export root=\"${IPKG_INSTROOT}\"\nexport pkgname=\"" + name + "\"\n";
+        let post = "[ \"${IPKG_NO_SCRIPT}\" = \"1\" ] && exit 0\n" +
+                   common + "add_group_and_user\ndefault_postinst\n";
+        // LuCI clears volatile caches and reloads rpcd only on a live
+        // system. Before mount_root these actions would be unsafe and
+        // unnecessary. Accept only the complete guarded upstream suffix.
+        let incoming = ARGV[2] == "new";
+        let apk = incoming ? json(readfile(dir + "/meta.json")) : null;
+        let reload = "[ -n \"${IPKG_INSTROOT}\" ] || { rm -f /tmp/luci-indexcache.*\n" +
+                     "\trm -rf /tmp/luci-modulecache/\n" +
+                     "\t/etc/init.d/rpcd reload 2>/dev/null\n\texit 0\n}\n";
+        if (match(name, /^luci-(app|proto|lib)-/)) {
+            let install = incoming ? apk.scripts["post-install"] :
+                          readfile(dir + "/" + ARGV[2] + "/post-install");
+            if (install === head + post + reload) post += reload;
+        }
+        let expected = {
+            "post-install": head + post,
+            "pre-deinstall": head + common + "default_prerm\n",
+            "post-upgrade": head + "export PKG_UPGRADE=1\n" + post
+        };
+        if (incoming) {
+            if (apk.info.name !== name || type(apk.scripts) != "object" ||
+                length(keys(apk.scripts)) != 3 || exists(apk, "triggers")) exit(1);
+            for (let stage, body in expected)
+                if (apk.scripts[stage] !== body) exit(1);
+            // A complete, digest-pinned StrongSwan set also contains
+            // private configs and empty credential directories.
+            if (ARGV[3] == "swan") exit(0);
+            // Only ordinary files and their parent directories. No special
+            // permissions, xattrs, extra empty directories or device nodes.
+            let parents = { "": true };
+            for (let d in apk.paths) {
+                let dir = d.name ?? "";
+                if (length(keys(d.acl)) != 3 || d.acl.user != "root" ||
+                    d.acl.group != "root" || d.acl.mode != 493) exit(1);
+                for (let f in d.files ?? []) {
+                    if (match(name, /^kmod-/) && f.acl.mode != 420) exit(1);
+                    // The signed compatibility archives pinned below contain
+                    // sibling links. No other package may introduce a link.
+                    let link = f.target && ARGV[3] == "1" && f.acl.mode == 511;
+                    if (!link && (!f.hash || f.target)) exit(1);
+                    if (length(keys(f.acl)) != 3 ||
+                        f.acl.user != "root" || f.acl.group != "root" ||
+                        (!link && f.acl.mode != 420 && f.acl.mode != 493)) exit(1);
+                    let path = "";
+                    for (let part in split(dir, "/")) {
+                        path = path ? path + "/" + part : part;
+                        parents[path] = true;
+                    }
+                }
+            }
+            for (let d in apk.paths)
+                if (!parents[d.name ?? ""]) exit(1);
+        } else {
+            for (let stage, body in expected)
+                if (readfile(dir + "/" + ARGV[2] + "/" + stage) !== body) exit(1);
+        }
+    ' "$name" "$tmp" "$1" "$links" || reject scripts "$name"
+}
+# Compare the previous version before upgrading and the stored bytes after
+# installation. Only copy the named streams to private, non-executable files.
+stored_hooks() {
+    local archive="$root/lib/apk/db/scripts.tar.gz" member stage
+    [ -f "$archive" ] && [ ! -L "$archive" ] && tar -tzf "$archive" >"$tmp/hooks" || reject scripts
+    awk -v p="$name-$1." 'index($0,p)==1' "$tmp/hooks" >"$tmp/members"
+    if [ ! -s "$tmp/members" ];then
+        [ "$2" = before ] || reject scripts "$name"
+        return 0
+    fi
+    [ "$wrapped" = 1 ] && [ "$(wc -l <"$tmp/members")" -eq 3 ] || reject scripts "$name"
+    mkdir "$tmp/$2-$i"
+    while IFS= read -r member;do
+        stage=${member##*.}
+        case "$stage" in pre-deinstall|post-install|post-upgrade) :;; *) reject scripts "$name";;esac
+        [ ! -e "$tmp/$2-$i/$stage" ] || reject scripts "$name"
+        tar -xzOf "$archive" "$member" >"$tmp/$2-$i/$stage" || reject scripts "$name"
+    done <"$tmp/members"
+    stock_hooks "$2-$i"
+}
+wrapper_files() {
+    local path sum
+    for path in "$root/rootfs-overlay" "$root/usr/lib/opkg/info/$name".* \
+                "$root/lib/apk/packages/$name.rusers" "$root/lib/apk/packages/$name.alternatives";do
+        [ ! -e "$path" ] && [ ! -L "$path" ] || reject scripts "$name"
+    done
+    # An OpenWrt .list is itself an input to every later default_prerm.
+    # Require its signed hash to cover the exact data files in the manifest.
+    if [ "${name#kmod-}" != "$name" ];then
+        local release="${kernel%%~*}" dest="$tmp/kmod" ko stem load start
+        [ "$target" = "$arch" ] || reject abi "$name"
+        # Target packages list themselves. Both relative and absolute lists
+        # exist in the feed. Accept only the complete signed sequence.
+        awk -v p="lib/apk/packages/$name.list" -v pkg="${name#kmod-}" \
+            -v dir="lib/modules/$release/" '
+            NF!=2 || $1!~/^sha256:/ || seen[$2]++ {exit 1}
+            {print $2}
+            $2==p {list++; next}
+            index($2,dir)==1 && substr($2,length(dir)+1)~/^[a-zA-Z0-9_-]+[.]ko$/ {modules++;next}
+            $2~/^etc\/modules[.]d\/[a-zA-Z0-9_-]+$/ {
+                n=$2;sub(/^etc\/modules[.]d\/([0-9][0-9]-)?/,"",n)
+                if(n!=pkg || ++auto>1)exit 1
+                next
+            }
+            {exit 1}
+            END {if(list!=1 || !modules)exit 1}
+        ' "$tmp/manifest" >"$tmp/list" || reject protected "$name"
+        mkdir "$dest"
+        ap extract --destination "$dest" "$file" >"$tmp/extract.log" || reject manifest "$name"
+        path="$dest/lib/apk/packages/$name.list"
+        if ! cmp -s "$tmp/list" "$path";then
+            sed 's|^|/|' "$tmp/list" >"$tmp/absolute"
+            mv "$tmp/absolute" "$tmp/list"
+            cmp -s "$tmp/list" "$path" || reject scripts "$name"
+        fi
+        : >"$tmp/modules"
+        for ko in "$dest/lib/modules/$release/"*.ko;do
+            stem=${ko##*/};stem=${stem%.ko}
+            # Require a little-endian ELF64 AArch64 relocatable matching the
+            # named module and kernel. The exact APK kernel pin is checked below.
+            case "$(hexdump -n 20 -e '20/1 "%02x"' "$ko")" in
+                7f454c46020101??????????????????0100b700) :;;
+                *) reject abi "$name";;
+            esac
+            stem=$(echo "$stem" | tr '-' '_')
+            tr '\000' '\n' <"$ko" | awk -v n="$stem" -v r="$release" '
+                $0=="name=" n {name++} index($0,"vermagic=" r " ")==1 {abi++}
+                END {exit !(name==1 && abi==1)}
+            ' || reject abi "$name"
+            echo "$stem" >>"$tmp/modules"
+        done
+        # Only bare names shipped in this APK may be loaded by S10boot.
+        # Never consume a modules-boot.d entry, even under a different name.
+        for load in "$dest/etc/modules.d/"*;do
+            [ -f "$load" ] || continue
+            awk 'NR==FNR{allowed[$1]=1;next}
+                {n=$0;gsub(/-/,"_",n);if(!allowed[n] || used[n]++)exit 1;print}
+            ' "$tmp/modules" "$load" >"$tmp/auto" || reject autoload "$name"
+            [ -s "$tmp/auto" ] && cmp "$tmp/auto" "$load" || reject autoload "$name"
+        done
+        [ ! -L "$root/etc/modules-boot.d" ] || reject protected "$name"
+        set --
+        for start in "$root/etc/modules-boot.d/"*;do
+            if [ -L "$start" ];then
+                [ "$(readlink "$start")" = "../modules.d/${start##*/}" ] || reject protected "$name"
+            fi
+            [ -f "$start" ] || { [ ! -L "$start" ] && continue; reject protected "$name"; }
+            set -- "$@" "$start"
+        done
+        awk 'NR==FNR{if(modules[$1]++)exit 1;next}
+            {n=$1;gsub(/-/,"_",n);if(n in modules)exit 1}
+        ' "$tmp/modules" "$@" || reject protected "$name"
+        sed 's/^sha256://' "$tmp/manifest" >"$tmp/modules-$i"
+        rm -rf "$dest"
+        return 0
+    fi
+    awk -v list="lib/apk/packages/$name.list" -v pkg="$name" -v links="$links" '
+        NF!=2 || ($1!~/^sha256:/ && !(links && $1=="none:")) {exit 1}
+        $2==list {next}
+        pkg~/^luci-(app|proto|lib)-/ {
+            if ($2!~/^www\/luci-static\/resources\/.+[.](js|css)$/) exit 1
+            print "/" $2; next
+        }
+        $2!~/^usr\/(s?bin\/[^\/]+|lib\/lib[^\/]+[.]so([.][0-9]+)*|share\/(doc|man|locale)\/.+)$/ {exit 1}
+        {print "/" $2}
+    ' "$tmp/manifest" >"$tmp/list" || reject scripts "$name"
+    [ -s "$tmp/list" ] || reject scripts "$name"
+    sum=$(sha256sum "$tmp/list")
+    awk -v p="lib/apk/packages/$name.list" -v h="sha256:${sum%% *}" '
+        $2==p && $1==h {ok++} END{exit ok!=1}
+    ' "$tmp/manifest" || reject scripts "$name"
+}
+# Every kmod in the final closure must have a direct pin, even when installed
+# before this transaction. A virtual provider cannot satisfy this check.
+installed() {
+    awk -v k="$kernel" '
+      BEGIN {RS="";FS="\n"}
+      {
+        name=ver=deps=arch=""
+        for(i=1;i<=NF;i++) {
+          if($i~/^P:/)name=substr($i,3)
+          if($i~/^V:/)ver=substr($i,3)
+          if($i~/^A:/)arch=substr($i,3)
+          if($i~/^D:/)deps=" " substr($i,3) " "
+        }
+        if(name=="kernel" && ver==k) known++
+        if(name~/^kmod-/ && (arch!="aarch64_cortex-a73" || !index(deps," kernel=" k " ")))bad=1
+        if(!name||!ver||seen[name]++)bad=1
+        print name,ver
+      }
+      END {exit (bad || known!=1)}
+    ' "$root$db"
+}
+swan=$rom/usr/share/beam-guard/swan.lock
+installed >"$tmp/before" || reject abi
+# Use only verified private copies throughout admission and the actual commit.
+# Shift original inputs out of the argument vector as copies are appended.
+i=0
+for input in "$@";do
+    case "$input" in /*.apk) :;; *) reject package;;esac
+    [ -f "$input" ] && [ ! -L "$input" ] || reject package
+    i=$((i+1))
+    file=$tmp/$i.apk
+    cp "$input" "$file" || reject space
+    shift
+    set -- "$@" "$file"
+    ap verify "$file" >"$tmp/verified" || reject signature
+    ap adbdump "$file" >"$tmp/meta" || reject metadata
+    ap manifest "$file" >"$tmp/manifest" || reject manifest
+    name=$(awk '/^  name: /{print $2}' "$tmp/meta")
+    version=$(awk '/^  version: /{print $2}' "$tmp/meta")
+    case "$name" in ''|*[!a-zA-Z0-9+_.-]*) reject metadata;;kernel|apk|apk-*|base-files|busybox|libc|procd|fstools|netifd|ubus|ubusd|ucode|rpcd|dropbear|uhttpd) reject protected;;esac
+    case "$version" in ''|*[!a-zA-Z0-9+_.~-]*) reject metadata;;esac
+    target=$(awk '/^  arch: /{print $2}' "$tmp/meta")
+    links=0
+    case "$target" in
+        "$arch"|noarch|all) :;;
+        aarch64_generic|aarch64_cortex-a53)
+            grep -Fxq "$name" "$rom/usr/share/beam-169/compat.names" &&
+                grep -Fxq "$target" "$root/etc/apk/arch" || reject architecture
+            # Exact signed archives. mac2unix -> dos2unix, libjq.so[.1] ->
+            # libjq.so.1.0.4, libonig.so.5 -> libonig.so.5.5.0. All targets
+            # are regular files of this APK in the same directory.
+            digest=$(sha256sum "$file")
+            case "$name:${digest%% *}" in
+                dos2unix:1d8a4b1d22135dcaef5113758bb31c8db94bb52853bdc5cd84dac955397b7176) links=1;;
+                jq-full:11b963a8afaed410cee30be3ea550d45ce9ed587c6f89b0025284634f432c567) links=1;;
+                oniguruma5:f4ba4b4c9a02ac7971b24717f18d7905c4acc9a6530ce27812155e1fbf9188b9) links=1;;
+            esac;;
+        *) reject architecture;;
+    esac
+    old=$(awk -v n="$name" '$1==n{print $2}' "$tmp/before")
+    wrapped=0
+    if grep -q '^triggers:' "$tmp/meta";then reject scripts "$name";fi
+    if grep -q '^scripts:' "$tmp/meta";then
+        ap adbdump --format json "$file" >"$tmp/meta.json" || reject scripts "$name"
+        if awk -v p="lib/apk/packages/$name.list" '$2==p{found=1} END{exit !found}' "$tmp/manifest";then
+            pin=
+            if [ -s "$swan" ];then
+                pin=$(awk -v n="$name" -v v="$version" '$1==n&&$2==v{print $3}' "$swan")
+            fi
+            if [ -n "$pin" ] && [ "$pin" != kmod ];then
+                digest=$(sha256sum "$file")
+                [ "${digest%% *}" = "$pin" ] && [ -z "$old" ] || reject swan-pin "$name"
+                links=swan
+                stock_hooks new
+                awk '$1~/^sha256:/ {sub(/^sha256:/,"");print;next}
+                     $1!="none:" {exit 1}' "$tmp/manifest" >>"$tmp/swan-files" || reject manifest "$name"
+                # Recheck the signed .list bytes after installation, including
+                # the empty list of the metapackage.
+                : >"$tmp/list"
+            else
+                stock_hooks new
+                wrapper_files
+            fi
+            wrapped=1
+            mv "$tmp/list" "$tmp/list-$i"
+            echo "$name $version $i" >>"$tmp/stock"
+        elif [ "$name" = luci-app-vantage ];then
+            # This reviewed package ships RPC plugins and a one-shot cleanup
+            # script but no OpenWrt .list. Admit only the signed payload that
+            # was tested. Do not give a name-based exception to future builds.
+            [ "$version" = 1.3.7-r2 ] && [ -z "$old" ] || reject scripts "$name"
+            digest=$(sha256sum "$file")
+            [ "${digest%% *}" = b7b5738861ad84385c586084d4d20430b9eb3fb124ddd5cb093d91772b072fc5 ] || reject scripts "$name"
+            stock_hooks new
+            for backup in "$root/etc/config/vantage-opkg" "$root/etc/config/vantage.apk-new";do
+                [ ! -e "$backup" ] && [ ! -L "$backup" ] || reject conflict "$name"
+            done
+            wrapped=3
+            echo "$name $version $i" >"$tmp/vantage"
+        else
+            [ -r "$rom/lib/functions/beam-guard-hooks.sh" ] || reject scripts "$name"
+            . "$rom/lib/functions/beam-guard-hooks.sh"
+            hook_metadata
+            wrapped=2
+        fi
+    fi
+    if awk '/^  (replaces|install-if):/{bad=1} /^  [a-z-]+:/{p=($1=="provides:")} p && /^    - kernel([=<>~]|$)/{bad=1} END{exit !bad}' "$tmp/meta";then reject protected "$name";fi
+    if [ "${name#kmod-}" != "$name" ] || grep -Eq '[.]ko([.](gz|xz|zst))?$' "$tmp/manifest";then
+        [ "$target" = "$arch" ] && awk -v k="kernel=$kernel" '/^  [a-z-]+:/{d=($1=="depends:")} d && $1=="-" && $2==k {ok=1} END{exit !ok}' "$tmp/meta" || reject abi "$name"
+    fi
+    [ -s "$tmp/manifest" ] || reject empty
+    bytes=$(awk '/^  installed-size: /{print $2}' "$tmp/meta")
+    case "$bytes" in ''|*[!0-9]*) reject size;;esac
+    # Upgrades require an intact file set and safe old and new wrappers.
+    # No existing file, in particular a boot-critical path, may be dropped.
+    if [ -n "$old" ] && [ "$wrapped" != 2 ];then
+        stored_hooks "$old" before
+    fi
+    [ ! -s "$root/lib/apk/db/triggers" ] || reject scripts
+    echo "$name $version $bytes" >>"$tmp/requested"
+    while read -r hash path;do
+        case "$path" in ''|/*|../*|*/../*|*/..|*//*|./*|*/./*|*[!a-zA-Z0-9_./@+:-]*) reject path;;esac
+        case "$links:$path" in
+            swan:etc/config/ipsec|swan:etc/init.d/swanctl|swan:etc/hotplug.d/ipsec/01-user|swan:etc/uci-defaults/strongswan|\
+            swan:lib/upgrade/keep.d/strongswan|swan:lib/upgrade/keep.d/strongswan-swanctl|\
+            swan:lib/apk/packages/"$name".alternatives|swan:lib/apk/packages/"$name".conffiles|swan:lib/apk/packages/"$name".conffiles_static)
+                echo "$name $path" >>"$tmp/paths"; continue;;
+        esac
+        case "$path" in
+            "lib/apk/packages/$name.list") [ "$wrapped" = 1 ] || reject protected "$path";;
+            etc/modules-boot.d|etc/modules-boot.d/*|etc/modules.d) reject protected "$path";;
+            etc/modules.d/*)
+                case "$wrapped:$name" in 1:kmod-*) :;; *) reject protected "$path";;esac
+                [ ! -e "$root/etc/modules-boot.d/${path##*/}" ] &&
+                    [ ! -L "$root/etc/modules-boot.d/${path##*/}" ] || reject protected "$path";;
+            etc/config/vantage|etc/uci-defaults/30_luci-app-vantage|usr/libexec/rpcd/luci.vantage.ports|usr/share/rpcd/acl.d/luci-app-vantage.json|usr/share/rpcd/ucode/luci.vantage)
+                [ "$wrapped" = 3 ] || reject protected "$path";;
+            rootfs-overlay|rootfs-overlay/*|usr/lib/opkg/*|etc/init.d/*|etc/rc.d/*|etc/rc.local|etc/hotplug*|etc/uci-defaults/*|etc/inittab|\
+            etc/config/*|etc/passwd|etc/shadow|etc/group|etc/apk/*|etc/be7000-release|etc/beam-guard*|\
+            sbin/*|bin/*|lib/functions*|lib/upgrade/*|lib/ld-*|lib/apk/*|etc/preinit|lib/preinit/*|\
+            usr/libexec/beam-*|usr/sbin/beam-*|usr/libexec/rpcd/*|usr/share/rpcd/*|\
+            proc/*|dev/*|sys/*|tmp/*|overlay/*|rom/*|.beam-*) reject protected "$path";;
+        esac
+        echo "$name $path" >>"$tmp/paths"
+    done <"$tmp/manifest"
+done
+[ -s "$tmp/paths" ] || reject empty
+if [ -s "$tmp/swan-files" ];then
+    . "$rom/lib/functions/beam-guard-swan.sh"
+    swan_prepare
+fi
+# Check ownership from the database and the filesystem (including unowned files).
+awk '
+   NR==FNR {
+      if(/^P:/)owner=substr($0,3)
+      if(/^F:/)dir=substr($0,3)
+      if(/^R:/)owners[(dir?dir "/":"") substr($0,3)]=owner
+      next
+   }
+   {touched[$1]=1; if(seen[$2]++ || ($2 in owners && owners[$2]!=$1))exit 1; print ($2 in owners ? 1:0),$2}
+   END {for(f in owners)if(owners[f] in touched && !(f in seen))exit 1}
+' "$root$db" "$tmp/paths" >"$tmp/files" || reject conflict
+while read -r owned path;do
+    [ "$owned" = 1 ] || { [ ! -e "$root/$path" ] && [ ! -L "$root/$path" ]; } || reject conflict "$path"
+    parent=${path%/*}
+    while [ "$parent" != "$path" ] && [ "$parent" != . ];do
+        [ ! -L "$root/$parent" ] || reject conflict "$path"
+        case "$parent" in */*) parent=${parent%/*};; *) break;;esac
+    done
+done <"$tmp/files"
+dbbytes=$(wc -c <"$root$db")
+space=$(ucode -e 'import { statvfs } from "fs"; let s = statvfs(ARGV[0]); if (!s) exit(1); print(s.bavail * s.frsize);' "${root:-/}") || reject space
+awk -v free="$space" -v db="$dbbytes" '
+    NR==FNR {if(names[$1]++)bad=1;bytes+=$3;next} {bytes+=4096}
+    END {exit !(!bad && free~/^[0-9]+$/ && free >= bytes+2*db+2097152)}
+' "$tmp/requested" "$tmp/paths" || reject space
+candidate --simulate "$@" >"$tmp/plan" 2>&1 || reject dependency
+if grep -Eq ' (Removing|Purging|Downgrading) ' "$tmp/plan";then reject dependency;fi
+if [ "$check" = 0 ];then
+    if [ -s "$tmp/custom" ];then hook_batch pre;fi
+    candidate "$@" >&2 || reject install
+    if [ -s "$tmp/custom" ];then hook_batch post;fi
+    installed >"$tmp/after" || reject abi
+    if [ -f "$tmp/vantage" ];then
+        read -r name version i <"$tmp/vantage"
+        wrapped=1
+        stored_hooks "$version" after
+        # The only defaults action removes unneeded copies. We refused
+        # pre-existing backups, so consume this action without running code.
+        for suffix in -opkg .apk-new;do
+            backup=$root/etc/config/vantage$suffix
+            [ ! -e "$backup" ] && [ ! -L "$backup" ] || reject conflict "$name"
+        done
+        uci -c "$root/etc/config" -t "$tmp" get vantage.main | grep -qx vantage || reject install "$name"
+        rm "$root/etc/uci-defaults/30_luci-app-vantage" || reject install "$name"
+    fi
+    if [ -f "$tmp/stock" ];then
+        wrapped=1
+        while read -r name version i;do
+            stored_hooks "$version" after
+            list="$root/lib/apk/packages/$name.list"
+            if [ -s "$tmp/swan-files" ] && [ "${name#kmod-}" = "$name" ];then
+                continue # all userspace hashes, including .list, checked together below
+            fi
+            [ -f "$list" ] && [ ! -L "$list" ] && cmp "$tmp/list-$i" "$list" || reject scripts "$name"
+            if [ -f "$tmp/modules-$i" ];then
+                (cd "$root" && sha256sum -c "$tmp/modules-$i" >"$tmp/verified") || reject manifest "$name"
+            fi
+        done <"$tmp/stock"
+    fi
+    if [ -s "$tmp/swan-files" ];then swan_finish;fi
+    awk 'FILENAME==ARGV[1] {v[$1]=$2;next}
+         FILENAME==ARGV[2] {v[$1]=$2;next}
+         {if(v[$1]!=$2)exit 1; delete v[$1]}
+         END {for (i in v)exit 1}' "$tmp/before" "$tmp/requested" "$tmp/after" || reject versions
+fi
+awk '{print $1 "=" $2}' "$tmp/requested"

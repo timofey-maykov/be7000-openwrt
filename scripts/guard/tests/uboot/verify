@@ -1,0 +1,16 @@
+#!/bin/bash
+# Supply local files only. The dump is used on the host, never copied into the VM.
+set -euo pipefail
+[[ $# == 5 ]] || { echo 'usage: verify APPSBL.bin GUARD.bin Image.virt pigz.apk NEW_DIR' >&2; exit 2; }
+here=$(cd "$(dirname "$0")" && pwd -P)
+tests=$(cd "$here/.." && pwd -P)
+for input in "$1" "$2" "$3" "$4";do [[ -f "$input" && ! -L "$input" ]];done
+image=$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")
+mkdir "$5"
+out=$(cd "$5" && pwd -P)
+python3 -B "$here/test_stock.py" "$1" |tee "$out/stock.log"
+cp "$4" "$out/pigz.apk"
+for f in "$1" "$2" "$3" "$4";do shasum -a 256 "$f" |cut -d' ' -f1;done >"$out/inputs.sha256"
+docker run --rm --pull=never --network none -v "$tests:/tests:ro" \
+ -v "$image:/image.bin:ro" -v "$out:/lab" --entrypoint bash "${LAB_TOOLS:-local/beam168-check:1}" /tests/uboot/prepare
+python3 -B "$here/run.py" "$1" "$3" "$out" |tee "$out/run.log"

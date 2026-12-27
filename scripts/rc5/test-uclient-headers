@@ -1,0 +1,29 @@
+#!/bin/sh
+# Run on the target or in its ARM64 rootfs. No Internet access required.
+set -eu
+d=$(mktemp -d)
+trap 'test -z "${pid:-}" || kill "$pid" 2>/dev/null || :;rm -rf "$d"' EXIT
+test_line() {
+    { printf 'HTTP/1.1 200 OK\r\nX-Test: '
+      head -c "$1" /dev/zero | tr '\000' a
+      printf '\r\nContent-Length: 4\r\nConnection: close\r\n\r\npass'
+    } >"$d/reply"
+    socat TCP4-LISTEN:38369,bind=127.0.0.1,reuseaddr SYSTEM:"head -1 >/dev/null;cat $d/reply" 2>"$d/error" &
+    pid=$!
+    sleep 1
+    rc=0
+    timeout -k 1 7 "${CLIENT:-wget}" -T 3 -Y off -O "$d/body" http://127.0.0.1:38369/ 2>"$d/msg" || rc=$?
+    wait "$pid" || { test "$2" = fail && grep -q "Connection reset by peer" "$d/error"; } || { cat "$d/error";exit 1; }
+    pid=
+    echo "header=$1 status=$rc"
+    if [ "$2" = ok ];then
+        test "$rc" = 0 && test "$(cat "$d/body")" = pass || { cat "$d/msg";exit 1; }
+    else
+        test "$rc" = 4 && test ! -s "$d/body" || exit 1
+    fi
+    rm -f "$d/body"
+}
+test_line 1024 ok
+test_line 4458 ok
+test_line 8192 ok
+test_line 18000 fail

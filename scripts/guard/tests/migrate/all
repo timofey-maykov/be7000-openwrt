@@ -1,0 +1,21 @@
+set -eu
+bash run plain old upgrade again trial back done >plain.out 2>&1 &
+p=$!
+bash run ext old upgrade lost-idle again trial lost back done lost-again >ext.out 2>&1 &
+e=$!
+bash run ext-before old cut-before upgrade again >ext-before.out 2>&1 &
+b=$!
+bash run ext-after old cut-after upgrade again >ext-after.out 2>&1 &
+a=$!
+bash run deny old upgrade again >deny.out 2>&1 &
+n=$!
+bash run deny-ext old upgrade again >deny-ext.out 2>&1 &
+x=$!
+bash run luci old upgrade luci trial back done >luci.out 2>&1 &
+l=$!
+bash run luci-ext old upgrade luci trial back done >luci-ext.out 2>&1 &
+u=$!
+rc=0
+for job in "$p" "$e" "$b" "$a" "$n" "$x" "$l" "$u";do wait "$job" || rc=1;done
+for f in plain.out ext.out ext-before.out ext-after.out deny.out deny-ext.out luci.out luci-ext.out;do tail -9 "$f"|cut -c1-145;done
+exit "$rc"

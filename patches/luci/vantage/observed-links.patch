@@ -1,0 +1,100 @@
+--- a/luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
++++ b/luci-app-vantage/htdocs/luci-static/resources/vantage/wifi.js
+@@ -60,6 +60,38 @@
+ 		return { std: m[1] === 'NOHT' ? null : m[1], gen: gen, width: m[2] ? +m[2] : (m[1] === 'NOHT' ? 20 : null) };
+ 	},
+ 
++	/* Last observed frame rates, independent of radio configuration or
++	   hostapd capabilities. Never infer MLO from an EHT frame. */
++	linkMode: function(ss, stations) {
++		if (ss.mode !== 'mesh' && ss.mode !== 'ap') return null;
++		var mesh = ss.mode === 'mesh', self = this;
++		var lang = (document.documentElement.lang || 'en').toLowerCase().split(/[-_]/)[0];
++		var labels = {
++			ru: ['Клиенты', 'Mesh', 'Нет данных', 'Последние передачи'],
++			zh: ['客户端', 'Mesh', '暂无数据', '最近传输'],
++			en: ['Clients', 'Mesh', 'No data', 'Last frames']
++		};
++		var t = labels[lang] || labels.en;
++		var peers = stations.filter(function(c) {
++			return c.ssidId === ss.id && !!c.peer === mesh && c.authorized !== false;
++		});
++		if (!peers.length) return null;
++		function modes(dir) {
++			var result = [];
++			peers.forEach(function(c) {
++				var p = c[dir];
++				if (!p || !(p.rate > 0) || p.std === 'legacy') return;
++				var gen = self.genName(p.std, ss.band);
++				if (gen && result.indexOf(gen) < 0) result.push(gen);
++			});
++			return result.sort().join(', ');
++		}
++		var tx = modes('tx'), rx = modes('rx');
++		var name = mesh ? t[1] : t[0];
++		var value = tx === rx ? tx || t[2] : 'TX ' + (tx || '?') + ' · RX ' + (rx || '?');
++		return { name: name, value: value, hint: t[3] + ' · ' + name + ' · ' + value };
++	},
++
+ 	/* Wi-Fi generation, marketing name. HE on 6 GHz is "Wi-Fi 6E". */
+ 	genName: function(std, band) {
+ 		switch (std) {
+--- a/luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
++++ b/luci-app-vantage/htdocs/luci-static/resources/vantage/hero.js
+@@ -310,11 +310,11 @@
+ 				]);
+ 				var col = E('div', { 'class': 'vt-branch-ssids' });
+ 				m.ssids.filter(function(s) { return s.radio === r.id; }).forEach(function(s) {
+-					var sn = { id: s.id, data: s, tone: null, ico: null, name: E('span'), dots: span('vt-dots'), count: span('vt-tn'), sig: null, rows: mesh ? span('vt-leaf-rows') : null };
++					var sn = { id: s.id, data: s, tone: null, ico: null, name: E('span'), link: span('vt-link-mode'), dots: span('vt-dots'), count: span('vt-tn'), sig: null, rows: mesh ? span('vt-leaf-rows') : null };
+ 					sn.title = E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]);
+ 					sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid',
+ 						'click': function() { self.filterSsid(sn.data.ssid, sn.data.band, sn.id); } }, [
+-						E('span', { 'class': 'vt-node-body' }, [ sn.title, E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]) ].concat(sn.rows ? [ sn.rows ] : [])),
++						E('span', { 'class': 'vt-node-body' }, [ sn.title, E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]), sn.link ].concat(sn.rows ? [ sn.rows ] : [])),
+ 						kindIcon('wifi')
+ 					]);
+ 					b.ssids.push(sn);
+@@ -534,6 +534,9 @@
+ 				setClass(sn.el, 'vt-node vt-node-ssid' + (s.clients ? '' : ' vt-node-idle'));
+ 				setTitle(sn.el, (s.mode === 'mesh' ? _('Show the peers of %s') : _('Show the clients of %s')).format(s.ssid) + (tone ? '\n' + s.security.long : ''));
+ 				txt(sn.name, s.ssid || _('(hidden)'));
++				var observed = wifi.linkMode(s, m.clients);
++				txt(sn.link, observed ? observed.name + ' · ' + observed.value : '');
++				setTitle(sn.link, observed ? observed.hint : '');
+ 				/* a weak client in words beside the dots, so colour is not all there is
+ 				   (the compact line has its own dot and its label says it) */
+ 				var weakN = h.compact ? 0 : self.weakOf(m.clients.filter(function(c) { return c.ssidId === s.id; })).length;
+--- a/luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
++++ b/luci-app-vantage/htdocs/luci-static/resources/vantage/drawer.js
+@@ -547,6 +547,10 @@
+ 		if (!r) return { title: [ E('span', { 'class': 'vt-drawer-name' }, [ _('Unknown radio') ]) ], body: [ E('p', { 'class': 'vt-empty-inline' }, [ _('This radio is not reported any more.') ]) ] };
+ 		var rr = this.st.radioRates[r.id], ins = this.st.radioInsights[r.id] || { notes: [] };
+ 		var clients = this.m.clients.filter(function(c) { return c.radio === r.id && !c.peer; });
++		var links = this.m.ssids.filter(function(s) { return s.radio === r.id; }).map(function(s) {
++			var link = wifi.linkMode(s, self.m.clients);
++			return link ? kv(link.name + (s.ssid ? ' · ' + s.ssid : ''), link.value) : null;
++		}).filter(Boolean);
+ 		return {
+ 			title: [ E('span', { 'class': 'vt-drawer-ico' }, [ icon('radio') ]), E('div', { 'class': 'vt-drawer-titles' }, [
+ 				E('div', { 'class': 'vt-drawer-name' }, [ r.bandLabel + ' · ' + (r.gen || r.id) ]),
+@@ -568,7 +572,7 @@
+ 					r.noise != null ? kv(_('Noise floor'), fmt.dbm(r.noise))
+ 						: r.noiseRaw != null ? kv(_('Noise floor'), E('span', { 'class': 'vt-muted' }, [ _('not reported (driver placeholder %s)').format(fmt.dbm(r.noiseRaw)) ])) : '',
+ 					kv(_('Country'), r.country || fmt.DASH)
+-				]) ]),
++				].concat(links)) ]),
+ 				this.section(_('Clients on this radio'), clients.length ? [ E('div', { 'class': 'vt-dlist' }, clients.map(function(c) {
+ 					return E('button', { 'type': 'button', 'class': 'vt-dlist-row', 'data-mac': c.mac, 'click': function() { self.openDrawer('client', c.mac); } }, [
+ 						avatar(c, true), E('span', { 'class': 'vt-dlist-name' }, [ c.name ]),
+--- a/luci-app-vantage/htdocs/luci-static/resources/vantage/app.css
++++ b/luci-app-vantage/htdocs/luci-static/resources/vantage/app.css
+@@ -850,6 +850,8 @@
+ .vt-app .vt-node-radio { padding: .5rem .75rem; }
+ .vt-app .vt-node-net, .vt-app .vt-node-net:hover { text-decoration: none; color: var(--vt-text); }
+ .vt-app .vt-node-ssid { padding: .375rem .625rem; }
++.vt-app .vt-link-mode { color: var(--vt-text-2); font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-medium); line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
++.vt-app .vt-link-mode:empty { display: none; }
+ .vt-app .vt-node-ssid .vt-node-title { display: flex; align-items: center; gap: .375rem; font-size: var(--vt-fs-base); }
+ /* the count ("14 clients · 3 weak") goes under the dots in a narrow card, never cut */
+ .vt-app .vt-node-ssid .vt-node-sub { flex-wrap: wrap; row-gap: 1px; white-space: normal; }

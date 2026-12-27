@@ -8,6 +8,17 @@ from resolve import ARCH, ASSET, asset, plan, profile, wait, shared_feed
 
 
 class Validation(unittest.TestCase):
+    def test_release_kernel_for_secondary(self):
+        kernel = "7.3.10~" + "b"*32 + "-r1"
+        root = "feed/store/" + shared_feed.PROFILE + "/"
+        p = dict(feed="main-d958caf",kernel=kernel,paths=[],store={})
+        tree = dict(truncated=False,tree=[
+            dict(type="blob",path=root+kernel+"/another/"+f,size=20)
+            for f in ("packages.adb","tool-1-r1.apk")])
+        self.assertEqual(plan(p,["tool"],tree,{"tool"}), [])
+        p["kernel"] = "7.3.10~" + "c"*32 + "-r1"
+        self.assertEqual(plan(p,["tool"],tree,{"tool"}), [shared_feed.PROFILE+"/userspace/tool"])
+
     def test_roaming_selection(self):
         kit = dict(schema="beam-packages-v1", device="rc06", version="1.6.8")
         for daemon in ("usteer", "dawn"):
@@ -43,6 +54,10 @@ class Validation(unittest.TestCase):
         world = f"kernel=7.4.0~{abi}-r2"
         p = profile("1.6.8", sha, release, world, ARCH, feeds)
         self.assertEqual(p["paths"], paths)
+        self.assertEqual(p, profile("1.6.8",sha,release,world,ARCH+"\naarch64_cortex-a53\naarch64_generic",feeds))
+        self.assertEqual(plan(p,["strongswan-default"],{"truncated":False,"tree":[]},{"strongswan-default"}),
+                         [f"new/{ARCH}/7.4.0~{abi}-r2/strongswan-default"])
+        p["store"].clear()
         for w, a, f in [
             (world, ARCH, feeds.replace("/base/", "/../")),
             (world, "arm", feeds),

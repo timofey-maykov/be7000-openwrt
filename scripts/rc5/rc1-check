@@ -1,0 +1,31 @@
+#!/bin/bash
+# Extra checks for both the disposable CI build and a privately signed RC.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd -P)
+tests="$here/../guard/tests"
+out=$(cd "${1:?output directory}" && pwd -P)
+fixtures=$(cd "${BEAM_RC_FIXTURES:?immutable test fixtures}" && pwd -P)
+(cd "$fixtures";shasum -a 256 -c "$here/rc1-inputs.sha256")
+(cd "$out";shasum -a 256 -c sha256sums.txt)
+set -- "$out"/beam-1.6.11-slim-*.bin
+[[ $# == 1 && -s "$1" && ! -L "$1" ]]
+grep -Fxq "$(shasum -a 256 "$1" | cut -d' ' -f1)  ${1##*/}" "$out/sha256sums.txt"
+docker run --rm --pull=never --network none -v "$here/..:/scripts:ro" -v "$1:/image.bin:ro" \
+    --entrypoint bash local/beam168-check:1 /scripts/rc5/vm/bdf-test /image.bin
+dest="$out/check"
+mkdir "$dest"
+cd "$dest"
+mkdir paired
+cp "$1" paired/new.bin
+cp "$fixtures"/{old.bin,r7.apk,kmod-dummy-7.3.10-r3.apk} paired/
+pkg=feed/main-d958caf/aarch64_cortex-a73/packages
+mkdir -p "$pkg"
+cp "$fixtures"/{tree-2.3.1-r1.apk,htop-3.5.1-r1.apk,packages.adb} "$pkg/"
+cp -R "$out/feed/targets" feed/
+export BEAM_TEST_KERNEL="$fixtures/Image"
+export TOOLS=$(cd "${LAB:?}/../pr33-b8eacc79/tools" && pwd -P)
+python3 -B "$tests/watch.py"
+bash "$tests/slot-tools" "$1"
+bash "$tests/migrate/test" "$PWD/paired" "$PWD/feed" "$PWD/migration"
+bash "$tests/packages" "$1" "$fixtures/vantage.apk" "$PWD/packages"
+echo 'PASS RC1 migration and packages'

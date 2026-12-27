@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+r=$(cd "${1:?rootfs}"; pwd -P)
+[[ "$r" != / && -f "$r/etc/be7000-release" && ! -e "$r/check" ]]
+src=$(cd "$(dirname "$0")"/../..;pwd)/scripts/guard/files
+clone=${2:?compiled beam-guard-clone}
+for f in usr/sbin/beam-guard usr/libexec/beam-guard-{apk,health,watch,install} etc/init.d/beam-guard;do
+ install -Dm755 "$src/$f" "$r/$f"
+done
+install -Dm755 "$clone" "$r/usr/libexec/beam-guard-clone"
+for f in lib/functions/beam-guard.sh lib/functions/beam-guard-upgrade.sh lib/functions/beam-guard-slot.sh lib/functions/beam-guard-hooks.sh lib/functions/beam-guard-swan.sh usr/share/beam-guard/swan.lock lib/preinit/79_zz_beam_guard lib/preinit/83_beam_guard_lan;do install -Dm644 "$src/$f" "$r/$f";done
+ln -sf ../init.d/beam-guard "$r/etc/rc.d/S01beam-guard"
+ln -sf ../init.d/beam-guard "$r/etc/rc.d/K01beam-guard"
+if ! grep -q beam-guard-rcdone "$r/etc/init.d/be7000-bootconfirm";then
+ sed -i '/^start() {/a\    if [ -s /tmp/beam-guard-testing ];then touch /tmp/beam-guard-rcdone;return 0;fi' "$r/etc/init.d/be7000-bootconfirm"
+fi
+grep -q beam-guard-rcdone "$r/etc/init.d/be7000-bootconfirm"
+python3 "$(dirname "$0")/patch.py" "$r"
+python3 "$(dirname "$0")/slot-tools.py" "$r"
+bash "$(dirname "$0")/../guard-ui/install" "$r"
+bash "$(dirname "$0")/../guard-service/install" "$r"

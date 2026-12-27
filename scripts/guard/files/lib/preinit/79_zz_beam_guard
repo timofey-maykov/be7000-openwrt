@@ -1,0 +1,41 @@
+# Run after storage selection and before mount_root. Only squashfs has
+# been exposed so far. Failure must not allow an ambiguous upper to boot.
+beam_guard_preinit() {
+    if [ -e /tmp/beam-guard-env-lost ];then
+        touch /tmp/beam-guard-safe
+        rm -f /tmp/beam-guard-shadow
+        . /lib/functions/beam-guard-slot.sh && bg_slot_env_account || :
+    else
+        /usr/sbin/beam-guard early || touch /tmp/beam-guard-safe
+    fi
+    # A slot copy and a package migration can fill RAM twice before kmodloader.
+    # Release clean file pages once, before ath11k requests order-9 DMA rings.
+    if [ -f /tmp/beam-guard-cloned ];then
+        rm -f /tmp/beam-guard-cloned
+        sync
+        if echo 1 >/proc/sys/vm/drop_caches;then
+            echo "Beam Guard: released migration page cache" >/dev/kmsg
+        else
+            echo "Beam Guard: cannot release migration page cache" >/dev/kmsg
+        fi
+    fi
+    [ -e /tmp/beam-guard-safe ] || return 0
+    echo "Beam Guard: isolated ROM recovery" >/dev/kmsg
+    do_mount_root() {
+        ramoverlay
+        [ -d /rom/lib ] || { echo "Beam Guard: RAM overlay failed" >/dev/kmsg;return 1; }
+        if [ -s /tmp/beam-guard-shadow ];then
+            sed '/^root:/d' /rom/etc/shadow > /tmp/bg-other
+            cat /tmp/beam-guard-shadow /tmp/bg-other >/etc/shadow
+            chmod 600 /etc/shadow
+            rm -f /tmp/beam-guard-shadow /tmp/bg-other
+        else
+            sed 's/^root:[^:]*:/root:!:/' /rom/etc/shadow >/etc/shadow
+        fi
+        # No remote management, automatic restore, storage writes or updates.
+        for name in be7000-extroot bigoverlay be7000-romsync beam-installs beam-fixes beam-store-sync beam-remote be7000-stock-import beam-169 beam-lite;do
+            rm -f /etc/rc.d/S??"$name"
+        done
+    }
+}
+[ "$INITRAMFS" = 1 ] || boot_hook_add preinit_main beam_guard_preinit

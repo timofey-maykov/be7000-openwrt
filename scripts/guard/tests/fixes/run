@@ -1,0 +1,24 @@
+#!/bin/sh
+# Offline, disposable ARM64 chroot. An optional second argument exports the
+# signed fixtures and their public key for a QEMU test, never the private key.
+set -eu
+repo=$(CDPATH='' cd "$(dirname "$0")/../../../.." && pwd)
+image=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+test -f "$image"
+test -x "${TOOLS:?set TOOLS to the absolute directory containing ARM64 apk with mkpkg and mkndx}/apk"
+case "$TOOLS" in /*) :;; *) exit 2;;esac
+keys=$(mktemp -d)
+trap 'rm -rf "$keys"' EXIT
+openssl genrsa -out "$keys/test.key" 2048 2>/dev/null
+openssl rsa -in "$keys/test.key" -pubout -out "$keys/test.pem" 2>/dev/null
+if [ -n "${2:-}" ];then
+    mkdir "$2"
+    export_dir=$(cd "$2" && pwd)
+else
+    export_dir=$keys/export
+    mkdir "$export_dir"
+fi
+docker run --rm --pull=never --platform linux/arm64 --network none \
+    -v "$image:/image:ro" -v "$keys:/keys:ro" -v "$export_dir:/export" \
+    -v "$TOOLS:/tools:ro" -v "$repo:/repo:ro" -e MIXED="${MIXED:-0}" -e SOURCE="${SOURCE:-0}" \
+    --entrypoint bash local/beam168-check:1 /repo/scripts/guard/tests/fixes/prepare

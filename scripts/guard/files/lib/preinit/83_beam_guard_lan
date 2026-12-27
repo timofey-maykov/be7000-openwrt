@@ -1,0 +1,132 @@
+# First migration has no registered admin yet. Only use the running
+# slot's upgrade archive, never a password or key from a failed USB.
+bg_upgrade_ssh() (
+    umask 077
+    [ -f /tmp/beam-guard-upgrade-ssh ] && [ ! -e /tmp/beam-guard-env-lost ] || exit 1
+    . /lib/functions/be7000-factory-reset-guard.sh || exit 1
+    be7000_reset_open ro || exit 1
+    work=
+    trap '[ -z "$work" ] || rm -rf "$work"; be7000_reset_close' EXIT
+    for file in .beam-guard .beam-slot .beam-slot-pending .beam-slot-off .be7000_factory_reset;do
+        [ ! -e "$BR_DIR/$file" ] && [ ! -L "$BR_DIR/$file" ] || exit 1
+    done
+    archive=$BR_DIR/sysupgrade.tgz
+    [ -f "$archive" ] && [ ! -L "$archive" ] && [ -s "$archive" ] || exit 1
+    work=$(mktemp -d /tmp/bg-ssh.XXXXXX) || exit 1
+    # No extraction into the root, no sourcing restored files or service links.
+    (ulimit -f 512 && tar -tzf "$archive" >"$work/list") || exit 1
+    gzip -t "$archive" || exit 1
+    awk '{sub(/^\.\//,""); if (/^\// || /(^|\/)\.\.(\/|$)/ || seen[$0]++) exit 1}' "$work/list" || exit 1
+    grep -Eq '^(\./)?etc/rc.d/S[0-9][0-9]dropbear$' "$work/list" || exit 1
+    read_member() (
+        entry=$(grep -Fx -e "$1" -e "./$1" "$work/list") || exit 1
+        ulimit -f 256 && tar -xOzf "$archive" "$entry" >"$work/$2"
+    )
+    read_member etc/config/dropbear dropbear || exit 1
+    read_member etc/shadow shadow || exit 1
+    if grep -Eq '^(\./)?etc/uci-defaults/10_disable_services$' "$work/list";then
+        read_member etc/uci-defaults/10_disable_services disabled || exit 1
+        if grep -q dropbear "$work/disabled";then exit 1;fi
+    fi
+    # A second instance or a forced command needs a separate policy.
+    opt() { uci -qc "$work" get "dropbear.@dropbear[0].$1" || printf '%s' "$2"; }
+    uci -qc "$work" show dropbear >/dev/null || exit 1
+    [ "$(uci -qc "$work" get 'dropbear.@dropbear[0]')" = dropbear ] || exit 1
+    if uci -qc "$work" get 'dropbear.@dropbear[1]' >/dev/null;then exit 1;fi
+    for key in enable RootLogin;do
+        case "$(opt "$key" 1)" in 1|on|true|yes) :;; *) exit 1;;esac
+    done
+    for key in Interface DirectInterface;do
+        [ "$(opt "$key" lan)" = lan ] || exit 1
+    done
+    for key in ForceCommand keyfile rsakeyfile;do
+        [ -z "$(opt "$key" '')" ] || exit 1
+    done
+    port=$(opt Port 22)
+    case "$port" in ''|*[!0-9]*) exit 1;;esac
+    [ "$port" -gt 0 ] && [ "$port" -le 65535 ] || exit 1
+    allow=on
+    for key in PasswordAuth RootPasswordAuth;do
+        case "$(opt "$key" 1)" in 1|on|true|yes) :;; *) allow=off;;esac
+    done
+    awk -F: '$1=="root"{if (NF!=9 || ++n>1) exit 1; print} END{if(n!=1) exit 1}' "$work/shadow" >"$work/root" || exit 1
+    # Only accept a complete crypt record from the saved root account.
+    if ! awk -F: '{
+        n=split($2,a,"[$]"); len[1]=22;len[5]=43;len[6]=86
+        if (a[1]!="" || !(a[2] in len) || (n!=4 && !(n==5 && a[3]~/^rounds=[0-9]+$/))) exit 1
+        if (a[n-1]!~/^[.\/A-Za-z0-9]+$/ || length(a[n-1])>16 ||
+            a[n]!~/^[.\/A-Za-z0-9]+$/ || length(a[n])!=len[a[2]]) exit 1
+    }' "$work/root";then allow=off;fi
+    for key in MaxAuthTries IdleTimeout MaxSessionDuration;do
+        limit=$(opt "$key" '')
+        case "$limit" in '') continue;; *[!0-9]*) exit 1;;esac
+        uci set "dropbear.main.$key=$limit" || exit 1
+    done
+    mkdir -p /etc/dropbear && chmod 700 /etc/dropbear || exit 1
+    : > /etc/dropbear/authorized_keys || exit 1
+    for key in authorized_keys dropbear_ecdsa_host_key dropbear_ed25519_host_key dropbear_rsa_host_key;do
+        if grep -Fxq -e "etc/dropbear/$key" -e "./etc/dropbear/$key" "$work/list";then
+            read_member "etc/dropbear/$key" "$key" || exit 1
+            cp "$work/$key" "/etc/dropbear/$key" && chmod 600 "/etc/dropbear/$key" || exit 1
+        fi
+    done
+    [ "$allow" = on ] || [ -s "$work/authorized_keys" ] || exit 1
+    uci set dropbear.main.DirectInterface=lan &&
+    uci set dropbear.main.Port="$port" &&
+    uci set dropbear.main.PasswordAuth="$allow" &&
+    uci set dropbear.main.RootPasswordAuth="$allow" &&
+    uci set dropbear.main.LocalPortForward=off &&
+    uci set dropbear.main.RemotePortForward=off &&
+    uci commit dropbear || exit 1
+    if [ "$allow" = on ];then
+        sed '/^root:/d' /rom/etc/shadow >>"$work/root" &&
+        cp "$work/root" /etc/shadow && chmod 600 /etc/shadow || exit 1
+    fi
+    exit 0
+)
+
+# Only in ROM recovery. These changes live on tmpfs and precede procd.
+beam_guard_lan() {
+    [ -e /tmp/beam-guard-safe ] || return 0
+    [ -d /rom/lib ] || return 1
+    # Block a password reset from board defaults and prevent automatic
+    # enrollment or starting a provisioning SSID while the user is offline.
+    rm -f /etc/uci-defaults/50-root-passwd
+    for name in wpad be7000_wireless be7000-wifi-defaults beam-home beam-home-monitor beam-home-https beam-profile beam-store-index be7000-update-check fstab;do
+        rm -f /etc/rc.d/S??"$name"
+    done
+    for name in wan wan6;do
+        uci -q delete "network.$name" || :
+    done
+    uci -q commit network || {
+        rm -f /etc/rc.d/S??uhttpd /etc/rc.d/S??dropbear
+        return 1
+    }
+    # If the board has no valid LAN configuration, never bind to all IPs.
+    local addr
+    addr=$(uci -q get network.lan.ipaddr) || addr=
+    addr=${addr%/*}
+    case "$addr" in ''|*[!0-9.]*)
+        rm -f /etc/rc.d/S??uhttpd /etc/rc.d/S??dropbear
+        return 1;;
+    esac
+    if ! grep -q '^root:[$]' /etc/shadow;then
+        rm -f /etc/rc.d/S??uhttpd /etc/uci-defaults/50-dropbear
+        if bg_upgrade_ssh;then
+            echo "Beam Guard: LAN SSH from internal upgrade settings" >/dev/kmsg
+            return 0
+        fi
+        rm -f /etc/rc.d/S??dropbear
+        return 1
+    fi
+    uci -q delete uhttpd.main.listen_http || :
+    uci -q delete uhttpd.main.listen_https || :
+    uci add_list uhttpd.main.listen_http="$addr:80" &&
+    uci add_list uhttpd.main.listen_https="$addr:443" &&
+    uci set dropbear.main.Interface=lan &&
+    uci commit uhttpd && uci commit dropbear || {
+        rm -f /etc/rc.d/S??uhttpd /etc/rc.d/S??dropbear
+        return 1
+    }
+}
+[ "$INITRAMFS" = 1 ] || boot_hook_add preinit_main beam_guard_lan

@@ -1,0 +1,129 @@
+#!/bin/sh
+exec >/dev/console 2>&1
+set -ex
+trap 'echo END_RC=$?;sync;poweroff -f' EXIT
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
+mkdir -p /tmp/run/ubus /tmp/lock /tmp/etc /tmp/cache/apk /tmp/sysinfo /tmp/lib /tmp/nand
+echo xiaomi,be7000 >/tmp/sysinfo/board_name
+ip link set lo up
+mount -t ext4 /dev/vdb /tmp/nand
+cmd=$(sed 's/.* action=\([^ ]*\).*/\1/' /proc/cmdline)
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+if [ "$cmd" = cut-confirmed ];then cmd=confirm;fi
+. /lib/functions/be7000-layout.sh
+if grep -q 'dual=1' /proc/cmdline;then
+ printf 'mtd0: 02800000 00020000 "rootfs"\nmtd1: 02800000 00020000 "rootfs_1"\nmtd2: 00040000 00020000 "0:appsblenv"\n' >/tmp/mtd
+ test "$(be7000_layout /tmp/mtd)" = stock
+else
+ echo 'mtd0: 05000000 00020000 "rootfs"' >/tmp/mtd
+ test "$(be7000_layout /tmp/mtd)" = single
+fi
+t=/tmp/nand
+if grep -q 'ext=1' /proc/cmdline;then
+ t=/tmp/usb
+ echo usb-test >/tmp/volume
+ if [ "$cmd" != missing ];then mkdir /tmp/usb;mount -t ext4 /dev/vda /tmp/usb;fi
+else echo internal >/tmp/volume;fi
+s=/usr/sbin/beam-guard
+g(){ chroot /merged "$s" "$@"; }
+case "$cmd" in
+ init) mkdir "$t/upper" "$t/work";mkdir -p "$t/upper/etc";echo 'root:PLACEHOLDER:0:0:99999:7:::' > "$t/upper/etc/shadow";echo KEEP >"$t/upper/etc/sentinel";;
+ tamper) set -- "$t"/.beam-guard/*/pigz.apk;echo bad >> "$1"; "$s" early;cmd=restored;;
+ damaged) echo wrong > "$t/.beam-guard/last/etc/sentinel"; "$s" early;cmd=safe;;
+ *) "$s" early;;
+esac
+if [ "$cmd" = missing ] || [ "$cmd" = safe ];then
+ test -f /tmp/beam-guard-safe;test -s /tmp/beam-guard-shadow
+ . /lib/functions/preinit.sh
+ INITRAMFS=0
+ . /lib/preinit/79_zz_beam_guard
+ do_mount_root(){ exit 1; }
+ beam_guard_preinit
+ set +e
+ do_mount_root
+ set -e
+ grep 'root:[$]6[$]' /etc/shadow
+ test ! -f /etc/sentinel
+ test ! -e /etc/rc.d/S95beam-fixes
+ test -f /rom/lib/functions/beam-guard.sh
+ . /lib/preinit/83_beam_guard_lan
+ printf "config interface 'lan'\n option ipaddr '127.0.0.1/8'\nconfig interface 'wan'\n option proto 'dhcp'\n" >/etc/config/network
+ beam_guard_lan
+ test "$(uci get uhttpd.main.listen_http)" = 127.0.0.1:80
+ test "$(uci get dropbear.main.Interface)" = lan
+ if uci -q get network.wan;then exit 1;fi
+ test ! -e /etc/rc.d/S19wpad
+ ubusd &
+ sleep 1
+ rpcd &
+ uhttpd -f -h /www -p 127.0.0.1:80 -x /cgi-bin -u /ubus &
+ sleep 1
+ curl -sS --max-time 4 http://127.0.0.1/cgi-bin/luci/ >/tmp/login
+ grep -q luci_password /tmp/login
+ ubus call session login '{"username":"root","password":"wrong"}' >/tmp/wrong 2>/dev/null || :
+ ! grep -q ubus_rpc_session /tmp/wrong || exit 1
+ ubus call session login '{"username":"root","password":"test-only-not-real"}' >/tmp/right
+ grep -q ubus_rpc_session /tmp/right
+ echo PASS-recovery-login
+ echo PASS-isolated;exit 0
+fi
+test ! -e /tmp/beam-guard-safe
+mount -t overlay -o lowerdir=/,upperdir="$t/upper",workdir="$t/work" overlay /merged
+mount -o bind / /merged/rom
+mount -o bind "$t" /merged/overlay
+for path in proc sys dev tmp;do mount -o bind /$path /merged/$path;done
+mount -o bind /tmp/nand /merged/tmp/nand
+grep KEEP /merged/etc/sentinel
+if [ "$cmd" = init ];then
+ ln "$t/upper/etc/sentinel" "$t/upper/etc/second"
+ ln -s sentinel "$t/upper/etc/third"
+else
+ test /merged/etc/sentinel -ef /merged/etc/second
+ test "$(readlink /merged/etc/third)" = sentinel
+fi
+[ "$cmd" = init ] || [ "$cmd" = trial ] || [ "$cmd" = planned ] || {
+ chroot /merged ubusd &
+ sleep 1
+ chroot /merged rpcd &
+ chroot /merged uhttpd -f -h /www -p 127.0.0.1:80 -x /cgi-bin -u /ubus &
+ sleep 1
+ curl -sS --max-time 4 http://127.0.0.1/cgi-bin/luci/ >/tmp/login;grep -q LuCI /tmp/login
+ curl -fsS --max-time 4 http://127.0.0.1/luci-static/beam-home/home.js >/dev/null
+ chroot /merged ubus call beam-guard status
+ sed "s/^addr=.*/addr=127.0.0.1/" /merged/usr/libexec/beam-guard-health >/tmp/health
+ chroot /merged /bin/sh /tmp/health >/tmp/probe
+ grep -q "^home" /tmp/probe
+ echo PASS-local-access
+}
+case "$cmd" in
+ init) sha256sum /merged/lib/apk/db/installed /merged/etc/apk/world >/tmp/nand/reference
+ echo 'pigz=wrong' >/tmp/expected
+ export approved=/tmp/expected
+ if g queue /pigz.apk;then exit 1;fi
+ echo 'pigz=2.8-r1' >/tmp/expected
+ g queue /pigz.apk; if g queue /pigz.apk;then exit 1;fi;;
+ trial|confirm|planned|failed)
+   test -s /tmp/beam-guard-testing
+   chroot /merged pigz --version
+   chroot /merged apk --no-network info -e pigz
+   case "$cmd" in failed) g failed;;confirm) g confirm;;planned) g shutdown;;esac;;
+ good|rollback) chroot /merged pigz --version
+   if [ "$cmd" = rollback ];then
+      if g rollback stale base;then exit 1;fi
+      g rollback "$(cat /merged/.beam-generation)" base
+   fi;;
+ restored|manual)
+   if chroot /merged apk --no-network info -e pigz;then exit 1;fi
+   test ! -f /merged/usr/bin/pigz
+   sha256sum -c /tmp/nand/reference
+   if [ "$cmd" = restored ];then
+    if g queue /pigz.apk;then exit 1;fi
+    if echo '( 1/12) Installing pigz (2.8-r1)' | g allow-plan;then exit 1;fi
+    echo '(1/1) Installing pigz (2.8-r2)' | g allow-plan
+   fi;;
+ *) exit 1;;
+esac
+g status
+echo PASS-$cmd

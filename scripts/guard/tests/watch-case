@@ -1,0 +1,21 @@
+# Only inside a throwaway virtual machine. Exercise the init scripts and CLI.
+if [ "$cmd" = watch-ok ] || [ "$cmd" = watch-fail ];then
+    test -s /tmp/beam-guard-testing
+    if [ "$cmd" = watch-fail ];then echo hf >>/tmp/beam-guard-baseline;fi
+    chroot /merged /bin/sh -ec '
+        . /etc/init.d/beam-guard
+        boot
+        /etc/init.d/be7000-bootconfirm start
+        test -f /tmp/beam-guard-rcdone
+        i=0
+        while test -e /tmp/beam-guard-testing;do
+            i=$((i+1))
+            test "$i" -lt 16
+            sleep 1
+        done
+        /rom/usr/sbin/beam-guard status >/tmp/end
+    '
+    if [ "$cmd" = watch-ok ];then grep -q '"state":"confirmed"' /tmp/end
+    else grep -q health-failed /tmp/end;fi
+    echo PASS-watchdog;exit 0
+fi

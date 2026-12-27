@@ -1,0 +1,80 @@
+set -x
+# virt has no RTC. A deletion time of 1..3 seconds looks like an orphan
+# inode pointer to e2fsck. Model the normal OpenWrt time floor before writes.
+date -u -s "2026-12-26 12:00:00"
+mkdir -p /tmp/run/ubus /tmp/lock /tmp/etc /tmp/cache/apk /tmp/sysinfo /tmp/lib /tmp/nand /tmp/usb /tmp/rom /tmp/shim /tmp/delta /tmp/work
+echo xiaomi,be7000 >/tmp/sysinfo/board_name
+ip link set lo up
+arg(){ sed "s/.* $1=\([^ ]*\).*/\1/" /proc/cmdline; }
+cmd=$(arg action)
+slot=$(arg expected)
+old=$(arg origin)
+ext=$(arg ext)
+insmod /nandsim.ko id_bytes=0x20,0xa1,0x00,0x15 parts=320,320,2 cache_file=/dev/vdb
+cat /proc/mtd
+test "$(cat /sys/class/mtd/mtd0/erasesize)" = 131072
+test "$(cat /sys/class/mtd/mtd0/writesize)" = 2048
+test "$(cat /sys/class/mtd/mtd0/oobsize)" = 64
+test "$(cat /sys/class/mtd/mtd1/size)" = 41943040
+sed -e 's/NAND simulator partition 0/rootfs/' -e 's/NAND simulator partition 1/rootfs_1/' -e 's/NAND simulator partition 2/0:appsblenv/' /proc/mtd >/tmp/mtd
+cat /tmp/mtd
+flash(){
+ m=$1
+ gen=$2
+ ubiformat /dev/mtd$m -y -q
+ ubiattach -p /dev/mtd$m -d "$m"
+ for f in kernel root;do
+    id=0;name=kernel
+    if [ "$f" = root ];then id=1;name=rootfs;fi
+    size=$(wc -c </$gen/$f)
+    ubimkvol /dev/ubi$m -n "$id" -N "$name" -s "$size"
+    ubiupdatevol /dev/ubi${m}_$id /$gen/$f
+ done
+ ubimkvol /dev/ubi$m -n 2 -N rootfs_data -m
+ ubidetach -m "$m"
+}
+if [ "$cmd" = format ];then
+ flash "$old" old
+ flash "$((1-old))" new
+ echo PASS-format
+ exit 0
+fi
+mtd erase /dev/mtd2
+if [ "$cmd" = envcut ];then echo CUT-HERE;sleep 60;exit 1;fi
+if [ "$cmd" = torn ];then
+ dd if=/dev/vdd of=/dev/mtd2 bs=2048 count=1
+ echo CUT-HERE;sleep 60;exit 1
+fi
+dd if=/dev/vdd of=/dev/mtd2 bs=2048 count=32
+echo '/dev/mtd2 0x0 0x10000 0x20000' >/tmp/fw_env.config
+test "$(fw_printenv -c /tmp/fw_env.config -n flag_boot_rootfs)" = "$slot"
+gen=new
+[ "$slot" != "$old" ] || gen=old
+ubiattach -p /dev/mtd$slot -d 0
+if [ "$cmd" = broken ];then
+ # The virt kernel runs only as an observer. Never enter the incomplete root.
+ test "$(cat /sys/class/ubi/ubi0_1/upd_marker)" = 1
+ n=$(wc -c </new/kernel)
+ head -c "$n" /dev/ubi0_0 | sha256sum |cut -d ' ' -f1 >/tmp/hash
+ grep "$(cat /tmp/hash)  kernel" /new/hashes
+ if ubiblock --create /dev/ubi0_1;then
+  if mount -t squashfs -o ro /dev/ubiblock0_1 /tmp/rom;then exit 1;fi
+ fi
+ echo INCOMPLETE-ROOT
+ exec 9>/dev/watchdog
+ echo 1 >&9
+ echo WATCHDOG-ARMED
+ sleep 12;exit 1
+fi
+for f in kernel root;do
+ id=0; [ "$f" != root ] || id=1
+ n=$(wc -c </$gen/$f)
+ head -c "$n" /dev/ubi0_$id|sha256sum|cut -d ' ' -f1 >/tmp/hash
+ grep "$(cat /tmp/hash)  $f" /$gen/hashes
+done
+ubiblock --create /dev/ubi0_1
+mount -t squashfs -o ro /dev/ubiblock0_1 /tmp/rom
+cat /tmp/rom/etc/be7000-release
+mount -t ubifs ubi0:rootfs_data /tmp/nand
+if [ "$cmd" = probe ];then echo PASS-probe;exit 0;fi
+. /tmp/stages

@@ -7,3 +7,5 @@ scripts/rc5/wifi-region.patch whitespace=-blank-at-eol,-space-before-tab,-blank-
 scripts/rc5/wpad-cleanup.patch whitespace=-blank-at-eol,-space-before-tab
 scripts/rc5/ath12k-dbr.patch whitespace=-blank-at-eol,-space-before-tab
 scripts/rc5/ath12k-mhi.patch whitespace=-blank-at-eof,-blank-at-eol,-space-before-tab
+scripts/rc5/ath12k-mesh.patch whitespace=-blank-at-eol,-space-before-tab
+patches/luci/vantage/observed-links.patch whitespace=-blank-at-eol,-space-before-tab

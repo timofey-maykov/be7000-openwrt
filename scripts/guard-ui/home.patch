@@ -1,0 +1,104 @@
+--- a/www/luci-static/beam-home/home.js
++++ b/www/luci-static/beam-home/home.js
+@@ -40,0 +41,46 @@
++// Shared copy and normalization for the LuCI view and the Home shadow tree.
++export function guardInfo(t,s){
++ const labels={
++  idle:t('Нет активных операций','Idle','空闲'),
++  queued:t('Установка запланирована','Installation scheduled','已计划安装'),
++  switch:t('Переключение копий','Switching snapshots','切换快照'),
++  staging:t('Подготовка копии','Preparing snapshot','准备快照'),
++  testing:t('Проверка загрузки','Testing startup','正在检查启动'),
++  confirmed:t('Загрузка подтверждена','Boot confirmed','启动已确认'),
++  rollback:t('Откат при следующей перезагрузке','Rollback on next reboot','下次重启时回滚'),
++  restored:t('Предыдущее состояние восстановлено','Previous state restored','已恢复上一状态'),
++  safe:t('Безопасный режим','Safe mode','安全模式'),
++  user:t('По запросу пользователя','Requested by user','用户请求'),
++  interrupted:t('Операция прервана','Operation interrupted','操作已中断'),
++  'slot-env-lost':t('Не удалось проверить флаги загрузки Xiaomi. Слот не подтверждён. Не перезагружайте роутер повторно, обратитесь в поддержку.','Could not verify the Xiaomi boot flags. The slot is unconfirmed. Do not reboot again. Contact support.','无法验证小米启动标志。启动槽位尚未确认。请勿再次重启路由器，请联系技术支持。'),
++  'missing-storage':t('Накопитель недоступен','Storage unavailable','存储不可用'),
++  'invalid-snapshot':t('Копия повреждена','Invalid snapshot','快照损坏'),
++  'health-failed':t('Службы не прошли проверку','Service check failed','服务检查失败'),
++  'apk-failed':t('Ошибка установки пакета','Package installation failed','软件包安装失败'),
++  'storage-failed':t('Ошибка накопителя','Storage error','存储错误'),
++  'boot-failed':t('Сбой загрузки','Boot failed','启动失败')
++ };
++ const label=k=>Object.hasOwn(labels,k)?labels[k]:String(k||'');
++ const reason=k=>!k||k==='none'?'':label(k);
++ const history=Array.isArray(s?.history)?s.history.filter(e=>e&&e.event).map(e=>{
++  const time=new Date(Number(e.time)*1000);
++  const stamp=e.time&&Number.isFinite(time.getTime())?time.toLocaleString():String(e.time||'');
++  return [label(e.event),[stamp,e.transaction==='none'?'':e.transaction,reason(e.reason)].filter(Boolean).join(' · ')];
++ }):[];
++ const can=s?.state==='confirmed'&&s.can_rollback===true&&!!s.active&&!!s.previous&&s.previous!=='none'&&s.active!==s.previous;
++ return {
++  state:label(s?.state),reason:reason(s?.reason),history,can,
++  current:t('Сейчас','Active','当前'),previous:t('Резервная копия','Snapshot','快照'),
++  historyTitle:t('История изменений','Change history','变更记录'),
++  empty:t('Записей пока нет','No changes recorded','暂无记录'),
++  backup:s?.previous&&s.previous!=='none'?s.previous:t('Нет копии','No snapshot','无快照'),
++  locked:t('Для отката войдите локально как администратор.','Sign in locally as administrator to roll back.','请在本地以管理员身份登录以回滚。'),
++  failed:t('Не удалось проверить состояние. Обновите данные перед повторной попыткой.','Status unavailable. Refresh before retrying.','无法检查状态，请刷新后重试。'),
++  stale:t('Откат не подтверждён. Обновите данные и проверьте, есть ли он в очереди.','Rollback not confirmed. Refresh to check whether it is scheduled.','回滚未确认，请刷新并检查是否已安排回滚。'),
++  refresh:t('Обновить','Refresh','刷新'),
++  cancel:t('Отмена','Cancel','取消'),
++  review:t('Вернуться к копии','Restore snapshot','恢复快照'),
++  confirm:t('Запланировать откат','Schedule rollback','安排回滚'),
++  warning:t('При следующей перезагрузке роутер восстановит весь раздел overlay из единственной резервной копии. Изменения файлов, пакетов и настроек после её создания будут потеряны.','The next reboot restores the entire overlay from the only snapshot. Later changes to files, packages and settings will be lost.','下次重启时将从唯一的快照恢复整个 overlay 分区，之后对文件、软件包和设置的更改都将丢失。')
++ };
++}
+@@ -351,0 +398,13 @@
++ let snapshot=null,rollbackUncertain=false;
++ function guardPage(confirm){
++  const g=guardInfo(t,snapshot);
++  const refresh=button('guard',g.refresh);
++  if(!g.state)return back('more')+title('Beam Guard')+warn(rollbackUncertain?g.stale:g.failed)+refresh;
++  const summary=panel(row('router',g.current,snapshot.active)+row('package',g.previous,g.backup));
++  if(confirm&&g.can&&writable())return back('guard')+title(g.review)+summary+warn(g.warning)+
++    group(button('guard',g.cancel),button('guard-apply',g.confirm,'text danger'));
++  return back('more')+title('Beam Guard',g.state)+(g.reason?text(g.reason):'')+summary+
++    group(refresh,g.can&&writable()?button('guard-review',g.review):'')+
++    (g.can&&!writable()?text(g.locked):'')+caption(g.historyTitle)+
++    (g.history.length?panel(g.history.map(([name,sub])=>row('activity',name,sub)).join('')):text(g.empty));
++ }
+@@ -553,0 +613 @@
++   case 'guard':case 'guard-review':return guardPage(page==='guard-review');
+@@ -564 +624 @@
+-       logLink()+docs(t('Архив и прошивка','Backup & firmware','备份与固件'),'backup','package')):'')+
++       logLink()+(api.guard?row('shield','Beam Guard',guardInfo(t).historyTitle,'guard'):'')+docs(t('Архив и прошивка','Backup & firmware','备份与固件'),'backup','package')):'')+
+@@ -789,0 +850,18 @@
++  if(k==='guard-review'){
++   if(!writable()||paused||!snapshot?.can_rollback)throw Error('denied');
++   return show(k);
++  }
++  if(k==='guard'||k==='guard-apply'){
++   const id=screen;
++   rollbackUncertain=k==='guard-apply';
++   try{
++    if(rollbackUncertain){
++     if(page!=='guard-review'||!writable()||paused)throw Error('denied');
++     await api.rollback(snapshot);
++    }
++    snapshot=await api.guard();
++    rollbackUncertain=false;
++   }catch{snapshot=null;}
++   if(id===screen)show('guard');
++   return;
++  }
+@@ -1080 +1158 @@
+-  if(['wifi','more','guest','network','family','detail','clients','diagnostics'].includes(page)){
++  if(['wifi','more','guest','network','family','detail','clients','diagnostics','guard'].includes(page)){
+--- a/www/luci-static/resources/view/beam-home.js
++++ b/www/luci-static/resources/view/beam-home.js
+@@ -43,0 +44,2 @@
++const guard=rpc.declare({object:'beam-guard',method:'status',reject:true});
++const rollback=rpc.declare({object:'beam-guard',method:'rollback',params:['active','previous'],reject:true});
+@@ -44,0 +47,5 @@
++ guard,
++ async rollback(snapshot){
++  if(remote||!L.hasViewPermission()||!snapshot?.can_rollback)throw Error('denied');
++  if((await rollback(snapshot.active,snapshot.previous))?.ok!==true)throw Error('stale');
++ },
+@@ -86 +93 @@
+-  const url=new URL('../beam-home/home.js?v=9',new URL(L.resource('luci.js'),location.href));
++  const url=new URL('../beam-home/home.js?v=11',new URL(L.resource('luci.js'),location.href));

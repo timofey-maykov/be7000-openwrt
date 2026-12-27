@@ -60,6 +60,13 @@ def stage_plan(root, names, primary):
         command = ["/opt/apk/ld-musl-aarch64.so.1", "--library-path", "/opt/apk", "/opt/apk/apk"]
         feed.verify_archive(command, stage/path.relative_to(prefix), stage/index.relative_to(prefix),
                             row, stage/"check.adb")
+        if os.environ.get("BEAM_STAGE_GUARD_APKS") == "1":
+            # Keep the exact verified inputs, including deferred dependencies.
+            bundle = Path("guard-bundle")
+            bundle.mkdir(exist_ok=True)
+            with (bundle / path.name).open("xb") as target:
+                with (stage / path.relative_to(prefix)).open("rb") as source_file:
+                    shutil.copyfileobj(source_file, target)
         chosen.add(index)
         print("Verified", path, flush=True)
     (stage / "repos").write_text("".join(str(p) + "\n" for p in indexes if p in chosen))

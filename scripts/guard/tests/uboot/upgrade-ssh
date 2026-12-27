@@ -1,0 +1,143 @@
+#!/bin/sh
+# Disposable QEMU guest only, -nic none, no user settings. Supply /test-hash
+# from "openssl passwd -5 isolated-test" and run before any other service.
+set -eu
+grep -qw beam_test_ssh=1 /proc/cmdline && [ ! -d /sys/class/net/eth0 ] &&
+    [ -f /test-hash ] && [ ! -e /dev/ubi0 ] || exit 1
+umask 077
+ip link set lo up
+mkdir -p /tmp/keys /root/.ssh /var/run /etc/dropbear /rom/lib /rom/etc /tmp/ubi/ubi0_2 /tmp/flash
+cp /etc/shadow /rom/etc/shadow
+cp /etc/config/dropbear /tmp/orig
+for k in host good unknown;do
+    dropbearkey -t ed25519 -f /tmp/keys/$k >/dev/null 2>&1
+    dropbearkey -y -f /tmp/keys/$k | awk '$1=="ssh-ed25519"{print $1,$2}' >/tmp/keys/$k.pub
+done
+export HOME=/root BE7000_RESET_SYS_UBI=/tmp/ubi BE7000_RESET_PROC_MOUNTS=/tmp/mounts
+echo rootfs_data >/tmp/ubi/ubi0_2/name
+echo '/dev/ubi0_2 /tmp/flash ubifs ro 0 0' >/tmp/mounts
+touch /tmp/beam-guard-safe /tmp/beam-guard-upgrade-ssh
+INITRAMFS=1
+. /lib/preinit/83_beam_guard_lan
+fixture() {
+    rm -rf /tmp/fixture
+    rm -f /tmp/beam-guard-env-lost /tmp/flash/.beam-slot-pending /etc/dropbear/authorized_keys
+    mkdir -p /tmp/fixture/etc/config /tmp/fixture/etc/dropbear /tmp/fixture/etc/rc.d
+    cd /tmp/fixture
+    ln -s ../init.d/dropbear etc/rc.d/S19dropbear
+    cp /tmp/orig /etc/config/dropbear
+    cp /tmp/orig etc/config/dropbear
+    cp /tmp/keys/host etc/dropbear/dropbear_ed25519_host_key
+    cp /tmp/keys/good.pub etc/dropbear/authorized_keys
+    printf 'root:%s:20200:0:99999:7:::\n' "$(cat /test-hash)" >etc/shadow
+    printf 'root:!:::::::\n' >/etc/shadow
+    printf 'config interface lan\n option ipaddr 127.0.0.1/8\nconfig interface wan\n option proto dhcp\nconfig interface wan6\n option proto dhcpv6\n' >/etc/config/network
+    ln -sf ../init.d/dropbear /etc/rc.d/S19dropbear
+    ln -sf ../init.d/uhttpd /etc/rc.d/S50uhttpd
+    case "$1" in
+        keys) sed -i 's/RootPasswordAuth .*/RootPasswordAuth off/' etc/config/dropbear;;
+        password) rm etc/dropbear/authorized_keys;;
+        partial) printf 'root:$5$bad$short:20200:0:99999:7:::\n' >etc/shadow;rm etc/dropbear/authorized_keys;;
+        disabled) echo " option enable 0" >>etc/config/dropbear;;
+        nopass) echo " option PasswordAuth off" >>etc/config/dropbear;rm etc/dropbear/authorized_keys;;
+        locked) printf 'root:!:::::::\n' >etc/shadow;rm etc/dropbear/authorized_keys;;
+        denied) echo " option RootLogin off" >>etc/config/dropbear;;
+        service) rm etc/rc.d/S19dropbear;;
+        env) touch /tmp/beam-guard-env-lost;;
+        pending) touch /tmp/flash/.beam-slot-pending;;
+        multi) echo "config dropbear other" >>etc/config/dropbear;;
+        malformed) echo "config 'bad" >>etc/config/dropbear;;
+        forced) echo " option ForceCommand date" >>etc/config/dropbear;;
+        restricted) echo " option Interface wan" >>etc/config/dropbear;;
+    esac
+    case "$1" in
+        keys) tar -czf /tmp/flash/sysupgrade.tgz ./etc;;
+        duplicate) tar -czf /tmp/flash/sysupgrade.tgz etc ./etc/shadow;;
+        broken) echo broken >/tmp/flash/sysupgrade.tgz;;
+        *) tar -czf /tmp/flash/sysupgrade.tgz etc;;
+    esac
+    cd /
+}
+for mode in env pending service locked partial disabled nopass denied multi malformed restricted forced duplicate broken;do
+    fixture "$mode"
+    if beam_guard_lan 2>/tmp/ssh-test.err;then echo "unexpected grant $mode";exit 1;fi
+    test ! -e /etc/rc.d/S19dropbear
+    grep -q '^root:!:' /etc/shadow
+    echo "PASS denied-$mode"
+done
+login() {
+    DROPBEAR_PASSWORD="$1" timeout 8 dbclient -T -i "/tmp/keys/$2" root@127.0.0.1 'echo LAN_OK' </dev/null >/tmp/out 2>/tmp/err &&
+        grep -qx LAN_OK /tmp/out
+}
+for mode in both keys password;do
+    fixture "$mode"
+    beam_guard_lan
+    test -e /etc/rc.d/S19dropbear && test ! -e /etc/rc.d/S50uhttpd || exit 1
+    if uci -q get network.wan || uci -q get network.wan6;then exit 1;fi
+    test "$(uci -q get dropbear.main.DirectInterface)" = lan
+    test "$(uci -q get dropbear.main.Port)" = 22
+    test "$(uci -q get dropbear.main.LocalPortForward)" = off
+    test "$(uci -q get dropbear.main.RemotePortForward)" = off
+    test -z "$(find /tmp -name 'bg-ssh.*')"
+    if [ "$mode" = keys ];then
+        grep -q '^root:!:' /etc/shadow
+        test "$(uci get dropbear.main.PasswordAuth)" = off
+        test "$(uci get dropbear.main.RootPasswordAuth)" = off
+    else
+        test "$(uci get dropbear.main.PasswordAuth)" = on
+        test "$(uci get dropbear.main.RootPasswordAuth)" = on
+    fi
+    sed 's/^/127.0.0.1 /' /tmp/keys/host.pub >/root/.ssh/known_hosts
+    # Keep real UCI validation and init argument construction. In this
+    # guest the only interface is lo, acting as the test LAN.
+    (
+        set +eu
+        action=start
+        initscript=/etc/init.d/dropbear
+        . /lib/functions.sh
+        . /lib/functions/procd.sh
+        extra_command() { :; }
+        . /etc/init.d/dropbear
+        network_is_up() { [ "$1" = lan ]; }
+        network_get_device() { [ "$2" = lan ] && export "$1=lo"; }
+        procd_add_mdns() { :; }
+        procd_open_instance() { :; }
+        procd_close_instance() { :; }
+        procd_set_param() {
+            [ "$1" = command ] || return 0
+            shift
+            printf '%s\n' "$@" > /tmp/argv
+        }
+        procd_append_param() {
+            [ "$1" = command ] || return 0
+            shift
+            printf '%s\n' "$@" >> /tmp/argv
+        }
+        config_load dropbear
+        config_foreach validate_section_dropbear dropbear dropbear_instance
+    )
+    grep -qx lo /tmp/argv
+    grep -qx -- -l /tmp/argv
+    grep -qx -- -k /tmp/argv
+    grep -qx -- -j /tmp/argv
+    set --
+    while IFS= read -r arg;do set -- "$@" "$arg";done </tmp/argv
+    rm /tmp/argv
+    "$@" -r /etc/dropbear/dropbear_ed25519_host_key >/tmp/server 2>&1 &
+    server=$!
+    sleep 1
+    if [ "$mode" = keys ];then
+        if login isolated-test unknown;then exit 1;fi
+    else
+        login isolated-test unknown || exit 1
+    fi
+    if [ "$mode" = password ];then
+        if login wrong-fixture good;then exit 1;fi
+    else
+        login wrong-fixture good || exit 1
+    fi
+    if login wrong-fixture unknown;then exit 1;fi
+    kill "$server"
+    wait "$server" || :
+    echo "PASS SSH-$mode"
+done

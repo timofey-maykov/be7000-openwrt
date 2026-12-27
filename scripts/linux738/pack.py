@@ -19,7 +19,10 @@ out = Path('out')
 archive = out / f'be7000-openwrt-v{version}.zip'
 with ZipFile(archive, 'w', ZIP_DEFLATED) as z:
     for path in [*sorted((repo / 'docs/instruction').glob('*.txt')), here / 'UNIVERSAL-RC06.txt']:
-        text = path.read_text().replace('1.6.10', version)
+        text = path.read_text()
+        # Preserve the list of previous versions in the upgrade instructions.
+        if path.name == 'UNIVERSAL-RC06.txt':
+            text = text.replace('Beam WRT 1.6.10 ·', f'Beam WRT {version} ·', 1)
         if version in ('1.6.9', '1.6.10') and path.name.startswith('4-features'):
             intro, theme = json.loads((repo / 'scripts/rc5/features.json').read_text())[path.name]
             lines = text.splitlines(keepends=True)

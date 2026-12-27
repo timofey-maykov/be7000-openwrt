@@ -1,0 +1,150 @@
+# Continue from the mounted, disposable test overlay.
+set +x
+pkg=/fixtures/guardprobe-1.0-r
+guard=/merged/overlay/.beam-guard
+reference() {
+    (cd /merged && sha256sum etc/shadow etc/sentinel lib/apk/db/installed lib/apk/db/scripts.tar.gz etc/apk/world etc/config/guardprobe etc/beam-guard.hooks/guardprobe usr/share/guardprobe/version)
+}
+version() {
+    test "$(chroot /merged uci get guardprobe.main.version)" = "1.0-r$1"
+    test "$(chroot /merged uci get guardprobe.main.hook)" = "post-$2"
+    grep -qx "1.0-r$1" /merged/usr/share/guardprobe/version
+    grep -qx "1.0-r$1" /merged/etc/beam-guard.hooks/guardprobe
+    chroot /merged apk list -I guardprobe | grep -F "1.0-r$1"
+    test ! -e /merged/etc/config/unrelated
+}
+state() { g status | grep -F "\"state\":\"$1\""; }
+access() {
+    chroot /merged ubusd &
+    until test -S /tmp/run/ubus/ubus.sock;do kill -0 "$!" || exit 1;done
+    chroot /merged rpcd &
+    chroot /merged uhttpd -f -h /www -p 127.0.0.1:80 -x /cgi-bin -u /ubus &
+    http_pid=$!
+    ubus -t 6 wait_for session
+    # rpcd and uhttpd start independently. Retry only a refused connection
+    # while the server still runs. A broken page or a timeout must fail.
+    tries=0
+    until curl -sS --max-time 5 http://127.0.0.1/cgi-bin/luci/ >/tmp/login;do
+        rc=$?
+        [ "$rc" = 7 ] && [ "$tries" -lt 4 ] && kill -0 "$http_pid" || exit "$rc"
+        tries=$((tries+1))
+        echo WAIT-uhttpd
+        sleep 1
+    done
+    grep -q luci_password /tmp/login
+    curl -fsS --max-time 5 http://127.0.0.1/luci-static/beam-home/home.js >/dev/null
+    ubus call session login '{"username":"root","password":"test-only-not-real"}' >/tmp/login-result
+    grep -q ubus_rpc_session /tmp/login-result
+    echo PASS-access
+}
+case "$cmd" in
+    init) g queue "${pkg}1.apk";;
+    seed) version 1 install;g confirm;reference >/tmp/nand/before;state confirmed;;
+    race)
+        version 1 install
+        state confirmed
+        journal=/tmp/nand/.beam-guard/current
+        cp "$journal" /tmp/original
+        read -r _ active previous rest <"$journal"
+        touch /tmp/guard-hold
+        g queue "${pkg}2.apk" >/tmp/first &
+        writer=$!
+        until test -e /tmp/guard-held;do kill -0 "$writer" || exit 1;sleep 1;done
+        # Hold the real lock after validating the archive but before the
+        # queued journal commit. The existing confirmed rollback is valid.
+        cp "$guard/inbox/transaction" /tmp/transaction
+        if g queue "${pkg}2.apk";then exit 1;fi
+        if g rollback "$active" "$previous";then exit 1;fi
+        cmp "$journal" /tmp/original
+        cmp /tmp/transaction "$guard/inbox/transaction"
+        rm /tmp/guard-hold
+        wait "$writer"
+        cmp /tmp/first /tmp/transaction
+        state queued
+        cp "$journal" /tmp/pending
+        if g queue "${pkg}2.apk";then exit 1;fi
+        if g rollback "$active" "$previous";then exit 1;fi
+        cmp "$journal" /tmp/pending
+        cmp /tmp/transaction "$guard/inbox/transaction"
+        cp /tmp/transaction /tmp/nand/expected-tx
+        echo PASS-serialized-race;;
+    compete)
+        state testing
+        version 2 upgrade
+        cmp /tmp/nand/expected-tx /merged/.beam-generation
+        read -r _ active previous rest </tmp/nand/.beam-guard/current
+        if g queue "${pkg}2.apk";then exit 1;fi
+        if g rollback "$active" "$previous";then exit 1;fi
+        reference >/tmp/nand/after
+        sync
+        g confirm
+        if g confirm;then exit 1;fi
+        if g rollback "$previous" "$active";then exit 1;fi
+        state confirmed
+        echo PASS-serialized-compete;;
+    queue|retry|legacy|mismatch)
+        state confirmed
+        version 1 install
+        reference | cmp - /tmp/nand/before
+        g queue "${pkg}2.apk"
+        state queued
+        set -- "$guard"/*/guardprobe-1.0-r2.apk
+        test -f "$1"
+        if [ "$#" != 1 ];then echo "STALE-ARCHIVES=$#";exit 1;fi
+        case "$cmd" in
+            legacy)
+                tx=$(cat "$guard/inbox/transaction")
+                rm "$guard/inbox/transaction"
+                mv "$guard/inbox" "$guard/$tx";;
+            mismatch) echo interrupted >"$guard/inbox/transaction";;
+        esac;;
+    reconcile)
+        if [ -e /tmp/beam-guard-testing ];then
+            version 2 upgrade
+            state testing
+            reference >/tmp/nand/after
+            g confirm
+        else
+            version 1 install
+            reference | cmp - /tmp/nand/before
+            state confirmed
+            g queue "${pkg}2.apk"
+        fi;;
+    resolve)
+        version 2 upgrade
+        if test -s /tmp/beam-guard-testing;then
+            if [ -s /tmp/nand/after ];then reference | cmp - /tmp/nand/after;fi
+            reference >/tmp/nand/after
+            g confirm
+        fi
+        reference | cmp - /tmp/nand/after
+        state confirmed;;
+    trial|confirm)
+        version 2 upgrade
+        state testing
+        if [ "$cmd" = confirm ];then
+            reference >/tmp/nand/after
+            sync
+            g confirm
+        fi;;
+    rollback|good)
+        state confirmed
+        version 2 upgrade
+        reference | cmp - /tmp/nand/after
+        if [ "$cmd" = rollback ];then
+            read -r _ active previous rest </tmp/nand/.beam-guard/current
+            g rollback "$active" "$previous"
+        else access;fi;;
+    original|restored|manual)
+        version 1 install
+        reference | cmp - /tmp/nand/before
+        if [ "$cmd" = original ];then state confirmed;else state restored;fi
+        if [ -e "$guard/failed" ];then echo STALE-FAILED-UPPER;exit 1;fi
+        if [ "$cmd" = restored ];then
+            g blocked guardprobe=1.0-r2
+            if g queue "${pkg}2.apk";then exit 1;fi
+        elif g blocked guardprobe=1.0-r2;then exit 1;fi
+        access;;
+    *) exit 1;;
+esac
+echo "PASS-power-$cmd"

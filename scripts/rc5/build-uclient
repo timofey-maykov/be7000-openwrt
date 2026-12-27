@@ -1,0 +1,20 @@
+#!/bin/bash
+# Build with the exact SDK snapshot used by 1.6.11. Never download at build time.
+set -euo pipefail
+here=$(cd "$(dirname "$0")"; pwd)
+output=${1:?absolute output path}
+[[ "$output" = /* ]]
+export STAGING_DIR=${STAGING_DIR:-/sdk/owrt/staging_dir}
+cc=("$STAGING_DIR"/toolchain-aarch64*/bin/aarch64-openwrt-linux-musl-gcc)
+target=$STAGING_DIR/target-aarch64_cortex-a73_musl/usr
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+src=$STAGING_DIR/../dl/uclient-2026.06.07~daad21fa.tar.zst
+echo "35c51545ee092b816249799d283838ffba904292636c495818d864c56b554fe0  $src" | sha256sum -c -
+tar --zstd -xf "$src" --strip-components=1
+patch -p1 --fuzz=0 <"$here/uclient-long-headers.patch"
+"${cc[0]}" -Os -s -fPIC -shared -Wall -Werror -Wformat -Werror=format-security \
+ -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wl,-z,max-page-size=4096,-z,relro,-z,now,-z,defs \
+ -Wl,-soname,libuclient.so -I"$target/include" -L"$target/lib" \
+ uclient.c uclient-http.c uclient-utils.c -lubox -ldl -o "$output"

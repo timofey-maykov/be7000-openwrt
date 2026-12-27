@@ -1,0 +1,36 @@
+#!/bin/bash
+# Disposable guest disks only. Read-only repository, firmware and payload.
+set -euo pipefail
+cd "$(mktemp -d)"
+tar -xf /input.bin sysupgrade-xiaomi_be7000/root
+unsquashfs -no-progress -d root sysupgrade-xiaomi_be7000/root >/dev/null
+grep -qx 'VERSION=1.6.11' root/etc/be7000-release
+cmp root/usr/libexec/beam-guard-clone /clone
+test -x root/usr/sbin/beam-guard
+test -x root/bin/false || ln -s busybox root/bin/false
+cp /payload.apk root/pigz.apk
+cat /tests/fake >>root/lib/functions/beam-guard.sh
+python3 - <<'PY'
+from pathlib import Path
+src=Path('/tests/check').read_text().replace('set -ex\n','set -e\n',1)
+def insert(anchor,body):
+    global src
+    if src.count(anchor)!=1:raise RuntimeError(anchor)
+    src=src.replace(anchor,anchor+body)
+insert('mount -t proc proc /proc\n', '''test "$$" = 1
+grep -qw crash_fixture=1 /proc/cmdline
+''')
+insert('   chroot /merged apk --no-network info -e pigz\n',Path('/tests/crash/trial').read_text())
+insert(' echo PASS-local-access\n',Path('/tests/crash/verify').read_text())
+Path('root/check').write_text(src)
+PY
+hash=$(openssl passwd -6 test-only-not-real)
+sed -i "s|PLACEHOLDER|$hash|" root/check
+chmod +x root/check
+mkdir -p root/{merged,rom,overlay}
+truncate -s 240M /tmp/rootdisk
+mkfs.ext4 -q -F -d root /tmp/rootdisk
+cp /tmp/rootdisk /out/base.img
+truncate -s 48M /tmp/empty
+mkfs.ext4 -q -F /tmp/empty
+cp /tmp/empty /out/blank.img

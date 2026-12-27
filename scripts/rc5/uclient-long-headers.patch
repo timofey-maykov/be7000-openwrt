@@ -1,0 +1,25 @@
+--- a/uclient-http.c
++++ b/uclient-http.c
+@@ -820,0 +821,4 @@
++/* ustream has one receive buffer. A full header line plus the
++ * continuation lookahead must fit, including large CSP headers. */
++#define UCLIENT_HTTP_RX_SIZE 16384
++
+@@ -844 +848,3 @@
+-			if (!sep)
++			if (!sep) {
++				if (len >= UCLIENT_HTTP_RX_SIZE)
++					uclient_http_error(uh, UCLIENT_ERROR_CONNECT);
+@@ -845,0 +852 @@
++			}
+@@ -853 +860,3 @@
+-				if (!*next)
++				if (!*next) {
++					if (len >= UCLIENT_HTTP_RX_SIZE)
++						uclient_http_error(uh, UCLIENT_ERROR_CONNECT);
+@@ -854,0 +864 @@
++				}
+@@ -934,0 +945 @@
++	us->r.buffer_len = UCLIENT_HTTP_RX_SIZE;
+@@ -1020,0 +1032 @@
++	us->r.buffer_len = UCLIENT_HTTP_RX_SIZE;

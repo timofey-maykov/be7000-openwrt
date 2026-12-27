@@ -1,0 +1,8 @@
+set -eu
+for profile in single single-ext dual dual-ext;do
+    bash run "$profile" init installed upgraded failed timeout extra pre persist
+    grep -q 'post-upgrade exit 1$' <(tr -d '\r' < "$profile"/failed-*.log)
+    grep -q 'post-upgrade exit 124' "$profile"/timeout-*.log
+    grep -q 'pre-upgrade exit 42' "$profile"/pre-*.log
+    grep -q 'unexpected-config' "$profile"/extra-*.log
+done

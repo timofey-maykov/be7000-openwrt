@@ -1,0 +1,199 @@
+pkg=/pigz.apk
+name=pigz
+version=2.8-r1
+sample=/merged/etc/sentinel
+module=/mac80211_hwsim.ko
+if [ -f /tmp/mac80211_hwsim.ko ];then
+ module=/tmp/mac80211_hwsim.ko
+ pkg=/pkgs/packages/tree-2.3.1-r1.apk
+ name=tree
+ version=2.3.1-r1
+ sample=/merged/etc/config/beam_demo
+fi
+insmod "$module" radios=4 regtest=5
+iw dev
+ip link add lablan type dummy
+ip link set lablan up
+mkdir /tmp/nif
+cat >/tmp/nif/network <<'NET'
+config interface 'lan'
+ option device 'lablan'
+ option proto 'static'
+ option ipaddr '192.0.2.1'
+ option netmask '255.255.255.0'
+NET
+if [ "$cmd" = wan-drop ];then
+ ip link add labwan type dummy
+ ip link set labwan up
+ cat >>/tmp/nif/network <<'NET'
+config interface 'wan'
+ option device 'labwan'
+ option proto 'static'
+ option auto '0'
+ option ipaddr '198.51.100.2'
+ option netmask '255.255.255.0'
+ option gateway '198.51.100.1'
+NET
+fi
+chroot /merged ubusd &
+until test -S /tmp/run/ubus/ubus.sock;do sleep 1;done
+chroot /merged netifd -c /tmp/nif >/tmp/netlog 2>&1 &
+chroot /merged rpcd &
+sleep 1
+ubus -t 5 wait_for network.interface.lan
+ubus call network.interface.lan status
+ap(){
+ cat >"/tmp/$1.conf" <<AP
+interface=$1
+driver=nl80211
+hw_mode=$2
+channel=$3
+ssid=GuardVM-$1
+AP
+ chroot /merged hostapd -B "/tmp/$1.conf"
+}
+chroot /merged uhttpd -f -h /www -p 192.0.2.1:80 -x /cgi-bin -u /ubus &
+ap wlan0 g 1
+ap wlan1 a 36
+iw dev wlan2 set type mp
+ip link set wlan2 up
+iw dev wlan2 mesh join lab freq 5220
+iw dev
+health(){ chroot /merged /rom/usr/libexec/beam-guard-health; }
+ready(){
+ health >/tmp/observed
+ cat /tmp/observed
+ for key in 'lan 192.0.2.1' 'wifi AP 2 1' 'wifi AP 5 1' 'wifi mesh 5 1' home;do
+  grep -Fxq "$key" /tmp/observed
+ done
+ test -z "$(ip -4 route show default)"
+}
+bad_iw(){
+ printf '#!/bin/sh\necho "Interface incomplete"\nexit 1\n' >/tmp/iw-error
+ chmod 755 /tmp/iw-error
+ mount -o bind /tmp/iw-error /merged/usr/sbin/iw
+}
+ready
+case "$cmd" in
+ init)
+  bad_iw
+  if g queue "$pkg";then echo BAD-QUEUE;exit 1;fi
+  if g status |grep -q '"state":"queued"';then exit 1;fi
+  umount /merged/usr/sbin/iw
+  ready
+  sha256sum /merged/etc/shadow "$sample" /merged/etc/apk/world /merged/lib/apk/db/installed >/tmp/nand/reference
+  g queue "$pkg"
+  cmp /tmp/observed /tmp/nand/.beam-guard/health
+  echo PASS-baseline;;
+ restored|good)
+  if [ "$cmd" = restored ];then
+   sha256sum -c /tmp/nand/reference
+   g status|grep -q '"state":"restored"'
+   g blocked "$name=$version"
+   if chroot /merged apk info -e "$name";then exit 1;fi
+   if g queue "$pkg";then exit 1;fi
+  else
+   chroot /merged "$name" --version
+   g status|grep -q '"state":"confirmed"'
+  fi
+  ip link set wlan3 up
+  iw dev wlan3 scan freq 2412 5180 |grep -E "SSID:|freq:" || :
+  for radio in wlan0 wlan1;do
+    freq=2412
+    [ "$radio" = wlan0 ] || freq=5180
+    iw dev wlan3 connect "GuardVM-$radio" "$freq"
+    sleep 1
+    iw dev wlan3 link
+    iw dev wlan3 link |grep -F "SSID: GuardVM-$radio"
+    iw dev wlan3 disconnect
+  done
+  echo PASS-association
+  ubus call session login '{"username":"root","password":"test-only-not-real"}' >/tmp/right
+  grep -q ubus_rpc_session /tmp/right
+  echo PASS-access;;
+ planned)
+  test -s /tmp/beam-guard-testing
+  chroot /merged "$name" --version
+  chroot /merged /etc/init.d/beam-guard stop
+  test -e /tmp/beam-guard-shutdown
+  test ! -e /tmp/beam-guard-testing
+  read -r state _ _ _ reason attempts rest </tmp/nand/.beam-guard/current
+  test "$state:$reason:$attempts" = testing:interrupted:1
+  if g blocked "$name=$version";then exit 1;fi
+  echo PASS-watch-planned;;
+ native)
+  test -s /tmp/beam-guard-testing
+  chroot /merged "$name" --version
+  chroot /merged /etc/init.d/beam-guard boot
+  chroot /merged /etc/init.d/be7000-bootconfirm start
+  test -e /tmp/beam-guard-rcdone
+  read -r start rest </proc/uptime
+  while test -s /tmp/beam-guard-testing;do
+    read -r now rest </proc/uptime
+    test "$((${now%.*}-${start%.*}))" -lt 65
+    sleep 1
+  done
+  read -r now rest </proc/uptime
+  echo "NATIVE $start $now"
+  test "$((${now%.*}-${start%.*}))" -ge 39
+  g status |grep -q '"state":"confirmed"'
+  echo PASS-watch-native;;
+ *)
+  test -s /tmp/beam-guard-testing
+  chroot /merged "$name" --version
+  chroot /merged /etc/init.d/be7000-bootconfirm start
+  test -e /tmp/beam-guard-rcdone
+  case "$cmd" in
+    ap5) ip link set wlan1 down;;
+    ap2) ip link set wlan0 down;;
+    mesh) iw dev wlan2 mesh leave;;
+    probe) bad_iw;;
+    lan) ubus call network.interface.lan down;;
+    luci) mount -o bind /dev/null /merged/www/cgi-bin/luci;;
+    home) mount -o bind /dev/null /merged/www/luci-static/beam-home/home.js;;
+    extra) ap wlan3 a 44;;
+    wan) :;;
+    wan-drop)
+      ubus call network.interface.wan up
+      for i in 1 2 3 4 5;do
+        ip -4 route show default |grep -q 'via 198.51.100.1 dev labwan' && break
+        sleep 1
+      done
+      ip -4 route show default |grep 'via 198.51.100.1 dev labwan';;
+    *) exit 1;;
+  esac
+  if health >/tmp/after;then cat /tmp/after;fi
+  # Only the scheduler and reboot request are virtualized. Use the image's
+  # actual watcher, probes, service retries, journal and transaction commands.
+  sed -e 's@^now(){.*@time=0; now(){ echo "$time"; }; sleep(){ time=$((time+$1)); }@' \
+      -e 's/^reboot$/echo REBOOT-REQUEST/' /merged/rom/usr/libexec/beam-guard-watch >/tmp/observe
+  if [ "$cmd" = wan-drop ];then
+    # Disconnect the dummy uplink between the first and second successful probes.
+    sed -i '/^    sleep 5/i    if [ "$ok" = 1 ];then ubus call network.interface.wan down >/dev/null; test -z "$(ip -4 route show default)"; touch /tmp/wan-lost; fi' /tmp/observe
+  fi
+  chroot /merged /bin/sh /tmp/observe >/tmp/watch
+  if [ "$cmd" = wan-drop ];then
+    test -e /tmp/wan-lost
+    test -z "$(ip -4 route show default)"
+    ready
+    echo PASS-wan-lost
+  fi
+  test ! -e /tmp/beam-guard-testing
+  g status >/tmp/final
+  cat /tmp/final
+  case "$cmd" in
+   extra|wan|wan-drop)
+    test ! -s /tmp/watch
+    grep -q '"state":"confirmed"' /tmp/final;;
+   *)
+    grep -qx REBOOT-REQUEST /tmp/watch
+    grep -q '"reason":"health-failed"' /tmp/final
+    if test -e /tmp/nand/attempt;then
+      grep -q '"state":"rollback"' /tmp/final
+    else
+      grep -q '"state":"testing"' /tmp/final
+      touch /tmp/nand/attempt
+    fi;;
+  esac
+  echo PASS-watch-"$cmd";;
+esac

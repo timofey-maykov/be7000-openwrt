@@ -183,11 +183,12 @@ def unpack():
             ]
         )
     )
+    os.environ["BEAM_KERNEL"] = KERNEL
     from transaction import stage_plan
     repos = []
     urls = (ROOT / "etc/apk/repositories.d/customfeeds.list").read_text().splitlines()
     for name, path in RELEASE.get("store", {}).items():
-        slot = KERNEL if name.startswith("kmod-") else "userspace"
+        slot = KERNEL if name.startswith("kmod-") or name == "strongswan-default" else "userspace"
         require(
             name in json.loads(Path("selection.json").read_text())
             and "FEED=" + RELEASE["feed"] in release
@@ -410,7 +411,7 @@ def install_names(names, feed, profile):
         if path is None:
             actual_names.append(name)
             continue
-        slot = profile["kernel"] if name.startswith("kmod-") else "userspace"
+        slot = profile["kernel"] if name.startswith("kmod-") or name == "strongswan-default" else "userspace"
         require(
             path == f"store/{profile['feed']}/aarch64_cortex-a73/{slot}/{name}"
             and ".." not in Path(path).parts,
@@ -423,7 +424,7 @@ def install_names(names, feed, profile):
             and re.fullmatch(re.escape(name) + r"(?:-?[0-9][a-zA-Z0-9._+-]*)?", actual),
             "wrong store package",
         )
-        if name.startswith("kmod-"):
+        if name.startswith("kmod-") or name == "strongswan-default":
             require(info["kernel"] == profile["kernel"], "wrong store kernel")
         actual_names.append(actual)
     return actual_names
@@ -460,6 +461,8 @@ def build(base, feed, kit, out):
             "FEED": str(Path(feed).resolve()),
             "TESTS": str(HERE.parent),
         }
+        if os.environ.get("BEAM_STAGE_GUARD_APKS") == "1":
+            env["BEAM_STAGE_GUARD_APKS"] = "1"
         try:
             run(
                 "make",
@@ -477,6 +480,11 @@ def build(base, feed, kit, out):
             raise
         # Keep the directory writable by the host runner on Linux bind mounts.
         owner = Path(out).parent.stat()
+        if env.get("BEAM_STAGE_GUARD_APKS") == "1":
+            bundle = Path(out).parent / "guard-bundle"
+            shutil.copytree(work / "guard-bundle", bundle)
+            for path in [*bundle.iterdir(), bundle]:
+                os.chown(path, owner.st_uid, owner.st_gid, follow_symlinks=False)
         shutil.copytree(work / "out", out)
         for path in [*Path(out).iterdir(), Path(out)]:
             os.chown(path, owner.st_uid, owner.st_gid, follow_symlinks=False)

@@ -191,7 +191,7 @@ compatible() {
 	case "$kernel" in "$(cat /proc/sys/kernel/osrelease)~$abi-r"[0-9]*) return 0 ;; *) return 1 ;; esac
 }
 case "$name" in
-	kmod-*) compatible || { state abi; exit; }; api=$api/$kernel ;;
+	kmod-*|strongswan-default) compatible || { state abi; exit; }; api=$api/$kernel ;;
 	*) api=$api/userspace ;;
 esac
 profile=$(printf '%s' "$api/$index_key" | sha256sum | cut -c1-16)

@@ -238,3 +238,12 @@ assert.equal(JSON.parse(await ci('store/claim',41)).profile,base+slim);
 assert.equal((await v2(prior,'POST')).state,'queued');
 assert.equal(JSON.parse(await ci('store/claim',42)).profile,prior.slice(0,prior.lastIndexOf('/')));
 console.log('PASS independent BBR queues and incompatible profiles');
+
+const xfrm=base+'7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1';
+db.exec('DELETE FROM store_jobs');
+for (const path of [base+'userspace',base+slim]) {
+  assert.equal((await v2(path+'/strongswan-default','POST')).state,'profile');
+}
+assert.equal((await v2(xfrm+'/strongswan-default','POST')).state,'queued');
+assert.equal(JSON.parse(await ci('store/claim',43)).profile,xfrm);
+console.log('PASS StrongSwan requires the XFRM profile');

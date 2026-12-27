@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    apply|boot)
+        grep -qx 1.0-r1 /usr/share/guardprobe/version
+        test "$(uci get guardprobe.main.version)" = 1.0-r1
+        test "$(uci get guardprobe.main.hook)" = post-install;;
+    clean)
+        test ! -e /usr/share/guardprobe/version
+        test ! -e /etc/config/unrelated
+        # The package does not own user configuration. Preserve it on delete.
+        test "$(uci get guardprobe.main.version)" = 1.0-r1;;
+    *) exit 1;;
+esac

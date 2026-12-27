@@ -16,7 +16,7 @@ set -eu
 repo=$(cd "$(dirname "$0")/.." && pwd)
 src=$1
 apkfile=$2
-out=$PWD/luci-app-vantage-1.3.7-r2.apk
+out=$PWD/luci-app-vantage-1.3.7-r3.apk
 echo "fb81191f5cc7ac5d30f3c18474dfbb11eca028831adbba717b143cf8d8dc04dc  $src" | sha256sum -c -
 echo "54e0ca44126590857c9a79b8e414ec92ab8510dfcfccac1633a2350e272b60a1  $apkfile" | sha256sum -c -
 tmp=$(mktemp -d)
@@ -29,11 +29,12 @@ for hook in post-install post-upgrade pre-deinstall; do
  grep -q '^#!/bin/sh' "$hook"
 done
 patch --batch --fuzz=0 -p1 <"$repo/patches/luci/vantage/standalone.patch"
+patch --batch --fuzz=0 -p1 <"$repo/patches/luci/vantage/observed-links.patch"
 cp -R luci-app-vantage/root pkg
 cp -R luci-app-vantage/htdocs pkg/www
 chmod 755 pkg/usr/libexec/rpcd/luci.vantage.ports
 chown -R 0:0 pkg
-apk mkpkg -F pkg -o "$out" -I name:luci-app-vantage -I version:1.3.7-r2 \
+apk mkpkg -F pkg -o "$out" -I name:luci-app-vantage -I version:1.3.7-r3 \
  -I arch:noarch -I license:GPL-3.0-or-later -I maintainer:anothaDev \
  -I url:https://github.com/anothaDev/luci-theme-vantage \
  -I 'description:Vantage dashboard for all LuCI themes on Beam WRT' \

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Disposable chroot only. Requires a signed pigz 2.8-r1 fixture.
+set -eu
+test -f /tmp/beam-image-test
+test -f /tmp/pigz.apk
+export BE7000_RESET_SYS_UBI=/tmp/ubi BE7000_RESET_PROC_MOUNTS=/tmp/mounts
+mkdir -p /tmp/ubi/ubi0_2 /tmp/fresh
+echo rootfs_data >/tmp/ubi/ubi0_2/name
+echo 'ubi0:rootfs_data /tmp/fresh ubifs rw 0 0' >/tmp/mounts
+guard=/usr/sbin/beam-guard
+"$guard" status | grep -q '"state":"idle"'
+grep -qx /etc/beam-guard.deny /etc/sysupgrade.conf
+echo pigz=2.8-r1 >/etc/beam-guard.deny
+. /usr/share/beam-169/restore-guard
+# Emulate a successful prior migration. The solver and actual installer are unchanged.
+restore_ready(){ return 0; }
+apk(){ /usr/bin/apk --no-network --repositories-file /dev/null "$@"; }
+before=$(sha256sum /etc/apk/world /lib/apk/db/installed)
+if restore_add /tmp/pigz.apk;then exit 1;fi
+test "$before" = "$(sha256sum /etc/apk/world /lib/apk/db/installed)"
+if printf '( 1/12) Upgrading pigz (2.8-r0 -> 2.8-r1)\n' | "$guard" allow-plan;then exit 1;fi
+echo pigz=2.8-r0 >/etc/beam-guard.deny
+restore_add /tmp/pigz.apk
+pigz --version
+echo PASS-preserved-deny-fresh-db

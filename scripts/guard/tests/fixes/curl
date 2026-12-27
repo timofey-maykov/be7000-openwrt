@@ -1,0 +1,10 @@
+#!/bin/sh
+# Replace curl in a disposable guest with the signed fixture directory.
+set -eu
+out=
+while [ "$#" -gt 1 ];do
+    if [ "$1" = -o ];then shift;out=$1;fi
+    shift
+done
+[ -n "$out" ]
+cp "/fixture/${1##*/}" "$out"

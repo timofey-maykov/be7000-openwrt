@@ -1,0 +1,25 @@
+#!/bin/sh /etc/rc.common
+START=01
+STOP=01
+boot() {
+    [ ! -e /tmp/beam-guard-safe ] || return 0
+    . /rom/lib/functions/beam-guard-upgrade.sh
+    bg_import || { touch /tmp/beam-guard-import-failed;return 1; }
+    if [ -s /tmp/beam-guard-deny ] && [ ! -f /tmp/beam-guard-safe ];then
+        { cat /tmp/beam-guard-deny; [ ! -f /etc/beam-guard.deny ] || cat /etc/beam-guard.deny; } | sort -u >/tmp/beam-guard-copy
+        cmp -s /etc/beam-guard.deny /tmp/beam-guard-copy || {
+            cp /tmp/beam-guard-copy /etc/.guard-new && mv /etc/.guard-new /etc/beam-guard.deny
+        }
+    fi
+    if [ ! -s /tmp/beam-guard-testing ];then
+        /rom/usr/sbin/beam-guard sync-admin || logger -t beam-guard "recovery account unavailable"
+        return 0
+    fi
+    start-stop-daemon -S -b -m -p /tmp/beam-guard.pid -x /bin/sh -- /rom/usr/libexec/beam-guard-watch
+}
+stop() {
+    [ -e /tmp/beam-guard-safe ] || /rom/usr/sbin/beam-guard sync-admin || :
+    [ -s /tmp/beam-guard-testing ] || return 0
+    touch /tmp/beam-guard-shutdown
+    /rom/usr/sbin/beam-guard shutdown
+}

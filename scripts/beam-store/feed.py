@@ -24,14 +24,15 @@ PROTECTED = {'kernel','base-files','libc','busybox','procd','netifd','ubus','ubu
 SLUG = r'[A-Za-z0-9][a-zA-Z0-9+_.-]{0,95}'
 
 
-def compatible(path):
+def compatible(path, kernel=kmods.VERSION):
     """Ignore legacy architectures, unrelated release lines and other kernel ABIs."""
+    abi = kernel.split('~',1)[1].split('-',1)[0]
     return any(re.fullmatch('feed/' + prefix + '/packages.adb', path) for prefix in (
         PROFILE + '/' + SLUG,
         '(?:extra|hybrid-failover|steer)/' + ARCH,
         r'beam-1\.6\.0/' + ARCH + '/base',
-        'targets/qualcommbe/ipq95xx/' + kmods.ABI + '/packages',
-        'store/' + PROFILE + '/(?:userspace|' + re.escape(kmods.VERSION) + ')/' + SLUG,
+        'targets/qualcommbe/ipq95xx/' + re.escape(abi) + '/packages',
+        'store/' + PROFILE + '/(?:userspace|' + re.escape(kernel) + ')/' + SLUG,
         r'request/1\.6\.5/' + ARCH + '/' + SLUG,
     ))
 
@@ -41,16 +42,47 @@ def download(url, path):
                     '-o',str(path),url], check=True, timeout=190)
 
 
+def pinned_tree(api):
+    # Git Trees returns a tree object ID. Checkout and raw URLs need a commit.
+    obj = api('git/ref/heads/gh-pages').get('object', {})
+    commit = obj.get('sha')
+    if obj.get('type') != 'commit' or not re.fullmatch('[0-9a-f]{40}', commit or ''):
+        raise RuntimeError('incomplete or invalid feed commit')
+    tree = api('git/trees/'+commit+'?recursive=1')
+    if tree.get('truncated') is not False or not re.fullmatch('[0-9a-f]{40}',tree.get('sha') or ''):
+        raise RuntimeError('incomplete feed tree')
+    return commit, tree
+
+
 def snapshot(tmp):
-    tree = tmp/'tree.json'
-    download(f'https://api.github.com/repos/{REPO}/git/trees/gh-pages?recursive=1',tree)
-    value = json.loads(tree.read_bytes())
+    def api(path):
+        doc = tmp/'tree.json'
+        download(f'https://api.github.com/repos/{REPO}/'+path,doc)
+        return json.loads(doc.read_bytes())
+
+    try:
+        sha, value = pinned_tree(api)
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode != 22:
+            raise
+        # HTTP errors such as an anonymous REST rate limit. Pin a single Git
+        # tree without checkout. Index and archive verification is unchanged.
+        repo = tmp/'feed.git'
+        git = ['git', '--git-dir', str(repo)]
+        subprocess.run(['git','init','--bare','-q',str(repo)], check=True, timeout=15)
+        subprocess.run(git+['fetch','--no-tags','--depth=1','--filter=blob:none',
+                       f'https://github.com/{REPO}.git','refs/heads/gh-pages'],
+                       check=True, timeout=120)
+        sha = subprocess.check_output(git+['rev-parse','FETCH_HEAD^{commit}'],text=True,timeout=10).strip()
+        names = subprocess.check_output(git+['ls-tree','-r','--name-only',sha,'--','feed'],
+                                        text=True,timeout=30).splitlines()
+        value = dict(sha=sha,truncated=False,tree=[dict(type='blob',path=p) for p in names])
     if value.get('truncated') is not False or not re.fullmatch('[0-9a-f]{40}',value['sha']):
         raise RuntimeError('incomplete feed tree')
     paths = sorted(r['path'] for r in value['tree'] if r['type']=='blob' and compatible(r['path']))
     if not paths:
         raise RuntimeError('missing feed indexes')
-    return f"https://raw.githubusercontent.com/{REPO}/{value['sha']}/", paths
+    return f"https://raw.githubusercontent.com/{REPO}/{sha}/", paths
 
 
 def verify(apk, path):

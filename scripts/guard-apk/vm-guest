@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eu
+cd /tmp/bg-target.12345/.beam-guard/uuid
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+root=/tmp/bg-root.12345
+state=/tmp/state
+guard() { sh ./guard-apk "$@"; }
+snapshot() { awk '/^P:/{pkg=$0} /^V:/{print pkg,$0}' "$root/lib/apk/db/installed"|sort; }
+probe() {
+    cp probe "$root/tmp/gate-smoke"
+    chroot "$root" /bin/sh /tmp/gate-smoke "$1"
+    rm "$root/tmp/gate-smoke"
+}
+stage=$(cat "$state/stage" 2>/dev/null || echo apply)
+case "$stage" in
+    apply)
+        snapshot >"$state/before"
+        cp "$root/etc/apk/world" "$state/world"
+        guard --check / "$PWD"/pkg-*.apk >"$state/request"
+        if [ -f expect ]; then
+            cut -d= -f1 "$state/request" | grep -Fxq "$(cat expect)"
+        fi
+        guard "$root" "$PWD"/pkg-*.apk >"$state/actual"
+        cmp "$state/request" "$state/actual"
+        snapshot >"$state/after"
+        probe apply
+        next=boot;;
+    boot)
+        snapshot >/tmp/packages
+        cmp "$state/after" /tmp/packages
+        probe boot
+        next=remove;;
+    remove)
+        set --
+        while IFS='=' read -r pkg version;do
+            if grep -qF "P:$pkg " "$state/before";then echo 'existing package requires upgrade scenario' >&2;exit 1;fi
+            set -- "$@" "$pkg"
+        done <"$state/request"
+        apk --root "$root" --no-scripts --no-commit-hooks --repositories-file /dev/null --no-cache --no-network del "$@"
+        next=clean;;
+    clean)
+        snapshot >/tmp/packages
+        cmp "$state/before" /tmp/packages
+        cmp "$state/world" "$root/etc/apk/world"
+        probe clean
+        next=complete;;
+    *) exit 1;;
+esac
+echo "$next" >"$state/stage"
+sync
+echo "GATE PASS $(cat mode) $stage"

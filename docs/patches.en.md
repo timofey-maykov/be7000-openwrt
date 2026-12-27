@@ -2,9 +2,13 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
-**1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.11 Slim** · [Beam Home on your phone](beam-home.en.md)
 
-Updated Linux to 7.3.10, ath12k to r10 and PPE to r5. Device names assigned by MAC appear in LuCI, Beam Home and exclusion lists.
+Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI. Beam WRT uses Xiaomi board data on both bands and retains per-device calibration. You can try the previous Beam WRT data for each band. The 2.4 GHz trial requires a reboot. If you do not confirm the trial in time, the previous selection is restored.
+
+r12 retains queue handling fixes for band transitions. Measurements on one access point do not establish throughput through a second mesh node. [ath12k r12](benchmarks.en.md#ath12k-r12)
+
+## 1.6.8 source archive
 
 Beam WRT 1.6.8 for Xiaomi BE7000 RC06 uses Linux 7.3.8 and Wi-Fi backports 7.2. [Release notes](release-notes/v1.6.8.md#english)
 

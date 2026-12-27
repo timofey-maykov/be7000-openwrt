@@ -1,0 +1,7 @@
+{
+ "luci-app-beam-guard":{
+  "description":"Beam Guard history and scheduled recovery",
+  "read":{"ubus":{"beam-guard":["status"]}},
+  "write":{"ubus":{"beam-guard":["rollback"]}}
+ }
+}

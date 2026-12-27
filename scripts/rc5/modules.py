@@ -76,6 +76,7 @@ def main():
     if len(packages) != 186 or set(Path('old').glob('*.apk')) != {
             Path('old') / (name + '-' + meta['version'] + '.apk') for name, meta in packages.items()}:
         raise RuntimeError('The template packages differ from the release manifest')
+    xfrm = "CONFIG_XFRM=y" in options
     count = 0
     for name, meta in packages.items():
         old = Path('old') / (name + '-' + meta['version'] + '.apk')
@@ -89,8 +90,13 @@ def main():
         revision = re.sub(r'-r(\d+)$', lambda m: '-r' + str(int(m[1]) + 2), meta['version'])
         if name == 'kmod-qcom-ppe':
             revision = '7.3.8-r5'
-        if name == 'kmod-ath12k': revision = '7.3.8.7.2-r10'
         revision = revision.replace('7.3.8', '7.3.10')
+        if xfrm:
+            revision = re.sub(r'-r(\d+)$', lambda m: '-r'+str(int(m[1])+1), revision)
+            if name == 'kmod-iptunnel4':
+                hooks = scripts
+        if name == 'kmod-ath12k':
+            revision = '7.3.10.7.2-r12' if xfrm else '7.3.10.7.2-r10'
         info.update(version=version if name == 'kernel' else revision, depends=' '.join(deps))
         dest = feed / (name + '-' + info['version'] + '.apk')
         with TemporaryDirectory() as temp:
@@ -125,6 +131,9 @@ def main():
                 args.extend(['--script', f'{slot}:{path}'])
             run(*args)
             meta.update(version=info['version'], depends=deps)
+    if xfrm:
+        import ipsec
+        ipsec.add(packages, modules, version, sign, hooks)
     index = feed / 'packages.adb'
     run('apk', 'mkndx', '--keys-dir', keys, '--sign-key', sign, '-o', index, *sorted(feed.glob('*.apk')))
     run('apk', '--keys-dir', keys, 'verify', index, *feed.glob('*.apk'))

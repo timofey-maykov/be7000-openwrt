@@ -2,9 +2,13 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
-**1.6.9 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+**1.6.11 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
 
-Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设置的设备名称会显示在 LuCI、Beam Home 和排除列表中。
+内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r6。内核已启用 XFRM，IPsec 模块通过匹配新 ABI 的软件源单独安装。 Beam WRT 在两个频段均使用小米板级数据，保留每台设备的校准值。可以按频段试用旧版 Beam WRT 数据，2.4 GHz 需要重启。未在限时内确认时会恢复试用前的设置。
+
+r12 保留了切换频段时的队列处理修复。单台路由器的测量结果不能代表经过第二个 Mesh 节点时的吞吐量。 [ath12k r12](benchmarks.zh.md#ath12k-r12)
+
+## 1.6.8 源码归档
 
 小米 BE7000 RC06 的 Beam WRT 1.6.8 使用 Linux 7.3.8 和 Wi-Fi backports 7.2。[版本说明](release-notes/v1.6.8.md#中文)
 

@@ -1,0 +1,59 @@
+#!/bin/bash
+# Inside a disposable Linux container only, no networking.
+set -euo pipefail
+cd "$(mktemp -d)"
+test -d /lab
+here=$(cd /repo/scripts/guard/tests/migrate; pwd)
+test -s /input/old.bin && test -s /input/new.bin
+from=${BEAM_MIGRATE_FROM:-1.6.10}
+cp "$here"/{run,all} /lab/
+for gen in old new;do
+    mkdir "$gen"
+    tar -xf "/input/$gen.bin" sysupgrade-xiaomi_be7000/root
+    unsquashfs -no-progress -d "$gen/fw" sysupgrade-xiaomi_be7000/root
+    root=$gen/fw
+    mkdir -p "$root"/{merged,rom,overlay,pkgs}
+    if [ "$gen" = old ];then
+        grep -Fxq "VERSION=$from" "$root/etc/be7000-release"
+        cp /feed/main-d958caf/aarch64_cortex-a73/packages/{htop-3.5.1-r1.apk,tree-2.3.1-r1.apk} "$root/pkgs/"
+        case "$from" in
+            1.6.8)
+                mkdir "$root/driver"
+                cp /input/kmod-ath12k-7.3.8.7.2-r9.apk "$root/driver/"
+                cp /input/{kmod-dummy-7.3.8-r3.apk,beam-fixes-1.6.8-r30.apk,luci-app-beam-bdf-1.6.8-r8.apk} "$root/pkgs/";;
+            1.6.9)
+                mkdir "$root/fixes"
+                cp /input/{store,dashboard}.apk "$root/fixes/"
+                cp /input/kmod-dummy-7.3.10-r3.apk "$root/pkgs/";;
+            1.6.10) cp /input/{kmod-dummy-7.3.10-r3.apk,r7.apk} "$root/pkgs/";;
+            *) exit 2;;
+        esac
+    else
+        grep -Fxq VERSION=1.6.11 "$root/etc/be7000-release"
+        mkdir "$root"/pkgs/{mods,packages}
+        cp /feed/targets/*/*/d1612314de91e93cef8bb13dae47aa1b/packages/{packages.adb,kmod-dummy-7.3.10-r4.apk} "$root/pkgs/mods/"
+        cp /feed/main-d958caf/aarch64_cortex-a73/packages/{packages.adb,htop-3.5.1-r1.apk,tree-2.3.1-r1.apk} "$root/pkgs/packages/"
+        if [ -d /feed/compat ];then
+            mkdir "$root/pkgs/compat"
+            cp /feed/compat/main-d958caf/*/{packages.adb,*.apk} "$root/pkgs/compat/"
+            cp /feed/targets/*/*/d1612314de91e93cef8bb13dae47aa1b/packages/kmod-veth-7.3.10-r4.apk "$root/pkgs/mods/"
+        fi
+        install -m755 "$here/../missing-status" "$root/missing-status"
+        python3 "$here/cuts.py" "$root"
+        # This fixture exercises the original single-slot migration.
+        sed -i 's/case "$(be7000_layout)" in/case single in/' "$root/lib/functions/beam-guard-slot.sh"
+        cat "$here/../fake" >>"$root/lib/functions/beam-guard.sh"
+    fi
+    install -m755 "$here/check" "$root/check"
+    install -m755 "$here/guest" "$root/guest"
+    hash=$(openssl passwd -6 test-only-not-real)
+    sed -i "s|PLACEHOLDER|$hash|" "$root/guest"
+    truncate -s 230M "$gen.fs"
+    mkfs.ext4 -q -F -d "$root" "$gen.fs"
+    cp "$gen.fs" "/lab/$gen.img"
+done
+for device in usb nand;do
+    truncate -s 96M "$device.fs"
+    mkfs.ext4 -q -F "$device.fs"
+    cp "$device.fs" "/lab/$device.base"
+done

@@ -1,0 +1,17 @@
+#!/bin/bash
+set -eu
+cd "$(mktemp -d)"
+tar -xf /firmware.bin sysupgrade-xiaomi_be7000/root
+unsquashfs -no-progress -d root sysupgrade-xiaomi_be7000/root >/dev/null
+cp /lab/mac80211_hwsim.ko root/
+cp /pkg.apk root/pigz.apk
+sed '/^bg_baseline()/d' /tests/fake >>root/lib/functions/beam-guard.sh
+sed '/^\[ "\$cmd" = init \] ||/,$d' /tests/check >root/check
+sed -i "s|PLACEHOLDER|$(openssl passwd -6 test-only-not-real)|" root/check
+cat /tests/radio/guest >>root/check
+chmod 755 root/check
+mkdir -p root/{merged,rom,overlay}
+truncate -s 240M disk
+mkfs.ext4 -q -F -d root disk
+cp disk /lab/base.img
+truncate -s 48M storage;mkfs.ext4 -q -F storage;cp storage /lab/nand.base;cp storage /lab/usb.base

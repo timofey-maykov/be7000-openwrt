@@ -1,0 +1,513 @@
+# Firmware lower layer is read from the selected UBI volume. Test wiring in RAM only.
+cd /
+if [ -x /tmp/forward ];then
+ . /tmp/workload
+ start_load
+fi
+r=/tmp/shim
+mount -t overlay -o lowerdir=/tmp/rom,upperdir=/tmp/delta,workdir=/tmp/work overlay "$r"
+mkdir -p "$r"/pkgs
+cp /guest "$r"/guest
+cp -r /$gen/pkgs/. "$r"/pkgs/
+rm -f "$r"/etc/fw_env.config
+cp /tmp/fw_env.config "$r"/etc/
+sed -i 's|/proc/mtd|/tmp/mtd|g' "$r"/lib/functions/be7000-layout.sh "$r"/etc/init.d/be7000-bootconfirm
+if [ "$gen" = new ];then
+ case "$cmd" in
+  apk-*|loss-*)
+   test -s /fixtures/guardprobe.pem
+   test ! -e "$r/etc/apk/keys/guardprobe.pem"
+   cp -r /fixtures "$r/"
+   cp /fixtures/guardprobe.pem "$r/etc/apk/keys/"
+   cp -r /points/. "$r/"
+   ;;
+ esac
+ sed -i 's/sd\[a-z\]/vd[a-z]/g;s@/dev/sd@/dev/vd@g' "$r/lib/functions/be7000-extroot-check.sh"
+ sed -n '/^be7000_reset_/p' /adapter >>"$r"/lib/functions/be7000-factory-reset-guard.sh
+ if [ ! -f /tmp/air ];then
+  sed '/^bg_open_target()/d;/^bg_volume()/d' /adapter >>"$r"/lib/functions/beam-guard.sh
+ fi
+ sed -i 's@/dev/sd[*])@/dev/sd*|/dev/vda)@;s@/dev/sd\[a-z\])@/dev/sd[a-z]|/dev/vda)@' "$r"/lib/functions/beam-guard.sh
+ sed -i 's|/proc/mtd|/tmp/mtd|g' "$r"/lib/functions/beam-guard.sh "$r"/lib/functions/beam-guard-slot.sh
+fi
+if [ "$cmd" = clonecut ];then
+ sed -i '/beam-guard-clone .*partial\/upper/a\            echo CUT-HERE; sleep 60; exit 1' "$r/lib/functions/beam-guard-slot.sh"
+fi
+if [ "$cmd" = between ];then
+ # Stop at the actual first rename of the migration, before publishing the copy.
+ sed -i '/mv "\$old" "\$work\/before";sync/a\        echo CUT-HERE; sleep 60; exit 1' "$r/lib/functions/beam-guard-upgrade.sh"
+fi
+t=/tmp/nand
+if [ "$ext" != 0 ];then
+ t=/tmp/usb
+ # Only the legacy OS and storage fixtures need the raw USB root.
+ # In package tests the first mount must come from the actual preinit hook.
+ case "$cmd" in seed|back|low|schedule|reset|clean) mount -t ext4 /dev/vda "$t";;esac
+ if [ "$cmd" = low ];then
+  dd if=/dev/zero of=/tmp/usb/filler bs=1048576 count=84 2>/dev/null || :
+  test "$(df -Pk /tmp/usb | awk 'END{print $4}')" -lt 4096
+ fi
+ echo usb-12345678-1111-2222-3333-abcdefabcdef >/tmp/volume
+else echo internal >/tmp/volume;fi
+mounts(){
+ for p in proc sys dev tmp tmp/nand;do mount -o bind "/$p" "$1/$p";done
+ if [ "$ext" != 0 ];then mount -o bind /tmp/usb "$1/tmp/usb";fi
+}
+if [ "$gen" = new ];then
+ mounts "$r"
+ # Exercise the actual retry/disable policy. Only the bus probe and MTD
+ # naming are virtual. Keep beam_usb_retry across APPSBL imports.
+ sed -i 's|/proc/mtd|/tmp/mtd|g' "$r"/lib/preinit/76_be7000_extroot_guard
+ chroot "$r" /bin/sh -exc '
+ INITRAMFS=1
+ . /lib/preinit/76_be7000_extroot_guard
+ be7000_usb_disk_present(){ grep -qw ext=1 /proc/cmdline && ! grep -qw action=missing /proc/cmdline; }
+ be7000_extroot_guard
+ '
+ if [ "$cmd" = envlocked ] || [ "$cmd" = envsafe ];then
+  # The bootloader has saved its CRC defaults. Linux must not turn them
+  # into a successful OTA, consume the archive or touch the queued package.
+  test -e /tmp/beam-guard-env-lost && test -e /tmp/beam-guard-safe || exit 1
+  if [ "$cmd" = envlocked ];then
+   test -s /tmp/nand/sysupgrade.tgz
+   sha256sum /tmp/nand/sysupgrade.tgz >/tmp/env-state
+  else
+   grep -q "^queued " /tmp/nand/.beam-guard/current
+   find /tmp/nand/.beam-guard -type f | sort | xargs sha256sum >/tmp/env-state
+   grep -q " /tmp/nand/.beam-guard/current$" /tmp/env-state
+  fi
+  chroot "$r" /bin/sh -ec '
+   INITRAMFS=1
+   . /lib/functions/preinit.sh
+   . /lib/preinit/77_be7000_slot_storage
+   . /lib/preinit/78_be7000_factory_reset
+   . /lib/preinit/78_be7000_overlay_refresh
+   . /lib/preinit/79_be7000_extroot_seed
+   . /lib/preinit/79_be7000_stale_modules
+   . /lib/preinit/79_zz_beam_guard
+   be7000_slot_storage
+   bfr_run
+   be7000_overlay_refresh
+   be7000_extroot_prepare_seed
+   be7000_extroot_verify
+   be7000_stale_modules
+   beam_guard_preinit
+   test ! -e /tmp/beam-slot-active
+   test ! -e /tmp/beam-guard-testing
+   set +e
+   do_mount_root
+   set -e
+   test -d /rom/lib
+   /etc/init.d/be7000-bootconfirm start
+   /usr/sbin/beam-guard status >/tmp/env-status
+   grep -Fq "\"reason\":\"slot-env-lost\"" /tmp/env-status
+   grep -Fq "\"can_rollback\":false" /tmp/env-status
+   if /usr/sbin/beam-guard sync-admin;then exit 1;fi
+   if grep -qw action=envlocked /proc/cmdline;then
+    grep -q "^root:!:" /etc/shadow
+    echo RECOVERY-LOCKED
+   else
+    grep "^root:" /etc/shadow |cmp - /tmp/nand/.beam-guard/admin
+    ubusd &
+    sleep 1
+    rpcd &
+    ubus -t 6 wait_for session
+    ubus call session login "{\"username\":\"root\",\"password\":\"test-only-not-real\"}" |grep -q ubus_rpc_session
+    echo RECOVERY-LOGIN
+   fi
+  '
+  sha256sum -c /tmp/env-state
+  if grep -q "^/dev/vda " /proc/mounts;then exit 1;fi
+  echo ENV-UNCHANGED
+  echo PASS-$cmd
+  exit 0
+ fi
+ if [ "$cmd" = repaired ] || [ "$cmd" = repairhang ];then
+  test -f /tmp/beam-guard-usb-repaired
+  test ! -e /tmp/nand/.beam-guard/usb-repaired
+  test ! -e /tmp/be7000-usb-disabled
+  echo REPAIR-ONCE
+  if [ "$cmd" = repairhang ];then
+   exec 9>/dev/watchdog
+   echo 1 >&9
+   echo WATCHDOG-ARMED
+   sleep 12;exit 1
+  fi
+ else
+  test ! -e /tmp/beam-guard-usb-repaired
+ fi
+ if [ -f /tmp/beam-guard-usb-resume ];then
+  cmp /tmp/beam-guard-usb-resume /tmp/nand/.beam-guard/usb-resume
+  test ! -e /tmp/be7000-usb-disabled
+  test ! -e /tmp/beam-guard-usb-restore
+  echo USB-RESUMED
+  if [ "$cmd" = resumehang ];then
+   exec 9>/dev/watchdog
+   echo 1 >&9
+   echo WATCHDOG-ARMED
+   sleep 12;exit 1
+  fi
+ fi
+ if [ -f /tmp/beam-guard-usb-restore ] || [ "$cmd" = restorehang ] || { [ "$cmd" = recovered ] && [ "$ext" = 1 ]; };then
+  cmp /tmp/beam-guard-usb-restore /tmp/nand/.beam-guard/usb-restore
+  test ! -e /tmp/be7000-usb-disabled
+  echo RESTORE-ONCE
+  if [ "$cmd" = restorehang ];then
+   exec 9>/dev/watchdog
+   echo 1 >&9
+   echo WATCHDOG-ARMED
+   sleep 12;exit 1
+  fi
+ fi
+ if [ "$cmd" = reset ];then
+  chroot "$r" /bin/sh -xc 'INITRAMFS=1; . /lib/preinit/78_be7000_factory_reset; bfr_run'
+  test ! -d /tmp/nand/.be7000_factory_reset
+ fi
+ if [ "$cmd" != noseed ] && [ "$ext" != 0 ] && [ -s /tmp/nand/sysupgrade.tgz ];then
+  mkdir /tmp/seed
+  chroot "$r" /bin/sh -ec '. /lib/functions/preinit.sh;INITRAMFS=1;. /lib/preinit/79_be7000_extroot_seed;be7000_extroot_read_seed /tmp/nand/sysupgrade.tgz /tmp/seed' >/tmp/be7000-extroot-seed.uuid
+ fi
+ if [ "$cmd" = replay ];then
+  chroot "$r" /bin/sh -ec '
+   INITRAMFS=1
+   . /lib/functions/preinit.sh
+   . /lib/preinit/79_be7000_extroot_seed
+   be7000_extroot_prepare_seed
+   be7000_extroot_verify
+   test -f /tmp/be7000-journal.log
+   test ! -e /tmp/be7000-extroot-health
+   test ! -e /tmp/be7000-block-masked
+   grep -q "^Pass 5:" /tmp/be7000-extroot-check.log
+   if grep -Ei "skipping journal|wrong|fix[?]" /tmp/be7000-extroot-check.log;then exit 1;fi
+   echo JOURNAL-OK
+  '
+ fi
+ if [ "$cmd" = dirty ] || [ "$cmd" = repair ];then
+  # Keep the legacy manual-repair cases by withholding the slot binding.
+  mv /tmp/nand/.beam-slot /tmp/nand/.test-identity
+  # Model virtio rather than SCSI. Run the image's real preflight on the
+  # unmounted ext4 disk after killing QEMU with the filesystem still live.
+  chroot "$r" /bin/sh -exc '
+   INITRAMFS=1
+   . /lib/functions/preinit.sh
+   . /lib/preinit/79_be7000_extroot_seed
+   be7000_extroot_prepare_seed
+   be7000_extroot_verify
+   cat /tmp/be7000-extroot-health
+   cat /tmp/be7000-extroot-check.log
+   test -f /tmp/be7000-block-masked
+   grep -Fx "damaged $(cat /tmp/be7000-extroot-target) /dev/vda" /tmp/be7000-extroot-health
+  '
+  test ! -e /tmp/be7000-journal.log
+  mv /tmp/nand/.test-identity /tmp/nand/.beam-slot
+ fi
+ chroot "$r" /bin/sh -xc '
+ . /lib/functions/preinit.sh
+ INITRAMFS=1
+ . /lib/preinit/79_zz_beam_guard
+ beam_guard_preinit
+ if grep -qw action=isolated /proc/cmdline;then
+  test -f /tmp/be7000-usb-disabled && test -f /tmp/beam-guard-safe || exit 1
+  test ! -e /tmp/beam-guard-usb-restore && test ! -e /tmp/beam-guard-usb-resume && test ! -e /tmp/beam-slot-active || exit 1
+  cmp /tmp/beam-guard-shadow /tmp/nand/.beam-guard/admin || exit 1
+  do_mount_root
+  set -e
+  test ! -e /usr/bin/tree
+  test ! -e /etc/config/guardprobe && test ! -e /usr/share/guardprobe/version || exit 1
+  grep "^root:" /etc/shadow |cmp - /tmp/nand/.beam-guard/admin
+  . /lib/preinit/83_beam_guard_lan
+  printf "config interface lan\n option ipaddr 127.0.0.1/8\nconfig interface wan\n option proto dhcp\n" >/etc/config/network
+  beam_guard_lan
+  test "$(uci get dropbear.main.Interface)" = lan
+  if uci -q get network.wan;then exit 1;fi
+  ubusd &
+  sleep 1
+  rpcd &
+  uhttpd -f -h /www -p 127.0.0.1:80 -x /cgi-bin -u /ubus &
+  sleep 1
+  status=$(curl -sS --max-time 5 -o /tmp/login -w "%{http_code}" http://127.0.0.1/cgi-bin/luci/)
+  case "$status" in 403|200) ;; *) exit 1;; esac
+  grep -q luci_password /tmp/login
+  ubus call session login "{\"username\":\"root\",\"password\":\"wrong\"}" >/tmp/wrong 2>/dev/null || :
+  if grep -q ubus_rpc_session /tmp/wrong;then exit 1;fi
+  ubus call session login "{\"username\":\"root\",\"password\":\"test-only-not-real\"}" >/tmp/right
+  grep -q ubus_rpc_session /tmp/right
+  echo RECOVERY-LOGIN
+  /etc/init.d/be7000-bootconfirm start
+ fi
+ '
+ if [ "$cmd" = dirty ] || [ "$cmd" = repair ];then
+  test -e /tmp/beam-guard-safe
+  test ! -e /tmp/beam-slot-active
+  cmp /tmp/beam-guard-shadow /tmp/nand/.beam-guard/admin
+  if grep -q "^/dev/vda " /proc/mounts;then exit 1;fi
+  chroot "$r" /etc/init.d/be7000-bootconfirm start
+  if [ "$cmd" = repair ];then
+   # Explicit repair request on a throwaway disk, never during normal preflight.
+   chroot "$r" /bin/sh -exc '
+    INITRAMFS=1
+    . /lib/functions/preinit.sh
+    . /lib/preinit/79_be7000_extroot_seed
+    be7000_extroot_unmask
+    . /lib/functions/be7000-extroot-check.sh
+    uuid=$(cat /tmp/be7000-extroot-target)
+    if /usr/sbin/be7000-extroot repair "$uuid";then exit 1;fi
+    test ! -e /tmp/nand/.beam-guard/usb-repaired
+    /usr/sbin/be7000-extroot repair "$uuid" --yes
+    test -s /tmp/nand/.beam-guard/usb-repaired
+    grep -Fx "ready $uuid /dev/vda" /tmp/be7000-extroot-health
+    er_preflight "$uuid"
+    echo CHECKED-REPAIR
+   '
+  fi
+  echo PASS-$cmd
+  exit 0
+ fi
+ if [ "$cmd" = isolated ];then
+  test -s /tmp/login
+  if grep -q "^/dev/vda " /proc/mounts;then exit 1;fi
+  test ! -s /tmp/beam-slot-active
+  echo PASS-$cmd
+  exit 0
+ fi
+ if [ "$cmd" = hang ] && [ "$ext" = 1 ] && [ -f /tmp/be7000-usb-disabled ];then
+  test -f /tmp/beam-guard-safe
+  test ! -e /tmp/beam-guard-usb-restore
+  if [ -x /tmp/forward ];then load_active;fi
+  exec 9>/dev/watchdog
+  echo 1 >&9
+  echo WATCHDOG-ARMED
+  sleep 12;exit 1
+ fi
+ if [ "$cmd" = low ] || [ "$cmd" = missing ] || [ "$cmd" = noseed ];then
+  test -e /tmp/beam-guard-safe
+  test ! -e /tmp/beam-slot-active
+  if [ "$cmd" = noseed ];then
+   test -s /tmp/nand/sysupgrade.tgz
+   test ! -e /tmp/nand/.beam-slot-pending
+   test ! -e /tmp/nand/.beam-slot
+  elif [ "$cmd" = missing ];then
+   cmp /tmp/beam-guard-shadow /tmp/nand/.beam-guard/admin
+  else
+   test -s /tmp/nand/.beam-slot-pending
+   test ! -e /tmp/nand/.beam-slot
+   rm /tmp/usb/filler
+  fi
+  chroot "$r" /etc/init.d/be7000-bootconfirm start
+  echo PASS-$cmd
+  exit 0
+ fi
+ test ! -e /tmp/beam-guard-safe
+fi
+if [ "$gen" = new ] && [ "$ext" = 1 ];then
+ test -f /tmp/beam-slot-active
+ chroot "$r" /bin/sh -exc '
+ . /lib/functions/preinit.sh
+ INITRAMFS=1
+ . /lib/preinit/79_be7000_extroot_seed
+ . /lib/preinit/80_mount_root
+ boot_hook_init preinit_mount_root
+ boot_hook_add preinit_mount_root be7000_extroot_restore_seed
+ # Only replace the lookup of the already attached rootfs_data volume.
+
+ do_mount_root || test ! -e /tmp/nand/sysupgrade.tgz
+ test -f /rom/etc/be7000-release
+ cmp /overlay/.identity /tmp/beam-slot-active
+ '
+ mount -o bind "$r" /merged
+ mounts /merged
+ mount -o bind "$r/rom" /merged/rom
+ mount -o bind "$r/overlay" /merged/overlay
+else
+ mkdir -p "$t/upper" "$t/work"
+ mount -t overlay -o lowerdir="$r",upperdir="$t/upper",workdir="$t/work" overlay /merged
+ mount -o bind "$r" /merged/rom
+ mount -o bind "$t" /merged/overlay
+ mounts /merged
+fi
+confirm(){ chroot /merged /etc/init.d/be7000-bootconfirm start; }
+snapshot(){
+ cd /merged
+ sha256sum etc/shadow etc/config/beam_demo etc/apk/world lib/apk/db/installed lib/modules/7.3.10/dummy.ko
+ cd /
+}
+case "$cmd" in
+ apk-*)
+  g(){ chroot /merged /usr/sbin/beam-guard "$@"; }
+  ( cmd=${cmd#apk-}; . /check-hooks )
+  confirm
+  fw_printenv -c /tmp/fw_env.config
+  echo PASS-$cmd
+  exit 0;;
+ loss-*) echo MISSED-CUT;exit 1;;
+esac
+if [ -f /tmp/air ];then
+ g(){ chroot /merged /usr/sbin/beam-guard "$@"; }
+ (
+  case "$cmd" in
+   queue) cmd=init;;
+   lostap) cmd=ap5;;
+   planned|wan-drop|good) :;;
+   recovered|stable) cmd=restored;;
+   *) exit 1;;
+  esac
+  . /tmp/air
+ )
+ case "$cmd" in lostap|planned) :;; *) confirm;; esac
+ fw_printenv -c /tmp/fw_env.config
+ echo PASS-$cmd
+ exit 0
+fi
+case "$cmd" in
+ seed)
+  chroot /merged /guest old
+  snapshot >/tmp/nand/original
+  if [ "$ext" != 0 ];then
+   mkdir -p /tmp/nand/upper/etc/config
+   cp /merged/etc/config/fstab /tmp/nand/upper/etc/config/
+  fi
+  confirm
+  target=$((1-old))
+  ubiattach -p /dev/mtd$target -d 1
+  mkdir /tmp/next
+  mount -t ubifs ubi1:rootfs_data /tmp/next
+  cp /tmp/nand/sysupgrade.tgz /tmp/next/
+  sync
+  umount /tmp/next
+  ubidetach -m "$target"
+  if grep -qw flashcut=1 /proc/cmdline;then
+   ubiattach -p /dev/mtd$target -d 1
+   # UBI_IOCVOLUP declares the full size. Leave the update marker active.
+   count=$(wc -c </new/root)
+   (dd if=/new/root bs=65536 count=32;echo CUT-HERE >/dev/console;sleep 60) | ubiupdatevol /dev/ubi1_1 -s "$count" -
+   exit 1
+  fi
+  printf 'flag_upgrade_push 1\nflag_ota_reboot 1\n' >/tmp/request
+  chroot /merged fw_setenv -s /tmp/request;;
+ cut|watchdog|commit)
+  if [ "$ext" = 0 ];then (cd /merged;tar -xzf /tmp/nand/sysupgrade.tgz);fi
+  if [ "$ext" != 0 ];then
+   mkdir -p /tmp/nand/upper/etc/config
+   cp /merged/etc/config/fstab /tmp/nand/upper/etc/config/
+  fi
+  if [ "$ext" = 0 ];then mv /tmp/nand/sysupgrade.tgz /tmp/nand/backup.tgz;else test ! -e /tmp/nand/sysupgrade.tgz;fi
+  chroot /merged /guest upgrade
+  if [ "$ext" = 1 ];then
+   cmp /merged/etc/beam-slot /tmp/nand/.beam-slot
+   rm -f /merged/sysupgrade.tgz
+  fi
+  if chroot /merged /usr/sbin/beam-guard queue /pkgs/packages/tree-2.3.1-r1.apk;then exit 1;fi
+  sync
+  case "$cmd" in
+    cut) echo CUT-HERE; sleep 60;exit 1;;
+    watchdog) exec 9>/dev/watchdog;echo 1 >&9;echo WATCHDOG-ARMED;sleep 12;exit 1;;
+    commit) confirm;;
+  esac;;
+ diskcut)
+  test -s /tmp/beam-slot-active
+  echo dirty >/merged/etc/config/beam_journal
+  sync
+  echo CUT-HERE; sleep 60;exit 1;;
+ hang)
+  chroot /merged htop --version
+  if [ -x /tmp/forward ];then load_active;fi
+  exec 9>/dev/watchdog
+  echo 1 >&9
+  echo WATCHDOG-ARMED
+  sleep 12;exit 1;;
+ back)
+  cat /tmp/nand/original
+  test ! -e /merged/etc/config/guardprobe
+  test ! -e /merged/usr/share/guardprobe/version
+  chroot /merged apk list -I kmod-dummy
+  chroot /merged /etc/init.d/beam-lite boot
+  chroot /merged /bin/sh -xc '. /etc/init.d/be7000-romsync; reconcile'
+  if grep -qw flashcut=1 /proc/cmdline;then
+   ubiattach -p /dev/mtd$((1-old)) -d 1
+   test "$(cat /sys/class/ubi/ubi1_1/upd_marker)" = 1
+   echo INCOMPLETE-UBI
+  fi
+  snapshot || true
+  chroot /merged apk list -I kmod-dummy
+  chroot /merged htop --version
+  test "$(chroot /merged uci get beam_demo.saved.user)" = retained
+  (cd /merged;sha256sum -c /tmp/nand/original)
+  chroot /merged apk info -e beam-maintenance-1610 kmod-dummy htop
+  confirm;;
+ schedule)
+  echo "config bigoverlay 'main'" >/merged/etc/config/bigoverlay
+  chroot /merged /sbin/firstboot -y
+  test -s /tmp/nand/.be7000_factory_reset/token
+  confirm;;
+ reset|clean)
+  test ! -e /merged/etc/config/beam_demo
+  test ! -e /merged/overlay/.beam-guard
+  test ! -e /tmp/nand/.beam-guard/admin
+  test -s /tmp/usb/upper/etc/config/beam_demo
+  test -s /tmp/usb/upper/lib/apk/db/installed
+  test -s /merged/etc/config/fstab
+  confirm;;
+ again)
+  echo preserved >/merged/var-test-overlay
+  chroot /merged /bin/sh -ec 'ubusd & sleep 1;rpcd & sleep 1;sysupgrade -k -b /tmp/nand/sysupgrade.tgz'
+  tar -xOzf /tmp/nand/sysupgrade.tgz etc/beam-slot |cmp - /tmp/nand/.beam-slot
+  confirm
+  # Simulate a fresh rootfs_data in the same slot, with only the archive kept.
+  mv /tmp/nand/.beam-slot /tmp/nand/previous
+  rm -rf /tmp/nand/.beam-guard /tmp/nand/upper
+  sync;;
+ updated)
+  test "$(cat /merged/var-test-overlay)" = preserved
+  if cmp -s /tmp/nand/previous /tmp/nand/.beam-slot;then exit 1;fi
+  # S01 runs immediately after preinit. A surviving timeout child must
+  # not retain the lock, otherwise the new slot never records its binding.
+  chroot /merged /bin/sh -ec 'exec 8>/tmp/beam-guard.lock; flock -n 8'
+  chroot /merged /etc/init.d/beam-guard boot
+  test -s /tmp/nand/.beam-guard/current
+  cmp /merged/etc/beam-slot /tmp/nand/.beam-slot
+  rm -f /merged/sysupgrade.tgz
+  confirm;;
+ queue)
+  test ! -e /merged/usr/bin/tree
+  chroot /merged /usr/sbin/beam-guard queue /pkgs/packages/tree-2.3.1-r1.apk
+  confirm;;
+ pkghang)
+  test -s /tmp/beam-guard-testing
+  chroot /merged tree --version
+  confirm
+  test -s /tmp/beam-guard-testing
+  if [ -x /tmp/forward ];then load_active;fi
+  exec 9>/dev/watchdog
+  echo 1 >&9
+  echo WATCHDOG-ARMED
+  sleep 12;exit 1;;
+ trial)
+  test -s /tmp/beam-guard-testing
+  chroot /merged tree --version
+  confirm
+  test -s /tmp/beam-guard-testing
+  chroot /merged /usr/sbin/beam-guard confirm
+  confirm
+  chroot /merged /usr/sbin/beam-guard rollback "$(cat /merged/.beam-generation)" base;;
+ restored|recovered)
+  if [ "$cmd" = recovered ];then
+   sha256sum /merged/pkgs/packages/tree-2.3.1-r1.apk |cut -d ' ' -f1 >/tmp/tree-hash
+   grep -Fx "$(cat /tmp/tree-hash)" /tmp/nand/.beam-guard/quarantine
+  fi
+  test ! -e /merged/usr/bin/tree
+  if chroot /merged apk info -e tree;then exit 1;fi
+  chroot /merged htop --version
+  test "$(chroot /merged uci get beam_demo.saved.user)" = retained
+  confirm;;
+ stable|repaired|replay)
+  if [ "$cmd" = repaired ] || [ "$cmd" = replay ];then test "$(cat /merged/etc/config/beam_journal)" = dirty;fi
+  if [ -e /tmp/nand/previous ];then test "$(cat /merged/var-test-overlay)" = preserved;fi
+  chroot /merged apk list -I kmod-dummy |grep -F 7.3.10-r4
+  chroot /merged htop --version
+  test "$(chroot /merged uci get beam_demo.saved.user)" = retained
+  confirm;;
+ *) exit 1;;
+esac
+if [ -x /tmp/forward ];then finish_load;fi
+fw_printenv -c /tmp/fw_env.config
+echo PASS-$cmd

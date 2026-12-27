@@ -2,7 +2,26 @@
 
 [Русский](benchmarks.md) · [中文](benchmarks.zh.md)
 
-Numbers you can check. Each one says what it was measured with and how, so anyone can repeat it on their own router and compare.
+## 1.6.11 Slim on a physical BE7000
+
+**On a physical Xiaomi BE7000** we installed 1.6.11 Slim in slot 0 with USB extroot. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 286 package versions and 33 configuration files were preserved. The router replayed the ext4 journal on the second boot. Beam Guard did not trigger a rollback.
+
+The device ran the `recovery7d` build of 1.6.11 Slim. On both boots, the kernel and root filesystem checksums matched the flashed image. Backup slot 1 was unchanged. We checked the LuCI login page and the local Beam Home page over HTTPS. This run did not include a forced HF failover or remote login.
+
+## ath12k r12
+
+We then installed ath12k r12 separately on the same router and verified transitions between 5 and 2.4 GHz in both directions across two boots. Both driver modules matched the release image byte for byte. The image with r12 built in passed `sysupgrade -T` on the BE7000 without reflashing.
+
+Time from the 802.11v request to Mac authorization on the other band includes the client decision and polling. Ping results are shown separately. These times do not measure the outage itself.
+
+| Paired test | First boot | Second boot |
+| --- | ---: | ---: |
+| 5 GHz → 2.4 GHz | 230 ms | 490 ms |
+| 2.4 GHz → 5 GHz | 620 ms | 540 ms |
+| ping | 57/58 | 58/58 |
+| Peak RTT | 428 ms | 385 ms |
+
+A separate first successful switch to 2.4 GHz took 460 ms. Camera stability and throughput through a second mesh node have not been measured on r12. The results below are from earlier versions.
 
 ## PPE
 
@@ -58,8 +77,8 @@ With offload on, `/proc/net/nf_conntrack` held 15 to 27 entries marked `HW_OFFLO
 
 Two caveats. Almost all the load that remains with offload is softirq, 35 to 39 %, and it would be much lower if the PPE forwarded the whole flow. What exactly stays on the CPU is not clear yet. There were also more retransmissions in the down direction with offload, 8465 and 10646 against 6642 and 6068 without it, about three in a thousand packets, and the speed was not affected. It is one measurement on one router.
 
-## Not measured yet
+## Scope of the measurements
 
-- Routing and NAT on a wired connection. There is no way to run such a measurement yet.
-- A client that joins MLO on two links at once.
+- The bidirectional wired WAN/LAN test used 1.4.4. It does not establish routing or NAT throughput on 1.6.11.
+- MLO association was verified on one link. Simultaneous traffic over two links on one client remains unverified.
 - An explanation for the softirq load that remains with offload on, and a second measurement on another router. If you can, send a measurement with the method above, with offload and without.

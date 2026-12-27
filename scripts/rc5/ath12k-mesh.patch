@@ -1,0 +1,87 @@
+--- a/drivers/net/wireless/ath/ath12k/mac.c
++++ b/drivers/net/wireless/ath/ath12k/mac.c
+@@ -12765,7 +12765,8 @@
+ 	int pending;
+ };
+ 
+-static void ath12k_sta_queue_snapshot(struct ath12k *ar, u64 cookie,
++static void ath12k_sta_queue_snapshot(struct ath12k *ar,
++				      const struct ieee80211_vif *vif, u64 cookie,
+ 				      struct ath12k_sta_queue *q)
+ {
+ 	struct ath12k_dp *dp = ath12k_ab_to_dp(ar->ab);
+@@ -12784,9 +12785,16 @@
+ 				continue;
+ 			if (d->roam_group)
+ 				q->group++;
+-			if (!d->peer.sta_cookie ||
+-			    d->peer.hw != ath12k_ar_to_hw(ar)) {
++			if (d->peer.hw != ath12k_ar_to_hw(ar)) {
+ 				q->unknown++;
++			} else if (!d->peer.sta_cookie) {
++				/* Group frames need not have a station. Compare
++				 * the saved vif only as an identity, never dereference it.
++				 */
++				if (d->roam_group && d->peer.vif && d->peer.vif != vif)
++					q->other++;
++				else
++					q->unknown++;
+ 			} else if (d->peer.sta_cookie == cookie) {
+ 				q->own++;
+ 				if (d->roam_tid < 32)
+@@ -12836,7 +12844,12 @@
+ 	bool sent = false;
+ 
+ 	lockdep_assert_wiphy(hw->wiphy);
+-	if (!vif || !cookie || vif->type != NL80211_IFTYPE_AP ||
++	/* AP and 802.11s share the same radio. In flush_sta mac80211
++	 * leaves other queues running, so a radio-wide wait can starve.
++	 */
++	if (!vif || !cookie ||
++	    (vif->type != NL80211_IFTYPE_AP &&
++	     vif->type != NL80211_IFTYPE_MESH_POINT) ||
+ 	    vif->valid_links || sta->valid_links)
+ 		goto full;
+ 
+@@ -12853,12 +12866,12 @@
+ 	ar = arvif->ar;
+ 	start = jiffies;
+ 	deadline = start + ATH12K_FLUSH_TIMEOUT;
+-	ath12k_sta_queue_snapshot(ar, cookie, &first);
++	ath12k_sta_queue_snapshot(ar, vif, cookie, &first);
+ 	q = first;
+-	/* Request only this departing peer's eight data TIDs. The WMI
++	/* Drain mesh frames naturally. Only APs request a TID flush. The WMI
+ 	 * return value acknowledges submission, not DMA completion.
+ 	 */
+-	if (first.own) {
++	if (first.own && vif->type == NL80211_IFTYPE_AP) {
+ 		sent = true;
+ 		ret = ath12k_wmi_send_peer_flush_tids_cmd(ar, sta->addr,
+ 							  GENMASK(7, 0), arvif->vdev_id);
+@@ -12873,13 +12886,13 @@
+ 		wait_event_timeout(ar->dp.tx_empty_waitq,
+ 				   !atomic_read(&ar->dp.num_tx_pending),
+ 				   min(deadline - now, msecs_to_jiffies(20)));
+-		ath12k_sta_queue_snapshot(ar, cookie, &q);
++		ath12k_sta_queue_snapshot(ar, vif, cookie, &q);
+ 		if (!q.pending && !ath12k_sta_queue_drained(&q))
+ 			usleep_range(1000, 2000);
+ 	}
+ 	if (sent || first.pending >= 64 || time_after_eq(jiffies, start + HZ / 5)) {
+ 		if (net_ratelimit())
+-			ath12k_info(ar->ab, "TXSTA pdev=%u vdev=%u pending=%d->%d own=%u->%u other=%u->%u unknown=%u->%u group=%u->%u preparing=%u->%u tids=%x oldest_ms=%u->%u fifo=%u->%u wbm_delta=%u released_delta=%u calls_delta=%u invalid_delta=%u sent=%d rc=%d drained=%d elapsed_ms=%u\n",
++			ath12k_info(ar->ab, "TXSTA pdev=%u vdev=%u pending=%d->%d own=%u->%u other=%u->%u unknown=%u->%u group=%u->%u preparing=%u->%u tids=%x oldest_ms=%u->%u fifo=%u->%u wbm_delta=%u released_delta=%u calls_delta=%u invalid_delta=%u sent=%d rc=%d drained=%d elapsed_ms=%u mesh=%u\n",
+ 				    ar->pdev_idx, arvif->vdev_id, first.pending, q.pending,
+ 				    first.own, q.own, first.other, q.other,
+ 				    first.unknown, q.unknown, first.group, q.group,
+@@ -12888,7 +12901,8 @@
+ 				    first.fifo, q.fifo, q.wbm - first.wbm,
+ 				    q.released - first.released, q.calls - first.calls,
+ 				    q.invalid - first.invalid, sent, ret,
+-				    ath12k_sta_queue_drained(&q), jiffies_to_msecs(jiffies - start));
++				    ath12k_sta_queue_drained(&q), jiffies_to_msecs(jiffies - start),
++				    vif->type == NL80211_IFTYPE_MESH_POINT);
+ 	}
+ 	if (!ath12k_sta_queue_drained(&q) && net_ratelimit())
+ 		ath12k_warn(ar->ab, "TXSTA data flush timed out pdev=%u pending=%d\n",

@@ -2,13 +2,15 @@
 
 # LuCI 主题
 
-**1.6.9 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+**1.6.11 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
 
-1.6.9 Slim 支持用手机设置路由器、导入小米 Wi-Fi 配置及检查更新。固件只内置 Arrakis 主题。
+Slim 内置 Arrakis。要使用 Nimbus，请在软件包商店安装 `luci-theme-nimbus`，然后在**系统 → 系统 → 语言和界面**中选择 Nimbus。 截图展示 1.6.11 Slim 上的 Arrakis `0.261214.3_p1-r3` 和 Nimbus `0.261212.6-r1`。
 
-Beam WRT 1.6.8 内置 Arrakis 和 Nimbus。全新安装或恢复出厂设置后默认使用 Arrakis，保留配置升级时继续使用已选主题。
+Arrakis 横向菜单中的项目会自动换行。使用手机时，点击**全部页面**可展开完整列表。
 
-Beam WRT 1.6.1 已内置 Nimbus，也可从软件源安装 Arrakis 并同时保留两款主题。LuCI 的主题选择对整台路由器生效，Nimbus 配色和 Arrakis 特效则由各浏览器单独保存。切换时无需刷机或重启。
+1.6.8 内置两个主题。升级到 Slim 后如果找不到 Nimbus，请从当前版本的软件源安装。
+
+主题选择对整个路由器生效。Nimbus 配色和 Arrakis 特效保存在浏览器中。
 
 [Nimbus](#nimbus)　 · 　[Arrakis](#arrakis)　 · 　[切换主题](#切换主题)　 · 　[恢复原来的主题](#恢复原来的主题)
 
@@ -54,13 +56,15 @@ Beam WRT 1.6.1 已内置 Nimbus，也可从软件源安装 Arrakis 并同时保�
 | --- | --- |
 | ![Nimbus](../luci-theme-nimbus/screenshots/mobile-dark.png) | ![Arrakis](img/arrakis/mobile.jpg) |
 
-截图与动画使用演示数据。菜单内容取决于已安装的软件包。
+截图来自运行 1.6.11 Slim 的虚拟路由器，网络数据为示例。菜单内容取决于已安装的软件包。
 
 ## 切换主题
 
-1. 如需使用 Arrakis 且列表中还没有该主题，请在 **系统 → 软件包** 中安装 `luci-theme-arrakis`。
+1. 如果没有 Nimbus，请在**服务 → Beam WRT 软件包商店**搜索并安装 `luci-theme-nimbus`。如果 Beam Guard 将其加入队列，请重启并检查结果。
 2. 刷新页面，打开 **系统 → 系统 → 语言和界面**。
 3. 选择 **Nimbus** 或 **Arrakis**，点击 **保存并应用**。
+
+### 旧版 1.6.0 与 1.6.1
 
 在 Beam WRT 1.6.0 或 1.6.1 上通过 SSH 安装或更新 Arrakis 时，在路由器执行以下命令。从本地 APK 切换到软件源版本也可使用此命令。
 
@@ -72,10 +76,10 @@ apk update && apk add --upgrade luci-theme-arrakis
 
 ## 恢复原来的主题
 
-在同一选项卡选择原主题并应用。可以保留两款主题。如需释放空间，请先切换到其他主题，再从 **系统 → 软件包** 卸载 Arrakis。
+选择 Arrakis 并应用。无需卸载 Nimbus。如需释放空间，请先切换主题，再卸载额外安装的主题包。
 
-如果无法打开 LuCI，可在 Beam WRT 1.6.1 上通过 SSH 恢复内置 Bootstrap 主题。先运行 `uci changes luci`。如有输出请先检查，下方命令会保存所有待提交的 LuCI 改动。
+如果切换主题后无法打开 LuCI，请通过 SSH 运行 `uci changes luci`，先检查并处理未提交的更改。1.6.11 Slim 可用以下命令恢复内置的 Arrakis，然后强制刷新网页。
 
 ```sh
-uci set luci.main.mediaurlbase=/luci-static/bootstrap && uci commit luci
+test -f /www/luci-static/arrakis/cascade.css && uci set luci.main.mediaurlbase=/luci-static/arrakis && uci commit luci
 ```

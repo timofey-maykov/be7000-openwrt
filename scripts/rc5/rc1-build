@@ -1,0 +1,37 @@
+#!/bin/bash
+# macOS ARM64 runner with the pinned, offline Slim fixtures.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/../..";pwd -P)
+b=${LAB:?}
+out=${1:?new absolute output directory}
+d=$b/../pr33-b8eacc79
+x=$b/../maofan169/x1611
+sdk=$(cat "$x/sdkvol")
+[[ "$out" = /* && "$b" = /* && -n "$sdk" ]]
+docker volume inspect "$sdk" >/dev/null
+mkdir "$out"
+v=$(docker volume create)
+trap 'docker volume rm "$v" >/dev/null' EXIT
+build() {
+ local phase=$1;shift
+ docker run --rm --pull=never --network none -e INPUT=/inputs -e PAGES=/pages -e VERSION=1.6.9 -v "$repo:/repo:ro" -v "$d/tools:/tools:ro" -v "$d/inputs:/inputs:ro" -v "$d/pages:/pages:ro" -v "$out:/result" -v "$b/rc5-audit:/work:ro" -v "$v:/build" -v "$b/stable169/build/release:/release:ro" -v "$x/../nextlocal/github:/before:ro" -v "$sdk:/sdk:ro" "$@" -e PATH=/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin --entrypoint bash local/beam168-check:1 /repo/scripts/rc5/build-xfrm "$phase"
+}
+if [[ -n ${BEAM_RC2_INPUT:-} ]];then
+ [[ "$BEAM_RC2_INPUT" = /* && -z ${RC_SIGNER_VOLUME:-} ]]
+ build rc2 -v "$BEAM_RC2_INPUT:/previous:ro"
+ for part in "$BEAM_RC2_INPUT/feed/"*;do
+  [[ ${part##*/} = targets ]] || cp -R "$part" "$out/feed/"
+ done
+ cp "$BEAM_RC2_INPUT/feed.sha256" "$out/"
+ (cd "$out";shasum -a 256 -c feed.sha256 >/dev/null)
+elif [[ -z ${RC_SIGNER_VOLUME:-} ]];then
+ build lab
+else
+ [[ "$RC_SIGNER_VOLUME" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]+$ ]]
+ docker volume inspect "$RC_SIGNER_VOLUME" >/dev/null
+ build prepare
+ mkdir "$out/signed"
+ docker run --rm --network none --pull=never --read-only --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,size=128m -v "$RC_SIGNER_VOLUME:/sign:ro" -v "$out/provisional/feed:/in:ro" -v "$out/provisional/rc5.pem:/lab.pem:ro" -v "$out/signed:/out" -v "$repo/scripts/rc5/sign-feed:/sign-feed:ro" --entrypoint sh local/manager168-patch /sign-feed 1611
+ build signed -v "$out/signed:/signed:ro"
+fi
+(cd "$out";shasum -a 256 -c sha256sums.txt)

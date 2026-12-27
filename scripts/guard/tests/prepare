@@ -1,0 +1,11 @@
+#!/bin/bash
+# Run in a dedicated disposable Linux container with /lab and read-only /repo.
+set -euo pipefail
+test -s /lab/pigz.apk
+test -s /lab/beam-guard-clone
+test -d /repo/scripts/guard/tests
+cd "$(mktemp -d)"
+cp /repo/scripts/guard/tests/{check,cuts.py,run,fake,mk,matrix} /lab/
+tar -xf "${1:?trusted Slim lab image}" sysupgrade-xiaomi_be7000/root
+unsquashfs -no-progress -d root sysupgrade-xiaomi_be7000/root
+bash /lab/mk

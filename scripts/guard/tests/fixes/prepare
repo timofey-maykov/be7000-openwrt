@@ -1,0 +1,111 @@
+#!/bin/bash
+set -eu
+cd /tmp
+tar -xf /image sysupgrade-xiaomi_be7000/root
+unsquashfs -no-progress -d /base sysupgrade-xiaomi_be7000/root >/dev/null
+cd /base
+tests=/repo/scripts/guard/tests
+# SOURCE=1 tests the patch on an unmodified Slim input before repacking.
+if [ "$SOURCE" = 1 ];then
+    python3 /repo/scripts/guard/patch.py /base
+    cp /repo/scripts/guard/files/usr/sbin/beam-guard usr/sbin/
+    cp /repo/scripts/guard/files/lib/functions/beam-guard.sh lib/functions/
+    cp /repo/scripts/guard/files/usr/libexec/beam-guard-apk usr/libexec/
+    touch usr/libexec/beam-guard-clone
+    chmod +x usr/libexec/beam-guard-clone
+fi
+cmp usr/sbin/beam-fixes usr/share/beam-rescue/clean/usr/sbin/beam-fixes
+export PATH=/tools:$PATH
+mkdir fixture /manifest
+build() {
+    local name=$1 ver=$2 input=$3
+    shift 3
+    apk mkpkg --sign-key /keys/test.key --files "$input" --info "name:$name" --info "version:$ver" \
+        --info "arch:aarch64_cortex-a73" --info 'description:guard test' --info 'license:MIT' \
+        --output "fixture/$name-$ver.apk" "$@"
+}
+package() {
+    local name=$1 ver=$2
+    shift 2
+    mkdir -p "/payload/$name/usr/share/$name"
+    echo "$ver" >"/payload/$name/usr/share/$name/fixture"
+    build "$name" "$ver" "/payload/$name" "$@"
+}
+package socat 1.8.1.1-r1
+package beam-remote 1.0-r2 --info depends:socat
+package luci-app-beam-remote 1.0-r2 --info depends:beam-remote
+package luci-app-beam-quick 1.0-r1
+deps=$(printf ' g-%02d' {1..10})
+for name in g-{01..10};do
+    if [ "$MIXED" = 1 ] && [ "$name" = g-09 ];then
+        package "$name" 1.0-r1 --script post-install:"$tests/bundles/post-install"
+    else
+        package "$name" 1.0-r1
+    fi
+done
+package g-main 1.0-r1 --info "depends:g-dep$deps"
+package g-dep 1.0-r1
+apk --keys-dir /keys mkndx --sign-key /keys/test.key -o fixture/packages.adb fixture/*.apk >/dev/null
+identity="xiaomi,be7000 1.6.11 d1612314de91e93cef8bb13dae47aa1b"
+printf 'beam-fixes-v1\n%s addon-bundle-lab 1.0-r1 0\n%s luci-app-beam-quick 1.0-r1 0\nend\n' "$identity" "$identity" >fixture/fixes-v1.txt
+echo "beam-plan-v1 $identity bundle-lab 1.0-r1 0" >/manifest/plan
+for name in g-main g-dep g-{01..10};do
+    file="fixture/$name-1.0-r1.apk"
+    hash=$(sha256sum "$file" | cut -d' ' -f1)
+    cp "$file" "fixture/$hash.apk"
+    echo "$name - 1.0-r1 $hash -" >>/manifest/plan
+done
+build bundle-lab 1.0-r1 /manifest
+opts=()
+if [ "$MIXED" = 1 ];then opts+=(--script post-upgrade:"$tests/bundles/post-upgrade");fi
+package g-main 1.0-r2 --info "depends:g-dep$deps" "${opts[@]}"
+old=$(sha256sum fixture/g-main-1.0-r1.apk | cut -d' ' -f1)
+new=$(sha256sum fixture/g-main-1.0-r2.apk | cut -d' ' -f1)
+cp fixture/g-main-1.0-r2.apk "fixture/$new.apk"
+echo "beam-plan-v1 $identity bundle-next 1.0-r1 1" >/manifest/plan
+echo "g-main 1.0-r1 1.0-r2 $new $old" >>/manifest/plan
+build bundle-next 1.0-r1 /manifest
+sed -i "/^end$/i $identity addon-bundle-next 1.0-r1 1" fixture/fixes-v1.txt
+cp /keys/test.pem fixture/beam-1.6.0-local.pem
+cp "$tests/fixes/curl" fixture/
+cp -r fixture /export/
+# The scripted probes are exclusively for the QEMU test, never native APK.
+if [ "$MIXED" = 1 ];then echo 'Prepared mixed fixtures for QEMU';exit 0;fi
+cp fixture/beam-1.6.0-local.pem etc/apk/keys/
+cp fixture/curl usr/bin/curl
+mkdir -p rom/{etc,lib/apk/db,usr/libexec} tmp/{nand/.beam-guard,sysinfo} proc/sys/kernel/random overlay/upper
+cp -a etc/apk etc/be7000-release rom/etc/
+cp lib/apk/db/installed rom/lib/apk/db/
+cp usr/libexec/beam-guard-{apk,clone} rom/usr/libexec/
+cat "$tests/fake" >>lib/functions/beam-guard.sh
+echo internal >tmp/volume
+echo xiaomi,be7000 >tmp/sysinfo/board_name
+echo "overlay / overlay rw 0 0" >proc/mounts
+echo '1234.1 43.2' >proc/uptime
+cat /proc/sys/kernel/random/uuid >proc/sys/kernel/random/uuid
+echo 'root:$fixture:1:0:99999:7:::' >etc/shadow
+rm -f dev/null; mknod dev/null c 1 3
+touch dev/stderr
+for f in usr/libexec/beam-bdf usr/libexec/beam-bdf24 usr/bin/logger;do
+    rm -f "$f"
+    printf '#!/bin/sh\nexit 0\n' >"$f"
+    chmod +x "$f"
+done
+# Trace real apk writes, including any attempted writes rejected by apk.
+mkdir usr/libexec/real
+mv usr/bin/apk usr/libexec/real/
+cat >usr/bin/apk <<'APK'
+#!/bin/sh
+case " $* " in
+    *" --simulate "*) ;;
+    *" add "*|*" del "*) echo "$*" >>/tmp/mutations;;
+esac
+exec /usr/libexec/real/apk "$@"
+APK
+chmod +x usr/bin/apk
+cp "$tests/fixes/check" check
+cp -a /base /upgrade
+cp -a /base /single
+chroot /single /bin/sh /check single
+chroot /base /bin/sh /check
+chroot /upgrade /bin/sh /check upgrade

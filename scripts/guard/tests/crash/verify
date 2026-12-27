@@ -1,0 +1,14 @@
+ test "$cmd" = restored
+ grep -q luci_password /tmp/login
+ test ! -e /tmp/beam-guard-testing
+ test ! -e /merged/.beam-generation
+ read -r state active previous tx reason tries volume image </tmp/nand/.beam-guard/current
+ test "$state" = restored && test "$reason" = boot-failed && test "$tries" = 2 || exit 1
+ test "$active" = base && test "$previous" = none && test "$volume" = "$(cat /tmp/volume)" || exit 1
+ chroot /merged ubus call session login '{"username":"root","password":"test-only-not-real"}' >/tmp/auth
+ grep -q ubus_rpc_session /tmp/auth
+ chroot /merged ubus call beam-guard status >/tmp/recovery
+ test "$(jsonfilter -i /tmp/recovery -e '@.state')" = restored
+ test "$(jsonfilter -i /tmp/recovery -e '@.reason')" = boot-failed
+ test "$(jsonfilter -i /tmp/recovery -e '@.can_rollback')" = false
+ echo "RECOVERED $tx $tries $volume"

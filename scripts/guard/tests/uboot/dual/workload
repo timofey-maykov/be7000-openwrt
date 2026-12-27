@@ -1,0 +1,50 @@
+# Only sourced by the disposable dual-slot VM. No host NICs.
+nand_sectors(){ awk '{print $7}' /sys/class/block/vdb/stat; }
+packets(){ cat /sys/class/net/labout/statistics/tx_packets; }
+start_load(){
+ touch /tmp/beam-virtual-test
+ first=$(nand_sectors)
+ /tmp/forward 60 >/tmp/traffic &
+ sender=$!
+ until grep -q '^FORWARD-READY$' /tmp/traffic;do kill -0 "$sender";sleep 1;done
+ begin=$(packets)
+ echo LOAD-READY
+}
+load_active(){
+ kill -0 "$sender"
+ test "$(packets)" -gt "$begin"
+ echo LOAD-ACTIVE
+}
+finish_load(){
+ if [ "$cmd" = queue ];then
+    snapshot >/tmp/nand/before-load
+ elif [ "$cmd" != back ];then
+    (cd /merged;sha256sum -c /tmp/nand/before-load)
+    test ! -e /merged/usr/bin/tree
+    sha256sum /merged/pkgs/packages/tree-2.3.1-r1.apk |cut -d ' ' -f1 >/tmp/load-hash
+    grep -Fx "$(cat /tmp/load-hash)" /tmp/nand/.beam-guard/quarantine
+ fi
+ chroot /merged /bin/sh -ec '
+    ubusd &
+    until [ -S /tmp/run/ubus/ubus.sock ];do sleep 1;done
+    rpcd &
+    ubus -t 5 wait_for session
+    uhttpd -f -h /www -p 127.0.0.1:80 -x /cgi-bin -u /ubus &
+    sleep 1
+    status=$(curl --noproxy "*" -sS --max-time 5 -o /tmp/login -w "%{http_code}" http://127.0.0.1/cgi-bin/luci/)
+    case "$status" in 403|200) ;; *) exit 1;; esac
+    grep -q luci_password /tmp/login
+    ubus call session login "{\"username\":\"root\",\"password\":\"wrong\"}" >/tmp/wrong 2>/dev/null || :
+    if grep -q ubus_rpc_session /tmp/wrong;then exit 1;fi
+    ubus call session login "{\"username\":\"root\",\"password\":\"test-only-not-real\"}" >/tmp/right
+    grep -q ubus_rpc_session /tmp/right
+ '
+ echo LOAD-LOGIN
+ sync
+ echo "METRIC nand_sectors $(($(nand_sectors)-first))"
+ load_active
+ touch /tmp/beam-stop-load
+ wait "$sender"
+ cat /tmp/traffic
+ echo LOAD-DONE
+}

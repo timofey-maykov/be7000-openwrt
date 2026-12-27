@@ -2,17 +2,25 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
-## USB extroot check in the next build
+## USB extroot · 1.6.11 Slim
 
-Before mounting an ext4 volume configured in LuCI, the router verifies its UUID and runs a read-only check. Allow up to one extra minute after USB detection. If the volume is missing, busy or fails the check, the router uses internal storage. Settings and packages may differ. Do not format the disk.
+At boot the system checks the USB drive and its slot association. After a power loss it can replay the ext4 journal on a verified drive and check it again. If the drive is unavailable, keep its contents and check Storage for the reason. Do not format it.
+
+Before writing, the router verifies the UUID and that the directory belongs to the active slot. If only ext4 counter errors remain, it can correct them and run the check again.
 
 Open System → Storage to see the reason. Back up important data before confirming repair. The router checks again, runs `e2fsck -fp` only when needed and verifies the result. Keep power and USB connected. After a successful check, reboot manually. The next boot checks the disk again. If manual repair is needed, make a copy and check the disk on a computer.
 
-Current boot logs are in `/tmp/be7000-extroot-check.log` and `/tmp/be7000-extroot-repair.log`. Early boot protection requires a new firmware image.
+`/tmp/be7000-extroot-check.log` · `/tmp/be7000-journal.log` · `/tmp/be7000-counters.log` · `/tmp/be7000-extroot-repair.log`
 
-**1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
+On a physical BE7000 running 1.6.11 Slim, USB extroot mounted on first boot and after reboot. On the second boot the router replayed the ext4 journal and completed the check without errors.
 
-Back up your settings and package list. Restore the Beam WRT Wi-Fi profile on both bands if you changed it. Keep the extroot drive connected. In LuCI open System → Backup / Flash Firmware, select sysupgrade.bin and keep settings. After reboot check /overlay, both Wi-Fi bands and internet access. Replace third-party kernel modules from 1.6.8 with compatible builds. LuCI does not automatically roll back the firmware.
+**On virtual routers** we verified direct upgrades from 1.6.8, 1.6.9 and 1.6.10 with and without extroot. All six cases passed first boot and reboot. The 135 stages included six interrupted USB migrations and a separate upgrade from 1.6.8 without fixes.
+
+**1.6.11 Slim** · [Beam Home on your phone](beam-home.en.md)
+
+Upgrade directly from 1.6.8, 1.6.9 or 1.6.10. Save settings and the package list to your computer. Back up important USB data separately and leave extroot connected. In LuCI open **System → Backup / Flash Firmware**, select the file ending in `-squashfs-sysupgrade.bin`, verify SHA-256 and keep settings enabled. Stop if verification fails.
+
+After boot check the backing device for `/overlay`, both Wi-Fi bands, internet access and the package list. Restoring packages from the feed needs internet access. Versions 1.6.9 and 1.6.10 have the same Linux version but a different ABI. Do not copy their kernel modules manually. Flashing firmware through LuCI does not create a Beam Guard restore point.
 
 ## 1.6.8 · USB
 

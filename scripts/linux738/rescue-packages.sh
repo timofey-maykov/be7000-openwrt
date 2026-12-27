@@ -30,7 +30,21 @@ select_repair() {
          END{if(!found && first)print first}' inventory audit index >candidate || fail invalid
     kind=$(cat candidate)
 }
+# A failed local r4 install can leave APK's own checksum constraint.
+# Never generalize this to user version pins, other builds or other plans.
+repair_r4_pin() {
+    [ "$release:$pkg:$from:$to" = "1.6.10:beam-maintenance-1610:1.6.10-r4:1.6.10-r7" ] &&
+    [ "$rollback" = 3e2dffc7933a9b69a7d62e04c01726dc4d14305ab59dd2e645aa3057118a2a3e ] &&
+    [ "$hash" = f26d6aca1ea99f553d54723401087759e7f21a900839f88a516e280cd86ad14a ] &&
+    awk -v p="$pkg" -v v="$from" -v id="Q1UVI0M9kFHJsimQ6HEr5R0uB559A=" '
+      /^C:/{c=substr($0,3); active=0}
+      /^P:/{active=(substr($0,3)==p); if(active){n++; if(c!=id)bad=1}}
+      active && /^V:/ && substr($0,3)==v {version++}
+      active && /^f:sS$/ {failed++}
+      END{exit (bad || n!=1 || version!=1 || failed!=1)}' "$apkdb"
+}
 repair_guard() {
+    repair_pin=''
     [ ! -d /tmp/be7000-5g-split.running ] || fail busy
     [ "$(beam-fixes bdf-status)" = ready ] || fail busy
     [ -f /etc/apk/world ] && [ ! -L /etc/apk/world ] || fail unsafe
@@ -38,8 +52,15 @@ repair_guard() {
     [ "$(awk -v p="$pkg" '$1==p{print $2}' inventory)" = "$from" ] || fail changed
     if [ "$from" != "$to" ];then
         [ "$(apk version -t "$from" "$to")" = '<' ] || fail invalid
-        # Never silently replace a pinned world entry.
-        awk -v p="$pkg" '{split($1,a,/[<>=~@]/);if(a[1]==p && $1!=p)exit 1}' /etc/apk/world || fail pinned
+        constraint=$(awk -v p="$pkg" '{split($1,a,/[<>=~@]/)
+            if(a[1]==p){if(++n>1 || NF!=1 || $0!=$1)exit 1;print $1}}' /etc/apk/world) || fail pinned
+        case "$constraint" in
+            ""|"$pkg") ;;
+            "beam-maintenance-1610><Q1UVI0M9kFHJsimQ6HEr5R0uB559A=")
+                repair_r4_pin || fail pinned
+                repair_pin=$constraint ;;
+            *) fail pinned ;;
+        esac
     fi
 }
 repair_payload() {
@@ -75,8 +96,9 @@ simulate_repair() {
         {bad=1} END{exit (bad || n!=1)}' simulation
 }
 repair_world() {
-    cp -p "$backup/world" /etc/apk/world.beam-rescue &&
-    mv /etc/apk/world.beam-rescue /etc/apk/world
+    tmpworld=$(mktemp /etc/apk/world.beam-rescue.XXXXXX) || return 1
+    cp -p "$backup/${1:-world}" "$tmpworld" && mv -f "$tmpworld" /etc/apk/world ||
+        { rm -f "$tmpworld"; return 1; }
 }
 repair_package() {
     : "${hash:?}" "${previous:?}" "${fingerprint:?}"
@@ -102,6 +124,13 @@ repair_package() {
     cp -p /etc/apk/world "$backup/world" || fail space
     tar -C / -czf "$backup/config.tgz" etc/config || fail space
     awk '$1=="!"{print $2}' inventory >"$backup/before"
+    # Do not unpin before verification. Keep the exact original for rollback.
+    if [ -n "$repair_pin" ];then
+        cp -p "$backup/world" "$backup/success" || fail space
+        awk -v pin="$repair_pin" -v p="$pkg" '$0==pin{n++;$0=p} {print}
+             END{exit (n!=1)}' "$backup/world" >"$backup/success" || fail space
+    fi
+    cmp -s "$backup/world" /etc/apk/world || fail changed
     echo "repair $pkg $from $to"
     rc=0
     rescue_apk add --force-reinstall "./$hash.apk" 9>&- >private.log 2>&1 || rc=$?
@@ -113,6 +142,11 @@ repair_package() {
        ! grep -Fxq "$pkg-$to" audit &&
        awk -v p="$pkg" 'FILENAME!="inventory"{old[$1]=1;next}
            $1=="!" && ($2==p || !old[$2]){exit 1}' "$backup/before" inventory;then
+        if [ -n "$repair_pin" ];then
+            cmp -s "$backup/world" /etc/apk/world || fail changed
+            repair_world success || fail rollback
+            echo "repaired maintenance checksum constraint"
+        fi
         rm -rf "$backup"
         echo "verified $pkg $to"
         if [ "$(cut -f3 selected)" = 1 ];then mkdir -p /tmp/beam-fixes;touch /tmp/beam-fixes/reboot;fi
