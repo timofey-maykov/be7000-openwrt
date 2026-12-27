@@ -26,6 +26,8 @@ else
    mv "$t/upper" "$t/old-ubi";mkdir "$t/upper"
   else
    . /lib/functions/preinit.sh
+   # Read by the preinit hook.
+   # shellcheck disable=SC2034
    INITRAMFS=1
    . /lib/preinit/79_be7000_extroot_seed
    mkdir /tmp/seed
@@ -39,6 +41,8 @@ else
    touch /tmp/beam-image-test
    sh /missing-status "$cmd"
    . /lib/functions/preinit.sh
+   # Read by the preinit hook.
+   # shellcheck disable=SC2034
    INITRAMFS=1
    . /lib/preinit/79_zz_beam_guard
    beam_guard_preinit
@@ -62,7 +66,7 @@ else
  fi
  test ! -e /tmp/beam-guard-safe
 fi
-mount -t overlay -o lowerdir=/,upperdir="$t/upper",workdir="$t/work" overlay /merged
+mount -t overlay -o "lowerdir=/,upperdir=$t/upper,workdir=$t/work" overlay /merged
 mount -o bind / /merged/rom
 mount -o bind "$t" /merged/overlay
 for p in proc sys dev tmp;do mount -o bind /$p /merged/$p;done

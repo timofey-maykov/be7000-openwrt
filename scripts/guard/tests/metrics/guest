@@ -35,6 +35,8 @@ footprint(){
 footprint initial
 stamp start
 if [ "$guard" = 1 ];then
+    # Read by the preinit hook.
+    # shellcheck disable=SC2034
     INITRAMFS=1
     . /lib/preinit/79_zz_beam_guard
     beam_guard_preinit
@@ -68,12 +70,12 @@ fi
 # Settle RPC registration and one-off CGI work before sampling.
 sleep 1
 snapshot(){
-    read -r key user nice system idle rest </proc/stat
+    read -r _key user nice system idle _rest </proc/stat
     metric "cpu_busy_$1" "$((user+nice+system))"
     metric "cpu_idle_$1" "$idle"
     ticks=0
     for p in "$bus" "$rpc" "$web";do
-        read -r a b c d e f g h i j k l m ut st rest <"/proc/$p/stat"
+        read -r _a _b _c _d _e _f _g _h _i _j _k _l _m ut st _rest <"/proc/$p/stat"
         ticks=$((ticks+ut+st))
     done
     metric "ticks_$1" "$ticks"

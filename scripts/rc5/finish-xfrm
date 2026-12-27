@@ -15,7 +15,7 @@ v['version']['version']='1.6.11'
 json.dump(v,open('meta1611','w'))
 PY
 bash /repo/scripts/rc5/theme slim1611
-cd root
+cd root || exit 1
 python3 /repo/scripts/rc5/package-updates.py .
 # Only patch the pinned base. Recheck the upstream buffer limit on any
 # SDK or package change instead of replacing a different library.
@@ -54,11 +54,11 @@ sed -i "/^ grep -q '\^V:7.3.8~/s/ || exit 0/ || grep -Fxq 'V:7.3.10~$old-r1' \"\
 grep -Fq "V:7.3.10~$old-r1" etc/init.d/beam-lite
 bash /repo/scripts/rc5/bdf-default
 sha256sum usr/sbin/beam-fixes usr/share/beam-fixes/mlo-compat >usr/share/beam-rescue/installed.sha256
-(cd usr/share/beam-rescue/clean;sha256sum -c ../installed.sha256)
-cd ..
+(cd usr/share/beam-rescue/clean && sha256sum -c ../installed.sha256)
+cd .. || exit 1
 if [ "${BEAM_RC_NUMBER:-1}" = 2 ];then
- sed -i 's/^BUILD=linux7.3.10-local-slim-rc1$/BUILD=linux7.3.10-local-slim-rc2/' root/etc/be7000-release
- grep -Fxq BUILD=linux7.3.10-local-slim-rc2 root/etc/be7000-release
+ sed -i 's/^BUILD=linux7.3.10-local-slim-rc1$/BUILD=linux7.3.10-slim-r12/' root/etc/be7000-release
+ grep -Fxq BUILD=linux7.3.10-slim-r12 root/etc/be7000-release
 fi
 bash /repo/scripts/guard/build-root root
 # Reject a stale driver even if its kernel ABI and signature are valid.
@@ -77,4 +77,4 @@ if [ "${BEAM_RC_SIGNED:-0}" = 1 ];then image=beam-1.6.11-slim-rc${BEAM_RC_NUMBER
 cp sys.bin "/result/$image"
 cp -r root/etc/apk /result/
 cp root/etc/be7000-release /result/
-(cd /result;sha256sum "$image" >sha256sums.txt)
+(cd /result && sha256sum "$image" >sha256sums.txt)

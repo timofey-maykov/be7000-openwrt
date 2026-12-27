@@ -51,14 +51,14 @@ slim169|slim1611)
 *) exit 1 ;;
 esac
 mkdir -p owrt/staging_dir/host/bin/alpine
-tools=$PWD/owrt/staging_dir/host/bin
+apk_tools=$PWD/owrt/staging_dir/host/bin
 cid=$(docker create alpine@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83)
 trap 'docker rm "$cid" >/dev/null' EXIT
-docker export "$cid" | tar -x -C "$tools/alpine" lib usr/lib sbin/apk
-cat > "$tools/apk" <<'SH'
+docker export "$cid" | tar -x -C "$apk_tools/alpine" lib usr/lib sbin/apk
+cat > "$apk_tools/apk" <<'SH'
 #!/bin/sh
 a=$(dirname "$0")/alpine
 exec "$a/lib/ld-musl-aarch64.so.1" --library-path "$a/lib:$a/usr/lib" "$a/sbin/apk" "$@"
 SH
-chmod +x "$tools/apk"
-"$tools/apk" --version
+chmod +x "$apk_tools/apk"
+"$apk_tools/apk" --version

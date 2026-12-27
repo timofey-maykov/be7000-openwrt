@@ -33,6 +33,8 @@ denied() {
 }
 restore() (
     . /usr/share/beam-169/restore-guard
+    # Paths used by the sourced package functions.
+    # shellcheck disable=SC2034
     DB=/lib/apk/db DB_ROM=/rom/lib/apk/db WORLD=/etc/apk/world PENDING=/etc/beam-reinstall
     kernel_of() { sed -n 's/^V:7[.]3[.]10~\([0-9a-f]*\)-r1$/\1/p' "$1" | head -1; }
     uname() { echo 7.3.10; }

@@ -45,7 +45,7 @@ negative() {
     rm /etc/config/ipsec
 }
 poll() {
-    for i in $(seq 1 90);do
+    for _try in $(seq 1 90);do
         sleep 1
         result=$("$store" status "$name")
         case "$(jsonfilter -s "$result" -e @.state)" in
@@ -100,7 +100,7 @@ check_active() {
         exec "$PROG"
     ' >/tmp/charon.log 2>&1 &
     pid=$!
-    for i in $(seq 1 10);do
+    for _try in $(seq 1 10);do
         sleep 1
         kill -0 "$pid" 2>/dev/null || break
         [ ! -S /var/run/charon.vici ] || break

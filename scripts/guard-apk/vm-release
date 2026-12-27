@@ -20,7 +20,7 @@ swan() {
     test -n "$binary"
     chroot "$root" "${binary#"$root"}" &
     pid=$!
-    for count in 1 2 3 4 5; do
+    for _try in 1 2 3 4 5; do
         kill -0 "$pid" || return 1
         [ ! -S "$root/var/run/charon.vici" ] || break
         sleep 1
@@ -30,7 +30,7 @@ swan() {
     wait "$pid" || :
 }
 probe() {
-    while read -r name version; do
+    while read -r name _version; do
         pkg info -e "$name" >/dev/null
         case "$name" in
             htop|tree|pigz) chroot "$root" "$name" --version;;
@@ -66,7 +66,7 @@ case "$stage" in
     remove)
         cmp "$state/after" /tmp/current
         set --
-        while read -r name version; do set -- "$@" "$name"; done <"$state/added"
+        while read -r name _version; do set -- "$@" "$name"; done <"$state/added"
         pkg del "$@"
         next=clean;;
     clean)

@@ -47,6 +47,8 @@ for f in lib/functions/be7000-layout.sh lib/functions/beam-guard-slot.sh lib/pre
     sed -e 's@/proc/cmdline@cmdline@g;s@/proc/mtd@mtd@g;s@/tmp/@./@g' \
         -e 's@/lib/functions/@./lib/functions/@g;s@/var/lock@./var/lock@g;s@/dev/kmsg@kmsg@g' "$root/$f" >"${f#lib/preinit/}"
 done
+# Read by the preinit hook.
+# shellcheck disable=SC2034
 INITRAMFS=1
 fw_printenv() {
     touch read-env

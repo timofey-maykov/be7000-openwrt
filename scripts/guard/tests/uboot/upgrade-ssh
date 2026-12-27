@@ -17,6 +17,8 @@ export HOME=/root BE7000_RESET_SYS_UBI=/tmp/ubi BE7000_RESET_PROC_MOUNTS=/tmp/mo
 echo rootfs_data >/tmp/ubi/ubi0_2/name
 echo '/dev/ubi0_2 /tmp/flash ubifs ro 0 0' >/tmp/mounts
 touch /tmp/beam-guard-safe /tmp/beam-guard-upgrade-ssh
+# Read by the preinit hook.
+# shellcheck disable=SC2034
 INITRAMFS=1
 . /lib/preinit/83_beam_guard_lan
 fixture() {
@@ -92,7 +94,11 @@ for mode in both keys password;do
     # guest the only interface is lo, acting as the test LAN.
     (
         set +eu
+        # Read by the sourced init script.
+        # shellcheck disable=SC2034
         action=start
+        # Read by the sourced init script.
+        # shellcheck disable=SC2034
         initscript=/etc/init.d/dropbear
         . /lib/functions.sh
         . /lib/functions/procd.sh

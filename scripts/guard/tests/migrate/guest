@@ -108,6 +108,8 @@ if [ "$1" = upgrade ] || [ "$deny" = 1 ];then
  restore_ready
  apk(){ /usr/bin/apk --no-network --repositories-file /dev/null -X /pkgs/packages/packages.adb -X /pkgs/mods/packages.adb --no-progress "$@"; }
  # The air-gapped guest reads the unmodified signed indexes on the test disk.
+ # Input to the sourced feed functions.
+ # shellcheck disable=SC2034
  FEED_HOST=timofey-maykov.github.io/be7000-openwrt
  ip(){ echo default; }
  sleep(){ :; }
@@ -187,7 +189,7 @@ elif [ "$1" = trial ];then
 elif [ "$1" = back ];then
  tree --version
  beam-guard rollback "$(cat /.beam-generation)" base
-elif [ "$1" = done ];then
+elif [ "$1" = "done" ];then
  if grep -qw extended=1 /proc/cmdline;then
     for pkg in kmod-veth dos2unix jq-full oniguruma5 pigz xxd;do
         if apk info -e "$pkg";then exit 1;fi

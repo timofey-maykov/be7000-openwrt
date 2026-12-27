@@ -33,9 +33,9 @@ select_repair() {
 # A failed local r4 install can leave APK's own checksum constraint.
 # Never generalize this to user version pins, other builds or other plans.
 repair_r4_pin() {
-    [ "$release:$pkg:$from:$to" = "1.6.10:beam-maintenance-1610:1.6.10-r4:1.6.10-r7" ] &&
+    [ "${release:-}:$pkg:$from:$to" = "1.6.10:beam-maintenance-1610:1.6.10-r4:1.6.10-r7" ] &&
     [ "$rollback" = 3e2dffc7933a9b69a7d62e04c01726dc4d14305ab59dd2e645aa3057118a2a3e ] &&
-    [ "$hash" = f26d6aca1ea99f553d54723401087759e7f21a900839f88a516e280cd86ad14a ] &&
+    [ "${hash:-}" = f26d6aca1ea99f553d54723401087759e7f21a900839f88a516e280cd86ad14a ] &&
     awk -v p="$pkg" -v v="$from" -v id="Q1UVI0M9kFHJsimQ6HEr5R0uB559A=" '
       /^C:/{c=substr($0,3); active=0}
       /^P:/{active=(substr($0,3)==p); if(active){n++; if(c!=id)bad=1}}

@@ -37,6 +37,8 @@ if grep -qw control=1 /proc/cmdline;then
     exit 0
 fi
 . /lib/functions/preinit.sh
+# Read by the preinit hook.
+# shellcheck disable=SC2034
 INITRAMFS=0
 . /lib/preinit/79_zz_beam_guard
 do_mount_root(){ exit 1; }

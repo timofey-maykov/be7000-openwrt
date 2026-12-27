@@ -10,7 +10,7 @@ The device ran the `recovery7d` build of 1.6.11 Slim. On both boots, the kernel 
 
 ## ath12k r12
 
-We then installed ath12k r12 separately on the same router and verified transitions between 5 and 2.4 GHz in both directions across two boots. Both driver modules matched the release image byte for byte. The image with r12 built in passed `sysupgrade -T` on the BE7000 without reflashing.
+We then installed ath12k r12 separately on the same router and verified transitions between 5 and 2.4 GHz in both directions across two boots. Both driver modules matched the release image byte for byte. An earlier build with r12 built in passed `sysupgrade -T` on the BE7000. After the Beam Guard changes we tested the final image with the same kernel and driver on virtual routers.
 
 Time from the 802.11v request to Mac authorization on the other band includes the client decision and polling. Ping results are shown separately. These times do not measure the outage itself.
 

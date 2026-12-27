@@ -136,7 +136,7 @@ The signed target feed for Linux 7.3.10 contains 192 packages. Check the full AB
 
 **On a physical Xiaomi BE7000** we installed 1.6.11 Slim in slot 0 with USB extroot. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 286 package versions and 33 configuration files were preserved. The router replayed the ext4 journal on the second boot. Beam Guard did not trigger a rollback.
 
-We then installed ath12k r12 separately on the same router and verified transitions between 5 and 2.4 GHz in both directions across two boots. Both driver modules matched the release image byte for byte. The image with r12 built in passed `sysupgrade -T` on the BE7000 without reflashing. [Roaming measurements](docs/benchmarks.en.md#ath12k-r12)
+We then installed ath12k r12 separately on the same router and verified transitions between 5 and 2.4 GHz in both directions across two boots. Both driver modules matched the release image byte for byte. An earlier build with r12 built in passed `sysupgrade -T` on the BE7000. After the Beam Guard changes we tested the final image with the same kernel and driver on virtual routers. [Roaming measurements](docs/benchmarks.en.md#ath12k-r12)
 
 **On virtual routers** we verified direct upgrades from 1.6.8, 1.6.9 and 1.6.10 with and without extroot. All six cases passed first boot and reboot. The 135 stages included six interrupted USB migrations and a separate upgrade from 1.6.8 without fixes.
 
