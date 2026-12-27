@@ -18,10 +18,9 @@ def function(source, signature):
 
 inject = function(tx_c, "int edma_tx_vp_inject(u32 vp_id, struct sk_buff *skb)")
 
-# Every path that hands the frame back before the submit must count why, so a
-# device can tell a stopped queue from a real fault. A failed submit is
-# counted by edma_tx_vp_submit itself, counting it again in the inject path
-# would double it.
+# Every path that hands the frame back before the submit counts why: a device
+# can tell a stopped queue from a real fault. edma_tx_vp_submit already
+# counts a failed submit, counting it again in the inject path would double it.
 for stat, why in (
     ("PPE_VP_TX_QUEUE_BUSY", "a stopped or frozen transmit queue"),
     ("PPE_VP_TX_NO_MEM", "a failed clone before the GSO split"),
@@ -45,8 +44,8 @@ for stat in ("PPE_VP_TX_QUEUE_BUSY", "PPE_VP_TX_NO_MEM"):
     assert order.index(stat) < order.index("PPE_VP_STAT_COUNT"), (
         f"{stat} sits past PPE_VP_STAT_COUNT")
 
-# The seen sum covers the ingress reasons only, up to INJECT_FAILED, so the
-# new transmit counters must not be inside it.
+# seen sum covers the ingress reasons only, up to INJECT_FAILED: the new
+# transmit counters must stay outside it.
 show = function(vp_c, "static void ppe_vp_stats_show(")
 assert "stat <= PPE_VP_INGRESS_INJECT_FAILED" in show, (
     "the seen sum no longer stops at the ingress reasons")

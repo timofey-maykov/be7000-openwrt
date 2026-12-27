@@ -41,7 +41,7 @@ num_ports = int(num_ports_match.group(1))
 last = base + slots - 1
 
 # Explicit layout expectations of the 0925 VP slot patch; wrong values
-# (slots 8, tunnel base 72, tunnel count 184) must fail here, not pass silently.
+# (slots 8, tunnel base 72, tunnel count 184) fail here, not silently pass.
 assert slots == 64, f"expected 64 VP slots, got {slots}"
 assert base == 64, f"expected VP base 64, got {base}"
 
@@ -58,9 +58,9 @@ vp_l3_if_end = num_ports + pppoe + vlan_uplinks + slots
 assert vp_l3_if_end <= in_l3_entries, (
     f"IN_L3_IF_TBL overflow: ppe_ft_vp_l3_if({base}+{slots}) = {vp_l3_if_end} > {in_l3_entries}")
 
-# The tunnel VP pool must stay disjoint: it starts above the wireless pool.
-# ppe_flowtable.c takes one tunnel VP per tunnel entry, so a pool smaller than
-# the tunnel table would leave tunnels without a VP.
+# Tunnel VP pool must stay disjoint: starts above the wireless pool.
+# ppe_flowtable.c takes one tunnel VP per tunnel entry, a pool smaller than
+# the tunnel table leaves tunnels without a VP.
 tunnel_base = define((ppe / "ppe_tunnel.h").read_text(), "PPE_TUNNEL_VP_BASE")
 tunnel_count = define(main_h, "PPE_TUNNEL_VP_COUNT")
 tunnel_entries = define(regs_h, "PPE_TUNNEL_ENTRIES")
@@ -74,9 +74,9 @@ assert tunnel_base + tunnel_count <= port_id_count, (
     f"tunnel VP pool exceeds port id space: "
     f"{tunnel_base}+{tunnel_count} > {port_id_count}")
 
-# Explicit expectations: the pool sits at 128 with one VP per tunnel entry.
-# The overlap and size checks run first, so a wrong value reports the
-# overlap it causes rather than only a number mismatch.
+# Explicit expectations: pool sits at 128, one VP per tunnel entry.
+# Overlap and size checks run first, a wrong value reports the overlap it
+# causes, not only a number mismatch.
 assert tunnel_base == 128, f"expected tunnel VP base 128, got {tunnel_base}"
 assert tunnel_count == 128, f"expected tunnel VP count 128, got {tunnel_count}"
 

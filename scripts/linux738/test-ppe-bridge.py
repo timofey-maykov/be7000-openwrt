@@ -24,9 +24,9 @@ def body(source, signature):
 
 br_c = (ppe / "ppe_bridge.c").read_text()
 
-# 0931: the software ports of a bridge each hold a Wi-Fi virtual port, and
-# the switchdev handlers read the list from atomic notifier context, so it
-# has to be RCU protected against a port leaving the bridge.
+# 0931: software ports of a bridge each hold a Wi-Fi virtual port, the
+# switchdev handlers read the list from atomic notifier context, so it
+# must be RCU protected against a port leaving the bridge.
 assert "struct rcu_head rcu;" in br_c, "software port has no RCU head"
 assert "list_add_tail_rcu(&sw->list, &pb->sw_ports);" in br_c, (
     "a new software port is not linked under RCU")
@@ -41,8 +41,8 @@ fdb_event = body(br_c, "static int ppe_bridge_fdb_event(")
 assert "ppe_bridge_sw_port_vp(" in fdb_event, (
     "the station learn path resolves no virtual port")
 
-# 0932: the bridge state is published before the notifiers, because the
-# handlers reach it back from the PPE device.
+# 0932: bridge state published before the notifiers: handlers reach it back
+# from the PPE device.
 setup = body(br_c, "int ppe_bridge_setup(")
 publish = setup.find("ppe_dev->bridge = pb;")
 netdev_nb = setup.find("register_netdevice_notifier(&pb->netdev_nb)")
@@ -55,8 +55,8 @@ assert error > switchdev_nb, "no error path after the last notifier"
 assert "ppe_dev->bridge = NULL;" in setup[error:], (
     "a failed registration leaves a stale bridge pointer")
 
-# 0933: netifd enslaves the ports before the notifiers exist, so the setup
-# replays the joins of the ports already under a bridge.
+# 0933: netifd enslaves ports before notifiers exist, setup replays the
+# joins of ports already under a bridge.
 replay = body(br_c, "static void ppe_bridge_replay_joins(")
 assert "rtnl_lock();" in replay, "the join replay takes no RTNL"
 assert "rtnl_unlock();" in replay, "the join replay drops no RTNL"

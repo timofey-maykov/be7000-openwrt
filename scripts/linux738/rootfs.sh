@@ -1,5 +1,5 @@
 
-# Run from a private build directory on ARM64. root/ is a fresh squashfs extraction.
+# Private build dir on ARM64. root/ is a fresh squashfs extraction.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 : "${SIGN_KEY:?}" "${ARRAKIS_APK:?}" "${VERSION:?}"
@@ -61,12 +61,12 @@ for file in view/status/include/05_be7000.js be7000-credits/credits.json view/be
     install -m644 "$repo/overlay-files/$path" "root/$path"
 done
 install -m755 "$repo/scripts/linux738/30_luci-theme-nimbus" root/etc/uci-defaults/
-# The Linux 7 build reuses a 1.6.1 rootfs instead of copying the full overlay.
+# Linux 7 build reuses a 1.6.1 rootfs instead of copying the full overlay.
 bash "$repo/scripts/linux738/stage-overlay.sh"
 install -m755 "$repo/overlay-files/etc/init.d/be7000-romsync" root/etc/init.d/
 test -L root/etc/rc.d/S13be7000-romsync
 install -m755 "$repo/overlay-files/etc/uci-defaults/95_be7000_crash_autostart" root/etc/uci-defaults/
-# The 1.6.4 rootfs ships its own firewall config; the offload choice rides in
+# 1.6.4 rootfs ships its own firewall config; offload choice rides in
 # the 1.6.9 overlay firewall file.
 if [[ $VERSION == 1.6.9* ]]; then
     install -m644 "$repo/overlay-files/etc/config/firewall" root/etc/config/firewall
@@ -74,8 +74,8 @@ fi
 for link in S50be7000-crash K10be7000-crash; do
     cp -aT "$repo/overlay-files/etc/rc.d/$link" "root/etc/rc.d/$link"
 done
-# The ROM config applies on clean boot/reset. sysupgrade restores a saved
-# /etc/config/luci on top of it and the registration scripts leave it alone.
+# ROM config applies on clean boot/reset. sysupgrade restores a saved
+# /etc/config/luci on top; registration scripts leave it alone.
 chroot root /sbin/uci batch <<'UCI'
 set luci.themes.Arrakis=/luci-static/arrakis
 set luci.themes.Nimbus=/luci-static/nimbus

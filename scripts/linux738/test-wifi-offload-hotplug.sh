@@ -44,23 +44,22 @@ reloads() { grep -c '^fw4' /tmp/wifioffload/calls || true; }
 
 echo 1 >/tmp/wifioffload/offloading
 
-# The access point is absent from the ruleset written at boot, so its flows
-# stay on the CPU. The hook reloads once.
+# AP absent from the boot ruleset, its flows stay on the CPU. Hook reloads once.
 echo '"lan1", "lan2"' >/tmp/wifioffload/devices
 run add wlan phy0-ap0
 test "$(reloads)" = 1 || fail "expected one reload, got $(reloads)"
 grep -qx 'fw4 -q reload' /tmp/wifioffload/calls || fail "reload was not quiet"
 echo 'PASS access point outside the flowtable triggers one reload'
 
-# The ruleset already names the access point and its station port prefix,
-# which is what a wifi down and up leaves behind.
+# Ruleset already names the AP and its station port prefix: what a wifi
+# down and up leaves behind.
 echo '"lan1", "phy0-ap0", "phy0-ap0.sta*"' >/tmp/wifioffload/devices
 run add wlan phy0-ap0
 test "$(reloads)" = 0 || fail "reloaded with the access point already listed"
 echo 'PASS access point already listed is left alone'
 
-# A 4-address station port raises its own event, and the list carries the
-# base access point, so the check has to key on the name without the suffix.
+# 4-address station port raises its own event, the list carries the base AP:
+# key on the name without the suffix.
 echo '"lan1", "phy0-ap0"' >/tmp/wifioffload/devices
 run add wlan phy0-ap0.sta1
 test "$(reloads)" = 0 || fail "reloaded for a station port"

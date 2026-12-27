@@ -3,9 +3,9 @@
 'require rpc';
 'require ui';
 
-// Network, Hardware offload: NAT through the Qualcomm PPE (the firewall's
-// hardware flow offloading) and bridging of the LAN ports in the PPE.
-// The work is /usr/libexec/be7000-ppe behind the rpcd object be7000-ppe.
+// Network + Hardware offload: NAT through the Qualcomm PPE (firewall hw
+// flow offloading) and LAN port bridging in the PPE. Work is
+// /usr/libexec/be7000-ppe behind rpcd object be7000-ppe.
 
 var callStatus = rpc.declare({ object: 'be7000-ppe', method: 'status' });
 var callSet = rpc.declare({ object: 'be7000-ppe', method: 'set', params: [ 'what', 'on' ] });

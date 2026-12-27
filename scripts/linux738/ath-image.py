@@ -21,9 +21,9 @@ abi = Path('abi').read_text().strip()
 if info['name'] != name or f'kernel=7.3.8~{abi}-r1' not in info['depends'].split():
     raise RuntimeError('ath12k package does not match the kernel')
 
-# Both modules come from the patched ath-backports tree. Refuse a module that
-# is not this kernel's ABI, or that is byte-identical to the installed one:
-# the latter would mean the source tar shipped the published binaries.
+# Both modules come from the patched ath-backports tree. Refuse modules not
+# this kernel's ABI, or byte-identical to the installed one: the latter
+# would mean the source tar shipped the published binaries.
 checks = {}
 for filename, module in modules.items():
     check = Path(filename.replace('.ko', '.check'))
@@ -35,8 +35,8 @@ for filename, module in modules.items():
         raise RuntimeError(f'{filename} unchanged from the installed module')
     checks[filename] = check
 
-# Private staging key for this offline transaction only. Neither key is
-# installed on the router, nor is the temporary APK published in the feed.
+# Private staging key, offline transaction only. Neither key reaches the
+# router, the temporary APK is never published in the feed.
 with TemporaryDirectory() as tmp:
     stage = Path(tmp)
     files = stage / 'files'

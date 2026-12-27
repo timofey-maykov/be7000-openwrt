@@ -1,7 +1,6 @@
-# The stock firewall config of the 1.6.4 rootfs with the PPE flow offload
-# choice written in. Both options are always present, including the disabled
-# case: LuCI deletes an option instead of writing 0, and a missing option
-# must not read as enabled. sysupgrade restores a user's own config on top.
+# Stock 1.6.4 config plus PPE offload choice. Both options always present:
+# LuCI deletes an option instead of writing 0, missing must read as off.
+# sysupgrade restores the user's config on top.
 config defaults
 	option syn_flood	1
 	option input		REJECT

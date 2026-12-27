@@ -1,10 +1,10 @@
 
 #
-# Verify the ath12k performance patches landed consistently in an
-# ath-backports tree. Read-only, deterministic, bash + python3.
+# Verify the ath12k perf patches landed consistently in an ath-backports
+# tree. Read-only, deterministic, bash + python3.
 #
 #  1. hal.h RX SRNG interrupt timer threshold is 200us.
-#  2. dp.h RXDMA buffer ring size is 8192 and fits the qcn9274 hal
+#  2. dp.h RXDMA buffer ring size 8192, fits qcn9274 hal
 #     HAL_RXDMA_RING_MAX_SIZE_BE limit.
 #  3. mac.c BA mode runs for any HE bss (outside the he_oper.params gate),
 #     selects WMI_BA_MODE_BUFFER_SIZE_1024 on EHT links, constant in wmi.h.

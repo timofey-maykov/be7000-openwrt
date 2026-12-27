@@ -28,8 +28,8 @@ tx_c = (ppe / "edma_tx.c").read_text()
 port_c = (ppe / "edma_port.c").read_text()
 ppe_port_c = (ppe / "ppe_port.c").read_text()
 
-# 0926: a flow remembers its block, and the last unbind of a block flushes
-# its flows. Without the release the core's destroy commands never arrive.
+# 0926: a flow remembers its block, the last unbind of a block flushes its
+# flows. Without the release the core's destroy commands never arrive.
 assert "struct ppe_ft_block {" in ft_c, "no flow block tracking structure"
 assert "struct list_head block_node;" in ft_c, "flow does not link to its block"
 put = body(ft_c, "static void ppe_ft_block_put(")
@@ -45,13 +45,13 @@ assert "flow_block_cb_alloc(ppe_ft_block_cb, ft, ft, NULL)" not in ft_c, (
 assert re.search(r"flow_block_cb_alloc\(ppe_ft_block_cb,\s*ft,\s*cb,"
                  r"\s*ppe_ft_block_cb_release\)", ft_c), (
     "block callback is not allocated with the release function")
-# The private structure must be complete before the callback uses it.
+# Private structure must be complete before the callback uses it.
 assert ft_c.index("struct ppe_ft_block_cb_priv {") < ft_c.index("cb->ft"), (
     "struct ppe_ft_block_cb_priv used before its definition")
 assert "INIT_LIST_HEAD(&ft->blocks)" in ft_c, "flowtable block list is not set up"
 
-# 0927: the stop and the recheck of a full TX ring order against the
-# completion that wakes the queue, and no wake is gated on the carrier.
+# 0927: stop and recheck of a full TX ring order against the completion
+# that wakes the queue; no wake is gated on the carrier.
 complete = body(tx_c, "edma_tx_complete(")
 assert "netif_carrier_ok" not in complete, (
     "queue wake still gated on the carrier, a link flap leaves it stopped")
@@ -65,8 +65,8 @@ close_body = body(port_c, "edma_port_close(")
 assert "netif_tx_stop_all_queues(netdev)" in close_body, (
     "port close stops queue 0 only")
 
-# 0928: a routed VLAN uplink keeps the tag towards the CPU port, and the
-# egress limit has room for the tag the next hop pushes.
+# 0928: routed VLAN uplink keeps the tag towards the CPU port, egress limit
+# has room for the tag the next hop pushes.
 vlan_get = body(ft_c, "static int ppe_ft_vlan_get(")
 assert re.search(r"ppe_ing_xlt_rule_set\(ft->ppe_dev,\s*ppe_ft_vlan_xlt\(i\),\s*"
                  r"BIT\(port\),\s*vid,\s*ppe_ft_vlan_vsi\(i\),\s*false\)", ft_c), (
@@ -78,8 +78,8 @@ assert "PPE_EG_VLAN_MODE_UNTOUCHED << (port * 2)" in vlan_get, (
 vlan_put = body(ft_c, "static void ppe_ft_vlan_put(")
 assert "PPE_EG_VLAN_MODE_UNTOUCHED << (slot->port * 2)" in vlan_put, (
     "slot release does not undo its egress mode fields")
-# The whole bitmap is one field, so shifting by bitmap/2 is a shift by
-# 0xffff/2 = 32767: undefined behavior, and it stomps the other ports.
+# Whole bitmap is one field: shifting by bitmap/2 shifts by 0xffff/2 = 32767,
+# undefined behavior, stomps the other ports.
 assert "PPE_EG_VSI_TAG_PORT_MODE_BITMAP / 2" not in ft_c, (
     "egress mode reset uses the bitmap mask as a shift")
 maxframe = body(ppe_port_c, "int ppe_port_set_maxframe(")

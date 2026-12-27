@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shared by the firmware and the store. Inputs must be verified before extraction.
+# Shared by firmware and store. Inputs verified before extraction.
 set -euo pipefail
 : "${repo:?}" "${here:?}" "${increments:?}" "${logs:?}" "${bp:?}" "${K:?}" "${INPUT:?}" "${VERSION:?}"
 tar --zstd -xf "$INPUT/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst"

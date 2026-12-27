@@ -5,9 +5,8 @@ set -eu
 test -f /tmp/beam-image-test && test ! -e /proc/self || exit 1
 fail() { echo "FAIL $*" >&2; exit 1; }
 
-# The resolver reads sysfs, ubus and runs nft. Stub those three and run the
-# image's own fw4.uc, so the device list it hands to the flowtable is the one
-# the firewall will really use.
+# Resolver reads sysfs, ubus and runs nft. Stub those three, run the image's
+# own fw4.uc: the device list it produces is the one the firewall will use.
 mkdir -p /tmp/fw4offload /dev
 touch /dev/null
 
@@ -339,8 +338,8 @@ check() {
 	test "$got" = "$want" || fail "$scenario: want '$want' got '$got'"
 }
 
-# A probe the kernel refuses keeps the software device list and only clears
-# flow_offloading_hw, so the ruleset falls back to software offloading.
+# A kernel-refused probe keeps the software device list, only clears
+# flow_offloading_hw: fallback to software offloading.
 check_hwfail() {
 	scenario=$1 want=$2
 	rc=0
@@ -349,32 +348,26 @@ check_hwfail() {
 	test "$got" = "$want" || fail "$scenario hwfail: want '$want' got '$got'"
 }
 
-# A bridge resolves to its members. A reload before the radios are up still
-# lists both access points and their station-port prefix by name, so the
-# kernel binds their hooks when they register. The guest access point stays
-# out: no zone names its network.
+# Bridge resolves to its members. Reload before radios are up still lists
+# both APs and their station-port prefix by name, kernel binds hooks on
+# register. Guest AP stays out: no zone names its network.
 check boot "eth0,phy0-ap0,phy0-ap0.sta*,phy1-ap0,phy1-ap0.sta*"
-# The station port of the associated station is covered by the prefix, so the
-# port itself is not listed twice.
+# Station port of the associated station is covered by the prefix, not listed twice.
 check sta "eth0,phy0-ap0,phy0-ap0.sta*"
-# A wildcard vlan_file entry becomes the prefix that covers the numbered
-# station VLANs and the station ports, so only the prefix is listed: the
-# kernel refuses a list where a name starts with another listed prefix.
+# Wildcard vlan_file entry becomes the prefix covering numbered station VLANs
+# and ports; kernel refuses a list where one name starts with another prefix.
 check vlan "eth0,phy0-ap0,phy0-ap0.*"
-# A bridge with a VLAN of itself as a port terminates instead of recursing,
-# and still resolves the real member below it.
+# Bridge with itself as VLAN port terminates instead of recursing, still
+# resolves the real member below.
 check loop "eth0"
-# The layer 3 device of a zone network is listed as well.
+# Layer 3 device of a zone network is listed too.
 check l3 "eth0,wg0"
-# A router used as an access point: both access points are bridge ports of
-# br-lan, and a wireless client's routed flow resolves to its access point on
-# the way back, so each access point is in the list.
+# Router as AP: both APs are br-lan ports, a wireless client's routed flow
+# resolves to its AP on the way back, so each AP is listed.
 check ap "eth0,phy0-ap0,phy0-ap0.sta*,phy1-ap0,phy1-ap0.sta*"
-# An absent port keeps its name, an absent VLAN port resolves to the device
-# below it, which is present here.
+# Absent port keeps its name; absent VLAN port resolves to the device below.
 check absent "eth1,usb0"
-# A refused hardware probe keeps the same list and only drops the hardware
-# flag.
+# Refused hardware probe keeps the list, only drops the hardware flag.
 check_hwfail absent_hw "eth1,usb0"
 # One MLO name shared by two radios of the same network is listed once, with
 # one station-port prefix. Two tunnels of a separate zone list as their own
