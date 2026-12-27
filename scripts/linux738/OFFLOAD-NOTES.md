@@ -3972,3 +3972,38 @@ substitute increments with their sha256. Nothing in that set is needed
 to reproduce the result: the clean-room procedure, the byte-identical
 md5s and the patch order are recorded in the entries above, and the
 repository carries the fixed patch itself.
+
+## The review suite replication: five checks, local pins verified, 2026-12-27
+
+The CI on the PR head df5f5efe runs the firmware review suite and all
+eight checks are green: Beam, Clang, Semgrep, ShellCheck, actionlint,
+LuCI i18n, owner-only and revision. The same five run.sh checks were
+replicated locally on the same commit, with the same container digests
+and the same sandbox flags, `--network none`, `--cap-drop ALL`,
+`--security-opt no-new-privileges`.
+
+ShellCheck passed on the nine changed shell files and on the hotplug
+script as sh, warning level, zero findings. actionlint passed with the
+queue restriction intact, only `queue: max` allowed. Semgrep ran its six
+local rules over 546 targets with zero findings.
+
+Clang ran against the sha verified 1.6.4 source archive, 2b705b79 in
+the pin, with the kernel.org hyphenated increments, inc9 d46074599 and
+inc10 1a55c4819, both matching `scripts/rc5/increments.sha256`. The MHI
+teardown matrix and the DBR tests pass, and both kmod candidates,
+crashstash and mtdconcat, analyze warning free. One footnote: the
+local `patch-7.3.9.xz` and `patch-7.3.10.xz` copies left from the slim
+experiments are not the pinned increments, different sha256, and were
+not used.
+
+Beam ran against the sha verified 1.6.10 and 1.6.8 universal images,
+e82ad9bc and 18f5f74e in the pins. The upgrade guard rejects the 1.6.8
+kernel, the offline APK solver accepts matching modules and rejects the
+ABI mismatch, and the extroot, storage and wifi5g suites all pass,
+including the MLO, DFS and association IE cases.
+
+What the local run cannot replace is the owner lab: the full slim
+build and verify-candidate need the rc169b LAB fixtures on the owner
+runner, and the merge and flash decision stays with the owner. The
+kernel facing validation recorded above still covers the exact code
+state: the three commits after 88304322 touch only this file.
