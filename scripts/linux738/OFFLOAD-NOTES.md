@@ -3830,3 +3830,34 @@ provider pinning.
 
 
 **The 0930 submit-failure count was a duplicate and is removed.** `edma_tx_vp_submit()` already counts `PPE_VP_TX_FAILED` on `EDMA_TX_FAIL`, so the `if (ret != EDMA_TX_OK)` count that 0930 added at the end of `edma_tx_vp_inject()` counted every submit failure a second time, and a submit returning `EDMA_TX_FAIL_NO_DESC` landed in both `tx_no_desc` and `tx_failed`. The last hunk of the 0930 patch is dropped, the three pre-submit counts stay, and `test-ppe-vp-inject-stats.py` now requires the inject path not to count the submit failure. The identity moves to `0c703e4177ea5f7b5572abffa8af7796`, computed from the built tree of `288f1e54` with the two lines removed (that tree reproduces the shipped `25ab7fa5c510a0f1dae6cd6bdd8a2e61` hash first, so the bytes and config options are the same), and `verify-rc06.py` accepts all four.
+
+
+## The mhi patch hunk one context collided with irq-affinity and rejects on 1.6.9, 2026-12-27
+
+7 patches apply before it on the 1.6.9 fix loop, and the last one,
+irq-affinity, inserts `ath12k_pci_ext_irq_pin()` right after
+`ath12k_pci_soc_global_reset()` in `ath12k_pci_sw_reset()`, the exact line
+the original hunk one used as trailing context. On the post-fixloop tree
+hunk one rejects and, under `set -e`, kernel-prepare.sh line 47 dies before
+clang.sh can review anything. Slim 1.6.7 and 1.6.8 skip the fix loop, so
+those trees apply it clean; maintenance.sh, the full 1.6.9 build, never
+applies mhi, so the full build was never affected. The slim169.yml CI gate
+only runs `bash -n`, and the mhi test checks final tree state, so both
+review paths missed it. The collision is PR introduced: base commit
+f46aa56f added irq-affinity to the slim fix loop (pre-PR loop was `ppdu
+regulatory` only), and every commit since inherits the reject.
+
+Fix is context only, zero behavioral delta. Hunk one is regenerated with
+`diff -U2` between pristine and post-mhi pci.c: same 9 added lines, anchor
+moved to `ath12k_mhi_set_mhictrl_reset(ab)` with 2 leading and 2 trailing
+context lines, `@@ -313,4 +313,13 @@`. Clean-room both shapes: pristine
+trio from the 1.6.4 source tarball, tree a applies the fixed patch with
+exit 0 and its pci.c is byte-identical to pristine+original-mhi, tree b
+(fixloop applied first) applies with exit 0, hunks 2 to 7 at offset 50,
+zero rejects, drain present. The same container reproduces the original
+reject on tree b: hunk one fails, drain absent from the final pci.c.
+The real slim volume at pr149-slim-kernel carried the broken state,
+pci.c.rej from hunk one and the drain missing; restored to pristine and
+repatched with fixloop+fixed-mhi it reaches the byte-identical pci.c the
+clean-room predicted, md5 1c1c6b155b05bf5078161002ad00b5a6 both, and
+test-ath12k-mhi.py passes against it.

@@ -98,8 +98,7 @@
  
 --- a/drivers/net/wireless/ath/ath12k/pci.c
 +++ b/drivers/net/wireless/ath/ath12k/pci.c
-@@ -312,6 +312,15 @@
- 	ath12k_pci_clear_dbg_registers(ab);
+@@ -313,4 +313,13 @@
  	ath12k_pci_soc_global_reset(ab);
  	ath12k_mhi_set_mhictrl_reset(ab);
 +
@@ -113,7 +112,6 @@
 +	}
  }
  
- static void ath12k_pci_free_ext_irq(struct ath12k_base *ab)
 @@ -745,6 +754,27 @@
  static void ath12k_pci_msi_disable(struct ath12k_pci *ab_pci)
  {
