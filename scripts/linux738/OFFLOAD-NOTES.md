@@ -3828,3 +3828,5 @@ and router side captures are on the client host under
 provider pinning.
 
 
+
+**The 0930 submit-failure count was a duplicate and is removed.** `edma_tx_vp_submit()` already counts `PPE_VP_TX_FAILED` on `EDMA_TX_FAIL`, so the `if (ret != EDMA_TX_OK)` count that 0930 added at the end of `edma_tx_vp_inject()` counted every submit failure a second time, and a submit returning `EDMA_TX_FAIL_NO_DESC` landed in both `tx_no_desc` and `tx_failed`. The last hunk of the 0930 patch is dropped, the three pre-submit counts stay, and `test-ppe-vp-inject-stats.py` now requires the inject path not to count the submit failure. The identity moves to `0c703e4177ea5f7b5572abffa8af7796`, computed from the built tree of `288f1e54` with the two lines removed (that tree reproduces the shipped `25ab7fa5c510a0f1dae6cd6bdd8a2e61` hash first, so the bytes and config options are the same), and `verify-rc06.py` accepts all four.

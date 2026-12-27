@@ -24,15 +24,19 @@ def function(source, signature):
 
 inject = function(tx_c, "int edma_tx_vp_inject(u32 vp_id, struct sk_buff *skb)")
 
-# Every path that hands the frame back to the caller must count why, so a
-# device can tell a stopped queue from a real fault.
+# Every path that hands the frame back before the submit must count why, so a
+# device can tell a stopped queue from a real fault. A failed submit is
+# counted by edma_tx_vp_submit itself, counting it again in the inject path
+# would double it.
 for stat, why in (
     ("PPE_VP_TX_QUEUE_BUSY", "a stopped or frozen transmit queue"),
     ("PPE_VP_TX_NO_MEM", "a failed clone before the GSO split"),
     ("PPE_VP_TX_NO_DESC", "no descriptor room for the segments"),
-    ("PPE_VP_TX_FAILED", "a failed submit"),
 ):
     assert stat in inject, f"{stat} is not counted in edma_tx_vp_inject ({why})"
+
+assert "PPE_VP_TX_FAILED, 1);" not in inject, (
+    "the inject path counts the submit failure that edma_tx_vp_submit already counts")
 
 assert "PPE_VP_TX_QUEUE_BUSY" in vp_h and "PPE_VP_TX_NO_MEM" in vp_h, (
     "the new counters are missing from enum ppe_vp_stat")
@@ -56,5 +60,6 @@ for stat in ("PPE_VP_TX_QUEUE_BUSY", "PPE_VP_TX_NO_MEM"):
     assert stat in show, f"{stat} is not printed on the vp_edma line"
 assert show.count("%llu") >= 12, "the vp_edma format string lost arguments"
 
-print("PASS PPE VP inject failure counters: queue busy, no memory, "
-      "no descriptor and failed submit are counted and shown")
+print("PASS PPE VP inject failure counters: queue busy, no memory and "
+      "no descriptor are counted in the inject path, the submit failure "
+      "stays counted once")
