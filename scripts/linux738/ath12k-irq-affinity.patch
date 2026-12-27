@@ -25,7 +25,7 @@ WARN_ON_ONCE per vector.
 ---
 --- a/drivers/net/wireless/ath/ath12k/pci.c
 +++ b/drivers/net/wireless/ath/ath12k/pci.c
-@@ -312,6 +312,37 @@
+@@ -312,6 +312,43 @@
  	ath12k_pci_clear_dbg_registers(ab);
  	ath12k_pci_soc_global_reset(ab);
  	ath12k_mhi_set_mhictrl_reset(ab);
@@ -48,14 +48,20 @@ WARN_ON_ONCE per vector.
 +	if (!test_bit(ATH12K_PCI_FLAG_MULTI_MSI_VECTORS, &ab_pci->flags))
 +		return;
 +
-+	/* wrap over CPU1 and, when online, CPU2, whatever else is online */
-+	if (!cpumask_test_cpu(1, cpu_online_mask)) {
-+		ath12k_warn(ab, "no cpu other than CPU0, irq %d keeps default affinity\n",
-+			    irq);
-+		return;
-+	}
++	/* wrap over the online CPUs among CPU1 and CPU2, whatever else
++	 * is online
++	 */
 +	nr_cpus = cpumask_test_cpu(2, cpu_online_mask) ? 2 : 1;
-+	cpu = 1 + idx % nr_cpus;
++	if (!cpumask_test_cpu(1, cpu_online_mask)) {
++		if (!cpumask_test_cpu(2, cpu_online_mask)) {
++			ath12k_warn(ab, "no cpu other than CPU0, irq %d keeps default affinity\n",
++				    irq);
++			return;
++		}
++		cpu = 2;
++	} else {
++		cpu = 1 + idx % nr_cpus;
++	}
 +
 +	if (irq_set_affinity_and_hint(irq, cpumask_of(cpu)))
 +		ath12k_warn(ab, "failed to set irq %d affinity to cpu %u\n",
@@ -63,7 +69,7 @@ WARN_ON_ONCE per vector.
  }
  
  static void ath12k_pci_free_ext_irq(struct ath12k_base *ab)
-@@ -321,9 +352,14 @@
+@@ -321,9 +358,14 @@
  	for (i = 0; i < ATH12K_EXT_IRQ_GRP_NUM_MAX; i++) {
  		struct ath12k_ext_irq_grp *irq_grp = &ab->ext_irq_grp[i];
  
@@ -80,7 +86,7 @@ WARN_ON_ONCE per vector.
  		netif_napi_del(&irq_grp->napi);
  		free_netdev(irq_grp->napi_ndev);
  	}
-@@ -543,6 +579,7 @@
+@@ -543,6 +585,7 @@
  	int i, j, n, ret, num_vectors = 0;
  	u32 user_base_data = 0, base_vector = 0, base_idx;
  	struct ath12k_ext_irq_grp *irq_grp;
@@ -88,7 +94,7 @@ WARN_ON_ONCE per vector.
  
  	base_idx = ATH12K_PCI_IRQ_CE0_OFFSET + CE_COUNT_MAX;
  	ret = ath12k_pci_get_user_msi_assignment(ab, "DP",
-@@ -600,6 +637,13 @@
+@@ -600,6 +643,13 @@
  					   vector, ret);
  				goto fail_request;
  			}

@@ -135,7 +135,7 @@ entry outlives the port it points at.
  /* The bridge port flags the offload supports, matching the defaults of
   * a newly added bridge port.
   */
-@@ -112,6 +131,8 @@
+@@ -112,6 +137,8 @@
   * hardware table.
   * @mdb_ht: Offloaded multicast groups, hashed like @fdb_ht.
   * @xlt_used: Allocation bitmap of the ingress VLAN translation rules.
@@ -144,7 +144,7 @@ entry outlives the port it points at.
   * @shutdown: Tear-down in progress, stops the FDB synchronization from
   * rescheduling itself.
   * @vsis: State of the PPE VSIs.
-@@ -132,6 +153,7 @@
+@@ -132,6 +159,7 @@
  	DECLARE_HASHTABLE(fdb_ht, 8);
  	DECLARE_HASHTABLE(mdb_ht, 6);
  	DECLARE_BITMAP(xlt_used, PPE_XLT_RULE_TBL_ENTRIES);
@@ -152,7 +152,7 @@ entry outlives the port it points at.
  	bool shutdown;
  	struct ppe_bridge_vsi vsis[PPE_VSI_TBL_ENTRIES];
  	struct ppe_bridge_port ports[];
-@@ -179,12 +201,15 @@
+@@ -179,12 +207,15 @@
   * @host_addr: Entry points to the CPU port instead of the PPE port,
   * used for the addresses of the bridge itself and for addresses on
   * software ports of the bridge (assisted learning).
@@ -168,7 +168,7 @@ entry outlives the port it points at.
  	unsigned long event;
  	unsigned char addr[ETH_ALEN];
  	u16 vid;
-@@ -197,8 +222,150 @@
+@@ -197,8 +228,158 @@
  	struct edma_port_priv *port_priv = netdev_priv(dev);
  
  	return port_priv->ppe_port->port_id;
@@ -252,9 +252,17 @@ entry outlives the port it points at.
 +				    struct ppe_bridge_sw_port *sw)
 +{
 +	/* The station entries installed towards the virtual port go first,
-+	 * they would otherwise outlive the port they point at.
++	 * they would otherwise outlive the port they point at. A failed
++	 * flush means the hardware is going down: keep the slot reserved,
++	 * stale entries must not gain a recycled owner.
 +	 */
-+	ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true);
++	if (ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true)) {
++		netdev_err(sw->netdev, "FDB flush failed, VP %d leaked\n",
++			   sw->vp);
++		list_del_rcu(&sw->list);
++		kfree_rcu(sw, rcu);
++		return;
++	}
 +	list_del_rcu(&sw->list);
 +	ppe_vp_put(pb->ppe_dev, sw->vp);
 +	kfree_rcu(sw, rcu);
@@ -319,7 +327,7 @@ entry outlives the port it points at.
  /* Find the VSI backing (bridge, VID), negative when there is none. */
  static int ppe_bridge_vsi_find(struct ppe_bridge *pb, struct net_device *br,
  			       u16 vid)
-@@ -1478,8 +1637,35 @@
+@@ -1478,8 +1659,35 @@
  	struct netdev_notifier_changeupper_info *info;
  	int ret = 0;
  
@@ -356,7 +364,7 @@ entry outlives the port it points at.
  
  	switch (event) {
  	case NETDEV_CHANGEUPPER:
-@@ -1487,14 +1673,19 @@
+@@ -1487,14 +1695,19 @@
  		if (!netif_is_bridge_master(info->upper_dev))
  			break;
  
@@ -381,7 +389,7 @@ entry outlives the port it points at.
  		break;
  	}
  
-@@ -1532,6 +1723,18 @@
+@@ -1532,6 +1745,18 @@
  	ether_addr_copy(entry.addr, fdb_work->addr);
  	entry.vsi = vsi;
  	entry.port = fdb_work->host_addr ? 0 : port;
@@ -400,7 +408,7 @@ entry outlives the port it points at.
  	entry.is_static = true;
  
  	if (fdb_work->event == SWITCHDEV_FDB_ADD_TO_DEVICE) {
-@@ -1559,6 +1762,8 @@
+@@ -1559,6 +1784,8 @@
  out:
  	rtnl_unlock();
  	dev_put(fdb_work->dev);
@@ -409,7 +417,7 @@ entry outlives the port it points at.
  	kfree(fdb_work);
  }
  
-@@ -1583,6 +1788,7 @@
+@@ -1583,6 +1810,7 @@
  	struct ppe_bridge *pb = port_priv->ppe_port->ppe_dev->bridge;
  	struct ppe_bridge_fdb_work *fdb_work;
  	bool host_addr;
@@ -417,7 +425,7 @@ entry outlives the port it points at.
  
  	if (!bridge_offload)
  		return 0;
-@@ -1593,12 +1799,21 @@
+@@ -1593,12 +1821,21 @@
  	if (fdb_info->locked)
  		return 0;
  
@@ -443,7 +451,7 @@ entry outlives the port it points at.
  
  	fdb_work = kzalloc(sizeof(*fdb_work), GFP_ATOMIC);
  	if (!fdb_work)
-@@ -1607,6 +1822,7 @@
+@@ -1607,6 +1844,7 @@
  	INIT_WORK(&fdb_work->work, ppe_bridge_fdb_work_fn);
  	fdb_work->pb = pb;
  	fdb_work->dev = dev;
@@ -451,7 +459,7 @@ entry outlives the port it points at.
  	fdb_work->event = event;
  	ether_addr_copy(fdb_work->addr, fdb_info->addr);
  	fdb_work->vid = fdb_info->vid;
-@@ -1615,6 +1831,8 @@
+@@ -1615,6 +1853,8 @@
  				     event == SWITCHDEV_FDB_ADD_TO_DEVICE;
  
  	dev_hold(dev);
@@ -460,7 +468,7 @@ entry outlives the port it points at.
  	queue_work(pb->fdb_wq, &fdb_work->work);
  
  	return 0;
-@@ -1768,6 +1986,7 @@
+@@ -1768,6 +2008,7 @@
  
  	hash_init(pb->fdb_ht);
  	hash_init(pb->mdb_ht);
@@ -468,7 +476,7 @@ entry outlives the port it points at.
  	INIT_DELAYED_WORK(&pb->fdb_sync, ppe_bridge_fdb_sync_work);
  
  	pb->fdb_wq = alloc_ordered_workqueue("ppe_bridge_fdb", 0);
-@@ -1846,6 +2065,8 @@
+@@ -1846,6 +2087,8 @@
  		kfree(fdb);
  	}
  

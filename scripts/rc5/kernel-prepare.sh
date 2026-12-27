@@ -23,8 +23,13 @@ if [[ $VERSION == 1.6.9* ]]; then
     for ppe in 0926-net-qcom-ppe-flush-flows-on-block-release \
                0927-net-qcom-ppe-edma-close-tx-queue-stop-wake-races \
                0928-net-qcom-ppe-keep-uplink-vlan-tag \
-               0930-net-qcom-ppe-count-vp-inject-failures; do
+               0930-net-qcom-ppe-count-vp-inject-failures \
+               0931-net-qcom-ppe-bridge-offload-to-wifi-vp \
+               0932-net-qcom-ppe-publish-bridge-before-notifiers \
+               0933-net-qcom-ppe-join-ports-already-in-bridge \
+               0934-net-qcom-ppe-set-network-header-on-delivered-frames; do
         patch --batch --fuzz=0 -d src/linux-7.3.8 -p1 < "$repo/patches/linux738/$ppe.patch"
+        cp "$repo/patches/linux738/$ppe.patch" src/replay/
     done
     for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024 irq-affinity; do
         patch --batch --fuzz=0 -d src/ath-backports -p1 < "$here/ath12k-$fix.patch"
