@@ -3874,3 +3874,24 @@ perf, vp-inject-stats, ath12k-perf and mhi, 9 of 9, plus the 1.6.7
 shape check from the earlier clean-room. The 293 .rej files under
 linux-7.3.10 are residue from the abandoned harness run, none in
 ath-backports or the PPE driver, untouched by this fix.
+
+
+## Fresh substitute kernel-prepare run reaches the mhi line clean, 2026-12-27
+
+One more end-to-end pass, single pass from the 1.6.4 tarball in a fresh
+docker volume, kernel-prepare.sh unmodified. The run confirms the fix in
+the live pipeline path: the fixloop applies 7 of 7, the increments step
+runs, and the formerly fatal mhi line applies clean, hunks 2 to 7 at
+offset 50, zero rejects anywhere in ath-backports. pci.c lands at md5
+1c1c6b155b05bf5078161002ad00b5a6, byte-identical to the clean-room
+prediction and the patched pr149-slim-kernel volume. Two deviations
+from the owner pipeline, both documented: the increments are the local
+substitutes, not the pinned sha256 pair, and their rejects in the
+kernel tree (583 .rej, none in ath12k or the PPE driver) are a
+property of the substitute archives, not of this fix. An earlier note
+called the pr149-slim-kernel .rej files harness residue; the fresh
+run shows the substitute increments produce them on a single pass
+too, so the accurate statement is that both sets come from the
+substitute archives. The pinned increments, the check image and the
+signing fixtures live only on the owner lab, so the full build and
+clang.sh run remain owner steps.
