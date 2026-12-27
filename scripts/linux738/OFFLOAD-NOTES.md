@@ -3904,26 +3904,36 @@ build: counters or files that exist only for the investigation and cost
 the shipped image something. The answer is no, with the evidence below,
 and no code change came out of it.
 
-The series adds exactly two observability artifacts to the PPE code.
+The series adds exactly two new counters, both in the PPE code.
 Patch 0930 adds two enum slots, `PPE_VP_TX_QUEUE_BUSY` and
 `PPE_VP_TX_NO_MEM`, and counts them in `edma_tx_vp_inject()` on the
 three ways the frame comes back before the submit: stopped queue, failed
-GSO clone, no descriptor room. All three count sites are inside
+GSO clone, no descriptor room. Four `ppe_vp_count` calls cover the three
+branches, since the recheck after the queue lock counts the descriptor
+shortage and the queue stop separately. All of them are inside
 `if (edma_tx_bql)` blocks, and `tx_bql` is a module parameter,
 `module_param_named(tx_bql, edma_tx_bql, bool, 0444)` in the base driver,
-default false. `be7000-ppe` writes the uci value into
-`/etc/modules.d/qcom-ppe` at install, so the flag is the same knob the
-firmware already ships. With it off the count sites are unreachable:
-each sits in a branch whose enclosing condition tests `edma_tx_bql`
-first, base code the driver already ran, so the counters add no
-instruction to the taken path. With it on they are two `this_cpu_add`
-calls on failure paths. The second artifact is 0926's `pr_info` on
+default false. `be7000-ppe` writes the uci value into the qcom-ppe
+options line of `/etc/modules.conf` for kmodloader, so the flag is the
+same knob the firmware already ships. With it off the count sites are
+unreachable: each sits in a branch whose enclosing condition tests
+`edma_tx_bql` first, base code the driver already ran, so the counters
+add no instruction to the taken path. With it on they are `this_cpu_add`
+calls on failure paths.
+
+The log additions are equally bounded. 0926 adds one `pr_info` on
 flowtable block release, one line per fw4 ruleset replacement that
 actually freed entries, a bounded operational record of the fix the
 patch makes. 0931 adds two error path log calls of the same kind, a
 `netdev_warn` when the VP uplink hook cannot bind and a `netdev_err`
 when an FDB flush fails and a slot leaks, both outside the packet
-path. The mhi patch's `bhi_error` capture and its retry belong to
+path. The ath12k patches the series adds log the same way, probe,
+start and failure paths only: cong-ctrl one `ath12k_err`, ba-1024 a
+`ath12k_dbg` plus its reindented `ath12k_warn` on WMI failure,
+irq-affinity two `ath12k_warn` on probe failures, and none of them
+touches a per packet or per ring path.
+None of the patches, PPE or ath12k, adds a debugfs, sysfs or proc file.
+The mhi patch's `bhi_error` capture and its retry belong to
 the earlier series: the patch predates this branch, and this PR only
 regenerated its colliding hunk context, zero behavioral delta.
 
