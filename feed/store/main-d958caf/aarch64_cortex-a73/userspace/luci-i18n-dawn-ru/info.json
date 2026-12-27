@@ -1,0 +1,13 @@
+{
+  "package": "luci-i18n-dawn-ru",
+  "state": "ready",
+  "dependencies": [
+    "dawn",
+    "libgcrypt",
+    "libgpg-error",
+    "luci-app-dawn",
+    "umdns"
+  ],
+  "size": 1302876,
+  "kernel": null
+}
