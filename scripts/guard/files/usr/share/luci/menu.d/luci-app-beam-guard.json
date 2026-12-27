@@ -1,0 +1,8 @@
+{
+ "admin/system/beam-guard":{
+  "title":"Beam Guard",
+  "order":47,
+  "action":{"type":"view","path":"beam-guard"},
+  "depends":{"acl":["luci-app-beam-guard"],"fs":{"/usr/sbin/beam-guard":"executable"}}
+ }
+}

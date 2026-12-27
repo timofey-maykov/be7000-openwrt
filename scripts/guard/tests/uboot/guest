@@ -1,0 +1,52 @@
+envread(){ chroot /merged fw_printenv -n "$1"; }
+confirm_slot(){ chroot /merged /etc/init.d/be7000-bootconfirm start; }
+slot=$(envread flag_boot_rootfs)
+test "$slot" = "$(sed 's/.* expected=\([01]\).*/\1/' /proc/cmdline)"
+counter=flag_try_sys$((slot+1))_failed
+before=$(envread "$counter")
+echo "BEFORE $slot $before"
+case "$cmd" in
+ init)
+  if grep -qw 'deny=1' /proc/cmdline;then
+    if g queue /pigz.apk;then exit 1;fi
+    test ! -e /tmp/beam-guard-testing
+    echo PASS-denied
+  else
+    if grep -qw 'reset=1' /proc/cmdline;then confirm_slot;fi
+    sha256sum /merged/lib/apk/db/installed /merged/etc/apk/world >/tmp/nand/reference
+    g queue /pigz.apk
+  fi;;
+ trial|confirm|planned)
+  test -s /tmp/beam-guard-testing
+  chroot /merged pigz --version
+  confirm_slot
+  test -e /tmp/beam-guard-rcdone
+  test "$(envread "$counter")" = "$before"
+  case "$cmd" in
+   planned) g shutdown;;
+   confirm)
+    chroot /merged ubusd &
+    sleep 1
+    chroot /merged rpcd &
+    chroot /merged uhttpd -f -h /www -p 127.0.0.1:80 -x /cgi-bin -u /ubus &
+    chroot /merged /bin/sh -x /rom/usr/libexec/beam-guard-watch
+    test ! -e /tmp/beam-guard-testing
+    g status|grep -q '"state":"confirmed"'
+    test "$(envread "$counter")" = 0;;
+  esac;;
+ restored|budget|good)
+  if [ "$cmd" = good ];then
+    chroot /merged pigz --version
+  else
+    sha256sum -c /tmp/nand/reference
+    test ! -f /merged/usr/bin/pigz
+    g status | grep -q '"state":"restored"'
+    if [ "$cmd" = restored ];then g blocked pigz=2.8-r1
+    else if g blocked pigz=2.8-r1;then exit 1;fi;fi
+  fi
+  confirm_slot
+  test "$(envread "$counter")" = 0;;
+ *) exit 1;;
+esac
+g status
+echo PASS-$cmd

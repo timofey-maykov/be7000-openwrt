@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+test "$(id -u)" = 65534
+test "$(cat /usr/share/g-main/fixture)" = 1.0-r2
+echo "config sample 'failed'" >/etc/config/g-main
+exit 23

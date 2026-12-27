@@ -6,6 +6,7 @@ from contextlib import contextmanager
 import kmods
 import fcntl
 import feed
+import guard_vm
 import json
 import os
 import re
@@ -81,6 +82,32 @@ def package_config(base, name, row):
     return '\n'.join(lines) + '\n'
 
 
+def require_kdf(recipe):
+    # The SDK menu condition selects a provider at build time only. The
+    # default set uses neither OpenSSL nor wolfSSL, so ship the KDF plugin.
+    head, marker, rest = recipe.partition('define Package/strongswan-default\n')
+    body, end, tail = rest.partition('\nendef')
+    cond = '@(PACKAGE_strongswan-mod-kdf||PACKAGE_strongswan-mod-openssl||PACKAGE_strongswan-mod-wolfssl)'
+    if not marker or not end or body.count(cond) != 1:
+        raise RuntimeError('unexpected strongswan-default recipe')
+    return head + marker + body.replace(cond, '+strongswan-mod-kdf') + end + tail
+
+
+@contextmanager
+def runtime_deps(tree, name):
+    if name != 'strongswan-default':
+        yield
+        return
+    path = tree/'feeds/packages/net/strongswan/Makefile'
+    original = path.read_text()
+    patched = require_kdf(original)
+    try:
+        path.write_text(patched)
+        yield
+    finally:
+        path.write_text(original)
+
+
 @contextmanager
 def userspace_graph(tree):
     """Only prune module-only recipes from the disposable userspace SDK.
@@ -118,6 +145,12 @@ def userspace_graph(tree):
         path.write_text(original)
 
 
+def supports_swan(release, versions):
+    # The x64 builder has a rootfs but no kernel build tree.
+    return (kmods.PROFILE['recipe'] == 'slim1611' and
+            'KERNEL='+kmods.ABI in release and versions == [kmods.VERSION])
+
+
 class Shop:
     def __init__(self, tree, work, root, kernel=None):
         self.tree, self.work = tree, work
@@ -147,9 +180,10 @@ class Shop:
         self.installed = {r['name'] for r in self.query([], '--from','installed','*')}
         self.root, self.kernel = root, kernel
         self.modules = {}
+        versions = [r['version'] for r in self.query([], '--from','installed','kernel')]
+        self.swan = supports_swan(release, versions)
         if kernel:
-            if 'KERNEL='+kmods.ABI not in release or [r['version'] for r in self.query(
-                    [],'--from','installed','kernel')] != [kmods.VERSION]:
+            if 'KERNEL='+kmods.ABI not in release or versions != [kmods.VERSION]:
                 raise ValueError('Wrong kernel ABI')
             self.modules = kmods.recipes(tree,kernel,self.rows,self.installed)
         self.translations = {}
@@ -167,7 +201,7 @@ class Shop:
             info = work/name/'info.json'
             if info.is_file():
                 cached = json.loads(info.read_text())
-                if name in self.modules and cached.get('kernel') != kmods.VERSION:
+                if (name in self.modules or name == 'strongswan-default') and cached.get('kernel') != kmods.VERSION:
                     raise ValueError('Stale kernel cache')
                 self.jobs[name] = cached
 
@@ -185,10 +219,15 @@ class Shop:
             {**r,'target':bool(r['target'])} for r in rows[page*15:page*15+15]]}
 
     def status(self, name, submit):
-        if name not in self.rows:
-            return {'state':'unknown'}
-        if not self.rows[name]['target']:
-            return {'state':'restricted'}
+        if name == 'strongswan-default' and not self.swan:
+            return {'state':'profile'}
+        if name not in self.rows or not self.rows[name]['target']:
+            result = {'state': 'restricted' if name in self.rows else 'unknown'}
+            if self.kernel:
+                offer = guard_vm.alternative(kmods.VERSION, name)
+                if offer:
+                    result['alternative'] = offer
+            return result
         with self.lock:
             job = self.jobs.get(name, {'state':'missing'})
             if submit and job['state'] in ('missing','failed'):
@@ -212,7 +251,7 @@ class Shop:
     def build(self,name):
         self.jobs[name] = {'state':'building'}
         try:
-            with (self.work/(name+'.log')).open('w') as log:
+            with runtime_deps(self.tree, name), (self.work/(name+'.log')).open('w') as log:
                 if name in self.modules:
                     with tempfile.TemporaryDirectory(dir=self.work) as tmp:
                         files = kmods.build(self,name,log,Path(tmp))
@@ -286,9 +325,10 @@ class Shop:
             # Mirror the router's install-only policy: no removals or upgrades.
             if set(feed.install_plan(simulation)) != {r['name'] for r in records}:
                 raise RuntimeError('unsafe or incomplete install plan')
+            guard_vm.verify(out)
             result = {'state':'ready','package':actual,'dependencies':[r['name'] for r in records
                       if r['name']!=actual],'size':sum(r.get('installed-size',0) for r in records)}
-            if modules:
+            if modules or name == 'strongswan-default':
                 result['kernel'] = kmods.VERSION
             (out/'info.json').write_text(json.dumps(result))
             out.rename(self.work/name)
@@ -313,7 +353,7 @@ class API(BaseHTTPRequestHandler):
         if not NAME.fullmatch(name):
             return None
         module=name.startswith('kmod-')
-        if profile!= (kmods.VERSION if module else 'userspace') or (module and not shop.kernel):
+        if profile!= (kmods.VERSION if module or name=='strongswan-default' else 'userspace') or (module and not shop.kernel):
             return None
         return name,filename
 

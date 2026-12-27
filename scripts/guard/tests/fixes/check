@@ -1,0 +1,111 @@
+#!/bin/sh
+set -eu
+j=/tmp/nand/.beam-guard
+cd /
+snapshot() {
+    sha256sum /etc/apk/world /lib/apk/db/installed /lib/apk/db/scripts.tar.gz >/tmp/before
+    : >/tmp/mutations
+}
+unchanged() {
+    sha256sum -c /tmp/before >/dev/null
+    [ ! -s /tmp/mutations ] || { cat /tmp/mutations; exit 1; }
+}
+refuse() {
+    snapshot
+    : >/dev/stderr
+    if "$@" >/tmp/out 2>/tmp/error;then
+        echo "unexpected success $*" >&2
+        exit 1
+    fi
+    unchanged
+    [ ! -e "$j/current" ]
+    echo "PASS refused $*"
+}
+denied() {
+    local id=$1; shift
+    echo "$id" >"$j/quarantine"
+    refuse "$@"
+    grep -Fq "Quarantined: $id" /dev/stderr /tmp/error || {
+        cat /tmp/out /tmp/error /dev/stderr
+        exit 1
+    }
+    rm "$j/quarantine"
+}
+restore() (
+    . /usr/share/beam-169/restore-guard
+    # Paths used by the sourced package functions.
+    # shellcheck disable=SC2034
+    DB=/lib/apk/db DB_ROM=/rom/lib/apk/db WORLD=/etc/apk/world PENDING=/etc/beam-reinstall
+    kernel_of() { sed -n 's/^V:7[.]3[.]10~\([0-9a-f]*\)-r1$/\1/p' "$1" | head -1; }
+    uname() { echo 7.3.10; }
+    echo /fixture/packages.adb >/tmp/repositories
+    apk() { /usr/bin/apk --no-network --repositories-file /tmp/repositories "$@"; }
+    restore_add g-main
+)
+if [ "${1:-}" = single ];then
+    snapshot
+    beam-fixes install luci-app-beam-quick 1.0-r1 >/tmp/step.log
+    grep -qx guard_pending /tmp/step.log
+    grep -q '^queued ' "$j/current"
+    [ "$(cat "$j/packages")" = 'luci-app-beam-quick=1.0-r1' ]
+    [ ! -e /usr/share/luci-app-beam-quick/fixture ]
+    unchanged
+    echo 'PASS ordinary single queued, no live mutations'
+    exit 0
+fi
+if [ "${1:-}" = upgrade ];then
+    # Seed the old version in a disposable root, outside the Guard transaction.
+    apk --no-network --repositories-file /dev/null -X /fixture/packages.adb add g-main=1.0-r1
+    grep -Fxq '1.0-r1' /usr/share/g-main/fixture
+    grep -Fxq '1.0-r1' /usr/share/g-dep/fixture
+    denied g-main=1.0-r2 beam-fixes guard-bundle bundle-next 1.0-r1
+    echo 'g-main=1.0-r1' >/etc/beam-guard.deny
+    snapshot
+    beam-fixes guard-bundle bundle-next 1.0-r1 >/tmp/step.log
+    grep -qx guard_pending /tmp/step.log
+    grep -q '^queued ' "$j/current"
+    [ "$(cat "$j/packages")" = 'g-main=1.0-r2' ]
+    [ "$(wc -l <"$j/manifest")" = 1 ]
+    [ ! -e /tmp/beam-fixes/reboot ]
+    unchanged
+    echo 'PASS upgrade queued without backup APK, no live mutations'
+    exit 0
+fi
+beam-fixes check
+grep -q '"pkg":"bundle-lab"' /tmp/beam-fixes/status
+denied g-dep=1.0-r1 beam-fixes install bundle-lab 1.0-r1
+denied g-main=1.0-r1 beam-fixes guard-bundle bundle-lab 1.0-r1
+denied g-10=1.0-r1 beam-fixes guard-bundle bundle-lab 1.0-r1
+denied luci-app-beam-quick=1.0-r1 beam-fixes install luci-app-beam-quick 1.0-r1
+denied luci-app-beam-quick=1.0-r1 beam-fixes install all luci-app-beam-quick@1.0-r1,
+denied socat=1.8.1.1-r1 beam-fixes component-install
+denied g-dep=1.0-r1 restore
+refuse beam-fixes guard-bundle luci-app-beam-quick 1.0-r1
+refuse beam-fixes guard-bundle bundle-lab 1.0-r2
+mv /fixture/bundle-lab-1.0-r1.apk /tmp/good
+echo corrupt >/fixture/bundle-lab-1.0-r1.apk
+refuse beam-fixes guard-bundle bundle-lab 1.0-r1
+mv /tmp/good /fixture/bundle-lab-1.0-r1.apk
+# Legacy repair returns early on broken installs, including status 1 on
+# simulation. Verify both insertions on the assembled new image and pass
+# the known legacy plan format through the real Guard.
+for name in luci-app-beam-bdf be7000-mlo-fix;do
+    awk -v p="--force-reinstall $name" '
+      index($0,p) && $0 !~ /--simulate/ {if(last !~ /beam-guard allow-plan <plan/) bad=1;count++}
+      {last=$0}
+      END{exit (bad || count!=1)}' /usr/sbin/beam-fixes
+    echo "$name=1.6.8-r3" >/etc/beam-guard.deny
+    printf '(1/1) Reinstalling %s (1.6.8-r3)\n1 error; 12 MiB in 99 packages\n' "$name" >/tmp/legacy
+    refuse beam-guard allow-plan </tmp/legacy
+    grep -Fq "Quarantined: $name=1.6.8-r3" /dev/stderr /tmp/error
+done
+echo 'g-main=1.0-r2' >/etc/beam-guard.deny
+snapshot
+beam-fixes install bundle-lab 1.0-r1 >/tmp/queued
+grep -qx guard_pending /tmp/queued
+grep -q '^queued ' "$j/current"
+[ "$(wc -l <"$j/packages")" = 12 ]
+grep -Fxq g-dep=1.0-r1 "$j/packages"
+[ ! -e /tmp/beam-fixes/reboot ]
+unchanged
+echo 'PASS queued 12 approved packages, no live mutations'

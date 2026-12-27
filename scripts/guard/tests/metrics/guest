@@ -1,0 +1,122 @@
+#!/bin/sh
+# Only an init process in a disposable, NIC-less virt guest.
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+if [ "$$" != 1 ];then exit 1;fi
+exec >/dev/console 2>&1
+trap 'echo "END_RC=$?";poweroff -f' EXIT
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
+mkdir -p /tmp/run/ubus /tmp/lock /tmp/etc /tmp/cache/apk /tmp/sysinfo /tmp/lib
+echo xiaomi,be7000 >/tmp/sysinfo/board_name
+ip link set lo up
+export BE7000_RESET_SYS_UBI=/tmp/test-ubi BE7000_RESET_PROC_MOUNTS=/tmp/test-mounts
+mkdir -p /tmp/test-ubi/ubi0_1 /tmp/nand/upper /tmp/nand/work
+echo rootfs_data >/tmp/test-ubi/ubi0_1/name
+echo '/dev/ubi0_1 /tmp/nand ubifs rw 0 0' >/tmp/test-mounts
+metric(){ echo "METRIC $1 $2"; }
+stamp(){ read -r now rest </proc/uptime;metric "$1" "$now"; }
+guard=0
+if [ -x /usr/sbin/beam-guard ];then guard=1;fi
+metric guard "$guard"
+footprint(){
+    if [ -r /proc/sys/vm/stat_refresh ];then cat /proc/sys/vm/stat_refresh >/dev/null;fi
+    awk -v label="$1" '
+    {v[$1]=$2}
+    END{
+        print "METRIC used_"label,v["MemTotal:"]-v["MemFree:"]-v["Buffers:"]-v["Cached:"]-v["SReclaimable:"]+v["Shmem:"]
+        print "METRIC anon_"label,v["AnonPages:"]
+        print "METRIC slab_"label,v["SUnreclaim:"]
+        print "METRIC shmem_"label,v["Shmem:"]
+        print "METRIC resident_"label,v["AnonPages:"]+v["Shmem:"]+v["SUnreclaim:"]+v["KernelStack:"]+v["PageTables:"]+v["Percpu:"]
+    }' /proc/meminfo
+}
+footprint initial
+stamp start
+if [ "$guard" = 1 ];then
+    # Read by the preinit hook.
+    # shellcheck disable=SC2034
+    INITRAMFS=1
+    . /lib/preinit/79_zz_beam_guard
+    beam_guard_preinit
+    test ! -e /tmp/beam-guard-safe
+fi
+mount -t overlay overlay -o lowerdir=/,upperdir=/tmp/nand/upper,workdir=/tmp/nand/work /merged
+mount -o bind / /merged/rom
+mount -o bind /tmp/nand /merged/overlay
+for f in proc sys dev tmp;do mount -o bind /$f /merged/$f;done
+if [ "$guard" = 1 ];then
+    . /lib/preinit/83_beam_guard_lan
+    beam_guard_lan
+    chroot /merged /etc/init.d/beam-guard boot
+    test ! -e /tmp/beam-guard-import-failed
+fi
+stamp hooks
+chroot /merged ubusd &
+bus=$!
+until [ -S /tmp/run/ubus/ubus.sock ];do :;done
+chroot /merged rpcd &
+rpc=$!
+ubus -t 5 wait_for session
+chroot /merged uhttpd -f -h /www -p 127.0.0.1:80 -x /cgi-bin -u /ubus &
+web=$!
+until curl -q --noproxy '*' -s --max-time 2 http://127.0.0.1/cgi-bin/luci/ >/tmp/login;do :;done
+grep -q luci_password /tmp/login
+stamp login
+if [ "$guard" = 1 ];then
+    ubus call beam-guard status |grep -q '"state": "idle"'
+fi
+# Settle RPC registration and one-off CGI work before sampling.
+sleep 1
+snapshot(){
+    read -r _key user nice system idle _rest </proc/stat
+    metric "cpu_busy_$1" "$((user+nice+system))"
+    metric "cpu_idle_$1" "$idle"
+    ticks=0
+    for p in "$bus" "$rpc" "$web";do
+        read -r _a _b _c _d _e _f _g _h _i _j _k _l _m ut st _rest <"/proc/$p/stat"
+        ticks=$((ticks+ut+st))
+    done
+    metric "ticks_$1" "$ticks"
+    awk -v s="$1" '/^MemAvailable:/{print "METRIC available_"s,$2}' /proc/meminfo
+}
+snapshot before
+sleep 2
+snapshot after
+awk '/^VmRSS:/{s+=$2}END{print "METRIC service_rss",s}' /proc/$bus/status /proc/$rpc/status /proc/$web/status
+if [ -r /proc/$bus/smaps_rollup ];then
+    awk '/^Pss:/{s+=$2}END{print "METRIC service_pss",s}' /proc/$bus/smaps_rollup /proc/$rpc/smaps_rollup /proc/$web/smaps_rollup
+fi
+metric upper_kib "$(du -sk /tmp/nand/upper |cut -f1)"
+test ! -e /tmp/beam-guard.pid
+test ! -e /tmp/nand/.beam-guard
+for p in /proc/[0-9]*/cmdline;do
+    if tr '\000' ' ' <"$p" 2>/dev/null | grep -q '[b]eam-guard';then echo "Unexpected Guard worker: $p";exit 1;fi
+done
+metric guard_workers 0
+footprint idle
+touch /tmp/beam-virtual-test
+snapshot route_start
+/forward 2 &
+loadpid=$!
+sleep 1
+kill -0 "$loadpid"
+curl -q --noproxy '*' -sS --max-time 3 http://127.0.0.1/cgi-bin/luci/ >/tmp/login
+grep -q luci_password /tmp/login
+kill -0 "$loadpid"
+wait "$loadpid"
+snapshot route_end
+metric login_under_load 1
+# Separate synthetic snapshot cost after all idle measurements. No actual UBI or USB.
+if [ "$guard" = 1 ];then
+    mkdir /tmp/sample
+    dd if=/dev/zero of=/tmp/sample/blob bs=64k count=128 2>/dev/null
+    ln /tmp/sample/blob /tmp/sample/alias
+    /usr/libexec/beam-guard-clone /tmp/sample /tmp/clone
+    cmp /tmp/sample/blob /tmp/clone/blob
+    test /tmp/clone/blob -ef /tmp/clone/alias
+    test ! /tmp/sample/blob -ef /tmp/clone/blob
+    metric sample_kib "$(du -sk /tmp/sample |cut -f1)"
+    metric clone_kib "$(du -sk /tmp/clone |cut -f1)"
+fi

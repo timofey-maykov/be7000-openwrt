@@ -1,0 +1,54 @@
+# Sourced after mounting the disposable guest. No real passwords, UBI or network.
+pkg=/fixtures/guardprobe-1.0-r
+config=/merged/etc/config/guardprobe
+queue() {
+    g queue "$pkg$1.apk"
+    g status | grep -q '"state":"queued"'
+}
+verify() {
+    test "$(chroot /merged uci get guardprobe.main.version)" = "1.0-r$1"
+    test "$(chroot /merged uci get guardprobe.main.hook)" = "$2"
+    grep -qx "1.0-r$1" /merged/usr/share/guardprobe/version
+    chroot /merged apk list -I guardprobe | grep -F "1.0-r$1"
+}
+case "$cmd" in
+ init)
+    if g queue "${pkg}5.apk";then exit 1;fi
+    g status | grep -q '"state":"idle"'
+    queue 1
+    test ! -e "$config"
+    test ! -e /merged/usr/share/guardprobe/version;;
+ installed)
+    verify 1 post-install
+    g confirm
+    queue 2
+    verify 1 post-install;;
+ upgraded)
+    verify 2 post-upgrade
+    g confirm
+    (cd /merged && sha256sum lib/apk/db/installed etc/apk/world etc/config/guardprobe usr/share/guardprobe/version) >/tmp/nand/before
+    g queue /fixtures/guardcompanion-1.0-r1.apk "${pkg}3.apk"
+    g status | grep -q '"state":"queued"';;
+ failed|timeout|extra|pre|persist)
+    verify 2 post-upgrade
+    (cd /merged && sha256sum -c /tmp/nand/before)
+    g status | grep -q '"state":"restored"'
+    test ! -e /merged/usr/share/guardcompanion/status
+    if chroot /merged apk info -e guardcompanion;then exit 1;fi
+    g blocked guardprobe=1.0-r3
+    if [ "$cmd" = failed ];then
+        if g queue "${pkg}3.apk";then exit 1;fi
+        queue 4
+    else
+        g blocked guardprobe=1.0-r4
+        test ! -e /merged/etc/config/unrelated
+        case "$cmd" in
+            timeout) queue 6;;
+            extra) g blocked guardprobe=1.0-r6;queue 7;;
+            pre|persist) g blocked guardprobe=1.0-r6;g blocked guardprobe=1.0-r7;;
+        esac
+    fi;;
+ *) exit 1;;
+esac
+if grep -q '/tmp/guard-apk' /proc/mounts;then exit 1;fi
+echo "PASS-hooks-$cmd"

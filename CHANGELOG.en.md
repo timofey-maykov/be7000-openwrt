@@ -2,6 +2,16 @@
 
 [Русская версия](CHANGELOG.md) · [中文](CHANGELOG.zh.md)
 
+**[1.6.11 Slim](docs/release-notes/v1.6.11.md#english)**
+
+Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI. Arrakis wraps horizontal menus on desktop and offers a section list on phones. Beam Home shows Beam Guard status.
+
+Beam Guard checks supported packages and fixes before installation. If an operation is queued, reboot and check **System → Beam Guard**. You can restore one previous state, including the settings saved in that snapshot. The current administrator password is retained.
+
+**[1.6.10 Slim](docs/release-notes/v1.6.10.md#english)**
+
+Upgrade repairs the APK database and clears four obsolete fix entries before restoring packages. The store refreshes indexes and shows the running kernel.
+
 **[1.6.9 Slim](docs/release-notes/v1.6.9.md)**
 
 Beam Home now guides phone setup. We updated the kernel to 7.3.10 and the Wi-Fi driver. The Slim image includes one LuCI theme, Arrakis.

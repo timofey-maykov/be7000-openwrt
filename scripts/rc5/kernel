@@ -9,4 +9,7 @@ test -z "$(ls -A)"
 increments=/work
 logs=/result
 source "$repo/scripts/rc5/kernel-source.sh"
+if [[ ${BEAM_CONFIG:-} = config.xfrm ]];then
+ BEAM_KERNEL=7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1 python3 -B /repo/scripts/beam-store/kmods.py --verify-kernel "$K" /result/kernel-pins.sha256
+fi
 bash /repo/scripts/rc5/modules

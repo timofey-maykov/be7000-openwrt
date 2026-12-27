@@ -1,0 +1,22 @@
+set -eu
+rm -rf labroot
+cp -a root labroot
+if [ -e labroot/usr/sbin/beam-guard ];then
+    cmp labroot/usr/libexec/beam-guard-clone /lab/beam-guard-clone
+    cmp labroot/usr/sbin/beam-guard /repo/scripts/guard/files/usr/sbin/beam-guard
+    cmp labroot/lib/functions/beam-guard.sh /repo/scripts/guard/files/lib/functions/beam-guard.sh
+else
+    bash /repo/scripts/guard/install labroot /lab/beam-guard-clone
+fi
+cp /lab/pigz.apk labroot/
+cat /lab/fake >>labroot/lib/functions/beam-guard.sh
+python3 /lab/cuts.py
+install -m755 /lab/check labroot/check
+hash=$(openssl passwd -6 test-only-not-real)
+sed -i "s|PLACEHOLDER|$hash|" labroot/check
+sed -i '2i set -x'  labroot/usr/sbin/beam-guard
+mkdir -p labroot/{merged,rom,overlay}
+truncate -s 240M /tmp/rootdisk
+mkfs.ext4 -q -F -d labroot /tmp/rootdisk
+cp /tmp/rootdisk /lab/base.img
+for d in nand usb;do truncate -s 48M /tmp/$d;mkfs.ext4 -q -F /tmp/$d;cp /tmp/$d /lab/$d.base;done

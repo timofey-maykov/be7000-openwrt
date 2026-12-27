@@ -1,0 +1,19 @@
+# In an isolated test container only. Input is the disposable tree from mk.
+set -eu
+test -f labroot/check
+test -f labroot/pigz.apk
+work=$(mktemp -d)
+cp -a labroot "$work/root"
+cd "$work/root"
+sed -i 's/^addr=.*/addr=127.0.0.1/' usr/libexec/beam-guard-health
+sed -i -e 's/^sleep 30/sleep 1/' -e 's/^    sleep 5/    sleep 1/' -e 's/+200/+8/' -e 's/^reboot$/echo would-reboot/' usr/libexec/beam-guard-watch
+python3 - <<'PY'
+from pathlib import Path
+p=Path("check")
+anchor='case "$cmd" in\n init) sha256sum'
+assert p.read_text().count(anchor)==1
+p.write_text(p.read_text().replace(anchor,Path('/repo/scripts/guard/tests/watch-case').read_text()+'\n'+anchor))
+PY
+truncate -s 240M "$work/disk"
+mkfs.ext4 -q -F -d "$work/root" "$work/disk"
+cp "$work/disk" /lab/base.img

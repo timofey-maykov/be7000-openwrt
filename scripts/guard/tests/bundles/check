@@ -1,0 +1,54 @@
+fix(){ chroot /merged /usr/sbin/beam-fixes guard-bundle bundle-lab 1.0-r1; }
+reference(){ (cd /merged && sha256sum -c /tmp/nand/before); }
+case "$cmd" in
+ init)
+    (cd /merged && sha256sum lib/apk/db/installed etc/apk/world etc/sentinel) >/tmp/nand/before
+    echo g-dep=1.0-r1 >/merged/etc/beam-guard.deny
+    if fix;then exit 1;fi
+    reference
+    rm /merged/etc/beam-guard.deny
+    if grep -qw dual=1 /proc/cmdline;then
+        echo 3 >/tmp/boot-counter
+        if fix;then exit 1;fi
+        reference
+        echo 2 >/tmp/boot-counter
+    fi
+    fix >/tmp/response
+    grep -qx guard_pending /tmp/response
+    g status | grep -q '"state":"queued"'
+    test "$(wc -l </tmp/nand/.beam-guard/packages)" -eq 12
+    test ! -e /merged/usr/share/g-main/fixture
+    reference;;
+ trial|stable|update|failed)
+    for name in g-main g-dep g-01 g-02 g-03 g-04 g-05 g-06 g-07 g-08 g-09 g-10;do
+        chroot /merged apk info -e "$name"
+        grep -qx 1.0-r1 "/merged/usr/share/$name/fixture"
+    done
+    chroot /merged uci get g-09.installed | grep -qx sample
+    case "$cmd" in
+        trial) g confirm;;
+        stable) g rollback "$(cat /merged/.beam-generation)" base;;
+        update)
+            (cd /merged && sha256sum lib/apk/db/installed etc/apk/world etc/config/g-09 usr/share/g-main/fixture) >/tmp/nand/before
+            chroot /merged /usr/sbin/beam-fixes guard-bundle bundle-next 1.0-r1 >/tmp/result
+            grep -qx guard_pending /tmp/result
+            grep -qx g-main=1.0-r2 /tmp/nand/.beam-guard/packages
+            test "$(wc -l </tmp/nand/.beam-guard/packages)" -eq 1
+            reference;;
+        failed)
+            g status | grep -q '"reason":"apk-failed"'
+            g blocked g-main=1.0-r2
+            test ! -e /merged/etc/config/g-main
+            reference;;
+    esac;;
+ budget|restored)
+    g status | grep -q '"state":"restored"'
+    if [ "$cmd" = budget ];then g status | grep -q '"reason":"interrupted"';fi
+    if g blocked g-dep=1.0-r1;then exit 1;fi
+    reference
+    test ! -e /merged/etc/config/g-09
+    test ! -e /merged/usr/share/g-dep/fixture
+    test ! -e /merged/usr/share/g-main/fixture;;
+ *) exit 1;;
+esac
+echo "PASS-bundle-$cmd"

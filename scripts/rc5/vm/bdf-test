@@ -1,0 +1,50 @@
+#!/bin/bash
+# Only in an isolated builder. Use disposable chroots of the *packed* image.
+set -euo pipefail
+test -f /.dockerenv
+here=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+tar -xf "${1:?absolute path to packed sysupgrade image}" sysupgrade-xiaomi_be7000/root
+unsquashfs -no-progress -d root sysupgrade-xiaomi_be7000/root >/dev/null
+python3 "$here/test-bdf-default.py" root
+cd root
+mkdir -p proc
+touch proc/mounts
+for c in usr/libexec/beam-bdf{,24} etc/init.d/beam-bdf; do
+    chroot . /bin/sh -n "/$c"
+done
+# Upgrades from the previous saved Xiaomi profile must not try legacy.
+for name in beam-bdf beam-bdf24; do
+    hash=$(sed -n 's/^old=//p' "usr/libexec/$name")
+    if [[ $name == beam-bdf24 ]]; then hash="saved $hash"; fi
+    echo "$hash" >"etc/$name.profile"
+    chroot . "/usr/libexec/$name" boot
+    test ! -e "etc/$name.profile"
+    chroot . "/usr/libexec/$name" idle
+done
+echo 'Previous Xiaomi selections migrated, both controllers idle'
+# Keep the original radio/timer fixtures for 1.6.8 unchanged. Skip only
+# that version's apk install/uninstall, use the firmware's controllers.
+mkdir -p w
+touch .dockerenv
+# The disposable root has no procfs. Use the container clock for deadlines.
+sed -i 's|^now().*|now(){ date +%s; }|' usr/libexec/beam-bdf{,24}
+sed -e '/^apk /d' -e '/^cp -R \/src/d' -e '/^cmp "\$ctl"/d' \
+    -e 's|/lib/firmware/ath11k|/lib/firmware/updates/ath11k|g' \
+    -e '/^expect trial$/a cmp "$b" /lib/firmware/ath11k/IPQ9574/hw1.0/board-2.bin' \
+    "$here/../bdf-168/test24.sh" >w/test24
+sed -e '/^apk /d' -e '/^test ! -e "\$ctl"/d' -e '/^test ! -L \/etc\/rc.d/d' \
+    -e 's|^b=/lib/firmware/ath12k|b=/lib/firmware/updates/ath12k|' \
+    -e 's|^dual=.*|dual=/lib/firmware/ath12k/QCN9274/hw2.0/board.bin|' \
+    -e 's/^expect xiaomi$/expect legacy/' \
+    -e '/^expect trial$/a cmp "$b" /lib/firmware/ath12k/QCN9274/hw2.0/board-2.bin' \
+    "$here/../bdf-168/test5.sh" >w/test5
+cp -a . ../second
+chroot . /bin/sh -ec 'cd /w; sh test24' &
+pid=$!
+rc=0
+chroot ../second /bin/sh -ec 'cd /w; sh test5' || rc=1
+wait "$pid" || rc=1
+exit "$rc"

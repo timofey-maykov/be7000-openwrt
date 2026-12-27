@@ -1,0 +1,188 @@
+#!/bin/sh
+set -eu
+export LC_ALL=C
+store=/usr/libexec/beam-store
+j=/tmp/nand/.beam-guard
+ref=/tmp/nand/swan
+name=strongswan-default
+if [ -e /proc/sys/kernel/modules_disabled ];then echo 1 >/proc/sys/kernel/modules_disabled;fi
+ubusd &
+sleep 1
+rpcd &
+snapshot() {
+    awk '/^P:/{name=substr($0,3)} /^V:/{print name "=" substr($0,3)}' /lib/apk/db/installed |sort
+}
+record() {
+    sha256sum /lib/apk/db/installed /etc/apk/world /etc/config/beam_demo
+    for p in /sbin/ip /usr/sbin/ip*tables* /etc/rc.d/*swanctl /etc/init.d/swanctl \
+            /usr/libexec/ip-full /usr/sbin/xtables-nft-multi /lib/apk/packages/*.alternatives;do
+        if [ -L "$p" ];then echo "$p $(readlink "$p")";elif [ -f "$p" ];then sha256sum "$p";fi
+    done
+}
+deny() {
+    why=$1
+    shift
+    if beam-guard queue "$@" >/tmp/refusal 2>&1;then echo "unexpectedly accepted $why";exit 1;fi
+    cat /tmp/refusal
+    grep -Fxq "guard-apk: $why" /tmp/refusal
+    record |cmp - "$ref/base"
+    test ! -e /overlay/.beam-guard/inbox
+    test "$(beam-guard status |jsonfilter -e @.state)" = idle
+    echo "PASS-REFUSED $why"
+}
+negative() {
+    set --
+    for file in /pkgs/*.apk;do
+        case "$file" in */strongswan-default-*) continue;;esac
+        set -- "$@" "$file"
+    done
+    test "$#" = 52
+    deny swan-set "$@"
+    test ! -e /etc/config/ipsec
+    echo "config ipsec 'keep'" >/etc/config/ipsec
+    deny 'conflict etc/config/ipsec' /pkgs/*.apk
+    grep -qx "config ipsec 'keep'" /etc/config/ipsec
+    rm /etc/config/ipsec
+}
+poll() {
+    for _try in $(seq 1 90);do
+        sleep 1
+        result=$("$store" status "$name")
+        case "$(jsonfilter -s "$result" -e @.state)" in
+            working|indexing) continue;;
+            "$1") echo "$result"; return;;
+            *) break;;
+        esac
+    done
+    echo "$result"
+    cat /tmp/beam-store/index.log /tmp/beam-store/last.log || :
+    return 1
+}
+check_active() {
+    snapshot >/tmp/have
+    cat "$ref/packages" /pkgs/expected | sort | cmp - /tmp/have
+    test "$(uci -q get beam_demo.preserve)" = test
+    test "$(uci show ipsec)" = ipsec.globals=ipsec
+    test ! -e /etc/uci-defaults/strongswan
+    test "$(readlink /sbin/ip)" = /usr/libexec/ip-full
+    for p in /etc/rc.d/S90swanctl /etc/rc.d/K10swanctl;do
+        test "$(readlink "$p")" = ../init.d/swanctl
+    done
+    test -x /etc/init.d/swanctl
+    test -s /etc/strongswan.conf
+    for module in esp4 esp6 xfrm_ipcomp ipcomp ipcomp6;do
+        test -s "/lib/modules/7.3.10/$module.ko"
+    done
+    # Read the APK alternative records, including every IPv4 and IPv6 alias.
+    count=0
+    for file in ip-full iptables-nft ip6tables-nft;do
+        for rule in $(cat "/lib/apk/packages/$file.alternatives");do
+            link=${rule#*:}
+            dest=${link#*:}
+            link=${link%%:*}
+            echo "alternative $link -> $(readlink "$link")"
+            test -L "$link" && test -x "$link" || return 1
+            test "$(readlink "$link")" = "$dest"
+            count=$((count+1))
+        done
+    done
+    test "$count" = 17
+    /sbin/ip -Version |grep 'iproute2'
+    /sbin/ip xfrm state list >/dev/null
+    /sbin/ip xfrm policy list >/dev/null
+    echo PASS-XFRM
+    # This minimal guest has no procd supervisor. Use the actual service
+    # environment generator and command, with an explicit child lifetime.
+    /bin/sh -c '
+        . /etc/init.d/swanctl
+        prepare_env && test "$WAIT_FOR_INTF" = 0 && test "$CONFIG_FAIL" = 0 &&
+        test -s "$STRONGSWAN_VAR_CONF_FILE" && test -s "$SWANCTL_VAR_CONF_FILE" &&
+        exec "$PROG"
+    ' >/tmp/charon.log 2>&1 &
+    pid=$!
+    for _try in $(seq 1 10);do
+        sleep 1
+        kill -0 "$pid" 2>/dev/null || break
+        [ ! -S /var/run/charon.vici ] || break
+    done
+    if ! swanctl --version --daemon || ! swanctl --stats >/tmp/swan-stats;then
+        tail -40 /tmp/charon.log
+        return 1
+    fi
+    swanctl --load-all --noprompt
+    cat /tmp/swan-stats
+    for plugin in kernel-netlink socket-default kdf vici;do
+        grep '^loaded plugins:' /tmp/swan-stats |grep -wFq "$plugin"
+    done
+    kill "$pid"
+    wait "$pid" || :
+    echo PASS-SWAN-53
+}
+case "$1" in
+old)
+    echo 'root:PLACEHOLDER:0:0:99999:7:::' >/etc/shadow
+    echo "config test 'preserve'" >/etc/config/beam_demo
+    mkdir "$ref" /tmp/repos
+    /etc/init.d/beam-guard boot
+    record >"$ref/base"
+    snapshot >"$ref/packages"
+    if [ -s /rom/usr/share/beam-guard/swan.lock ];then negative;fi
+    # Match the Store API branch. No network device is attached to the guest.
+    mv /etc/apk/repositories.d/*.list /tmp/repos/
+    touch /etc/apk/repositories.d/lab.list
+    echo http://127.0.0.1:9186 >/etc/beam-store-url
+    /usr/sbin/uhttpd -f -p 127.0.0.1:9186 -h /pkgs -x /v2 &
+    web=$!
+    "$store" diagnostics
+    "$store" refresh
+    sleep 1
+    "$store" prepare "$name"
+    poll plan
+    hash=$(jsonfilter -s "$result" -e @.hash)
+    test "${#hash}" = 64
+    jsonfilter -s "$result" -e @.items |awk '/^[(]/ {sub(/^[(] */, "");gsub(/[()]/,"",$NF);print $3 "=" $NF}' |sort |cmp - /pkgs/expected
+    "$store" install "$name" "$hash"
+    poll guard_pending
+    kill "$web"
+    wait "$web" || :
+    grep -qx info.json /tmp/store-served
+    grep -qx packages.adb /tmp/store-served
+    test "$(grep '[.]apk$' /tmp/store-served |sort -u |wc -l)" = 53
+    cp /rom/etc/beam-store-url /etc/beam-store-url
+    rm /etc/apk/repositories.d/lab.list
+    mv /tmp/repos/*.list /etc/apk/repositories.d/
+    test -s /rom/usr/share/beam-guard/swan.lock
+    grep '^queued ' "$j/current"
+    test "$(awk 'NR==1 {print $7}' "$j/current")" = "$(cat /tmp/volume)"
+    echo PASS-STORE-HTTP-53
+    sort "$j/packages" |cmp - /pkgs/expected
+    cmp "$j/manifest" /pkgs/manifest
+    record | cmp - "$ref/base"
+    ;;
+trial|back)
+    /etc/init.d/beam-guard boot
+    beam-guard status
+    if [ "$1" = trial ];then grep '^testing ' "$j/current";else grep '^confirmed ' "$j/current";fi
+    check_active
+    if [ "$1" = trial ];then
+        beam-guard confirm
+        grep '^confirmed ' "$j/current"
+    else
+        beam-guard rollback "$(cat /.beam-generation)" base
+        grep '^rollback ' "$j/current"
+    fi
+    ;;
+done)
+    /etc/init.d/beam-guard boot
+    beam-guard status
+    grep '^restored base ' "$j/current"
+    test "$(awk 'NR==1 {print $5}' "$j/current")" = user
+    record | cmp - "$ref/base"
+    snapshot | cmp - "$ref/packages"
+    for p in /etc/init.d/swanctl /etc/config/ipsec /etc/strongswan.conf /usr/sbin/swanctl /usr/libexec/ip-full /lib/modules/7.3.10/esp4.ko;do
+        test ! -e "$p"
+    done
+    echo PASS-SWAN-RESTORED
+    ;;
+*) exit 4;;
+esac

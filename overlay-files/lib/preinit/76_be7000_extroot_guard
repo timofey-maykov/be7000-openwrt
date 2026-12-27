@@ -43,6 +43,16 @@ be7000_extroot_guard() {
 		rm -f "$EG_FWCFG"
 		return 0
 	fi
+	# Hook 76 runs before the extroot discovery wait in hook 79. On the
+	# second boot do not isolate a slow disk before its one allowed retry.
+	if [ "$n" = 2 ] && ! be7000_usb_disk_present &&
+	   [ "$(fw_printenv -c "$EG_FWCFG" -n "$retry" 2>/dev/null)" != 1 ]; then
+		local ticks=0
+		while [ "$ticks" -lt 25 ] && ! be7000_usb_disk_present; do
+			sleep 1
+			ticks=$((ticks+1))
+		done
+	fi
 	if be7000_usb_disk_present &&
 	   [ "$(fw_printenv -c "$EG_FWCFG" -n "$retry" 2>/dev/null)" != 1 ] &&
 	   fw_setenv -c "$EG_FWCFG" "$retry" 1 &&

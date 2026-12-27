@@ -18,7 +18,7 @@ const t = (ru,en,zh)=>lang==='ru'?ru:lang==='zh'?zh:en;
 
 async function announce(tries) {
  if (!L.env.sessionid || /^0+$/.test(L.env.sessionid) ||
-     L.env.dispatchpath?.join('/')==='admin/system/beam-profile') return;
+     ['admin/system/beam-profile','admin/system/beam-rescue'].includes(L.env.dispatchpath?.join('/'))) return;
  let data;
  try { data=await readFixes(); } catch { return; }
  if (!data.fixTime || data.fixError) {

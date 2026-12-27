@@ -3,11 +3,18 @@ What the firmware can do
 Services → Beam WRT Package Store
 Search by name or description and check availability. If the feed lacks a package, select Build for a supported recipe. GitHub Actions builds dependencies too. Your PC can be off. Kernel modules require an exact ABI match. Review the plan and free space before confirming installation.
 
-Beam WRT 1.6.10 Slim runs Linux 7.3.10 with Wi-Fi backports 7.2. Kernel modules require a feed with the same ABI. After a crash, run be7000-last-crash to check for a saved log.
+Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI.
+
+Beam Guard checks supported packages and fixes before installation. If an operation is queued, reboot and check System → Beam Guard. You can restore one previous state, including the settings saved in that snapshot. The current administrator password is retained.
+Find the illustrated guide in the repository at docs/beam-guard.en.md
+
+For a first IPsec installation, search for strongswan-default. The verified set contains 43 userspace packages and 10 kernel modules. Back up any existing IPsec settings and review the plan. A conflict stops installation.
+
+Slim includes Arrakis. To add Nimbus, install luci-theme-nimbus from the package store and select it under System → System → Language and Style.
 
 Packages
 
-Packages install with apk. The generic OpenWrt feeds do not fit here, because the official mirror builds this chipset for a different CPU type. The firmware points to its own feed with more than 600 packages. Among them are nano, htop, tcpdump, modemmanager, USB modem drivers and much more.
+Use the supplied feeds. A73 takes priority. Only verified packages are available for A53 and Generic. Modules must match the full kernel ABI.
 
 
 Wi-Fi
@@ -92,6 +99,14 @@ Kernel modules for transparent proxying.
 
 
 What has been tested
+
+On a physical Xiaomi BE7000 we installed 1.6.11 Slim in slot 0 with USB extroot. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 286 package versions and 33 configuration files were preserved. The router replayed the ext4 journal on the second boot. Beam Guard did not trigger a rollback.
+
+We then installed ath12k r12 separately on the same router and verified transitions between 5 and 2.4 GHz in both directions across two boots. Both driver modules matched the release image byte for byte. An earlier build with r12 built in passed sysupgrade -T on the BE7000. After the Beam Guard changes we tested the final image with the same kernel and driver on virtual routers.
+
+On virtual routers we verified direct upgrades from 1.6.8, 1.6.9 and 1.6.10 with and without extroot. All six cases passed first boot and reboot. The 135 stages included six interrupted USB migrations and a separate upgrade from 1.6.8 without fixes.
+
+Measurements from earlier releases
 
 The gigabit port does about 940 Mbit/s both ways without errors. Wi-Fi 7 on 5 GHz with a laptop gave 945 Mbit/s. PPPoE was tested on a live line, and so was updating with sysupgrade. The 2.5 Gbit/s ports were tested by another owner, tens of gigabytes went through without errors.
 

@@ -169,6 +169,7 @@ const nav=(tree,first)=>{
   node=node?.children?.[part];if(i<2||!kids(node).length)return;
   const tabs=make('ul','tabs');
   for(const sub of kids(node))tabs.append(make('li',sub.name===path[i+1]?'active':'',link(_(sub.title),L.url(...path.slice(0,i+1),sub.name))));
+  tabs.querySelector('.active a')?.setAttribute('aria-current','page');
   q('#tabmenu').append(tabs);
  });
  if(current===home&&q('#ar-home'))dashboard(wifiPage?.url,first);
@@ -197,18 +198,21 @@ const nav=(tree,first)=>{
    items.addEventListener('pointerleave',homeBearing);items.addEventListener('focusout',homeBearing);
    homeBearing();
    compass.setAttribute('aria-hidden','true');
-   atlas.append(div('ar-index',ico(symbols[land]||'tools'),name),items,compass);
+   const selected=items.querySelector('[aria-current] span');
+   items.id='ar-section-links';
+   const toggle=btn([span('',selected?.textContent||name),span('ar-atlas-label',all),ico('go')],()=>{
+    toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
+   },null,'ar-atlas-toggle');
+   toggle.setAttribute('aria-controls',items.id);
+   toggle.setAttribute('aria-expanded','false');
+   atlas.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&toggle.offsetWidth&&toggle.getAttribute('aria-expanded')==='true'){
+     toggle.setAttribute('aria-expanded','false');
+     toggle.focus();
+    }
+   });
+   atlas.append(div('ar-index',ico(symbols[land]||'tools'),name),toggle,items,compass);
    const main=q('#maincontent');main.classList.add('ar-directory');main.insertBefore(atlas,q('#tabmenu'));
-   const selected=items.querySelector('[aria-current]');
-   if(selected){
-    const keepSelected=()=>{
-     if(!items.clientWidth||items.scrollWidth<=items.clientWidth)return;
-     const a=selected.getBoundingClientRect(),b=items.getBoundingClientRect();
-     if(a.left<b.left||a.right>b.right)items.scrollLeft+=a.left-b.left-(b.width-a.width)/2;
-    };
-    keepSelected();
-    if(window.ResizeObserver)new ResizeObserver(keepSelected).observe(items);
-   }
   }
  }
 };

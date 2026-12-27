@@ -1,0 +1,4 @@
+set -eu
+for d in single single-ext dual dual-ext;do
+    bash run "$d" init trial stable restored restored
+done

@@ -1,0 +1,22 @@
+#!/bin/bash
+# In an isolated Linux container. Both inputs are trusted local sysupgrade images.
+set -euo pipefail
+gcc -O2 -static -Wall -Wextra -Werror /metrics/forward.c -o /out/forward
+for name in slim guard;do
+    cd "$(mktemp -d)"
+    tar -xf "/$name.bin" sysupgrade-xiaomi_be7000/{root,kernel}
+    cd sysupgrade-xiaomi_be7000
+    sha256sum kernel | cut -d' ' -f1 >"/out/$name.kernel"
+    stat -c '%s' root >"/out/$name.squashbytes"
+    unsquashfs -no-progress -d rom root >/dev/null
+    grep -qx 'VERSION=1.6.11' rom/etc/be7000-release
+    if [ "$name" = guard ];then test -x rom/usr/sbin/beam-guard;else test ! -e rom/usr/sbin/beam-guard;fi
+    du --apparent-size -sb rom |cut -f1 >"/out/$name.extracted"
+    mkdir -p rom/{merged,rom,overlay}
+    install -m755 /metrics/guest rom/metrics
+    install -m755 /out/forward rom/forward
+    truncate -s 210M /tmp/disk-$name
+    mkfs.ext4 -q -F -d rom /tmp/disk-$name
+    cp /tmp/disk-$name "/out/$name.img"
+done
+cmp /out/slim.kernel /out/guard.kernel

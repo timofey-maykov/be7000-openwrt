@@ -10,6 +10,7 @@ const error=(state,status)=>json({state},status);
 const validProfile=(name,profile)=>{
   if(!profile.startsWith(feed))return false;
   const key=profile.slice(feed.length);
+  if(name==='strongswan-default')return Object.hasOwn(kernels,key)&&kernels[key].recipe==='slim1611';
   return name.startsWith('kmod-')?Object.hasOwn(kernels,key):key==='userspace';
 };
 function search(params) {

@@ -1,4 +1,5 @@
 set -eu
+profile=${1:-}
 mkdir /tmp/packages /tmp/release /tmp/staging
 cp /sign/owrt/public-key.pem /tmp/release/beam-1.6.0-local.pem
 echo 'a073fa69738defc4e8618be782b9da998f9d0232eca41e7c33f94b6f52435b6b  /tmp/release/beam-1.6.0-local.pem' | sha256sum -c -
@@ -6,7 +7,7 @@ cp /lab.pem /tmp/staging/
 cd /in
 sha256sum -c sha256sums.txt >/dev/null
 set -- ./*.apk
-test "$#" = 186
+case "${profile:-}" in 1611) test "$#" = 192;; *) test "$#" = 186;; esac
 apk --keys-dir /tmp/staging verify packages.adb "$@" >/dev/null
 for pkg; do
     test -f "$pkg" && test ! -L "$pkg" || exit 1

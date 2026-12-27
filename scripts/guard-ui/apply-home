@@ -1,0 +1,22 @@
+#!/bin/bash
+# Only patch the two audited inputs. Both have identical content apart from cache versions.
+set -euo pipefail
+dir=$(cd "$(dirname "$0")"; pwd)
+cd "${1:?staged www tree}"
+home=www/luci-static/beam-home/home.js
+view=www/luci-static/resources/view/beam-home.js
+[[ "$PWD" != / && -f "$home" && -f "$view" && ! -L "$home" && ! -L "$view" ]]
+case "$(sha256sum "$home" | cut -d' ' -f1)" in
+ 21ab609ed841932533b9adb7a18a1c2414baeea47507ec649d6c119e2f5030a7|13a95d67d038e807b0344186bc1448f745dc42e266fbf9220eee4196f66b4182) ;;
+ *) echo "Unknown Home source" >&2; exit 1;;
+esac
+case "$(sha256sum "$view" | cut -d' ' -f1)" in
+ 15ac992bf3bdd7e304b51ec69d3f7da48553f471ef85e3db81df0178bd931f8f|efc7f980333e50da71f7aa1e54425a5b0bd61fbb05a69c516c1226001b4b1f52) ;;
+ *) echo "Unknown Home view" >&2; exit 1;;
+esac
+sed 's|home.js?v=8|home.js?v=9|' "$view" >"$view.next"
+mv "$view.next" "$view"
+patch -s -f -F0 -p1 <"$dir/home.patch"
+# Compare with normalized CSS cache key. Keep the original CSS version in the output.
+[[ "$(sed 's|home.css?v=7|home.css?v=8|' "$home"|sha256sum|cut -d' ' -f1)" = bb03cdcd3cf89e77567daddc9212263c48fd60eb81026c92b234530dac022499 ]]
+[[ "$(sha256sum "$view"|cut -d' ' -f1)" = da1f41009087b6325b722b8bbe810c41b498220561e16bb717cbcc1a4f4d3e76 ]]

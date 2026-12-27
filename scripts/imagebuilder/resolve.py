@@ -15,6 +15,7 @@ from builder import DIR, PREFIX, digest, request, require
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "beam-store"))
 import feed as shared_feed
+import guard_vm
 
 REPO = "timofey-maykov/be7000-openwrt"
 ASSET = "openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-universal-sysupgrade.bin"
@@ -48,7 +49,7 @@ def profile(version, sha, release, world, arch, feeds):
     require(
         fields["VERSION"] == version
         and fields["TAG"] == "v" + version
-        and arch.strip() == ARCH,
+        and arch.split() in ([ARCH], [ARCH, "aarch64_cortex-a53", "aarch64_generic"]),
         "wrong firmware profile",
     )
     feed = fields["FEED"]
@@ -110,7 +111,7 @@ def plan(p, names, tree, allowed):
     for path in files:
         folder, _, file = path.rpartition("/")
         index = folder + "/packages.adb"
-        if index in files and (folder in p["paths"] or shared_feed.compatible("feed/" + index)):
+        if index in files and (folder in p["paths"] or shared_feed.compatible("feed/" + index, p["kernel"])):
             m = re.fullmatch(r"(.+)-[0-9][a-zA-Z0-9._~+]*(?:-r[0-9]+)?\.apk", file)
             if m:
                 (available if folder in p["paths"] else secondary).add(m[1])
@@ -118,10 +119,14 @@ def plan(p, names, tree, allowed):
     for n in names:
         if n in available:
             continue
-        slot = p["kernel"] if n.startswith("kmod-") else "userspace"
+        slot = p["kernel"] if n.startswith("kmod-") or n == "strongswan-default" else "userspace"
         key = f"{p['feed']}/{ARCH}/{slot}/{n}"
         path = "store/" + key
         if not all(path + "/" + f in files for f in ("packages.adb", "info.json")):
+            if n not in allowed and n.startswith('kmod-'):
+                offer = guard_vm.alternative(slot, n)
+                if offer:
+                    raise ValueError("separate firmware confirmation required " + json.dumps(offer))
             require(n in allowed, "unsupported recipe: " + n)
             if n in secondary:
                 continue
@@ -222,14 +227,13 @@ def main():
     wait(needed)
     # Re-read after queued builds publish. All indexes and APKs must come
     # from this same revision, even if gh-pages advances during checkout.
-    tree = api("git/trees/gh-pages?recursive=1")
-    require(not tree["truncated"] and re.fullmatch("[a-f0-9]{40}", tree["sha"]), "invalid feed snapshot")
+    revision, tree = shared_feed.pinned_tree(api)
     paths = {x["path"].rsplit("/", 1)[0] for x in tree["tree"]
-             if x["type"] == "blob" and shared_feed.compatible(x["path"])}
+             if x["type"] == "blob" and shared_feed.compatible(x["path"], p["kernel"])}
     paths.update("feed/" + path for path in [*p["paths"], *p["store"].values()])
     Path("release.json").write_text(json.dumps(p))
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-        print("revision=" + tree["sha"], file=out)
+        print("revision=" + revision, file=out)
         print("paths<<END", file=out)
         for path in sorted(paths):
             print(path, file=out)

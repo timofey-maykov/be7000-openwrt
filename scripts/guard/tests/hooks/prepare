@@ -1,0 +1,43 @@
+#!/bin/bash
+# /input is read-only. /lab is empty disposable storage.
+set -euo pipefail
+cd "$(mktemp -d)"
+suite=${1:-hooks}
+case "$suite" in
+ hooks|power) test -s /input/guardprobe.pem;;
+ bundles) test -s /input/fixture/beam-1.6.0-local.pem;;
+ vantage) test -s /input/vantage.apk;;
+ *) exit 2;;
+esac
+here=/repo/scripts/guard/tests
+cp "$here"/run /lab/
+if [ "$suite" != power ];then cp "$here"/"$suite"/all /lab/;fi
+tar -xf /input/guard.bin sysupgrade-xiaomi_be7000/root
+unsquashfs -no-progress -d root sysupgrade-xiaomi_be7000/root
+grep -qx VERSION=1.6.11 root/etc/be7000-release
+test ! -e root/etc/apk/keys/guardprobe.pem
+if [ "$suite" = hooks ] || [ "$suite" = power ];then cp /input/guardprobe.pem root/etc/apk/keys/;fi
+mkdir -p root/{merged,rom,overlay,fixtures}
+if [ "$suite" = bundles ];then
+    cp -R /input/fixture root/
+    cp root/fixture/beam-1.6.0-local.pem root/etc/apk/keys/
+    rm -f root/usr/bin/curl
+    install -m755 root/fixture/curl root/usr/bin/curl
+else
+    cp /input/*.apk root/fixtures/
+fi
+cat "$here/fake" >>root/lib/functions/beam-guard.sh
+sed '/^if \[ "\$cmd" = init \];then$/,$d' "$here/check" >root/check
+grep -q 'grep KEEP' root/check
+if [ "$suite" = bundles ];then
+    sed -i '/^cmd=\$(sed/a if [ "$cmd" = budget ];then echo 4 >/tmp/boot-counter;fi' root/check
+fi
+cat "$here/$suite/check" >>root/check
+hash=$(openssl passwd -6 test-only-not-real)
+sed -i "s|PLACEHOLDER|$hash|" root/check
+chmod 755 root/check
+if [ "$suite" = power ];then python3 "$here/power/inject.py";fi
+truncate -s 240M /tmp/rootdisk
+mkfs.ext4 -q -F -d root /tmp/rootdisk
+cp /tmp/rootdisk /lab/base.img
+for d in nand usb;do truncate -s 64M /tmp/$d;mkfs.ext4 -q -F /tmp/$d;cp /tmp/$d /lab/$d.base;done

@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+here=$(cd "$(dirname "$0")"/.. && pwd -P)
+image=${1:?local trusted firmware image}
+virt=${2:?matching virt kernel and modules directory}
+test -f "$image" && test -f "$virt/Image"
+image=$(cd "$(dirname "$image")" && pwd -P)/$(basename "$image")
+virt=$(cd "$virt" && pwd -P)
+test -z "$(ls -A)"
+docker run --rm --network none --pull never -v "$here:/tests:ro" -v "$image:/firmware.bin:ro" \
+    -v "$virt:/virt:ro" -v "$PWD:/out" --entrypoint bash local/beam168-check:1 -e /tests/safe-modules/prepare
+{
+    shasum -a 256 "$image" | awk '{print $1, "firmware.bin"}'
+    (cd "$virt" && shasum -a 256 Image sit.ko ip_tunnel.ko tunnel4.ko xfrm_user.ko xfrm_algo.ko)
+} >inputs.sha256
+case "$(uname -s)/$(uname -m)" in
+ Darwin/arm64) accel=(-accel hvf -cpu host);;
+ Linux/aarch64) accel=(-accel kvm -cpu host);;
+ *) accel=(-accel tcg -cpu max);;
+esac
+for storage in internal extroot;do
+    ext=0
+    if [ "$storage" = extroot ];then ext=1;fi
+    for control in 1 0;do
+        log=$storage-$control.log
+        qemu-system-aarch64 -machine virt "${accel[@]}" -m 512M -smp 2 -nodefaults -no-reboot -nic none \
+          -monitor none -display none -serial stdio -kernel "$virt/Image" \
+          -drive file=base.img,format=raw,if=none,id=d,readonly=on -device virtio-blk-device,drive=d \
+          -drive file="$storage-nand.img",format=raw,if=none,id=n,snapshot=on -device virtio-blk-device,drive=n \
+          -drive file="$storage-usb.img",format=raw,if=none,id=u,snapshot=on -device virtio-blk-device,drive=u \
+          -append "console=ttyAMA0 root=/dev/vdc rootfstype=ext4 ro init=/check loglevel=4 panic=1 module_fixture=1 ext=$ext control=$control" \
+          </dev/null >"$log" 2>&1
+        markers=(control)
+        if [[ "$control" == 0 ]];then
+            markers=(rom-paths module-manifest unavailable-dependency rom-autoload)
+        fi
+        for marker in END_RC=0 "${markers[@]/#/PASS-}";do
+            grep -Fxq "$marker" <(tr -d '\r' <"$log") || { tail -20 "$log";exit 1; }
+        done
+        grep '^PASS-' "$log" | sed "s/^/$storage /"
+    done
+done

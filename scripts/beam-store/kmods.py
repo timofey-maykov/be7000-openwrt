@@ -23,18 +23,30 @@ ABI = suffix.split('-')[0]
 PINS = PROFILE['pins']
 
 
-def verify(kernel):
-    for path, digest in PINS.items():
-        if hashlib.sha256((kernel/path).read_bytes()).hexdigest() != digest:
-            raise RuntimeError('abi')
+PIN_NAMES = ('.config', 'include/generated/autoconf.h', 'include/config/auto.conf', 'Module.symvers')
+
+
+def verify(kernel, *, candidate=False):
+    pins = {name: hashlib.sha256((kernel/name).read_bytes()).hexdigest() for name in PIN_NAMES}
+    if not candidate and pins != PINS:
+        raise RuntimeError('kernel pins differ')
     opts = sorted(re.findall(r'^CONFIG_\w+=[ym]$', (kernel/'.config').read_text(), re.M))
     tx = kernel/'drivers/net/ethernet/qualcomm/ppe/edma_tx.c'
     identity = ('\n'.join(opts)+'\n').encode()+hashlib.sha256(tx.read_bytes()).digest()
-    if PROFILE['recipe']=='slim169':
+    if PROFILE['recipe'] in ('slim169','slim1611'):
         identity += hashlib.sha256(tx.with_name('ppe_port.c').read_bytes()).digest()
-        identity += LINUX.encode()+bytes.fromhex(PINS['Module.symvers'])
+        identity += LINUX.encode()+bytes.fromhex(pins['Module.symvers'])
     if hashlib.md5(identity).hexdigest()!=ABI:
         raise RuntimeError('abi')
+    return pins
+
+
+def write_pins(kernel, out):
+    # A candidate may introduce new pins. Store builds still require exact pins.
+    pins = verify(kernel, candidate=True)
+    with out.open('x') as stream:
+        for name, digest in pins.items():
+            print(f'{digest}  {name}', file=stream)
 
 
 def recipes(tree, kernel, rows, installed):
@@ -153,3 +165,13 @@ def build(shop,name,log,tmp):
         files.append(dest)
     verify(kernel)
     return files
+
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description='Verify the target ABI and export the four candidate kernel pins')
+    parser.add_argument('--verify-kernel', type=Path, required=True)
+    parser.add_argument('pins', type=Path)
+    args = parser.parse_args()
+    write_pins(args.verify_kernel, args.pins)

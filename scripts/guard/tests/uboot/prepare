@@ -1,0 +1,27 @@
+#!/bin/bash
+# Isolated Linux container. The APPSBL dump is never mounted here.
+set -euo pipefail
+cd "$(mktemp -d)"
+tar -xf /image.bin sysupgrade-xiaomi_be7000/root
+unsquashfs -no-progress -d root sysupgrade-xiaomi_be7000/root >/dev/null
+test -f root/usr/sbin/beam-guard
+cp /lab/pigz.apk root/
+sed '/^# Replace MTD/,$d' /tests/fake >>root/lib/functions/beam-guard.sh
+# Synthetic MTD map, real kernel command line and real fw_printenv/fw_setenv.
+sed -i 's|/proc/mtd|/tmp/mtd|g' root/lib/functions/{beam-guard,be7000-layout}.sh root/etc/init.d/be7000-bootconfirm
+# Point both environment readers at the same dedicated virtual block device.
+sed -i 's@/dev/%s 0x0@/dev/vdd 0x0@;s@0x20000\\n\x27 "\$1"@0x20000\\n\x27@' root/lib/functions/beam-guard.sh
+echo '/dev/vdd 0x0 0x10000 0x20000' >root/etc/fw_env.config
+# Keep the watcher's real sleep intervals. The guest has only loopback.
+sed -i 's/^addr=.*/addr=127.0.0.1/' root/usr/libexec/beam-guard-health
+sed -e '/^\[ "\$cmd" = init \] ||/,$d' /tests/check >root/check
+cat /tests/uboot/guest >>root/check
+sed -i "s|PLACEHOLDER|$(openssl passwd -6 test-only-not-real)|" root/check
+chmod 755 root/check
+mkdir -p root/{merged,rom,overlay}
+truncate -s 240M /tmp/firmware
+mkfs.ext4 -q -F -d root /tmp/firmware
+cp /tmp/firmware /lab/base.img
+truncate -s 48M storage
+mkfs.ext4 -q -F storage
+cp storage /lab/empty.img

@@ -1,0 +1,30 @@
+#!/bin/bash
+# Supply a read-only ARM64 virt Linux 7.3.10 tree, not a router or block device.
+set -euo pipefail
+[[ $# == 5 || ( $# == 6 && ( "$6" == wifi || "$6" == hooks ) ) ]] || { echo "Usage: bash verify APPSBL INPUT_DIR FEED_DIR VIRT_TREE NEW_DIR [wifi|hooks]";exit 2; }
+src=$(cd "$(dirname "$0")/../..";pwd -P)
+input=$(cd "$2";pwd -P)
+feed=$(cd "$3";pwd -P)
+tree=$(cd "$4";pwd -P)
+[[ -f "$1" && -f "$tree/.config" && -f "$tree/drivers/mtd/nand/raw/nandsim.c" ]]
+mkdir "$5"
+out=$(cd "$5";pwd -P)
+img=${LAB_TOOLS:-local/beam168-check:1}
+dk=(docker run --rm --pull=never --network none --platform linux/arm64 -v "$src:/tests:ro" -v "$out:/lab" --entrypoint bash)
+"${dk[@]}" -v "$tree:/ws/virt:ro" "$img" /tests/uboot/dual/kernel "${@:6}"
+if [[ ${6:-} == hooks ]];then
+ bash "$src/../../guard-apk/fixtures/build.sh" "$out/fixtures"
+fi
+"${dk[@]}" -v "$input:/input:ro" -v "$feed:/feed:ro" "$img" /tests/uboot/dual/prepare "${6:-}"
+python3 -B "$src/uboot/env_audit.py" "$1" | tee "$out/env-audit.log"
+python3 -B "$src/uboot/dual/lab.py" "$1" "$out" format
+cases=()
+if [[ ${6:-} == hooks ]];then cases=(hooks);fi
+if [[ ${6:-} == wifi ]];then cases=(wifi wifiretry wifirestore wifistuck);fi
+python3 -B "$src/uboot/dual/lab.py" "$1" "$out" results ${cases[@]+"${cases[@]}"}
+cat "$out/results/results.csv"
+if [[ ${6:-} == hooks ]];then
+ python3 -B "$src/uboot/dual/hooks_audit.py" "$out/results"
+ python3 -B "$src/uboot/dual/lab.py" "$1" "$out" triple hooks_triple
+ python3 -B "$src/uboot/dual/hooks_audit.py" "$out/triple" triple
+fi

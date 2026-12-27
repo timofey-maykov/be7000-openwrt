@@ -2,9 +2,9 @@
 
 [Русский](beam-home.md) · [English](beam-home.en.md) · [中文](beam-home.zh.md)
 
-1.6.9 Slim 支持用手机设置路由器、导入小米 Wi-Fi 配置及检查更新。固件只内置 Arrakis 主题。
+1.6.11 Slim 支持用手机设置路由器、导入小米 Wi-Fi 配置及检查更新。固件只内置 Arrakis 主题。
 
-Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设置的设备名称会显示在 LuCI、Beam Home 和排除列表中。
+在**更多 → Beam Guard** 中查看安装结果与变更历史。[如何恢复快照](beam-guard.zh.md)
 
 截图来自演示路由器，设备名称与更新版本仅供参考。
 
@@ -26,8 +26,12 @@ Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设�
 
 ![检查修复包](img/home/zh-updates.png)
 
-## 从 1.6.8 升级
+## 通过 LuCI 升级固件
 
-请备份设置和软件包列表。如曾切换 Wi-Fi 配置，请将两个频段恢复为 Beam WRT 配置。保持 extroot 存储设备连接。在 LuCI 系统 → 备份与升级中选择 sysupgrade.bin 并勾选保留配置。重启后检查 /overlay、两个 Wi-Fi 频段和互联网连接。请更换 1.6.8 的第三方内核模块。LuCI 不会自动回滚固件。
+可从 1.6.8、1.6.9 或 1.6.10 直接升级。将配置和软件包列表保存到电脑，另行备份 USB 设备上的重要数据，保持 extroot 连接。在 LuCI 的**系统 → 备份与升级**中选择以 `-squashfs-sysupgrade.bin` 结尾的文件，核对 SHA-256 并勾选保留配置。若校验失败请停止操作。
 
-单分区 QWRT 请勿使用 factory.ubi。 [QWRT](qwrt-install.md) · [1.6.9 Slim](release-notes/v1.6.9.md)
+启动后请检查 `/overlay` 的挂载来源、两个 Wi-Fi 频段、互联网连接和软件包列表。从软件源恢复软件包需要联网。1.6.9 和 1.6.10 的 Linux 版本号相同，但 ABI 不同，请勿手动复制旧内核模块。
+
+Beam Guard 无法撤销通过 LuCI 进行的固件升级。
+
+单分区 QWRT 请勿使用 factory.ubi。 [QWRT](qwrt-install.md) · [1.6.11 Slim](release-notes/v1.6.11.md)

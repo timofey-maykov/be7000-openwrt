@@ -13,6 +13,14 @@ dir=$(mktemp -d)
 trap 'rm -r "$dir"' EXIT
 grep -Eq '\.flush_sta[[:space:]]*= ath12k_mac_op_flush_sta,' "$ath/wifi7/hw.c"
 sed -n '/^struct ath12k_sta_queue {/,/^EXPORT_SYMBOL(ath12k_mac_op_flush_sta);/p' "$ath/mac.c" > "$dir/sta.c"
+if grep -q NL80211_IFTYPE_MESH_POINT "$dir/sta.c"; then
+    set -- -DTEST_MESH
+elif [ "${2:-}" = --mesh ]; then
+    echo "Missing Mesh peer flush support" >&2
+    exit 1
+else
+    set --
+fi
 cp "$here/test-ath12k-roam.c" "$dir/"
-"${CC:-cc}" -std=gnu11 -Wall -Werror ${CFLAGS:-} "$dir/test-ath12k-roam.c" -o "$dir/test"
+"${CC:-cc}" -std=gnu11 -Wall -Werror "$@" ${CFLAGS:-} "$dir/test-ath12k-roam.c" -o "$dir/test"
 "$dir/test"

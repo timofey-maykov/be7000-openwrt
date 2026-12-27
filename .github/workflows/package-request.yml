@@ -185,12 +185,17 @@ jobs:
           [[ -n $pkg ]] || exit 0
           [[ $pkg =~ ^[a-zA-Z0-9][a-zA-Z0-9+_.-]{0,95}$ ]]
           profile=main-d958caf/aarch64_cortex-a73
-          if [[ $pkg == kmod-* ]]; then
+          if [[ $pkg == kmod-* || $pkg == strongswan-default ]]; then
             kernel=$(jq -er '.profile | split("/") | last' <<<"$data")
             jq -e --arg k "$kernel" 'has($k)' scripts/package-request/kernels.json >/dev/null
             profile+="/$kernel"
             echo "kernel=$kernel" >>"$GITHUB_OUTPUT"
-            echo runner=ubuntu-24.04-arm >>"$GITHUB_OUTPUT"
+            if [[ $pkg == strongswan-default ]]; then
+              jq -e --arg k "$kernel" '.[$k].recipe == "slim1611"' scripts/package-request/kernels.json >/dev/null
+              echo runner=ubuntu-24.04 >>"$GITHUB_OUTPUT"
+            else
+              echo runner=ubuntu-24.04-arm >>"$GITHUB_OUTPUT"
+            fi
           else
             profile+=/userspace
             echo runner=ubuntu-24.04 >>"$GITHUB_OUTPUT"
@@ -234,7 +239,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: beam-sdk.tar
-          key: beam-sdk-x64-2404-v1-${{ steps.release.outputs.id }}-${{ hashFiles('repo/patches/port/**','repo/patches/tree/**','repo/patches/feeds/**','repo/feeds-pins.txt','repo/config.buildinfo','repo/scripts/beam-store/prepare.sh','repo/scripts/beam-store/sdk.sh') }}
+          key: beam-sdk-x64-2404-v1-${{ needs.store-claim.outputs.kernel || 'userspace' }}-${{ steps.release.outputs.id }}-${{ hashFiles('repo/patches/port/**','repo/patches/tree/**','repo/patches/feeds/**','repo/feeds-pins.txt','repo/config.buildinfo','repo/scripts/beam-store/prepare.sh','repo/scripts/beam-store/sdk.sh','repo/scripts/package-request/kernels.json') }}
       - name: Prepare pinned sources
         env:
           HIT: ${{ steps.sdk.outputs.cache-hit }}
@@ -384,7 +389,7 @@ jobs:
             gh api --method DELETE "$api/$id"
           done
           gh api "$api?key=beam-sdk-x64-2404-v1-&ref=refs%2Fheads%2Fmain&sort=created_at&direction=desc&per_page=100" \
-            --jq '[.actions_caches[] | select(.ref=="refs/heads/main" and (.key|test("^beam-sdk-x64-2404-v1-[0-9]+-[a-f0-9]{64}$")))] | .[1:][].id' |
+            --jq '[.actions_caches[] | select(.ref=="refs/heads/main" and (.key|test("^beam-sdk-x64-2404-v1-(userspace|[0-9.~a-f-]+r[0-9]+)-[0-9]+-[a-f0-9]{64}$")))] | .[2:][].id' |
           while read -r id; do
             [[ $id =~ ^[0-9]+$ ]]
             gh api --method DELETE "$api/$id"
@@ -393,7 +398,7 @@ jobs:
     if: needs.store-claim.outputs.package != ''
     needs: [store-claim, store-build]
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 60
     permissions:
       contents: write
     env:
@@ -410,7 +415,13 @@ jobs:
           ref: ${{ github.sha }}
           path: trusted
           persist-credentials: false
-          sparse-checkout: /scripts/beam-store/keys/*.pem
+          sparse-checkout: |
+            /scripts/beam-store/keys/*.pem
+            /scripts/guard-apk/
+            /scripts/package-request/kernels.json
+            /scripts/rc5/env
+            /scripts/rc5/virt
+            /scripts/rc5/virt.sha256
           sparse-checkout-cone-mode: false
       - name: Check package set and sign offline
         env:
@@ -431,12 +442,12 @@ jobs:
             *) exit 1 ;;
           esac
           jq -e --arg n "$PKG" '.state=="ready" and (.package==$n or ((.package|startswith($n)) and (.package[($n|length):]|test("^-?[0-9]"))))' in/info.json
-          if [[ $PKG == kmod-* ]]; then
+          if [[ $PKG == kmod-* || $PKG == strongswan-default ]]; then
             jq -e --arg k "${PROFILE##*/}" '.kernel==$k' in/info.json
           fi
           jq '{package,state,dependencies,size,kernel}' in/info.json >out/info.json
           cp in/*.apk out/
-          docker run --rm --network none -v "$PWD/out:/out" -v "$key:/key.pem:ro" -v "$PWD/keys:/keys:ro" -v "$PWD/trusted/scripts/beam-store/keys:/release-keys:ro" -e PROFILE alpine@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83 sh -ec '
+          docker run --rm --network none -v "$PWD/out:/out" -v "$key:/key.pem:ro" -v "$PWD/keys:/keys:ro" -v "$PWD/trusted/scripts/beam-store/keys:/release-keys:ro" -e PROFILE -e PKG alpine@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83 sh -ec '
               cd /out
               for a in *.apk; do
                 apk adbdump "$a" >/tmp/meta
@@ -448,19 +459,28 @@ jobs:
                   kernel|base-files|libc|busybox|procd|netifd|ubus|ubusd|apk|apk-mbedtls|apk-openssl|fstools) exit 1 ;;
                   kmod-*)
                     abi=${PROFILE##*/}
-                    if [ "$abi" = userspace ]; then
+                    if [ "$PKG" = strongswan-default ]; then
+                      apk verify --keys-dir /release-keys "$a"
+                      grep -Fx "  arch: aarch64_cortex-a73" /tmp/meta
+                    elif [ "$abi" = userspace ]; then
                       apk verify --keys-dir /release-keys "$a"
                       grep -Fx "  arch: aarch64_cortex-a73" /tmp/meta
                       abi=7.3.8~633d07812d0a02b6c9911f82074f5e29-r1
                     fi
                     grep -Fx "    - kernel=$abi" /tmp/meta ;;
-                  *) test "${PROFILE##*/}" = userspace ;;
+                  *) test "${PROFILE##*/}" = userspace || test "$PKG" = strongswan-default ;;
                 esac
                 apk adbsign --allow-untrusted --reset-signatures --sign-key /key.pem "$a"
               done
               apk mkndx --keys-dir /keys --sign-key /key.pem -o packages.adb *.apk
               apk verify --keys-dir /keys packages.adb *.apk
             '
+      - name: Resolve pinned target and prepare offline ARM64 trial
+        run: |
+          python3 -B trusted/scripts/guard-apk/release_gate.py resolve trial.json trial.bin
+          bash trusted/scripts/guard-apk/ci-prepare trial.json
+      - name: Test signed store archives before publication
+        run: python3 -B trusted/scripts/guard-apk/release_gate.py verify trial.json trial.bin out
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: gh-pages

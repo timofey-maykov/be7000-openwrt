@@ -1,0 +1,34 @@
+#!/bin/sh
+# Only synthetic MTD, kernel arguments and firmware variables. No device IO.
+set -eu
+cd "$(dirname "$0")"/../../..
+. ./overlay-files/lib/functions/be7000-layout.sh
+. ./scripts/guard/files/lib/functions/beam-guard.sh
+tmp=$(mktemp -d);trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+ok(){ bg_slot_check "$1" mtd cmd || exit 1; }
+deny(){ if bg_slot_check "$1" mtd cmd;then exit 1;fi; }
+bg_slot_read(){ test "$1" = mtd2;cat values; }
+echo 'mtd0: 05000000 00020000 "rootfs"' >mtd
+ok 0
+: >mtd
+deny 0
+printf 'mtd0: 02800000 00020000 "rootfs"\nmtd1: 02800000 00020000 "rootfs_1"\nmtd2: 00040000 00020000 "0:appsblenv"\n' >mtd
+for slot in 0 1;do
+    part=rootfs;test "$slot" != 1 || part=rootfs_1
+    echo "ubi.mtd=$part ubi.mtd=overlay" >cmd
+    for count in 0 1 2 3 4 5 6 unknown;do
+        printf 'flag_boot_rootfs=%s\nflag_last_success=%s\nflag_ota_reboot=0\nflag_boot_success=1\nflag_try_sys%s_failed=%s\n' "$slot" "$slot" "$((slot+1))" "$count" >values
+        for stage in 0 1 2 3;do
+            if [ "$count" != unknown ] && [ "$count" -le "$((stage+2))" ];then ok "$stage";else deny "$stage";fi
+        done
+    done
+    sed 's/unknown/0/' values >good
+    for field in flag_boot_rootfs flag_last_success flag_ota_reboot flag_boot_success;do
+        sed "/^$field=/d" good >values;deny 0
+        sed "s/^$field=.*/$field=9/" good >values;deny 0
+    done
+    cat good good >values;deny 0
+    cp good values;echo "ubi.mtd=rootfs ubi.mtd=rootfs_1" >cmd;deny 0
+done
+echo PASS-slot-budget

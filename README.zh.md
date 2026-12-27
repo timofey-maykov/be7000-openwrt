@@ -1,35 +1,5 @@
 <p align="center"><img src="docs/img/beam-wrt-logo.svg" width="60" height="60" alt=""></p>
 <h1 align="center">Beam WRT</h1>
-<p align="center"><strong>适用于小米 BE7000 RC06 的 OpenWrt 固件</strong><br>
-Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
-<p align="center">
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.10"><strong>下载 1.6.10 Slim</strong></a> ·
-  <a href="docs/release-notes/v1.6.10.md#中文">更新内容</a> ·
-  <a href="#该下载哪个文件">安装</a> ·
-  <a href="#文档">文档</a>
-</p>
-
-<p align="center"><a href="README.md">Русский</a> · <a href="README.en.md">English</a> · <strong>中文</strong></p>
-
-**[在手机上使用 Beam Home](docs/beam-home.zh.md)**
-
-1.6.10 Slim 支持用手机设置路由器、导入小米 Wi-Fi 配置及检查更新。固件只内置 Arrakis 主题。
-
-Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设置的设备名称会显示在 LuCI、Beam Home 和排除列表中。
-
-**1.6.10** · [远程管理路由器 · SSH / LuCI](docs/remote-management.zh.md)
-
-**1.6.10** · [服务 → Beam WRT 软件包商店](docs/store.zh.md)
-
-<details><summary>在 LuCI 中搜索和构建软件包</summary>
-
-[![Beam WRT 软件包商店](docs/img/store/catalog.png)](docs/store.zh.md)
-
-</details>
-
-> 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.10。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
-
-**以太网 BQL 默认开启。** 它限制发送队列中的字节数，有助于降低网络繁忙时的延迟。在 LuCI 的 **网络 → 硬件加速 → 以太网队列 (BQL)** 中可以查看当前状态和下次启动时的设置，重启前可撤销更改。无需更改硬件 NAT 或 LAN 桥接设置。
 
 <p align="center">
   <a name="支持项目"></a><a href="docs/support.md"><strong>💙 支持项目</strong></a><br>
@@ -38,29 +8,108 @@ Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设�
   <a href="docs/support.md#crypto"><img src="docs/img/support/crypto.svg" height="28" alt="加密货币 · USDT, ETH, SOL, BTC"></a>
 </p>
 
-<p align="center"><a href="docs/beam-home.zh.md"><img src="docs/img/home/zh-dashboard.png" width="260" alt="Beam Home"></a> <a href="docs/beam-home.zh.md"><img src="docs/img/home/zh-updates.png" width="260" alt="Beam Home"></a></p>
-[Arrakis](docs/arrakis.md) · [LuCI](docs/themes.zh.md)
+<p align="center"><strong>适用于小米 BE7000 RC06 的 OpenWrt 固件</strong><br>
+Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
+
+<p align="center">
+  <a href="https://beamwrt.cc/"><strong>Beam WRT 官网</strong></a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases"><strong>下载固件</strong></a> ·
+  <a href="#beam-installer">Beam&nbsp;Installer</a> ·
+  <a href="docs/release-notes/v1.6.11.md#中文">更新内容</a> ·
+  <a href="docs/themes.zh.md">LuCI 主题</a> ·
+  <a href="#该下载哪个文件">安装</a> ·
+  <a href="#文档">文档</a>
+</p>
+
+<p align="center"><a href="README.md">Русский</a> · <a href="README.en.md">English</a> · <strong>中文</strong></p>
+
+## 1.6.11 Slim
+
+内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r6。内核已启用 XFRM，IPsec 模块通过匹配新 ABI 的软件源单独安装。
+
+**[Beam Guard](docs/beam-guard.zh.md)** 有助于在安装应用、驱动或修复包时保持路由器正常运行。如果受保护的安装完成后主要功能未通过检查，路由器会自动尝试恢复之前的软件和设置。在 LuCI 中保存设置不会创建恢复点。可在**系统 → Beam Guard** 中查看结果。
+
+Arrakis 的横向菜单在桌面端自动换行，在手机上可展开分区列表。可在 Beam Home 中查看 Beam Guard 状态。 按 MAC 地址设置的设备名称会显示在 LuCI、Beam Home 和排除列表中。
+
+[Beam Home](docs/beam-home.zh.md) · [远程管理路由器 · SSH / LuCI](docs/remote-management.zh.md)
+
+[服务 → Beam WRT 软件包商店](docs/store.zh.md) · [修复](docs/fixes.zh.md)
+
+<details><summary>在 LuCI 中搜索和构建软件包</summary>
+
+[![Beam WRT 软件包商店](docs/img/store/catalog.png)](docs/store.zh.md)
+
+</details>
+
+> 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.11。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
+
+**以太网 BQL 默认开启。** 它限制发送队列中的字节数，有助于降低网络繁忙时的延迟。在 LuCI 的 **网络 → 硬件加速 → 以太网队列 (BQL)** 中可以查看当前状态和下次启动时的设置，重启前可撤销更改。无需更改硬件 NAT 或 LAN 桥接设置。
+
+## LuCI 主题
+
+Slim 内置 Arrakis。要使用 Nimbus，请在软件包商店安装 `luci-theme-nimbus`，然后在**系统 → 系统 → 语言和界面**中选择 Nimbus。
+
+| [Arrakis](docs/themes.zh.md#arrakis) · 默认主题 | [Nimbus](docs/themes.zh.md#nimbus) · 从商店安装 |
+| :---: | :---: |
+| [![Arrakis · 概览](docs/img/arrakis/overview.jpg)](docs/img/arrakis/overview.jpg) | [![Nimbus · 深色模式](docs/img/themes/nimbus-dark.webp)](docs/img/themes/nimbus-dark.webp) |
+
+截图来自虚拟 BE7000 上的 LuCI 1.6.11 Slim，网络数据为示例。点击截图可查看原图。
+
+<details>
+<summary>两款主题的手机界面</summary>
+
+<p align="center"><a href="docs/img/arrakis/mobile.jpg"><img src="docs/img/arrakis/mobile.jpg" width="240" alt="Arrakis"></a> <a href="luci-theme-nimbus/screenshots/mobile-dark.png"><img src="luci-theme-nimbus/screenshots/mobile-dark.png" width="240" alt="Nimbus"></a></p>
+
+</details>
+
+### [Beam Home](docs/beam-home.zh.md)
+
+<p align="center"><a href="docs/img/home/zh-dashboard.png"><img src="docs/img/home/zh-dashboard.png" width="240" alt="Beam Home · 概览"></a> <a href="docs/img/home/zh-updates.png"><img src="docs/img/home/zh-updates.png" width="240" alt="Beam Home · 修复"></a></p>
+
+
+## Beam Installer
+
+我为仍在使用小米原厂固件、想换成 Beam WRT 的 BE7000 (RC06) 用户做了这个安装程序。它支持 Windows、macOS 和 Linux。
+
+理论上，只要小米 BE7000 (RC06) 保留原厂分区布局，Beam Installer 就支持从任意版本的小米原厂固件安装 Beam WRT。
+
+我在运行小米原厂固件 1.1.41 的 BE7000 上实际验证了安装过程。
+
+可以在程序里直接选择发布版本，也可以选用电脑上已有的镜像，文件名应以 `squashfs-factory.ubi` 结尾。
+
+安装前请备份设置，并将镜像的 SHA-256 与 `sha256sums.txt` 核对。程序不会自动将本地文件与发布版本进行比对。
+
+如果改过分区或正在使用 [QWRT](docs/qwrt-install.md)，请勿使用此安装程序。
+
+**已经安装了 Beam WRT？** 直接[通过 LuCI 更新](docs/instruction/2-update-zh.txt)即可，无需使用 Beam Installer。
+
+<details>
+<summary>Beam Installer 界面示例，下载 1.6.8 镜像</summary>
+
+![Beam Installer 下载进度和日志](scripts/beam-install/screenshots/gui-progress.png)
+
+</details>
 
 ## 该下载哪个文件
 
-请先将配置备份到电脑，再根据路由器当前运行的固件选择操作。
+在[发布页](https://github.com/timofey-maykov/be7000-openwrt/releases)选择 **1.6.11 Slim**，按分区布局选择文件。请分别备份配置和 USB 数据。
 
 | 当前固件 | 操作 |
 | --- | --- |
-| **Beam WRT** | 受支持的布局都可使用 LuCI 在线更新或 [sysupgrade.bin](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin)<br>[升级](docs/instruction/2-update-zh.txt) |
-| **小米原厂固件** | 解压 [be7000-openwrt-v1.6.10.zip](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/be7000-openwrt-v1.6.10.zip)，打开 `instruction-zh.txt`<br>[首次安装](docs/instruction/1-install-zh.txt) |
+| **Beam WRT** | 受支持的布局都可使用 LuCI 在线更新或 `sysupgrade.bin`<br>[升级](docs/instruction/2-update-zh.txt) |
+| **小米原厂固件** | 初次安装可了解 [Beam Installer](#beam-installer)。如果已下载 ZIP，请解压并打开 `instruction-zh.txt`<br>[首次安装](docs/instruction/1-install-zh.txt) |
 | **QWRT 或其他固件** | 先确认引导程序与分区大小，请勿运行原厂安装脚本<br>[检查分区](docs/qwrt-install.md) |
 
 同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB 及 #10 中的 111 MiB Beam WRT 1.6.5 测试版。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。单槽无法自动回退。factory.ubi 仅用于原厂分区。 [检查分区](docs/qwrt-install.md)
 
 <details>
-<summary>为什么有两个 sysupgrade 文件，如何校验</summary>
+<summary>如何验证固件</summary>
 
-手动升级请使用下方文件。1.6.0 更新器使用以 `-universal-sysupgrade.bin` 结尾的副本。1.6.10 中两个文件内容完全相同，使用其中一个即可。
+从 1.6.8、1.6.9 或 1.6.10 升级时请使用以下文件。保持 extroot 连接，启动后检查 `/overlay` 的挂载来源和软件包恢复情况。
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
-请将 SHA-256 与以下文件中的值进行核对 [sha256sums.txt](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.10/sha256sums.txt)。校验失败时请勿使用 `-F` 强制升级。
+请将 SHA-256 与以下文件中的值进行核对 `sha256sums.txt`。校验失败时请勿使用 `-F` 强制升级。
 
 </details>
 
@@ -73,17 +122,25 @@ Linux 升级至 7.3.10，ath12k 升级至 r10，PPE 升级至 r5。按 MAC 设�
 | 存储 | USB extroot 保存配置和软件包，可将 Docker 安装到磁盘 |
 | 诊断 | 启动日志与[崩溃报告](docs/crash-reports.md)，默认不上传 |
 
-运行 `apk update` 后可安装 Zapret、Zapret 2、Zapret Manager、Steer、Hybrid Failover 和 USB 打印机软件包。Linux 7.3.10 有单独签名的软件源，包含 186 个内核模块软件包，包括 AmneziaWG、WireGuard、ath11k、ath12k 和 PPE。[模块索引](https://timofey-maykov.github.io/be7000-openwrt/feed/targets/qualcommbe/ipq95xx/57e9df598282deb3ba311cb1ec2638b1/packages/packages.adb)
+Linux 7.3.10 的目标软件源包含 192 个签名包。安装内核模块前请核对完整 ABI。 `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1` · [软件包商店](docs/store.zh.md)
 
 ## 文档
 
-- **配置** · [功能](docs/features.zh.md) · [配置示例](docs/cookbook.zh.md) · [压缩包说明](docs/instruction/4-features-zh.txt) · [LuCI 主题](docs/themes.zh.md)
-- **安装与恢复** · [回退和排障](docs/instruction/3-rollback-and-problems-zh.txt) · [QWRT](docs/qwrt-install.md) · [引导程序](docs/bootloader.zh.md) · [MTD 备份](docs/mtd-backup.md) · [槽位和 extroot](docs/storage.zh.md)
+- **配置** · [功能](docs/features.zh.md) · [配置示例](docs/cookbook.zh.md) · [压缩包说明](docs/instruction/4-features-zh.txt) · [LuCI 主题](docs/themes.zh.md) · [Beam Guard](docs/beam-guard.zh.md)
+- **安装与恢复** · [Beam Installer](#beam-installer) · [回退和排障](docs/instruction/3-rollback-and-problems-zh.txt) · [QWRT](docs/qwrt-install.md) · [引导程序](docs/bootloader.zh.md) · [MTD 备份](docs/mtd-backup.md) · [槽位和 extroot](docs/storage.zh.md)
 - **测试与诊断** · [性能测试](docs/benchmarks.zh.md) · [启动日志](docs/debugging.zh.md) · [崩溃日志](docs/crash-reports.md) · [反馈问题](https://github.com/timofey-maykov/be7000-openwrt/issues)
-- **开发** · [补丁](docs/patches.zh.md) · [构建](docs/building.zh.md) · [更新记录](CHANGELOG.md) · [全部版本](https://github.com/timofey-maykov/be7000-openwrt/releases)
+- **开发** · [补丁](docs/patches.zh.md) · [构建](docs/building.zh.md) · [更新记录](CHANGELOG.zh.md) · [全部版本](https://github.com/timofey-maykov/be7000-openwrt/releases)
 
 <details>
 <summary>测试过的内容</summary>
+
+**小米 BE7000 实机验证**。我们在启用 USB extroot 的设备上将 1.6.11 Slim 写入槽位 0。首次启动和重启后，双频 Wi-Fi、互联网和 Hybrid Failover 均正常工作。全部 286 个软件包的版本及 33 个配置文件均保持不变。第二次启动时系统自动回放了 ext4 日志，Beam Guard 未触发回滚。
+
+随后在同一台路由器上单独安装 ath12k r12，经两次启动验证了 5 GHz 和 2.4 GHz 之间的双向切换。两个驱动模块与发布镜像中的文件逐字节一致。较早的内置 r12 镜像已在 BE7000 实机上通过 `sysupgrade -T` 校验。调整 Beam Guard 后，我们使用相同的内核和驱动重新构建了发布镜像，并在虚拟路由器上完成了验证。 [漫游实测](docs/benchmarks.zh.md#ath12k-r12)
+
+**虚拟路由器验证**。分别从 1.6.8、1.6.9 和 1.6.10 直接升级，启用和未启用 extroot 的六种组合均通过首次启动和重启检查。共 135 个阶段，包含六次中断 USB 迁移后的恢复，以及未安装修复包的 1.6.8 升级。
+
+**早期版本的结果**
 
 已在原厂分区的 BE7000 上通过内置更新程序从 1.6.2 升级到 1.6.4，设置和 extroot 上的 277 个软件包全部保留。两个 Wi-Fi 频段、PPPoE、Hybrid Failover 和 AmneziaWG 均正常工作。[PPE 上传测试](docs/benchmarks.zh.md#ppe)未复现内存泄漏。QWRT 单槽布局仅做了本地验证，下方数据来自早期版本。
 
@@ -124,7 +181,7 @@ OpenWrt main r20260929-d958caf · Linux 7.3.10 · Wi-Fi backports 7.2 · aarch64
 - `bigoverlay` · 首次启动时把 /overlay 搬到原厂设置分区，见 [storage.zh.md](docs/storage.zh.md)
 - `be7000-wifi-defaults` · 全新安装时打开两个射频，网络名为 OpenWrt-BE7000
 - `be7000-feeds` · 让内核模块软件源的路径和 ROM 里内核的哈希保持一致
-- `be7000-romsync` · 镜像更换后重置 overlay 里的 apk 数据库副本，并重新安装用户自己装的软件包
+- `be7000-romsync` 在升级后比对系统文件并恢复兼容的软件包。从软件源下载需要联网。
 - `be7000-bootlog` · 把启动日志写到闪存里 (crash_syslog)，见 [debugging.zh.md](docs/debugging.zh.md)
 - `79_be7000_stale_modules` · 在 preinit 阶段把上一个镜像留下的内核模块挪开，免得它们盖住 ROM 里的模块
 - `be7000-stock-import` · 从原厂固件安装后的第一次启动时，从原厂固件里取出 Wi-Fi、上网连接和路由器地址

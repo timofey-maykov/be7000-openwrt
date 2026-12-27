@@ -1,0 +1,15 @@
+#!/bin/bash
+# Target and test kernel are local build outputs. All disk writes go into a new directory.
+set -euo pipefail
+[[ ( $# == 2 || ( $# == 3 && "$3" == race ) ) && -f "$1" && -s "$1" && -f "${BEAM_TEST_KERNEL:?ARM64 virt Image required}" ]]
+repo=$(cd "$(dirname "$0")"/../../../.. && pwd -P)
+mkdir "$2"
+out=$(cd "$2";pwd -P)
+mkdir "$out/lab"
+bash "$repo/scripts/guard-apk/fixtures/build.sh" "$out/input"
+cp "$1" "$out/input/guard.bin"
+docker run --rm --pull=never --network none -v "$repo:/repo:ro" \
+    -v "$out/input:/input:ro" -v "$out/lab:/lab" --entrypoint bash \
+    local/beam168-check:1 /repo/scripts/guard/tests/hooks/prepare power
+cd "$out/lab"
+python3 -B "$repo/scripts/guard/tests/power/matrix.py" "${@:3}"

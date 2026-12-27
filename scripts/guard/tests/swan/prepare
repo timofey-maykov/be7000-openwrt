@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(mktemp -d)"
+tar -xf /sys.bin sysupgrade-xiaomi_be7000/root
+unsquashfs -no-progress -d root sysupgrade-xiaomi_be7000/root
+grep -qx VERSION=1.6.11 root/etc/be7000-release
+mkdir -p root/{merged,rom,overlay,pkgs}
+install -m755 /tests/swan/v2 root/pkgs/v2
+cp /bundle/{*.apk,packages.adb,info.json} root/pkgs/
+(cd root/pkgs;sha256sum ./*.apk >manifest;printf '%s\n' *.apk | sed -E 's/-([0-9][^-]*-r[0-9]+)\.apk$/=\1/' | LC_ALL=C sort >expected)
+test "$(wc -l <root/pkgs/expected)" = 53
+grep -qx 'strongswan-default=6.0.7-r7' root/pkgs/expected
+cp root/pkgs/expected /lab/
+# Emulate only board storage, LAN and boot variables on virt.
+sed -i 's/case "$(be7000_layout)" in/case single in/' root/lib/functions/beam-guard-slot.sh
+cat /tests/fake >>root/lib/functions/beam-guard.sh
+install -m755 /tests/migrate/check root/check
+install -m755 /tests/swan/guest root/guest
+hash=$(openssl passwd -6 guest-fixture-only)
+sed -i "s|PLACEHOLDER|$hash|" root/guest
+truncate -s 190M new.img
+mkfs.ext4 -q -F -d root new.img
+cp new.img /lab/
+for device in usb nand;do
+    truncate -s 96M "$device.base"
+    mkfs.ext4 -q -F "$device.base"
+    cp "$device.base" /lab/
+done

@@ -2,9 +2,15 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
-**1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.11 Slim** · [Beam Home on your phone](beam-home.en.md)
 
-[Build and verification](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 186 APK
+[Build and verification](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 192 APK
+
+`7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1`
+
+For 1.6.11 use the r12 input set and verify it against [`rc2-r12-inputs.sha256`](../scripts/rc5/rc2-r12-inputs.sha256). The image contains a single native ath12k r12. Use one ABI for the index and modules. Internal RC paths are retained for reproducibility. The sections below cover older releases.
+
+Virtual routers passed direct upgrades from 1.6.8, 1.6.9 and 1.6.10 with and without extroot. All six cases passed first boot and reboot. The 135 stages included six interrupted USB migrations and a separate upgrade from 1.6.8 without fixes.
 
 ## Beam WRT 1.6.8 · GitHub Actions · Linux 7.3.8
 

@@ -1,0 +1,82 @@
+#!/bin/sh
+exec >/dev/console 2>&1
+set -eu
+trap 'echo END_RC=$?;sync;poweroff -f' EXIT
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
+mkdir -p /tmp/run/ubus /tmp/lock /tmp/etc /tmp/cache/apk /tmp/sysinfo /tmp/lib /tmp/nand /tmp/usb
+echo xiaomi,be7000 >/tmp/sysinfo/board_name
+ip link set lo up
+mount -t ext4 /dev/vdb /tmp/nand
+cmd=$(sed 's/.* action=\([^ ]*\).*/\1/' /proc/cmdline)
+case "$cmd" in cut-before|cut-after) cmd=upgrade;;esac
+t=/tmp/nand
+if grep -q 'ext=1' /proc/cmdline;then
+ t=/tmp/usb
+ mount -t ext4 /dev/vda /tmp/usb
+ echo usb-12345678-1111-2222-3333-abcdefabcdef >/tmp/volume
+else echo internal >/tmp/volume;fi
+if [ "$cmd" = old ];then mkdir -p "$t"/upper "$t"/work
+else
+ if [ "$cmd" = upgrade ];then
+  gzip -t /tmp/nand/sysupgrade.tgz
+  if [ "$t" = /tmp/nand ];then
+   mv "$t/upper" "$t/old-ubi";mkdir "$t/upper"
+  else
+   . /lib/functions/preinit.sh
+   # Read by the preinit hook.
+   # shellcheck disable=SC2034
+   INITRAMFS=1
+   . /lib/preinit/79_be7000_extroot_seed
+   mkdir /tmp/seed
+   be7000_extroot_read_seed /tmp/nand/sysupgrade.tgz /tmp/seed >/tmp/be7000-extroot-seed.uuid
+  fi
+ fi
+ if [ "${cmd%%-*}" = lost ];then umount /tmp/usb;rmdir /tmp/usb;fi
+ /usr/sbin/beam-guard early
+ if [ "${cmd%%-*}" = lost ];then
+   test -s /tmp/beam-guard-shadow
+   touch /tmp/beam-image-test
+   sh /missing-status "$cmd"
+   . /lib/functions/preinit.sh
+   # Read by the preinit hook.
+   # shellcheck disable=SC2034
+   INITRAMFS=1
+   . /lib/preinit/79_zz_beam_guard
+   beam_guard_preinit
+   set +e;do_mount_root;set -e
+   ubusd &
+   sleep 1
+   rpcd &
+   sleep 1
+   if [ "$cmd" = lost-idle ];then
+     ubus call session login '{"username":"root","password":"test-only-not-real"}' |grep -q ubus_rpc_session
+     echo PASS-before-first-install;exit
+   fi
+   if ubus call session login '{"username":"root","password":"test-only-not-real"}' 2>/dev/null|grep -q ubus_rpc_session;then exit 1;fi
+   login='{"username":"root","password":"guest-password-rotated"}'
+   if [ "$cmd" = lost-again ];then
+     if ubus call session login "$login" 2>/dev/null|grep -q ubus_rpc_session;then exit 1;fi
+     login='{"username":"root","password":"after-rollback-guest"}'
+   fi
+   ubus call session login "$login" |grep -q ubus_rpc_session
+   echo PASS-rotated-offline;exit
+ fi
+ test ! -e /tmp/beam-guard-safe
+fi
+mount -t overlay -o "lowerdir=/,upperdir=$t/upper,workdir=$t/work" overlay /merged
+mount -o bind / /merged/rom
+mount -o bind "$t" /merged/overlay
+for p in proc sys dev tmp;do mount -o bind /$p /merged/$p;done
+mount -o bind /tmp/nand /merged/tmp/nand
+if [ "$cmd" = upgrade ];then
+ (cd /merged;tar -xzf /tmp/nand/sysupgrade.tgz)
+ if [ "$t" = /tmp/usb ];then
+    mkdir -p /tmp/nand/upper/etc/config
+    cp /merged/etc/config/fstab /tmp/nand/upper/etc/config/
+ fi
+ mv /tmp/nand/sysupgrade.tgz /tmp/nand/backup.tgz
+fi
+chroot /merged /guest "$cmd"

@@ -1,0 +1,29 @@
+set -eu
+kernel=${BEAM_TEST_KERNEL:?path to aarch64 lab kernel required}
+case "$(uname -s)/$(uname -m)" in
+ Darwin/arm64) accel=(-accel hvf -cpu host);;
+ Linux/aarch64) accel=(-accel kvm -cpu host);;
+ *) accel=(-accel tcg -cpu max);;
+esac
+d=$1;shift
+extended=0
+case "$d" in luci*)extended=1;;esac
+case "$d" in plain|ext|ext-before|ext-after|deny|deny-ext|luci|luci-ext) ;; *) exit 1;;esac
+[ ! -L "$d" ]
+mkdir -p "$d"
+case "$d" in *ext*) ext=1;;*) ext=0;;esac
+deny=0
+case "$d" in deny*) deny=1;;esac
+for action;do
+ img=new
+ if [ "$action" = old ];then
+  img=old
+  for p in usb nand;do rm -f "$d/$p.img";cp "$p.base" "$d/$p.img";done
+ fi
+ case "$action" in old|upgrade|again|luci|trial|lost-idle|lost|lost-again|back|done|cut-before|cut-after) ;; *) exit 1;;esac
+ log=$d/$action.log
+ qemu-system-aarch64 -machine virt "${accel[@]}" -m 512M -smp 2 -nodefaults -no-reboot -nic none -display none -serial stdio -kernel "$kernel" -drive file=$img.img,format=raw,if=none,id=d,readonly=on -device virtio-blk-device,drive=d -drive file=$d/nand.img,format=raw,if=none,id=n -device virtio-blk-device,drive=n -drive file=$d/usb.img,format=raw,if=none,id=u -device virtio-blk-device,drive=u -append "console=ttyAMA0 root=/dev/vdc rootfstype=ext4 ro init=/check loglevel=4 panic=1 ext=$ext action=$action guarddeny=$deny extended=$extended" >"$log" 2>&1
+ case "$action" in cut-*) tr -d '\r' <"$log" | grep -Fxq "CUT-${action#cut-}" || exit 1;echo PASS-$d-$action;continue;;esac
+ tr -d '\r' <"$log" | grep -Fxq END_RC=0 || { tail -18 "$log"|cut -c1-170;exit 1; }
+ echo PASS-$d-$action
+done

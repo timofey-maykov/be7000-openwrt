@@ -1,0 +1,21 @@
+#!/bin/sh
+# Disposable guest or isolated chroot only.
+set -eu
+test -e /tmp/beam-image-test
+test -e /tmp/beam-guard-safe
+guard=/usr/sbin/beam-guard
+before=$(sha256sum /tmp/nand/.beam-guard/current)
+read -r state active previous rest </tmp/nand/.beam-guard/current
+case "$1" in
+ lost-idle) test "$state" = idle;;
+ lost-again) test "$state" = restored;;
+ lost) test "$state" = confirmed;;
+ *) exit 1;;
+esac
+json=$("$guard" status)
+echo "$json"
+test "$(jsonfilter -s "$json" -e @.state)" = safe
+test "$(jsonfilter -s "$json" -e @.can_rollback)" = false
+if "$guard" rollback "$active" "$previous";then exit 1;fi
+test "$before" = "$(sha256sum /tmp/nand/.beam-guard/current)"
+echo PASS-missing-storage-status

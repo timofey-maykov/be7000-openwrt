@@ -1,0 +1,157 @@
+#!/bin/sh
+# Guest init, run on a disposable root image under QEMU only.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+set -eu
+mount -t proc proc /proc
+grep -q 'init=/check' /proc/cmdline
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
+trap 'echo TEST_EXIT=$?; tail -20 /tmp/hflog; sync; poweroff -f' EXIT
+mkdir -p /tmp/run /tmp/nand/.beam-guard /etc/iproute2 /etc/hybrid-failover /etc/crontabs
+touch /tmp/hflog
+ip link set lo up
+ip link add br-lan type dummy
+ip link set br-lan up
+ip addr add 192.0.2.1/24 dev br-lan
+ip link add awg0 type dummy
+ip link set awg0 up
+ip addr add 198.51.100.1/24 dev awg0
+ip route add default dev awg0
+cat >/etc/config/network <<'NET'
+config interface 'lan'
+ option proto 'static'
+ option device 'br-lan'
+ option ipaddr '192.0.2.1'
+ option netmask '255.255.255.0'
+NET
+cat >/etc/config/dhcp <<'DHCP'
+config dnsmasq
+ option noresolv '1'
+ list server '127.0.0.55'
+DHCP
+cat >/etc/config/hybrid-failover <<'HF'
+config settings 'settings'
+ option enabled '1'
+ option dns_type 'udp'
+ option dns_server '127.0.0.55'
+ option bootstrap_dns_server '127.0.0.55'
+ option config_schema_version '4'
+ option engine_mode 'native'
+ option disable_lan_ipv6 '0'
+ option dont_touch_dhcp '0'
+ option clash_api_listen '127.0.0.1:9090'
+ option main_section 'glob'
+ option update_interval 'off'
+ option subscription_update_interval 'off'
+ option dns_rewrite_ttl '60'
+
+config section 'glob'
+ option enabled '1'
+ option connection_type 'vpn'
+ option interface 'awg0'
+ option failover_vpn_enabled '0'
+ option urltest_testing_url 'http://127.0.0.1/'
+ option user_domain_list_type 'disabled'
+ option user_subnet_list_type 'disabled'
+HF
+# Standalone launchers replace procd, real dnsmasq and HF own the sockets.
+cat >/etc/init.d/dnsmasq <<'SH'
+#!/bin/sh
+set -eu
+if [ -s /tmp/dnspid ];then kill "$(cat /tmp/dnspid)" 2>/dev/null || :; rm /tmp/dnspid;fi
+[ "$1" != stop ] || exit 0
+dnsmasq -k --conf-file=/dev/null --no-resolv --no-hosts --bind-interfaces --listen-address=192.0.2.1 --server="$(uci get dhcp.@dnsmasq[0].server)" >/tmp/dnslog 2>&1 &
+echo "$!" >/tmp/dnspid
+SH
+cat >/etc/init.d/hybrid-failover <<'SH'
+#!/bin/sh
+set -eu
+if [ -s /tmp/monitor ];then
+  kill "$(cat /tmp/monitor)" || :
+  rm /tmp/monitor
+  sleep 1
+  hybrid-failover stop
+fi
+[ "$1" != stop ] || exit 0
+hybrid-failover start
+hybrid-failover monitor >>/tmp/hflog 2>&1 &
+echo "$!" >/tmp/monitor
+case "$(uci -q get hybrid-failover.settings.lab_fault || :)" in
+    dns) sleep 3; test -s /tmp/dnspid; /etc/init.d/dnsmasq stop; echo injected-dns;;
+    route) sleep 3; ip rule show; ip rule del pref 105; echo injected-route;;
+esac
+SH
+cat >/probe <<'SH'
+#!/bin/sh
+set -e
+[ "$(uci get dhcp.@dnsmasq[0].server)" = 127.0.0.42#16053 ]
+ip rule | grep -q 'fwmark 0x105.*lookup'
+ip route show table hybrid_failover |grep -q 'local default dev lo'
+nft list table inet hybrid_failover |grep -q 'tproxy'
+timeout 4 nslookup -type=A probe.test 192.0.2.1 |grep -q '192.0.2.45'
+SH
+chmod +x /probe
+ubusd &
+sleep 1
+rpcd &
+uhttpd -f -h /www -p 192.0.2.1:80 -x /cgi-bin -u /ubus &
+dnsmasq -k --conf-file=/dev/null --no-resolv --no-hosts --bind-interfaces --listen-address=127.0.0.55 --address=/probe.test/192.0.2.45 &
+sleep 1
+/etc/init.d/hybrid-failover start
+sleep 3
+ip rule
+ip route show table hybrid_failover
+uci get dhcp.@dnsmasq[0].server
+timeout 4 nslookup -type=A probe.test 192.0.2.1
+timeout 4 nslookup -type=A fakeip.hybrid-failover 192.0.2.1
+/probe
+/usr/libexec/beam-guard-health >/tmp/hf-baseline
+cat /tmp/hf-baseline
+for mark in hf hf-route hf-dns;do grep -qx "$mark" /tmp/hf-baseline;done
+echo PASS-hf-start
+guard=/usr/libexec/beam-guard-service
+cfg=/etc/config/hybrid-failover
+h=$(sha256sum "$cfg"|cut -d' ' -f1)
+for fault in route dns;do
+  sed "/config settings/a\ option lab_fault $fault" "$cfg" >/tmp/bad
+  if "$guard" apply hybrid-failover "$h" </tmp/bad;then exit 1;fi
+  [ "$h" = "$(sha256sum "$cfg"|cut -d' ' -f1)" ]
+  /probe
+  echo "PASS-hf-rollback-$fault"
+done
+sed 's/ttl .60./ttl 120/' "$cfg" >/tmp/good
+"$guard" apply hybrid-failover "$h" </tmp/good
+cmp /tmp/good "$cfg"
+/probe
+echo PASS-hf-commit
+# Keep the real watch loop, restart command and health check. No live boot journal.
+cat >/usr/sbin/beam-guard <<'SH'
+#!/bin/sh
+[ "$1" = confirm ] && touch /tmp/confirmed
+SH
+echo '#!/bin/sh' >/etc/init.d/be7000-bootconfirm
+chmod +x /usr/sbin/beam-guard /etc/init.d/be7000-bootconfirm
+touch /tmp/beam-guard-rcdone
+cp /tmp/hf-baseline /tmp/beam-guard-baseline
+before=$(cat /tmp/monitor)
+ip rule del pref 105
+/usr/libexec/beam-guard-watch
+[ -e /tmp/confirmed ] && [ "$(cat /tmp/monitor)" != "$before" ] || exit 1
+/probe
+echo PASS-watch-restarted-hf
+rm /tmp/confirmed
+before=$(cat /tmp/monitor)
+uci set hybrid-failover.settings.dont_touch_dhcp=1
+/usr/libexec/beam-guard-health >/tmp/beam-guard-baseline
+grep -qx hf-route /tmp/beam-guard-baseline
+! grep -qx hf-dns /tmp/beam-guard-baseline || exit 1
+/usr/libexec/beam-guard-watch
+[ -e /tmp/confirmed ] && [ "$(cat /tmp/monitor)" = "$before" ] || exit 1
+uci revert hybrid-failover
+echo PASS-watch-custom-dns
+/etc/init.d/hybrid-failover stop
+[ "$(uci get dhcp.@dnsmasq[0].server)" = 127.0.0.55 ]
+! nft list table inet hybrid_failover 2>/dev/null || exit 1
+! ip rule | grep -q 'fwmark 0x105' || exit 1
+timeout 4 nslookup -type=A probe.test 192.0.2.1 |grep -q '192.0.2.45'
+echo PASS-hf-end

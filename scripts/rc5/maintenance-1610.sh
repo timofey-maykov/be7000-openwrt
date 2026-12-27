@@ -23,6 +23,7 @@ json.dump(m,open("new.meta","w"))
 PY
 unsquashfs -quiet -no-progress -d root "$dir/root"
 cd root
+python3 "$here/package-updates.py" .
 # Bind only byte-identical prior overrides left on extroot by 1.6.9.
 for f in usr/sbin/{beam-fixes,beam-profile,beam-rescue} usr/libexec/beam-bdf{,24} usr/share/rpcd/ucode/beam-profile www/luci-static/resources/view/{beam-bdf/profile,beam-rescue}.js usr/share/beam-rescue/{installed.sha256,clean/usr/sbin/beam-fixes};do
     printf '%s %s\n' "$f" "$(sha256sum "$f" | cut -d' ' -f1)" >>usr/share/beam-169/legacy

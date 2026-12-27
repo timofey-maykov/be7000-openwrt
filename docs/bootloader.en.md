@@ -4,6 +4,8 @@
 
 This page describes the factory U-Boot. On single-slot QWRT there is no spare slot. [Layouts and upgrades](qwrt-install.md)
 
+The first installation from Xiaomi stock writes the inactive slot. A normal Beam WRT upgrade through LuCI writes the active slot. [Beam Guard](beam-guard.en.md) restores packages and settings. It does not switch slots or undo sysupgrade.
+
 ## Slots
 
 The Xiaomi bootloader keeps two copies of the firmware.

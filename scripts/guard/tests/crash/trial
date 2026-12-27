@@ -1,0 +1,17 @@
+   # Only reachable as PID 1 in the disposable guest after the trial marker.
+   test "$cmd" = trial
+   test "$$" = 1
+   read -r state active previous tx reason tries volume image </tmp/nand/.beam-guard/current
+   test "$state" = testing && test "$active" = "$tx" && test "$previous" = base || exit 1
+   test "$tx" = "$(cat /tmp/beam-guard-testing)"
+   test "$volume" = "$(cat /tmp/volume)"
+   case "$tries" in 1|2) :;; *) exit 1;; esac
+   case " $(cat /proc/cmdline) " in
+    *' fault=panic '*) fault=panic;;
+    *' fault=hang '*) fault=hang;;
+    *) exit 1;;
+   esac
+   trap - EXIT
+   echo "FAULT_READY $fault $tries $tx"
+   if [ "$fault" = panic ];then exec /bin/false;fi
+   exec /bin/sleep 300

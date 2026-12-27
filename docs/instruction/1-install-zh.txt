@@ -1,5 +1,8 @@
 从原厂固件安装
 
+仅适用于小米 BE7000 RC06 原厂分区。升级 Beam WRT 请阅读 2-update-zh.txt。若已更改分区，请先按下方指南核对。
+https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
+
 
 事先需要准备什么
 

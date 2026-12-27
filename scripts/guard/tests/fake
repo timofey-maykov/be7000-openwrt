@@ -1,0 +1,17 @@
+# Inject only into disposable test disk
+be7000_reset_open(){ BR_MNT=;BR_DIR=/tmp/nand;BR_DEV=/dev/vdb; }
+be7000_reset_close(){ :; }
+bg_volume(){ cat /tmp/volume; }
+bg_open_target(){ T=/tmp/nand; [ "$volume" = internal ] || T=/tmp/usb; [ -d "$T" ]; }
+bg_baseline(){ echo 'lan 127.0.0.1'; }
+
+# Replace MTD/cmdline and read-only U-Boot variables on virt only.
+bg_slot_read(){
+    printf 'flag_boot_rootfs=0\nflag_last_success=0\nflag_boot_success=1\nflag_ota_reboot=0\n%s=%s\n' "$2" "$(cat /tmp/boot-counter 2>/dev/null || echo 0)"
+}
+bg_slot_budget() (
+    [ -s /tmp/mtd ] || exit 0
+    . /lib/functions/be7000-layout.sh
+    echo ubi.mtd=rootfs >/tmp/slot-cmdline
+    bg_slot_check "$1" /tmp/mtd /tmp/slot-cmdline
+)

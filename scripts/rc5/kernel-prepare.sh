@@ -33,5 +33,12 @@ patch -d "$bp" -p1 -F0 --batch <"$repo"/scripts/rc5/wifi.patch
 patch -d "$bp" -p1 -F0 --batch <"$here/ath12k-roam.patch"
 patch -d "$bp" -p1 -F0 --batch <"$repo/scripts/rc5/ath12k-dbr.patch"
 patch -d "$bp" -p1 -F0 --batch <"$repo/scripts/rc5/ath12k-mhi.patch"
-cp "$repo"/scripts/rc5/config.be7000 .config
+if [[ ${BEAM_CONFIG:-} == config.xfrm ]]; then
+    patch -d "$bp" -p1 -F0 --batch <"$repo/scripts/rc5/ath12k-mesh.patch"
+fi
+case ${BEAM_CONFIG:-config.be7000} in
+    config.be7000|config.xfrm) beam_kernel_config="$repo/scripts/rc5/${BEAM_CONFIG:-config.be7000}" ;;
+    *) echo "Unknown BE7000 kernel configuration" >&2; exit 2 ;;
+esac
+cp "$beam_kernel_config" .config
 cp "$repo"/scripts/rc5/config.wifi "$bp/.config"

@@ -2,13 +2,15 @@
 
 # LuCI themes
 
-**1.6.9 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.11 Slim** · [Beam Home on your phone](beam-home.en.md)
 
-With 1.6.9 Slim you can set up the router from your phone, import Xiaomi Wi-Fi settings and check for updates. Arrakis is the only bundled LuCI theme.
+Slim includes Arrakis. To add Nimbus, install `luci-theme-nimbus` from the package store and select it under **System → System → Language and Style**. The screenshots show Arrakis `0.261214.3_p1-r3` and Nimbus `0.261212.6-r1` on 1.6.11 Slim.
 
-Beam WRT 1.6.8 includes Arrakis and Nimbus. A fresh install or reset selects Arrakis. An upgrade that keeps settings preserves the selected theme.
+Arrakis wraps menu items onto the next line. On a phone, tap **All pages** to see the full list.
 
-Beam WRT 1.6.1 includes Nimbus. Install Arrakis alongside it from the package feed. The active LuCI theme is a router setting. Each browser remembers its own Nimbus color mode and Arrakis effects. No firmware flash or reboot is needed.
+Both themes were bundled in 1.6.8. If Nimbus is missing after upgrading to Slim, install it from the feed for your release.
+
+The selected theme applies to the whole router. Nimbus colors and Arrakis effects are stored in the browser.
 
 [Nimbus](#nimbus)　 · 　[Arrakis](#arrakis)　 · 　[Switch themes](#switch-themes)　 · 　[Restore the previous theme](#restore-the-previous-theme)
 
@@ -54,13 +56,15 @@ Use **01–04** to change the panorama. Start a sandstorm with the wind button. 
 | --- | --- |
 | ![Nimbus](../luci-theme-nimbus/screenshots/mobile-dark.png) | ![Arrakis](img/arrakis/mobile.jpg) |
 
-The screenshots and animations use demo data. Menu entries depend on the packages installed.
+Screenshots show a virtual router running 1.6.11 Slim with sample network data. Installed packages determine the available menu items.
 
 ## Switch themes
 
-1. If you want Arrakis and it is missing from the theme list, install `luci-theme-arrakis` under **System → Software**.
+1. If Nimbus is missing, open **Services → Beam WRT Package Store**, search for `luci-theme-nimbus` and install the package. If Beam Guard queues it, reboot and check the result.
 2. Refresh the page and open **System → System → Language and Style**.
 3. Select **Nimbus** or **Arrakis** and click **Save & Apply**.
+
+### Legacy versions 1.6.0 and 1.6.1
 
 To install or upgrade Arrakis over SSH on Beam WRT 1.6.0 or 1.6.1, run this on the router. This also switches a local APK installation to the feed package.
 
@@ -72,10 +76,10 @@ Installing Arrakis keeps your current theme active. If the old styles remain aft
 
 ## Restore the previous theme
 
-Select the previous theme in the same tab and apply. You can keep both themes installed. To reclaim space, switch away from Arrakis before removing it under **System → Software**.
+Select Arrakis and apply changes. Removing Nimbus is optional. Switch away from an add-on theme before removing its package.
 
-If LuCI does not load, restore the bundled Bootstrap theme over SSH on Beam WRT 1.6.1. Run `uci changes luci` first. Review any output before continuing because the command saves all pending LuCI changes.
+If LuCI stops loading after a theme change, connect over SSH and check `uci changes luci`. Review any pending edits before continuing. On 1.6.11 Slim restore the bundled Arrakis theme and reload the page without using the browser cache.
 
 ```sh
-uci set luci.main.mediaurlbase=/luci-static/bootstrap && uci commit luci
+test -f /www/luci-static/arrakis/cascade.css && uci set luci.main.mediaurlbase=/luci-static/arrakis && uci commit luci
 ```

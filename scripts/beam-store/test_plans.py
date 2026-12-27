@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 from feed import install_plan
-from store import package_config
+from store import package_config, require_kdf
 
 client = (Path(__file__).resolve().parents[2]/'overlay-files/usr/libexec/beam-store').read_text()
 awk = client.split('# APK right-aligns', 1)[1].split("awk '", 1)[1].split("') ||", 1)[0]
@@ -39,6 +39,33 @@ class Plans(unittest.TestCase):
                 install_plan(text)
             self.assertNotEqual(subprocess.run(['awk', awk], input=text, text=True,
                                                capture_output=True).returncode, 0)
+
+    def test_strongswan_requires_matching_xfrm_sdk(self):
+        import store
+        from unittest.mock import patch
+        shop = object.__new__(store.Shop)
+        shop.swan = False
+        self.assertEqual(shop.status("strongswan-default",True), {"state":"profile"})
+        version = store.kmods.VERSION
+        release = ['KERNEL='+store.kmods.ABI]
+        for recipe, expected in [('slim1611',True), ('slim169',False)]:
+            with patch.dict(store.kmods.PROFILE,recipe=recipe):
+                self.assertEqual(store.supports_swan(release,[version]), expected)
+                self.assertFalse(store.supports_swan(['KERNEL=old'],[version]))
+                self.assertFalse(store.supports_swan(release,['old']))
+
+    def test_workflow_refreshes_rootfs(self):
+        base = Path(__file__).resolve().parents[2]/'.github/workflows'
+        sdk = next(line for line in (base/'package-request.yml').read_text().splitlines()
+                   if 'key: beam-sdk-x64-' in line)
+        self.assertIn('repo/scripts/package-request/kernels.json',sdk)
+
+    def test_runtime_provider(self):
+        line = '@(PACKAGE_strongswan-mod-kdf||PACKAGE_strongswan-mod-openssl||PACKAGE_strongswan-mod-wolfssl)'
+        block = 'define Package/strongswan-default\n' + line + '\nendef'
+        self.assertEqual(require_kdf(block+'\n'+line),block.replace(line,'+strongswan-mod-kdf')+'\n'+line)
+        with self.assertRaises(RuntimeError):
+            require_kdf('unrecognized package')
 
     def test_strongswan(self):
         cfg = package_config('CONFIG_PACKAGE_strongswan=y\n', 'strongswan-default', {})

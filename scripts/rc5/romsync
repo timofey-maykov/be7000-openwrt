@@ -306,10 +306,32 @@ restore_data_mounts() {
 		logger -t be7000-romsync "block mount failed, see /tmp/be7000-reinstall.log"
 }
 
+# The slot clone already contains the installed APK database. Resolve
+# exact names offline before waiting for a feed. Keep filesystem drivers
+# queued until restore_data_mounts has verified the kernel can load them.
+prune_installed() (
+    [ ! -L "$PENDING" ] || exit 1
+    [ -s "$PENDING" ] || exit 0
+    [ -f "$PENDING" ] && [ -s "$DB/installed" ] || exit 1
+    next=$(mktemp "$PENDING.XXXXXX") || exit 1
+    trap 'rm -f "$next"' EXIT
+    awk '
+        FILENAME==ARGV[1] { if (/^P:/) { installed[substr($0,3)]=1; count++ }; next }
+        !/^[a-z0-9][a-zA-Z0-9_.+-]*$/ {exit 1}
+        !installed[$0] || /^kmod-fs-(ntfs3|exfat|vfat)$/ {print}
+        END { if (!count) exit 1 }
+    ' "$DB/installed" "$PENDING" >"$next" || exit 1
+    if [ ! -s "$next" ];then
+        rm -f "$PENDING"
+    elif ! cmp -s "$next" "$PENDING";then
+        mv -f "$next" "$PENDING"
+    fi
+)
+
 reinstall_pending() {
     if [ -f /rom/usr/share/beam-169/restore-guard ];then
         . /rom/usr/share/beam-169/restore-guard
-        restore_ready && restore_lists && queue_compat_world || {
+        restore_ready && restore_lists && queue_compat_world && prune_installed || {
             logger -t be7000-romsync "APK or kernel migration incomplete, queue preserved"
             return 1
         }

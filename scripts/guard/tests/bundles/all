@@ -1,0 +1,7 @@
+set -eu
+for profile in single single-ext dual dual-ext;do
+    bash run "$profile" init trial stable restored restored
+    bash run "$profile" init trial update failed failed
+    grep -q 'guard-apk: g-main post-upgrade exit 23' "$profile"/failed-*.log
+done
+bash run dual init budget restored

@@ -1,0 +1,80 @@
+#!/bin/sh
+# Native APK lifecycle in the disposable VM only. Never a fallback from Guard.
+set -eu
+cd /tmp/bg-target.12345/.beam-guard/uuid
+root=/tmp/bg-root.12345
+state=/tmp/state
+stage=$(cat "$state/stage" 2>/dev/null || echo apply)
+for d in dev proc; do mount -o bind "/$d" "$root/$d"; done
+mount -t tmpfs tmpfs "$root/tmp"
+mkdir -p "$root/tmp/run" "$root/tmp/lock" "$root/tmp/log" "$root/tmp/etc"
+[ -L "$root/var" ] || ln -s /tmp "$root/var"
+if [ -e /proc/sys/kernel/modules_disabled ]; then echo 1 >/proc/sys/kernel/modules_disabled; fi
+pkg() { chroot "$root" apk --no-network --no-cache --repositories-file /dev/null "$@"; }
+snapshot() {
+    test -s "$root/lib/apk/db/installed"
+    awk '/^P:/{p=substr($0,3)} /^V:/{print p,substr($0,3)}' "$root/lib/apk/db/installed" | sort
+}
+swan() {
+    binary=$(find "$root/usr" -type f -name charon | head -1)
+    test -n "$binary"
+    chroot "$root" "${binary#"$root"}" &
+    pid=$!
+    for _try in 1 2 3 4 5; do
+        kill -0 "$pid" || return 1
+        [ ! -S "$root/var/run/charon.vici" ] || break
+        sleep 1
+    done
+    chroot "$root" /usr/sbin/swanctl --version --daemon
+    kill "$pid"
+    wait "$pid" || :
+}
+probe() {
+    while read -r name _version; do
+        pkg info -e "$name" >/dev/null
+        case "$name" in
+            htop|tree|pigz) chroot "$root" "$name" --version;;
+            strongswan-swanctl) if grep -q "^strongswan-default " "$state/added"; then swan; else chroot "$root" /usr/sbin/swanctl --help; fi;;
+            kmod-dummy) test -s "$root"/lib/modules/*/dummy.ko;;
+        esac
+    done < "$state/added"
+}
+snapshot > /tmp/current
+sort "$root/etc/apk/world" >/tmp/world
+case "$stage" in
+    apply)
+        cp /tmp/current "$state/before"
+        cp /tmp/world "$state/world"
+        set --
+        for f in bundle/*.apk; do
+            cp "$f" "$root/tmp/"
+            set -- "$@" "/tmp/${f##*/}"
+            echo "${f##*/}"
+        done > /tmp/archives
+        pkg add "$@"
+        snapshot >"$state/after"
+        awk 'NR==FNR {old[$1]=$2;next} $1 in old {if(old[$1]!=$2)exit 1;delete old[$1];next} {print} END{for (key in old)exit 1}' "$state/before" "$state/after" >"$state/added"
+        awk '{print $1 "-" $2 ".apk"}' "$state/added" | sort > /tmp/actual
+        sort /tmp/archives >/tmp/expected
+        cmp /tmp/actual /tmp/expected
+        probe
+        next=boot;;
+    boot)
+        cmp "$state/after" /tmp/current
+        probe
+        next=remove;;
+    remove)
+        cmp "$state/after" /tmp/current
+        set --
+        while read -r name _version; do set -- "$@" "$name"; done <"$state/added"
+        pkg del "$@"
+        next=clean;;
+    clean)
+        cmp "$state/before" /tmp/current
+        cmp "$state/world" /tmp/world
+        next=complete;;
+    *) exit 1;;
+esac
+echo "$next" >"$state/stage"
+sync
+echo "RELEASE PASS $(cat mode) $stage"

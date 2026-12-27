@@ -153,9 +153,14 @@ dialog.ar-drawer{background:#15110e;color:var(--ink);position:fixed;inset:0 auto
 :is(#view,.modal) :is(.cbi-button-negative,.cbi-button-remove){color:#ff9780;border-color:#7c463d}
 :is(#view,.modal) .cbi-button:hover{border-color:#ffd894}
 #view .cbi-page-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;padding:18px 0;background:var(--bg);border-top:1px solid var(--edge)}
-.tabs,.cbi-tabmenu{display:flex;gap:20px;background:none;overflow:auto;list-style:none;padding:0;border-bottom:1px solid var(--edge)}
-:is(.tabs,.cbi-tabmenu)>li{flex:none;background:none;border:none;padding:0;margin:0}
-:is(.tabs,.cbi-tabmenu)>li>a{display:block;color:var(--mute);background:transparent;border:0;padding:12px 0;text-decoration:none}
+/* Keep labels whole on a new row. Bootstrap otherwise fixes the height
+   at 25px and ellipsizes links even when the parent has room to wrap. */
+#tabmenu,.tabs,.cbi-tabmenu{min-width:0;max-width:100%;box-sizing:border-box}
+.tabs,.cbi-tabmenu{display:flex;flex-wrap:wrap;align-items:stretch;gap:0 18px;background:none;overflow:visible;list-style:none;padding:0;margin:0 0 18px;border-bottom:1px solid var(--edge)}
+:is(.tabs,.cbi-tabmenu)>li{display:flex;align-items:center;flex:0 0 auto;min-width:0;max-width:100%;height:auto;background:none;border:none;padding:0;margin:0}
+:is(.tabs,.cbi-tabmenu)>li>a{display:flex;align-items:center;box-sizing:border-box;min-height:44px;min-width:0;max-width:100%;height:auto;white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.4;color:var(--mute);background:transparent;border:0;border-radius:0;padding:9px 2px;text-decoration:none}
+:is(.tabs,.cbi-tabmenu)>li>a:hover{color:var(--ink)}
+:is(.tabs,.cbi-tabmenu)>li>a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 :is(.tabs,.cbi-tabmenu)>:is(.active,.cbi-tab)>a{color:var(--amber);border-bottom:2px solid var(--amber)}
 #view .table{border:0;width:100%;border-collapse:collapse}
 #view .table :is(.th,.td){border:0;border-bottom:1px solid var(--edge);padding:12px 8px;background:transparent}
@@ -234,7 +239,21 @@ dialog.ar-drawer{background:#15110e;color:var(--ink);position:fixed;inset:0 auto
 [data-still=true] :is(.ar-halo,.ar-ring):before,[data-still=true] :is(.ar-dust i,.ar-sky,.ar-drawer){animation:none}
 [data-still=true] .ar-ring:after,[data-still=true] .ar-scenes button:after{transition:none;transform:none}
 .ar-atlas{margin:8px 0 14px;min-width:0}
-.ar-nearby{display:flex;overflow:auto;gap:20px;position:relative;scrollbar-width:thin;scrollbar-color:#634932 transparent}
+.ar-nearby{min-width:0;position:relative;text-wrap:balance}
+.ar-nearby a{box-sizing:border-box;min-width:0;max-width:100%;min-height:44px;overflow-wrap:anywhere}
+.ar-nearby a span{min-width:0;text-wrap:wrap}
+.ar-atlas-toggle{display:none}
+@media(max-width:760px){
+ .ar-atlas .ar-atlas-toggle{display:flex;align-items:center;gap:8px;text-align:start;box-sizing:border-box;width:100%;min-height:48px;height:auto;margin:0;padding:10px 12px;background:linear-gradient(100deg,color-mix(in srgb,var(--spice) 10%,var(--bg)),var(--bg));border:1px solid var(--edge);border-radius:5px;box-shadow:none;font:inherit;font-weight:600;text-transform:none;text-shadow:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer;color:var(--spice)}
+ .ar-atlas-label{flex:none;margin-inline-start:auto;color:var(--mute);font-size:13px;font-weight:400}
+ .ar-atlas-toggle[aria-expanded=true] .ar-i{transform:rotate(180deg)}
+ .ar-atlas-toggle[aria-expanded=false]+.ar-nearby{display:none}
+ .ar-atlas-toggle[aria-expanded=true]+.ar-nearby{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));margin-top:4px}
+ .ar-atlas .ar-nearby a{padding:10px 12px}
+ .ar-atlas-toggle>span:first-child{min-width:0}
+ .ar-atlas .ar-nearby [aria-current]{font-weight:600}
+ .tabs,.cbi-tabmenu{column-gap:14px}
+}
 .ar-nearby a,.ar-index{display:flex;align-items:center;gap:14px;color:var(--mute);font-size:14px;padding:14px 0;flex:none;border-bottom:1px solid var(--edge);text-decoration:none}
 .ar-nearby small,.ar-nearby .ar-i,.ar-index{display:none}
 .ar-nearby a:hover,.ar-nearby [aria-current]{color:var(--amber);border-color:var(--amber)}
@@ -248,7 +267,7 @@ dialog.ar-drawer{background:#15110e;color:var(--ink);position:fixed;inset:0 auto
  .ar-directory #tabmenu,.ar-directory #view{grid-column:1}
  .ar-directory:not(:has(#view .cbi-map)) .ar-atlas,.ar-directory:has(#view .cbi-section-table) .ar-atlas{width:100%}
  .ar-directory:has(#view .cbi-map):not(:has(#view .cbi-section-table)) .ar-atlas{grid-column:2;grid-row:2/4;position:sticky;top:22px;margin-top:26px;padding-left:32px;border-left:1px solid var(--edge);max-height:calc(100dvh - 60px);overflow:auto;scrollbar-width:thin}
- .ar-directory:has(#view .cbi-map):not(:has(#view .cbi-section-table)) .ar-nearby{display:block}
+ .ar-directory:has(#view .cbi-map):not(:has(#view .cbi-section-table)) .ar-nearby a{display:flex;margin:0;max-width:100%}
  .ar-directory:has(#view .cbi-map):not(:has(#view .cbi-section-table)) :is(.ar-nearby small,.ar-index,.ar-nearby [aria-current] svg){display:flex}
  .ar-index{text-transform:uppercase;color:#e3c299;letter-spacing:.13em;font-size:11px;font-weight:650;border:none}
  .ar-nearby small{font-size:11px;opacity:.72}
@@ -592,8 +611,10 @@ body[data-land] .modal{border-top:2px solid var(--spice);box-shadow:0 18px 70px 
 :is(.ar-cover,.ar-chapter)[data-land=shield]>.ar-land>.ar-disc{width:15cqh;left:86%;top:38%}
 .ar-list a .ar-i:last-child{flex:none}
 .ar-cover .ar-options{margin-left:10px}
-.ar-nearby{scroll-padding:0 14px}
-.ar-nearby a{padding-inline:5px}
+.ar-nearby a{padding:10px 8px}
+@media(min-width:761px){
+ .ar-nearby a{display:inline-flex;vertical-align:middle;margin-inline-end:8px;max-width:calc(100% - 8px)}
+}
 .ar-nearby [aria-current]{border-color:var(--spice)}
 .ar-compass{transform:rotate(var(--bearing,0deg));color:var(--spice)}
 .ar-compass i:first-child:after{content:"";position:absolute;inset:3%;border-radius:50%;background:conic-gradient(transparent 73%,color-mix(in srgb,currentColor 17%,transparent),transparent 100%)}

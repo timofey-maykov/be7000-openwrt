@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beam Guard</title>
+<style nonce="__NONCE__">
+:root{color-scheme:light dark;font:1rem/1.5 system-ui,sans-serif}
+body{margin:clamp(1rem,7vh,5rem) auto;max-width:30rem;padding:0 1rem;overflow-wrap:anywhere}
+h1{font-size:1.7rem;margin:0}h2{margin:.8rem 0;font-size:1.2rem}
+p{margin:.6rem 0 1rem}input,button{box-sizing:border-box;min-height:46px;font:inherit;border-radius:.55rem}
+input{display:block;width:100%;padding:.55rem;margin:.3rem 0 .75rem;border:1px solid #888}
+button{border:0;color:white;background:#1654c6;font-weight:600;padding:.55rem 1rem;margin:0 .3rem .5rem 0}
+#apply{background:#ac2c1f}button:disabled{opacity:.6}
+aside{border-inline-start:3px solid #cd7b2f;padding-inline-start:1rem}
+</style>
+<main>
+<h1>Beam Guard</h1>
+<p id="intro"></p>
+<section id="info" hidden><h2 id="status"></h2><p id="detail"></p>
+<aside id="warning" hidden></aside></section>
+<form method="post">
+<label><span id="label"></span><input id="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+<button id="check" type="submit" disabled></button>
+<button id="apply" type="button" hidden></button>
+</form>
+<p role="status" id="message"></p>
+</main>
+<script nonce="__NONCE__">
+'use strict';
+const el=id=>document.getElementById(id);
+const language=navigator.language.split('-')[0];
+const t=(ru,en,zh)=>language==='ru'?ru:language==='zh'?zh:en;
+document.documentElement.lang=t('ru','en','zh');
+const states={
+ idle:t('Нет активных операций','Idle','空闲'),
+ queued:t('Установка в очереди','Installation queued','安装已排队'),
+ staging:t('Подготовка копии','Preparing snapshot','准备快照'),
+ switch:t('Переключение копий','Switching snapshots','切换快照'),
+ testing:t('Проверка загрузки','Testing startup','正在检查启动'),
+ confirmed:t('Загрузка подтверждена','Boot confirmed','启动已确认'),
+ rollback:t('Откат запланирован на следующую загрузку','Rollback scheduled for next boot','已计划下次启动时回滚'),
+ restored:t('Предыдущая копия восстановлена','Previous snapshot restored','已恢复上一个快照'),
+ safe:t('Безопасный режим','Safe mode','安全模式')
+};
+const reasons={
+ 'slot-env-lost':t('Не удалось проверить флаги загрузки Xiaomi. Слот не подтверждён. Не перезагружайте роутер повторно, обратитесь в поддержку.','Could not verify the Xiaomi boot flags. The slot is unconfirmed. Do not reboot again. Contact support.','无法验证小米启动标志。启动槽位尚未确认。请勿再次重启路由器，请联系技术支持。'),
+ 'missing-storage':t('Подключите прежний накопитель и перезагрузите роутер.','Reconnect the original storage device and reboot.','请重新连接原存储设备并重启。'),
+ 'invalid-snapshot':t('Проверка копии не пройдена.','Snapshot check failed.','快照检查失败。'),
+ 'storage-failed':t('Ошибка накопителя.','Storage error.','存储错误。')
+};
+el('intro').textContent=t('Локальное восстановление. Для каждого действия нужен пароль администратора.','Local recovery. Enter the administrator password for each action.','本地恢复。每次操作均需输入管理员密码。');
+el('label').textContent=t('Пароль root','Root password','root 密码');
+el('check').textContent=t('Проверить состояние','Check status','检查状态');
+el('apply').textContent=t('Запланировать откат','Schedule rollback','计划回滚');
+el('warning').textContent=t('При следующей загрузке весь раздел overlay заменится резервной копией. Более поздние изменения файлов, настроек и пакетов будут потеряны. Введите пароль ещё раз, чтобы подтвердить откат.','The next boot will restore the entire overlay. Later file, configuration and package changes will be lost. Re-enter your password to confirm.','下次启动时将恢复整个 overlay 分区。快照之后的文件、配置和软件包更改将丢失。请再次输入密码以确认。');
+let pair=null,busy=false;
+function show(s){
+ if(!s||!Object.hasOwn(states,s.state))throw Error();
+ const can=s.state==='confirmed'&&s.can_rollback===true&&s.active&&s.previous&&s.previous!=='none'&&s.active!==s.previous;
+ pair=can?{active:s.active,previous:s.previous}:null;
+ el('status').textContent=states[s.state];
+ el('detail').textContent=can?[s.active,'→',s.previous].join(' '):
+    [s.reason!=='none'&&(reasons[s.reason]||s.reason),s.transaction!=='none'&&s.transaction].filter(Boolean).join(' · ');
+ el('info').hidden=false;
+ el('warning').hidden=el('apply').hidden=!can;
+}
+async function rpc(id,object,method,args){
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),8000);
+ try{
+  const res=await fetch('/ubus',{method:'POST',mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store',
+   signal:c.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'call',params:[id,object,method,args]})});
+  if(!res.ok)throw Error();
+  const result=(await res.json()).result;
+  if(result?.[0]!==0)throw Error();
+  return result[1];
+ }finally{clearTimeout(timer);}
+}
+async function run(write){
+ const input=el('password'),expected=pair;
+ if(busy||window.top!==window.self||location.protocol!=='https:'||(write&&!expected)||!input.reportValidity())return;
+ busy=el('check').disabled=true;
+ el('info').hidden=el('apply').hidden=true;
+ pair=null;
+ el('message').textContent=t('Проверка…','Checking…','检查中…');
+ let sent=false;
+ try{
+  const login=rpc('0'.repeat(32),'session','login',{username:'root',password:input.value,timeout:10});
+  input.value='';
+  const session=(await login)?.ubus_rpc_session;
+  if(!/^[a-f0-9]{32}$/.test(session))throw Error();
+  if(write){
+   sent=true;
+   if((await rpc(session,'beam-guard','rollback',expected))?.ok!==true)throw Error();
+  }
+  const s=await rpc(session,'beam-guard','status',{});
+  if(write&&s?.state!=='rollback')throw Error();
+  show(s);
+  el('message').textContent='';
+ }catch{
+  el('message').textContent=sent?t('Откат не подтверждён. Проверьте состояние заново.','Rollback not confirmed. Check status again.','回滚未确认，请重新检查状态。'):
+   t('Не удалось проверить состояние. Проверьте пароль и подключение.','Cannot read status. Check password and connection.','无法读取状态，请检查密码和连接。');
+ }finally{
+  busy=el('check').disabled=false;
+ }
+}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();run(false);};
+el('apply').onclick=()=>run(true);
+el('check').disabled=false;
+</script>
+</html>

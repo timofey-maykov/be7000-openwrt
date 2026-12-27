@@ -1,4 +1,8 @@
-# 1.6.9 Slim for Xiaomi BE7000
+# Beam WRT Slim for Xiaomi BE7000
+
+For 1.6.11 use the [native ath12k r12 procedure](#slim-1611-rc2). The build directory names identify the input sets. The first sections document older releases.
+
+## 1.6.9 Slim
 
 The build is offline. No private key is included. The default mode creates a disposable key for testing.
 Run on ARM64 macOS with Docker, QEMU aarch64/HVF, bash and Python 3.
@@ -31,3 +35,71 @@ On the authorized signing host set RC_SIGNER_VOLUME to the existing isolated key
 Keep the result private. Only the release and feed subdirectories are candidate outputs. The provisional directory is used to check rejection of the temporary signature. Never distribute the working volume, provisional packages, guest filesystem or logs. A lab volume contains a temporary private key.
 
 The build uses pinned inputs and a prepared toolchain. It does not rebuild every upstream APK. QEMU checks the root filesystem and migration logic on a separate virtual kernel. It cannot confirm the Xiaomi bootloader or Qualcomm radios.
+
+## Slim 1.6.11 RC1
+
+The manual `.github/workflows/slim1611.yml` job runs on the protected ARM64 lab runner on main. It has read-only access, uses a disposable feed key and does not publish. Prepare the same offline LAB fixtures as for 1.6.9, the XFRM SDK volume recorded in `../maofan169/x1611/sdkvol` relative to LAB, and a directory BEAM_RC_FIXTURES matching `rc1-inputs.sha256`. The Image fixture is the separate ARM64 virt kernel. Keep all inputs outside Git.
+
+```sh
+export BEAM_RC_FIXTURES=/absolute/path/to/fixtures
+export LAB=/absolute/path/to/lab
+export RC_SIGNER_VOLUME=''
+out=$(mktemp -d)/build
+bash scripts/rc5/rc1-build "$out"
+bash scripts/rc5/rc1-check "$out"
+```
+
+For an authorized private RC, pass the existing signing volume only to rc1-build. The isolated signer verifies 192 provisional APKs and reindexes them. The build compares package metadata across both phases and verifies the new index and signatures using the image keyring. No private key belongs in the build context. The firmware file has a SHA256 checksum. Signing the APKs does not sign the sysupgrade archive.
+
+After testing the signed build, run the following from the source tree. Review the image digest and the four kernel pins before updating the registry. Do not pin a disposable build.
+
+```sh
+python3 -B scripts/beam-store/pin_release.py "$out/beam-1.6.11-slim-rc1.bin"
+python3 -B scripts/beam-store/pin_release.py "$out/beam-1.6.11-slim-rc1.bin" --write
+```
+
+Only the signed target feed, final image, release metadata and checksums belong in a candidate directory. Keep provisional packages and test machines out. The runner does not need the stock bootloader dump, device backups or network access to a router.
+
+## Slim 1.6.11 RC2
+
+Use the offline r12 input directory. The RC1 archive still supplies the pinned
+FIT. Its ABI and kernel build inputs are unchanged. Use a separate directory
+for the new signed target feed and manifest. Keep the original RC1 directory
+and `rc2-inputs.sha256` intact. The new set must match
+`rc2-r12-inputs.sha256` and contain exactly one native kmod-ath12k package
+(`7.3.10.7.2-r12`). The trial package and its init script are excluded.
+
+To prepare the offline inputs, verify RC1 against `rc2-inputs.sha256` and
+`feed.sha256` first. In a copy, replace the target ath12k APK with the
+verified signed native build, rebuild and sign the target packages.adb, and
+use the matching modules.py manifest. Refresh the target sha256sums.txt
+and the sorted feed.sha256 list. Reuse the verified signed index for
+subsequent builds. Image assembly needs no signer and checks the installed
+driver version before packing the root filesystem.
+
+```sh
+BEAM_RC2_INPUT=/absolute/path/to/rc2-r12/input bash scripts/rc5/rc1-build "$out"
+python3 -B scripts/beam-store/pin_release.py "$out/beam-1.6.11-slim-rc2.bin"
+bash scripts/rc5/rc1-check "$out"
+```
+
+The final line of rc1-check still names the original RC1 suite. Verify the image digest in the output directory. Rebuild the kernel and sign fresh packages instead if kernel inputs change. Do not change the RC1 pins to accept a different build.
+
+### BE7000 Wi-Fi defaults in 1.6.11
+
+The Slim builder places the board data previously offered by the Xiaomi
+trial under `/lib/firmware/updates`. The kernel prefers these files to the
+package originals. The builder verifies both full containers and the separate
+split/MLO board file. A new firmware package or kernel search order needs
+review before changing the pins. Per-device calibration and the drivers stay
+unchanged.
+
+The LuCI trial now selects the previous Beam WRT data for one band. The
+existing confirmation timeout returns an unconfirmed trial to the new
+default. This timer does not cover first boot of the default profile.
+The 2.4 GHz trial requires a reboot. Split and MLO keep using board 0x1008.
+A saved Xiaomi choice from a previous image already matches the new default.
+
+`rc1-check` runs `vm/bdf-test` against the unpacked image with simulated
+radios. On hardware check a cold boot, both APs, a confirmed and an expired
+trial, roaming and the throughput of the second mesh node separately.

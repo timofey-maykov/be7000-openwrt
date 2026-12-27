@@ -1,0 +1,15 @@
+#!/bin/sh
+# Check deployment only. Never load IPQ95xx modules into a virt kernel.
+set -eu
+case "$1" in
+    apply|boot)
+        grep -qx dummy /etc/modules.d/34-dummy
+        test ! -e /etc/modules-boot.d/34-dummy
+        test -s /lib/modules/7.3.10/dummy.ko
+        test -f /lib/apk/packages/kmod-dummy.list;;
+    clean)
+        test ! -e /lib/modules/7.3.10/dummy.ko
+        test ! -e /etc/modules.d/34-dummy
+        test ! -e /lib/apk/packages/kmod-dummy.list;;
+    *) exit 1;;
+esac

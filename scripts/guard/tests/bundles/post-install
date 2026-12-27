@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+test "$(id -u)" = 65534
+test "$(cat /usr/share/g-09/fixture)" = 1.0-r1
+echo "config sample 'installed'" >/etc/config/g-09

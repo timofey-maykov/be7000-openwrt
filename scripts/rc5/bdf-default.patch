@@ -1,0 +1,253 @@
+--- a/usr/libexec/beam-bdf
++++ b/usr/libexec/beam-bdf
+@@ -11,7 +11,8 @@
+ drv=/sys/bus/pci/drivers/ath12k_wifi7_pci
+ pci=/sys/bus/pci/devices/$dev
+-b=/lib/firmware/ath12k/QCN9274/hw2.0/board-2.bin
+-old=dd555916722b633c22b1a458e8f2ba3010c5db658f7be55551a2df2206a4ff18
+-new=c9933659757fc8dde0a4140377b33361202b4d51b1a07afc8c76083c997ac591
++original=/lib/firmware/ath12k/QCN9274/hw2.0/board-2.bin
++b=/lib/firmware/updates/ath12k/QCN9274/hw2.0/board-2.bin
++old=c9933659757fc8dde0a4140377b33361202b4d51b1a07afc8c76083c997ac591
++new=dd555916722b633c22b1a458e8f2ba3010c5db658f7be55551a2df2206a4ff18
+ hash(){ sha256sum "$1" | cut -d' ' -f1; }
+ mounted(){ grep -Fq " $b " /proc/mounts; }
+@@ -47,5 +48,5 @@
+ # 4104, so ath12k resolves split and MLO through its API1 board.bin.
+ dual_ok(){
+- [ "$(hash "${b%/*}/board.bin")" = 07512f7bf385c8ff317d21f6a8066c8e4ff7c7768ba901e8d977711d88f5fc90 ]
++ [ "$(hash "${original%/*}/board.bin")" = 07512f7bf385c8ff317d21f6a8066c8e4ff7c7768ba901e8d977711d88f5fc90 ]
+ }
+ radio_mode(){
+@@ -59,5 +60,5 @@
+  grep -Fxq VERSION=1.6.11 /etc/be7000-release &&
+  grep -qx 'xiaomi,be7000' /tmp/sysinfo/board_name &&
+- [ "$(hash "${b%/*}/firmware-2.bin")" = 5115c1c1e91278f0c50dcf2bbdacf9ba666cd5e99d225005c4d462d234deebfc ] &&
++ [ "$(hash "${original%/*}/firmware-2.bin")" = 5115c1c1e91278f0c50dcf2bbdacf9ba666cd5e99d225005c4d462d234deebfc ] &&
+  dual_ok
+ }
+@@ -78,7 +79,6 @@
+ make_board(){
+  [ "$(hash "$b")" = "$old" ] && ! mounted &&
+- cp "$b" xiaomi.bin &&
+- dd if=/usr/share/beam-bdf/bdwlan.b0002 of=xiaomi.bin bs=4 seek=15907 conv=notrunc 2>/dev/null &&
+- [ "$(hash xiaomi.bin)" = "$new" ]
++ cp "$original" legacy.bin &&
++ [ "$(hash legacy.bin)" = "$new" ]
+ }
+ waitap(){
+@@ -122,5 +122,5 @@
+    rm -f changed
+  fi
+- rm -f xiaomi.bin deadline
++ rm -f legacy.bin deadline
+ }
+ case "${1:-}" in
+@@ -130,14 +130,16 @@
+  claim || exit 1
+  saved=$(cat "$profile")
++ # Xiaomi selected on a previous release is now the default.
++ if [ "$saved" = "$old" ]; then forget; exit $?; fi
+  # During dual-MAC boot leave RF, ART, MLO health and fallback to S09be7000.
+  # Stage the saved single-MAC entry for later transitions, without rebind.
+  if grep -Eq '^options ath12k board_id=(4104|0x1008)$' /etc/modules.conf 2>/dev/null;then
+    [ "$saved" = "$new" ] && base_ok && [ ! -e "$drv/$dev" ] && make_board || { forget; exit 1; }
+-   cp "$self" "$dir/recovery" && touch changed && mount -o bind "$dir/xiaomi.bin" "$b" || {
+-     rm -f changed xiaomi.bin
++   cp "$self" "$dir/recovery" && touch changed && mount -o bind "$dir/legacy.bin" "$b" || {
++     rm -f changed legacy.bin
+      forget
+      exit 1
+    }
+-   put xiaomi
++   put legacy
+    exit 0
+  fi
+@@ -146,10 +148,10 @@
+  [ "$saved" = "$new" ] && [ ! -e "$drv/$dev" ] && compatible && make_board || exit 1
+  cp "$self" "$dir/recovery" && put booting && touch changed || exit 1
+- if ! mount -o bind "$dir/xiaomi.bin" "$b";then
+-   rm -f changed xiaomi.bin
++ if ! mount -o bind "$dir/legacy.bin" "$b";then
++   rm -f changed legacy.bin
+    put reverted
+    exit 1
+  fi
+- logger -t beam-bdf 'Xiaomi matched, mounted before ath12k'
++ logger -t beam-bdf 'Legacy BDF matched, mounted before ath12k'
+  trap - EXIT
+  setsid sh "$dir/recovery" watch 9>&- </dev/null >guard.log 2>&1 &
+@@ -161,7 +163,7 @@
+    if ready && mounted && [ "$(hash "$b")" = "$new" ];then
+      sleep 5
+-     if ready && save && put xiaomi;then
++     if ready && save && put legacy;then
+        release
+-       logger -t beam-bdf 'Xiaomi active, 5 GHz ready'
++       logger -t beam-bdf 'Legacy BDF active, 5 GHz ready'
+        exit 0
+      fi
+@@ -180,9 +182,9 @@
+  if [ -e "$run" ] && [ ! -d "$run/bdf" ];then echo 'busy 0';exit 0;fi
+  case "$s" in
+- beam|reverted|xiaomi)
++ beam|reverted|legacy)
+    mode=$(radio_mode)
+    case "$mode" in
+     split|mlo)
+-     [ "$s" != xiaomi ] || mode="${mode}_saved"
++     [ "$s" != legacy ] || mode="${mode}_saved"
+      base_ok || mode=unsupported
+      echo "$mode 0";exit 0;;
+@@ -200,5 +202,5 @@
+  case "$(state)" in beam|reverted) ;; *) exit 1;; esac
+  claim || exit 1
+- allowed && make_board || { rm -f xiaomi.bin; exit 1; }
++ allowed && make_board || { rm -f legacy.bin; exit 1; }
+  cp "$self" "$dir/recovery" && chmod 700 "$dir/recovery" && put starting || exit 1
+  trap - EXIT
+@@ -209,7 +211,7 @@
+  case "$1:$(state)" in
+  confirm:trial)
+-   [ -d "$run/bdf" ] && allowed && mounted && [ "$(hash "$b")" = "$new" ] && [ "$(now)" -lt "$(cat deadline)" ] && save && put xiaomi || exit 1
++   [ -d "$run/bdf" ] && allowed && mounted && [ "$(hash "$b")" = "$new" ] && [ "$(now)" -lt "$(cat deadline)" ] && save && put legacy || exit 1
+    release;;
+- return:trial|return:xiaomi|return:error)
++ return:trial|return:legacy|return:error)
+    if [ "$(state)" = trial ];then
+      [ -d "$run/bdf" ] || exit 1
+@@ -239,5 +241,5 @@
+ apply)
+  [ "$(state)" = starting ] && ! mounted && allowed &&
+- touch changed && mount -o bind "$dir/xiaomi.bin" "$b" &&
++ touch changed && mount -o bind "$dir/legacy.bin" "$b" &&
+  mounted && [ "$(hash "$b")" = "$new" ] && cycle || exit 1
+  ;;
+--- a/usr/libexec/beam-bdf24
++++ b/usr/libexec/beam-bdf24
+@@ -9,8 +9,8 @@
+ cd "$dir"
+ profile=/etc/beam-bdf24.profile
+-b=/lib/firmware/ath11k/IPQ9574/hw1.0/board-2.bin
+-x=/usr/share/beam-bdf/bdwlan.b20
+-old=f6cede99c23457e870dd44a57e3e835751b9458fa8999799caabea4ca4fc09f1
+-new=a4a52254624957f0c0bb3cb21428bec30798fb80f18b84dcb2b5fe9c47d3d125
++original=/lib/firmware/ath11k/IPQ9574/hw1.0/board-2.bin
++b=/lib/firmware/updates/ath11k/IPQ9574/hw1.0/board-2.bin
++old=a4a52254624957f0c0bb3cb21428bec30798fb80f18b84dcb2b5fe9c47d3d125
++new=f6cede99c23457e870dd44a57e3e835751b9458fa8999799caabea4ca4fc09f1
+ hash(){ sha256sum "$1" | cut -d' ' -f1; }
+ mounted(){ grep -Fq " $b " /proc/mounts; }
+@@ -19,5 +19,5 @@
+  grep -qx VERSION=1.6.11 /etc/be7000-release &&
+  grep -qx xiaomi,be7000 /tmp/sysinfo/board_name &&
+- [ "$(hash "$x")" = b64d5a29cfb12809f909f47edf825cd29f7ad028c3eb7b2930ab7ada465bf2b6 ] &&
++ [ "$(hash "$original")" = "$new" ] &&
+  [ "$(uci -q get wireless.radio0.band)" = 2g ] &&
+  [ "$(uci -q get wireless.radio0.disabled)" != 1 ]
+@@ -62,9 +62,6 @@
+ prepare(){
+  base &&
+- (cd "${b%/*}" && sha256sum q6_fw.* m3_fw.* | sha256sum) | grep -q '^2c06b90601aedcf248bf5428d655e159e7538593d58ceb3587ee87b8fd67cbef ' &&
+- cp "$b" board || return 1
+- for off in 21 32805; do
+-  dd if="$x" of=board bs=4 seek="$off" conv=notrunc 2>/dev/null || return 1
+- done
++ (cd "${original%/*}" && sha256sum q6_fw.* m3_fw.* | sha256sum) | grep -q '^2c06b90601aedcf248bf5428d655e159e7538593d58ceb3587ee87b8fd67cbef ' &&
++ cp "$original" board &&
+  [ "$(hash board)" = "$new" ]
+ }
+@@ -117,4 +114,5 @@
+   clear_choice
+   case "$mode" in
++   "saved $old"|"trial $old") exit 0;; # Xiaomi is built in now.
+    "saved $new") mode=saved;;
+    "trial $new") mode=trial;;
+--- a/etc/init.d/beam-bdf
++++ b/etc/init.d/beam-bdf
+@@ -4,6 +4,6 @@
+ START=09
+ boot() {
+- [ ! -f /etc/beam-bdf24.profile ] || /usr/libexec/beam-bdf24 boot || logger -t beam-bdf24 "Xiaomi profile skipped"
++ [ ! -f /etc/beam-bdf24.profile ] || /usr/libexec/beam-bdf24 boot || logger -t beam-bdf24 "Legacy profile skipped"
+  [ -f /etc/beam-bdf.profile ] || return 0
+- /usr/libexec/beam-bdf boot || logger -t beam-bdf 'Xiaomi profile skipped, keeping Beam WRT'
++ /usr/libexec/beam-bdf boot || logger -t beam-bdf 'Legacy profile skipped, keeping Beam WRT'
+ }
+--- a/www/luci-static/resources/view/beam-bdf/profile.js
++++ b/www/luci-static/resources/view/beam-bdf/profile.js
+@@ -11,14 +11,14 @@
+  render: function() {
+   var labels = {
+-   try:'Включить профиль Xiaomi',
+-   confirm:'Подтвердить профиль Xiaomi',
++   try:'Попробовать прежний профиль',
++   confirm:'Сохранить прежний профиль',
+    return:'Вернуть профиль Beam WRT'
+   };
+   function common(state, sec, reboot) {
+-   var saved = 'Активен профиль Xiaomi, выбор сохранён';
++   var saved = 'Активен прежний профиль Beam WRT, выбор сохранён';
+    return ({
+-    beam:'Активен профиль Beam WRT',
+-    saved:saved, xiaomi:saved,
+-    trial:'Активен пробный профиль Xiaomi, до '+(reboot?'перезагрузки и ':'')+'возврата на Beam WRT осталось '+sec+' с',
++    beam:'Активен Beam WRT с данными Xiaomi',
++    saved:saved, legacy:saved,
++    trial:'Активен прежний профиль в пробном режиме, до '+(reboot?'перезагрузки и ':'')+'возврата на Beam WRT осталось '+sec+' с',
+     reverted:'Сработал автооткат, восстановлен профиль Beam WRT',
+     booting:'Проверяю запуск сети после загрузки…'
+@@ -95,8 +95,8 @@
+      split:'Два радио. '+dual+'Для одного радио выбран Beam WRT.',
+      mlo:'MLO. '+dual+'Для одного радио выбран Beam WRT.',
+-     split_saved:'Два радио. '+dual+'Для одного радио сохранён Xiaomi.',
+-     mlo_saved:'MLO. '+dual+'Для одного радио сохранён Xiaomi.',
++     split_saved:'Два радио. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.',
++     mlo_saved:'MLO. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.',
+      unsupported:'Переключение недоступно. Нужна Beam WRT 1.6.11 на BE7000 с одним активным интерфейсом 5 ГГц, фиксированным каналом и штатными файлами радио. Проверьте, что изменения Wi-Fi применены.',
+-     starting:'Включаю Xiaomi, дождитесь восстановления сети',
++     starting:'Включаю прежний профиль, дождитесь восстановления сети',
+      returning:'Возвращаю профиль Beam WRT…',
+      rollingback:'Идёт автоматический возврат на Beam WRT…',
+@@ -110,5 +110,5 @@
+     if (s==='trial') buttons.push(button('confirm',labels.confirm,true));
+     if (s==='split_saved'||s==='mlo_saved') buttons.push(button('return','Сбросить выбор для одного радио',false));
+-    if (s==='trial'||s==='xiaomi'||s==='error') buttons.push(button('return',labels.return,false));
++    if (s==='trial'||s==='legacy'||s==='error') buttons.push(button('return',labels.return,false));
+     actions.replaceChildren.apply(actions,buttons);
+    }).catch(function(e){
+@@ -173,5 +173,5 @@
+        ui.showModal(target+'?', [
+         E('p',{},'Роутер перезагрузится. Интернет, оба диапазона Wi-Fi и Hybrid Failover временно отключатся.'),
+-        E('p',{},action === 'try' ? 'После запуска точки войдите в LuCI и подтвердите профиль Xiaomi в течение 5 минут. Иначе роутер перезагрузится снова и вернёт Beam WRT.' : 'После загрузки будет активен профиль Beam WRT для 2,4 ГГц.'),
++        E('p',{},action === 'try' ? 'После запуска точки войдите в LuCI и сохраните прежний профиль в течение 5 минут. Иначе роутер перезагрузится снова и вернёт Beam WRT.' : 'После загрузки будет активен профиль Beam WRT для 2,4 ГГц.'),
+         E('div',{'class':'right'},[
+          E('button',{type:'button','class':'btn',click:function(){ui.hideModal();}},'Отмена'),
+@@ -206,4 +206,5 @@
+   return E('div',{},[
+    E('h2',{},'Профили Wi-Fi'),
++   E('p',{},'С версии 1.6.11 Beam WRT использует данные платы Xiaomi на обоих диапазонах. Драйверы не меняются. Если связь ухудшилась, можно попробовать прежний профиль отдельно для каждого диапазона.'),
+    section('5 ГГц',false,status,actions,'Профиль меняет данные платы (BDF) только в режиме одного радио. В режиме двух радио и MLO автоматически используются данные Xiaomi.'),
+    section('2,4 ГГц',true,note,controls,'Для переключения нужна одна активная точка доступа 2,4 ГГц. Перед переключением примените или отмените изменения Wi-Fi.'),
+--- a/etc/init.d/beam-169
++++ b/etc/init.d/beam-169
+@@ -14,5 +14,11 @@
+     [ -f /rom/usr/share/beam-169/legacy ] || return 0
+     [ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be7000 ] || return 0
+-    grep -Eq '^VERSION=1[.]6[.](9|10)(-rc[1-9][0-9]*)?$' /rom/etc/be7000-release || return 0
++    local manifest=/rom/usr/share/beam-169/legacy
++    if grep -Fxq 'VERSION=1.6.11' /rom/etc/be7000-release; then
++        # Only superseded BDF controls. Never import the previous slot's files.
++        manifest=/rom/usr/share/beam-bdf/legacy
++    else
++        grep -Eq '^VERSION=1[.]6[.](9|10)(-rc[1-9][0-9]*)?$' /rom/etc/be7000-release || return 0
++    fi
+     while read -r f expected; do
+         case "$f" in
+@@ -45,5 +51,5 @@
+             failures=1
+         fi
+-    done < /rom/usr/share/beam-169/legacy
++    done < "$manifest"
+     return "$failures"
+ }

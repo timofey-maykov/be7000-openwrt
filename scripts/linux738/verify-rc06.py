@@ -20,7 +20,12 @@ config = (kernel / '.config').read_text().splitlines()
 opts = sorted(line for line in config if re.fullmatch(r'CONFIG_\w+=[ym]', line))
 tx = kernel / 'drivers/net/ethernet/qualcomm/ppe/edma_tx.c'
 identity = ''.join(x + '\n' for x in opts).encode() + hashlib.sha256(tx.read_bytes()).digest()
-assert hashlib.md5(identity).hexdigest() == '633d07812d0a02b6c9911f82074f5e29'
+if 'CONFIG_XFRM=y' in opts and kernel.name == 'linux-7.3.10':
+    identity += hashlib.sha256(tx.with_name('ppe_port.c').read_bytes()).digest()
+    identity += b'7.3.10' + hashlib.sha256((kernel/'Module.symvers').read_bytes()).digest()
+    assert hashlib.md5(identity).hexdigest() == 'd1612314de91e93cef8bb13dae47aa1b'
+else:
+    assert hashlib.md5(identity).hexdigest() == '633d07812d0a02b6c9911f82074f5e29'
 symbols = {}
 for line in (kernel / 'System.map').read_text().splitlines():
     addr, _, name, *_ = line.split()

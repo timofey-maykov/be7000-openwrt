@@ -24,6 +24,12 @@ test "$(make -s LLVM=1 kernelversion)" = 7.3.10
 ath=$bp/drivers/net/wireless/ath/ath12k
 python3 "$repo/scripts/rc5/test-ath12k-mhi.py" "$ath"
 python3 "$repo/scripts/rc5/test-ath12k-dbr.py" "$ath/wmi.c"
+# Exercise the shared roaming path before the 1.6.11-only Mesh changes.
+if [[ ${BEAM_CONFIG:-config.be7000} != config.xfrm ]]; then
+    CC=clang sh "$here/test-ath12k-roam.sh" "$bp"
+    patch -d "$bp" -p1 -F0 --batch <"$repo/scripts/rc5/ath12k-mesh.patch"
+fi
+CC=clang sh "$here/test-ath12k-roam.sh" "$bp" --mesh
 make -s LLVM=1 olddefconfig
 make -s -j4 LLVM=1 modules_prepare
 # Reuse Kbuild's real include paths, defines and architecture flags.

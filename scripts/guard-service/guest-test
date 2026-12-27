@@ -1,0 +1,108 @@
+#!/bin/sh
+# Disposable QEMU init only. No networking, real mount namespace and UCI.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+set -eu
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
+trap 'echo TEST_EXIT=$?; sync; poweroff -f' EXIT
+mkdir /tmp/run
+mkdir -p /tmp/nand/.beam-guard
+guard=/usr/libexec/beam-guard-service
+hash(){ sha256sum "/etc/config/$1" | cut -d' ' -f1; }
+reject(){ if "$@";then echo unexpected success;exit 1;fi; }
+for svc in uhttpd hybrid-failover;do
+  f=/etc/config/$svc
+  printf 'config %s main\n option marker good\n' "$svc" >"$f"
+  for tag in bad startfail flicker broken;do
+    printf 'config %s main\n option marker %s\n' "$svc" "$tag" > /tmp/test
+    reject "$guard" apply "$svc" "$(hash "$svc")" </tmp/test
+    [ "$(uci get "$svc.main.marker")" = good ]
+    grep -qx "$svc good" /tmp/running
+    ! grep -q " $f " /proc/mounts || exit 1
+  done
+  printf 'config %s main\n option marker updated\n' "$svc" >/tmp/test
+  "$guard" apply "$svc" "$(hash "$svc")" </tmp/test
+  cmp "$f" /tmp/test
+  grep -qx "$svc updated" /tmp/running
+done
+h=$(hash uhttpd)
+printf 'config uhttpd main\n option marker future\n' >/tmp/test
+reject "$guard" apply ../uhttpd "$h" </tmp/test
+reject "$guard" apply uhttpd abc </tmp/test
+reject "$guard" apply uhttpd "$h" </dev/null
+echo 'invalid syntax' >/tmp/malformed
+reject "$guard" apply uhttpd "$h" </tmp/malformed
+head -c 262145 /dev/zero >/tmp/large
+reject "$guard" apply uhttpd "$h" </tmp/large
+( exec 7</etc/config/uhttpd; flock -n 7; reject "$guard" apply uhttpd "$h" </tmp/test )
+[ "$h" = "$(hash uhttpd)" ]
+echo 'queued base none tx none 0 internal img' >/tmp/nand/.beam-guard/current
+reject "$guard" apply uhttpd "$h" </tmp/test
+rm /tmp/nand/.beam-guard/current
+( exec 9>/tmp/beam-guard.lock;flock -n 9;reject "$guard" apply uhttpd "$h" </tmp/test )
+uci set uhttpd.main.marker=pending
+reject "$guard" apply uhttpd "$h" </tmp/test
+uci revert uhttpd
+mv /etc/config/uhttpd /etc/config/orig
+ln -s orig /etc/config/uhttpd
+reject "$guard" apply uhttpd "$h" </tmp/test
+mv -f /etc/config/orig /etc/config/uhttpd
+[ "$h" = "$(hash uhttpd)" ]
+for victim in parent worker;do
+  echo 'config uhttpd main
+ option marker crash' > /tmp/test
+  rm -f /tmp/during
+  "$guard" apply uhttpd "$h" </tmp/test &
+  owner=$!
+  count=0
+  while [ ! -f /tmp/during ];do
+    sleep 1;count=$((count+1)); [ "$count" -le 10 ]
+  done
+  grep -q " /etc/config/uhttpd " /proc/mounts
+  if [ "$victim" = parent ];then kill -9 "$owner"
+  else kill -9 "$(cat /tmp/during)";fi
+  wait "$owner" || :
+  count=0
+  while grep -q " /etc/config/uhttpd " /proc/mounts || ! grep -qx "uhttpd updated" /tmp/running;do
+    sleep 1;count=$((count+1)); [ "$count" -le 10 ]
+  done
+  [ "$(hash uhttpd)" = "$h" ]
+  "$guard" restart uhttpd
+  echo PASS-kill-$victim
+done
+echo PASS-service-faults
+cp /original-health /usr/libexec/beam-guard-health
+cp /original-service "$guard"
+ip link set lo up
+ubusd &
+sleep 1
+rpcd &
+sleep 1
+cat >/etc/init.d/uhttpd <<'SH'
+#!/bin/sh
+set -e
+if [ -f /tmp/webpid ];then kill -9 "$(cat /tmp/webpid)"; sleep 1;fi
+port=$(uci -q get uhttpd.main.port)
+uhttpd -f -h /www -p "127.0.0.1:$port" -x /cgi-bin -u /ubus &
+echo "$!" > /tmp/webpid
+sleep 1
+[ "$(cat /proc/$(cat /tmp/webpid)/comm)" = uhttpd ] && grep -qv ") Z " "/proc/$(cat /tmp/webpid)/stat"
+SH
+echo 'config uhttpd main
+ option port 80' >/etc/config/uhttpd
+/etc/init.d/uhttpd restart
+/usr/libexec/beam-guard-health
+h=$(hash uhttpd)
+sed 's/80/81/' /etc/config/uhttpd >/tmp/test
+reject "$guard" apply uhttpd "$h" </tmp/test
+[ "$(hash uhttpd)" = "$h" ]
+/usr/libexec/beam-guard-health
+echo PASS-http-restored
+cp /etc/config/uhttpd /tmp/test
+echo ' option marker accepted' >> /tmp/test
+"$guard" apply uhttpd "$h" </tmp/test
+cmp /tmp/test /etc/config/uhttpd
+/usr/libexec/beam-guard-health
+echo PASS-http-committed
+echo PASS-service
