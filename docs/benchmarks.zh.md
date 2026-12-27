@@ -116,7 +116,7 @@ iperf3 -c 192.168.11.1 -P 4 -t 15 -R
 
 回归是从结果文件里测出来的。原因归属来自代码检查，不是来自抓包：1.6.10 把 `phy1-ap0` 列进 hw flowtable，但它的内核缺少 0925-0928 可靠性修复和 0931-0934 桥接到 wifi-VP 的投递系列，以及 `.sta*` 设备前缀，绑到 hw 的流走了不完整的路径。
 
-配置结论。默认值按 `flow_offloading=1`，`flow_offloading_hw=1`，`bridge_offload=Y` 发布。
+配置结论。默认值按 `flow_offloading=1`，`flow_offloading_hw=1`，`bridge_offload=N` 发布，见下一节。
 
 复现提示。
 
@@ -124,6 +124,28 @@ iperf3 -c 192.168.11.1 -P 4 -t 15 -R
 - 每次测试前探测中继 IP。它随拓扑变化，lan 桥上是 .4 或 .197，路由 wlan 上是 77.186，重启后重新 DHCP，约 25 秒 INIT-REBOOT 回退。
 - 路由器上的 busybox 没有 `nohup`，scp 回退后没有 sftp。用 `cat | ssh 'cat > file'` 管道传文件，sysupgrade 在前台跑。
 - 每次刷入后检查标记：nft flowtable 设备列表，`/sys/module/qcom_ppe/parameters/bridge_offload`，`/sys/kernel/debug/ppe/` 计数器，`grep HW_OFFLOAD /proc/net/nf_conntrack`。
+
+
+## bridge_offload，桥接，Y 对 N
+
+2026 年 12 月 27 日晚些时候，BE7000，桥接拓扑，分支固件。这次切换的是 `be7000.ppe.bridge_offload`，加载期模块参数，由 init 脚本同步进 `/etc/modules.conf`，所以每次改状态都要重启。同一套环境，同样的 3 对，10 流，45 秒窗口，双向。所有数字由第二个代理从原始记录独立复算，约 40 分钟后的复测复现了它们。
+
+| 状态 | DL 中位 | UL 中位 | DL 占用核 | UL 占用核 |
+|---|---:|---:|---:|---:|
+| bridge_offload=Y | 644 | 90.1 | 0.39 | 0.05 |
+| bridge_offload=N | 656 | 408 | 0.41 | 0.21 |
+
+吞吐为 Mbit/s，接收端，中位数。复测得到 UL 90.2 对 469，DL 669 对 658，形态相同。
+
+开启 Y 后上传跌 4.5 倍。单个流同样受限，62.5 Mbit/s 对 N 的 284，说明是路径总预算，不是流间分配问题。下载不变。CPU 是镜像：Y 把路径交给硬件，上传占用 0.05 核对 0.21，但省下的最多是四分之一核，而上传损失在任何快于 100 Mbit/s 的上行链路上用户都看得见。
+
+Y 下的现场证据：l2_forward 的 RX 计数在下载时线性增长，30 秒从 2.88M 到 4.51M 包，零丢弃；上传时大约慢 20 倍，说明部分上传仍在 L2 桥接，速率与限制吻合。参数关掉时 debugfs 节点为空，这是状态的表现，不是丢数据。
+
+一个值得记录的坑。上面矩阵里的桥接单元当时在运行时处于 bridge_offload=N：uci 的值只在启动时加载，之前没有重启过。它们的上传，467 到 756 Mbit/s，是 N 状态的数字。CPU 指纹证实了这一点，上传占用 0.26 到 0.51 核，与 N 一致，而不是 Y 的 0.05。
+
+配置结论。默认值按 `flow_offloading=1`，`flow_offloading_hw=1`，`bridge_offload=N` 发布。Y 拿 4.5 倍上传换最多四分之一核的 CPU。如果某个部署仍要硬件路径，权衡数据在上面。
+
+复现提示与上一节相同，另加两条。参数只在启动时加载：改 uci，重启，再查 `/sys/module/qcom_ppe/parameters/bridge_offload`。中继在这些重启后重新 DHCP：每阶段前从代理日志读新地址，旧地址不会应答。
 
 ## 测试范围
 
