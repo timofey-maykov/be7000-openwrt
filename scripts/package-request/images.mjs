@@ -147,14 +147,12 @@ async function handle(req, env) {
     const r = await fetch(origin + path, { redirect: "manual", signal }).catch(() => null);
     if (!r || r.status >= 500) return null;
     if (!r.ok) throw Error();
-    try {
-      const data = await r.json();
-      if (!data) throw Error();
-      return data;
-    } catch (err) {
-      if (signal.aborted) return null;
-      throw err;
-    }
+    // Only transport failures qualify for fallback. Invalid JSON must fail closed.
+    const body = await r.text().catch(() => null);
+    if (body === null) return null;
+    const data = JSON.parse(body);
+    if (!data) throw Error();
+    return data;
   };
   const matchesRelease = async () => {
     let release = await web("/stable.json");

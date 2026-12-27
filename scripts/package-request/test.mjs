@@ -163,6 +163,10 @@ try {
     if (url.startsWith(host + '/')) {
       if (fault === 'timeout' || fault === 'both') throw new DOMException('Timed out', 'TimeoutError');
       if (fault === 'catalog' && url === host + '/rc06.json') return new Response(null,{status:502});
+      if (fault === 'broken-json') return new Response('{');
+      if (url === host + fault) return new Response(new ReadableStream({
+        start(controller) { controller.error(new TypeError('stream interrupted')); },
+      }));
       if (fault === 'denied') return new Response(null,{status:403});
     }
     if (url.startsWith(mirror + '/')) {
@@ -189,6 +193,15 @@ try {
   assert.equal((await image(kit)).status,409);
   assert.deepEqual(mirrorRequests,['/stable.json','/stable.json']);
   mirrorRequests = [];
+  mirrorVersion = stable;
+  for (const file of ['/stable.json', '/rc06.json']) {
+    fault = file;
+    assert.equal((await image({...kit,packages:['blocked']})).status,400);
+    assert.deepEqual(mirrorRequests,['/stable.json','/rc06.json']);
+    mirrorRequests = [];
+  }
+  fault = 'broken-json';
+  assert.equal((await image(kit)).status,503);
   fault = 'denied';
   assert.equal((await image(kit)).status,503);
   fault = 'none';
