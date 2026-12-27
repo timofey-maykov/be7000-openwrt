@@ -169,7 +169,7 @@ From the console it is turned on like this.
 /usr/libexec/be7000-ppe bridge on     # after a reboot
 ```
 
-This command shows how many connections go through the PPE now. It matches the hardware marker only: a hardware offloaded connection shows `[HW_OFFLOAD]`, a software-only offloaded one shows `[OFFLOAD]`.
+This command shows how many connections go through the PPE now. It matches both markers: a hardware offloaded connection shows `[HW_OFFLOAD]`, a software-only offloaded one shows `[OFFLOAD]`.
 
 ```
 grep -c OFFLOAD /proc/net/nf_conntrack
