@@ -120,7 +120,7 @@ def main():
         # The pinned 1.6.1 template was already bumped once for 1.6.2/3.
         revision = re.sub(r'-r(\d+)$', lambda m: '-r' + str(int(m[1]) + 2), meta['version'])
         if name == 'kmod-qcom-ppe':
-            revision = '7.3.8-r5'
+            revision = '7.3.8-r6'
         revision = revision.replace('7.3.8', '7.3.10')
         if xfrm:
             revision = re.sub(r'-r(\d+)$', lambda m: '-r'+str(int(m[1])+1), revision)

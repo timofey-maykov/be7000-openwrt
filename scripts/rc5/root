@@ -17,6 +17,7 @@ test ! -d lib/modules/7.3.8
 sed -i "s/633d07812d0a02b6c9911f82074f5e29/$abi/g;s/linux7.3.8/linux7.3.10/" etc/be7000-release etc/apk/repositories.d/customfeeds.list
 sed -i "/1[.]6[.]9[^0-9-]/s/633d07812d0a02b6c9911f82074f5e29/$abi/g" usr/sbin/beam-fixes usr/share/beam-rescue/clean/usr/sbin/beam-fixes
 sed -i "s/633d07812d0a02b6c9911f82074f5e29/$abi/g" usr/sbin/beam-rescue
+sed -i "s/57e9df598282deb3ba311cb1ec2638b1/$abi/" etc/init.d/beam-lite
 sha256sum usr/sbin/beam-fixes usr/share/beam-fixes/mlo-compat >usr/share/beam-rescue/installed.sha256
 (cd usr/share/beam-rescue/clean;sha256sum -c ../installed.sha256)
 cd ..

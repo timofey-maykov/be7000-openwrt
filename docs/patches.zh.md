@@ -14,6 +14,26 @@ r12 保留了切换频段时的队列处理修复。单台路由器的测量结�
 
 [仓库](../patches)保存移植和 OpenWrt 源码树补丁。要核对 1.6.8 的实际代码，请下载 [beam-wrt-v1.6.8-linux7.3.8-source.tar.zst](https://github.com/timofey-maykov/be7000-openwrt/releases/download/v1.6.8/beam-wrt-v1.6.8-linux7.3.8-source.tar.zst)。其中的 `linux-7.3.8/` 和 `ath-backports/` 已经打好补丁，无需再次应用 `replay/` 中的补丁。[构建说明](building.zh.md)
 
+## Wi-Fi 硬件加速
+
+路由流量的硬件加速现在覆盖 Wi-Fi 接入点。[0925](../patches/linux738/0925-net-qcom-ppe-wifi-vp-slots.patch) 把 PPE 用于无线设备的虚拟端口从 8 个增加到 64 个，并把隧道池移到它之上：起始编号从 72 改为 128，184 个标识符缩减为 128 个，每个隧道仍然占一个。作为流量端点的无线设备占用一个 VP 槽位，而分频 5 GHz 加上 MLO 的完整配置最多可出现 48 个可加速的 netdev，因为两个驱动都限制每个射频 16+1 个 vdev。
+
+[firewall4 补丁](../scripts/linux738/fw4-wifi-offload.patch) 把上游的设备解析移植到固件的 fw4（firewall4 2025.03.17~b6e51575-r2）。flowtable 设备列表现在还包含区域网络的无线接口名称、hostapd 为 4 地址站点端口使用的名称前缀、来自 vlan_file 的站点 VLAN 名称、区域网络的 L3 设备，以及尚未出现的网桥端口名称：设备出现时钩子自动绑定。与前缀重合的名称会被去掉，内核不接受这样的列表。
+
+此前经过接入点的任何流量都不会被加速。fw4 只从区域的物理设备生成设备列表，而射频启动慢时 netifd 在规则写完之后才创建无线接口，hostapd 又要等 DFS 信道检查完成后才创建 BSS，接入点因此不在列表里，nft_dev_path_info 拒绝经过它的每个流量。[fw4 测试](../scripts/linux738/test-fw4-offload.sh) 用固件自己的 fw4.uc 跑十个场景，[VP 槽位测试](../scripts/linux738/test-ppe-vp-slots.py) 检查内核表边界。
+
+全新安装时路由流量的硬件加速默认开启：固件自带写入两个选项的 [/etc/config/firewall](../overlay-files/etc/config/firewall)，1.6.9 及以上。升级时 sysupgrade 会把保存的用户配置恢复到镜像之上，已有的选择（关闭、软件或硬件）因此保留。PPE 未接管的流量仍走处理器上的软件加速。可在 "网络, 硬件加速" 里更改，或运行 `/usr/libexec/be7000-ppe nat on`。LAN 口在 PPE 里的网桥是单独的设置，默认关闭，重启后生效。
+
+三个 PPE 驱动修正解决了该硬件上出现过的故障。[0926](../patches/linux738/0926-net-qcom-ppe-flush-flows-on-block-release.patch) 在接管的最后一个 callback 释放时清除该 flowtable 块的流。替换规则集时会先注销 flowtable hook，内核的删除命令因此找不到 callback，所有硬件表项一直保留，几次 fw4 重载后表就被填满。[0927](../patches/linux738/0927-net-qcom-ppe-edma-close-tx-queue-stop-wake-races.patch) 关闭 EDMA 发送队列的停止与唤醒竞态：满环重检现在用 `mb()` 与完成路径排序，完成路径不再检查 carrier，open 与 close 作用于所有队列。此前队列可能永久停住，而驱动没有发送超时。[0928](../patches/linux738/0928-net-qcom-ppe-keep-uplink-vlan-tag.patch) 在路由型 VLAN 上行口上把已分类的 C-tag 保留到 CPU 方向，使 VLAN 上的 PPPoE 能走完 LCP，并给出口帧上限留出标签空间：原上限正好是 MTU 加帧头，会丢弃满尺寸帧。[测试](../scripts/linux738/test-ppe-perf.py) 检查打过补丁的内核源码。
+
+桥接 Wi-Fi 现在也能卸载，由三个补丁完成。[0931](../patches/linux738/0931-net-qcom-ppe-bridge-offload-to-wifi-vp.patch) 为被卸载网桥的每个软件端口分配一个 PPE 虚拟端口，并让站点 FDB 表项指向它而不是 CPU 端口，于是由硬件把帧送到客户端。[0932](../patches/linux738/0932-net-qcom-ppe-publish-bridge-before-notifiers.patch) 在注册通知器之前发布网桥状态，使加入网桥的端口不会丢失事件。[0933](../patches/linux738/0933-net-qcom-ppe-join-ports-already-in-bridge.patch) 在探测时遍历一次 PPE 端口，把已在网桥中的端口接入：netifd 在通知器注册前就把 lan1 和 lan2 加入 br-lan，这些事件因此丢失。没有 0933 时端口留在 VSI 之外，每个帧都走无效 VSI 的上送路径，L2 表始终为空。
+
+它能卸载，但不省 CPU。45 秒的桥接下载中，L2 表做了 1 039 452 次查询，虚拟端口交付 1 039 042 次，相差 0.04%，硬件也学到了站点 MAC。相同速率的对比尚未完成：开启卸载的两个阶段为 9.70 和 8.93 毫秒每 MB，速率 279 和 298 Mbit/s，唯一的对照样本为 7.15，速率 460 Mbit/s。速率差异只能解释其中一小部分：按这台机器上每个阶段的逐秒数据计算，每 MB 代价与速率几乎无关，十四个阶段合并 r = −0.10，所以速率最多覆盖五分之一的差距。它还要牺牲吞吐：每次配对测试中，同一下载在关闭卸载时快了 1.2 到 2 倍，且同一射频、同样的站点报告速率。在速率重叠区间内卸载并不更便宜，但样本太少不足以断言有损失。可以确定的是方向：卸载省掉的软件网桥判断只占接收 softirq 的一小部分，而 ath12k 发送和 EDMA 环在两种情况下都留在路径上。所以 0931 作为 L2 基础提交并记下“没有 CPU 收益”，而不是性能改动。[记录](../scripts/linux738/OFFLOAD-NOTES.md) 写下了这个结果和其他尝试：page_mode=1 差 22 到 38%，AQL 调度器损失 28 Mbit/s 速率且不省 CPU，EDMA 缓解包计数设为 64 无变化，edma_rx_napi_budget 与缓解定时器参数根本不到达硬件。
+
+四个 ath12k 补丁取自 Qualcomm 提交到上游的修改，提升 Wi-Fi 速率并降低延迟。[RX 定时器](../scripts/linux738/ath12k-rx-timer.patch) 把接收环的服务间隔从 500 微秒改为 200 微秒，较大的值在流量稀疏时会推迟处理。[RXDMA 环](../scripts/linux738/ath12k-rxdma-ring.patch) 把接收缓冲环从 4096 个元素翻倍到 8192 个，约占 9 到 10 MiB 内存，仍在该射频 hal 声明的上限内。[拥塞控制](../scripts/linux738/ath12k-cong-ctrl.patch) 把固件的 MSDU 上限设为 TX 描述符数量，从而抬高客户端很多时的丢弃阈值。[BA 缓冲](../scripts/linux738/ath12k-ba-1024.patch) 在启用 HE 时都会配置块确认缓冲，在 EHT 链路上提高到 1024 个 MPDU，否则为 256。四个补丁均由 Qualcomm 在该射频上测试。[测试](../scripts/linux738/test-ath12k-perf.sh) 检查打过补丁的源码树。
+
+这些只作用于 `ath-backports`。两套构建都会编译该源码树，并把 `ath12k.ko` 和 `ath12k_wifi7.ko` 打进重新签名的 `kmod-ath12k`，因此这四个补丁同样进入已安装的模块。Slim 构建把它签进自己的模块 feed；legacy 7.3.8 的 rc 构建则用临时构建密钥直接在镜像根目录生成 `kmod-ath12k-7.3.8.7.2-r9`，不改动已发布的 feed。
+
 ## 1.6.8 · RC06
 
 **SSH 和软件包构建。** 内置已签名的 Dropbear 2026.95-r2，修复通过 SSH 重启服务的问题。构建 collectd 温度模块时，仅在启用 iptables 插件时引入相关库。构建日志显示最早的错误。
