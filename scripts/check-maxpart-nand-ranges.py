@@ -275,6 +275,8 @@ def check_convert_gates(path, failures):
         failures.append(f"{name}: no reason why the bad-block check runs after the flash step")
     if "undo is not validated either" not in text:
         failures.append(f"{name}: the pre-erase abort is presented as validated")
+    if "does not currently ship that recovery image" not in text:
+        failures.append(f"{name}: the recovery image prerequisite does not say none ships")
 
 
 def check(path, failures, stop_cases, proceed_cases):

@@ -48,7 +48,10 @@
 # 0:APPSBLENV from its console is not validated. Going forward needs a
 # verified maxpart recovery image and the rest of this procedure. Do not
 # run the erase unless you already hold that recovery image and the
-# factory dumps, and are prepared to finish the move to maxpart.
+# factory dumps, and are prepared to finish the move to maxpart. This
+# repository does not currently ship that recovery image, so with no
+# verified image of your own there is nothing to fall back to: do not
+# start.
 #
 # The bad-block check below can only run here: it needs `nand bad` in the
 # replacement U-Boot console, and the factory Linux system cannot report

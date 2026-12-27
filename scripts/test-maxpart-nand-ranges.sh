@@ -112,6 +112,14 @@ mv "$T/new" "$convert"
 [ "$(run_checker)" != 0 ] || fail 'a source-read stop moved below the erase must fail'
 grep -q 'appears after the first nand erase' "$T/out" || fail 'a moved source-read stop prints no reason'
 resetc
+# The recovery-image prerequisite must keep saying that no image ships, or an
+# operator without one has nothing to stop them.
+sed 's/^# repository does not currently ship that recovery image, so with no$/# repository may ship a recovery image, so with no/' "$convert" >"$T/new" &&
+	mv "$T/new" "$convert"
+[ "$(run_checker)" != 0 ] || fail 'a recovery note that does not say none ships must fail'
+grep -q 'recovery image prerequisite does not say none ships' "$T/out" ||
+	fail 'a missing no-image note prints no reason'
+resetc
 [ "$(run_checker)" = 0 ] || fail 'the restored convert copy must pass again'
 
 echo "check-maxpart-nand-ranges.py negative cases passed"
