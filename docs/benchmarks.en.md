@@ -87,6 +87,44 @@ With offload on, `/proc/net/nf_conntrack` held 15 to 27 entries marked `HW_OFFLO
 
 Two caveats. Almost all the load that remains with offload is softirq, 35 to 39 %, and it would be much lower if the PPE forwarded the whole flow. What exactly stays on the CPU is not clear yet. There were also more retransmissions in the down direction with offload, 8465 and 10646 against 6642 and 6068 without it, about three in a thousand packets, and the speed was not affected. It is one measurement on one router.
 
+## Wi-Fi offload bench, bridged and routed
+
+December 27, 2026, BE7000. The full matrix: bridge versus routed topology, hardware offload off and on, branch firmware versus official 1.6.10.
+
+Rig. A wired box at 192.168.1.2 runs iperf3. It sends through the BE7000 to a relay on a Mac over 5 GHz, channel 36, 80 MHz, EHT, 2SS, HE-MCS11, PHY 1200.9 Mbit/s. The relay is a socks5 proxy on port 5300. 10 parallel streams, 45 second windows, both directions. Bridged: the AP sits in lan, the Wi-Fi side stays in 192.168.1.0/24. Routed: the AP sits in wlan, 192.168.77.0/24, no NAT on the test path. The same rig ran every cell.
+
+Method. Each cell is 3 pairs, off then on, back to back, so radio drift cancels. Observed noise 3 to 5 percent. The toggle is runtime only, `uci` `flow_offloading_hw` plus a `fw4` reload, inside one firmware session, no reboot. Medians over the 3 pairs. Never means over reruns: a window with a visible failure was rerun, not averaged in. CPU is busy cores, user+system+irq+softirq summed over 4 cores, from `/proc/stat` deltas at HZ=100. Masquerade stayed on so Wi-Fi clients kept internet.
+
+Firmware. Branch image 15e311f8 (1.6.10 r20260929-d958caf plus the Wi-Fi offload patch series) and official 1.6.10 e82ad9bc. sysupgrade kept settings in both directions, both images sha256-verified before flash.
+
+| Firmware, topology | DL off | DL on | UL off | UL on | CPU DL off/on | CPU UL off/on |
+|---|---:|---:|---:|---:|---|---|
+| branch, bridged | 780 | 774 | 483 | 707 | 0.60/0.62 | 0.27/0.46 |
+| branch, routed | 773 | 783 | 695 | 630 | 0.61/0.58 | 0.39/0.45 |
+| 1.6.10, bridged | 804 | 800 | 684 | 747 | 0.60/0.56 | 0.47/0.43 |
+| 1.6.10, routed | 707 | 586 | 622 | 356 | 0.95/0.40 | 0.69/0.15 |
+
+Throughput in Mbit/s, receiver side, medians. CPU in median busy cores, off/on.
+
+Findings.
+
+On the branch the toggle is throughput-neutral in both topologies. DL medians move 1 to 2 percent, inside the noise. The UL spread is radio airtime.
+
+The offload engages. Mid-test on routed, conntrack entries for the 192.168.1.2 to 192.168.77.186:5300 flows carry the `[HW_OFFLOAD]` tag, PPE per-flow counters tick at iperf volume, for example `192.168.1.2:40880 -> 192.168.77.186:5300 packets:176064 bytes:158578586`, and PPE port counters show about 4x fewer punt-to-CPU packets with hw on, from a labeled session-console capture.
+
+On official 1.6.10 hw on is a hazard. Routed UL median 356 Mbit/s, minus 43 percent against its own off state, all 3 pairs lower, with busy cores down to 0.12 to 0.18. Throughput collapse plus idle CPU is a wedge signature, not efficiency. Bridged collapses intermittently: one pair fell to 447/145 Mbit/s, console probes oscillated 753 -> 347 and recovered to 774/821/763 only with hw off.
+
+The regression is measured, from the result files. The cause attribution comes from code inspection, not from the captures: 1.6.10 lists `phy1-ap0` in the hw flowtable but its kernel lacks the 0925-0928 reliability fixes and the 0931-0934 bridge-to-wifi-VP delivery series, plus the `.sta*` device prefix, so hw-bound flows hit an incomplete path.
+
+Config verdict. Ship defaults `flow_offloading=1`, `flow_offloading_hw=1`, `bridge_offload=Y`.
+
+Reproduction hints.
+
+- ssh runs through a socks5 proxy chain. A sentinel, `echo XBG7`, and an awk filter strip the login banner.
+- Probe the relay IP before each run. It changes per topology, .4 or .197 on the lan bridge, 77.186 on routed wlan, and it re-DHCPs after reboots, about 25 s INIT-REBOOT fallback.
+- busybox on the router has no `nohup` and scp falls back to no sftp. Pipe files with `cat | ssh 'cat > file'` and run sysupgrade in the foreground.
+- After each flash check the markers: the nft flowtable device list, `/sys/module/qcom_ppe/parameters/bridge_offload`, `/sys/kernel/debug/ppe/` counters, `grep HW_OFFLOAD /proc/net/nf_conntrack`.
+
 ## Scope of the measurements
 
 - The bidirectional wired WAN/LAN test used 1.4.4. It does not establish routing or NAT throughput on 1.6.11.
