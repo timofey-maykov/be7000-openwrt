@@ -169,7 +169,7 @@ From the console it is turned on like this.
 /usr/libexec/be7000-ppe bridge on     # after a reboot
 ```
 
-This command shows how many connections go through the PPE now. It matches both markers: a hardware offloaded connection shows `[HW_OFFLOAD]`, a software-only offloaded one shows `[OFFLOAD]`.
+This command counts offloaded connections of both kinds: a hardware offloaded connection shows `[HW_OFFLOAD]`, a software flowtable offload shows `[OFFLOAD]` and does not use the PPE. For PPE hardware flows only use `grep -c HW_OFFLOAD`.
 
 ```
 grep -c OFFLOAD /proc/net/nf_conntrack
@@ -177,7 +177,7 @@ grep -c OFFLOAD /proc/net/nf_conntrack
 
 ### How to check the offload on your router
 
-The separate-subnet requirement below applies to the case where the tested traffic crosses the router only at layer 2. An access point sharing the LAN subnet still reaches the internet through the router's normal lan-to-wan forwarding, and that routed traffic can use the flowtable as usual. Offload of routed flows through fw4 needs the wireless clients on their own subnet only when the traffic itself is bridged: an access point bridged into the same subnet as the LAN never reaches the firewall forwarding chain the flowtable hangs off, so a routed flow through it never enters the table. Bridged traffic offloads separately, through the PPE itself: with patches 0931 to 0934 the station entries point at the Wi-Fi virtual port, it costs no throughput once the network header fix is in, and the CPU saving is small, the patch section has the details. For offload through fw4 give the access points a bridge with its own address and a firewall zone, for example 192.168.77.1/24, with forwarding to the LAN zone and masquerade on the LAN zone towards the upstream router.
+The separate-subnet requirement below applies to the case where the tested traffic crosses the router only at layer 2. An access point sharing the LAN subnet still reaches the internet through the router's normal lan-to-wan forwarding, and that routed traffic can use the flowtable as usual. Offload of routed flows through fw4 needs the wireless clients on their own subnet only when the traffic itself is bridged: an access point bridged into the same subnet as the LAN never reaches the firewall forwarding chain the flowtable hangs off, so a routed flow through it never enters the table. Bridged traffic offloads separately, through the PPE itself: with patches 0931 to 0934 the station entries point at the Wi-Fi virtual port, and the measured comparisons, which ran different builds, found no download throughput loss but no settled upload answer either, so treat it as a small CPU saving with an open upload question, the patch section has the details. For offload through fw4 give the access points a bridge with its own address and a firewall zone, for example 192.168.77.1/24, with forwarding to the LAN zone and masquerade on the LAN zone towards the upstream router.
 
 Run one routed stream, for example an `iperf3` download from the internet to a wireless client, and compare the three settings: off, software and hardware. Ping alone proves nothing, a ping is one small flow.
 
