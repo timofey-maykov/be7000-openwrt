@@ -3861,3 +3861,16 @@ pci.c.rej from hunk one and the drain missing; restored to pristine and
 repatched with fixloop+fixed-mhi it reaches the byte-identical pci.c the
 clean-room predicted, md5 1c1c6b155b05bf5078161002ad00b5a6 both, and
 test-ath12k-mhi.py passes against it.
+
+
+## Kernel-facing tests all pass on the slim 7.3.10 tree, 2026-12-27
+
+With the volume tree restored to pristine and repatched in the exact
+kernel-prepare.sh order, the result is byte-identical to a clean-room
+rebuild of the same sequence on all 67 ath12k files and all 36 wifi7
+files, zero rejects in ath-backports. Against that tree the validate
+set passes end to end: vp-gso, tx-stats, unwind, bridge, vp-slots,
+perf, vp-inject-stats, ath12k-perf and mhi, 9 of 9, plus the 1.6.7
+shape check from the earlier clean-room. The 293 .rej files under
+linux-7.3.10 are residue from the abandoned harness run, none in
+ath-backports or the PPE driver, untouched by this fix.
