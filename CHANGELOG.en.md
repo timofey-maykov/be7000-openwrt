@@ -4,7 +4,7 @@
 
 **[1.6.11 Slim](docs/release-notes/v1.6.11.md#english)**
 
-We refreshed the 1.6.11 Slim files to restore packages when local DNS is unavailable and migrate data on nearly full drives that use the second slot for Beam WRT storage.
+We updated 1.6.11 Slim to restore packages when DNS depends on NetShift and to migrate data when Beam WRT slot storage is nearly full.
 
 Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI. Arrakis wraps horizontal menus on desktop and offers a section list on phones. Beam Home shows Beam Guard status.
 

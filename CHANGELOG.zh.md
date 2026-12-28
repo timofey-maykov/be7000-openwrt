@@ -4,7 +4,7 @@
 
 **[1.6.11 Slim](docs/release-notes/v1.6.11.md#中文)**
 
-已更新 1.6.11 Slim 的下载文件，修复了本机 DNS 尚未启动时无法恢复软件包的问题，也修复了 Beam WRT 合并分区空间不足时的数据迁移问题。
+已更新 1.6.11 Slim 的下载文件，修复了DNS 依赖 NetShift 时无法恢复软件包的问题，也修复了 Beam WRT 合并分区空间不足时的数据迁移问题。
 
 内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r6。内核已启用 XFRM，IPsec 模块通过匹配新 ABI 的软件源单独安装。 Arrakis 的横向菜单在桌面端自动换行，在手机上可展开分区列表。可在 Beam Home 中查看 Beam Guard 状态。
 
