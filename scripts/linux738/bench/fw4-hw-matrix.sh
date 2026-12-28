@@ -71,9 +71,11 @@ setoff() { # on|off: checked uci set + fw4 reload, verify the ruleset
   if [ -z "$ft" ]; then
     die "no flowtable in the ruleset for state $want"
   fi
-  if [ "$want" = on ] && ! echo "$ft" | grep -q "flags off"; then
-    : # hw path active, flowtable without the off flag
-  elif [ "$want" = off ] && echo "$ft" | grep -q "flags off"; then
+  local hasflags
+  hasflags=$(printf '%s' "$ft" | grep -c 'flags offload')
+  if [ "$want" = on ] && [ "$hasflags" = 1 ]; then
+    : # hw path active
+  elif [ "$want" = off ] && [ "$hasflags" = 0 ]; then
     : # software path active
   else
     echo "ERROR: flowtable state does not match requested $want:" >&2
