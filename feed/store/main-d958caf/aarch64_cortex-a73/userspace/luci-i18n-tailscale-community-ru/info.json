@@ -1,0 +1,11 @@
+{
+  "package": "luci-i18n-tailscale-community-ru",
+  "state": "ready",
+  "dependencies": [
+    "ip-full",
+    "luci-app-tailscale-community",
+    "tailscale"
+  ],
+  "size": 28060224,
+  "kernel": null
+}
