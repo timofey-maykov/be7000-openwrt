@@ -25,6 +25,8 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 ## 1.6.11 Slim
 
+We refreshed the 1.6.11 Slim files to restore packages when local DNS is unavailable and migrate data on nearly full drives that use the second slot for Beam WRT storage.
+
 Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI.
 
 **[Beam Guard](docs/beam-guard.en.md)** helps keep your router working when you install apps, drivers or fixes. If core functions fail their checks after a protected installation, the router tries to restore the previous software and settings automatically. Saving settings in LuCI does not create a restore point. Check the result under **System → Beam Guard**.

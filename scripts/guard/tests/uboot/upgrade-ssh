@@ -71,7 +71,22 @@ login() {
     DROPBEAR_PASSWORD="$1" timeout 8 dbclient -T -i "/tmp/keys/$2" root@127.0.0.1 'echo LAN_OK' </dev/null >/tmp/out 2>/tmp/err &&
         grep -qx LAN_OK /tmp/out
 }
-for mode in both keys password;do
+for mode in both keys password storage;do
+    if [ "$mode" = storage ];then
+        rm /tmp/beam-guard-upgrade-ssh
+        touch /tmp/beam-guard-storage-upgrade
+        mkdir /tmp/flash/.beam-guard
+        echo ubi2_0 >/tmp/flash/.beam-guard/migrating
+        for item in current admin .pending;do
+            fixture both
+            touch "/tmp/flash/.beam-guard/$item"
+            if beam_guard_lan 2>/tmp/ssh-test.err;then echo "unexpected grant $item";exit 1;fi
+            test ! -e /etc/rc.d/S19dropbear
+            grep -q '^root:!:' /etc/shadow
+            rm "/tmp/flash/.beam-guard/$item"
+            echo "PASS denied-storage-$item"
+        done
+    fi
     fixture "$mode"
     beam_guard_lan
     test -e /etc/rc.d/S19dropbear && test ! -e /etc/rc.d/S50uhttpd || exit 1

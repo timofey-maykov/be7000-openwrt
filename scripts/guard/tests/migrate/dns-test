@@ -1,0 +1,91 @@
+#!/bin/sh
+# Sourced by the migration guest. No NIC, both resolvers and HTTPS are local.
+date -u -s "@$(cat /tls/now)"
+ip addr add 1.1.1.1/32 dev lo
+ip addr add 192.0.2.1/32 dev lo
+ip route add default dev lo
+printf 'nameserver 127.0.0.1\n' >/tmp/resolv.conf
+cat >/etc/config/dhcp <<'S'
+config dnsmasq
+ option noresolv '1'
+ list server '127.0.0.42'
+ list server '/ru/77.88.8.8'
+S
+sha256sum /etc/config/dhcp >/tmp/nand/dhcp.sha
+sha256sum /tmp/resolv.conf >/tmp/resolv.sha
+host=timofey-maykov.github.io
+resolver() {
+    addr=$1;shift
+    exec dnsmasq -k -C /dev/null --no-resolv --no-hosts --bind-interfaces --pid-file="/tmp/dns-$addr.pid" \
+        --listen-address="$addr" --local="/$host/" --user=root --group=root "$@"
+}
+uhttpd -f -s 192.0.2.1:443 -C /tls/cert.pem -K /tls/key.pem -h /pkgs &
+server=$!
+resolver 127.0.0.1 &
+localdns=$!
+resolver 1.1.1.1 &
+external=$!
+sleep 1
+kill -0 "$localdns";kill -0 "$external";kill -0 "$server"
+if nslookup "$host";then exit 1;fi
+echo netshift >>"$PENDING"
+cp "$PENDING" /tmp/pending.orig
+run_restore() (
+    sleep(){ :; }
+    reinstall_pending
+    worker=$!;wait "$worker"
+)
+run_restore
+cmp "$PENDING" /tmp/pending.orig
+grep -q 'Cannot resolve Beam feed' /tmp/be7000-apk-update.log
+sha256sum -c /tmp/nand/dhcp.sha
+sha256sum -c /tmp/resolv.sha
+test ! -e "$DNS_BACKUP"
+echo PASS-dns-no-answer
+kill "$external"; wait "$external" || :
+resolver 1.1.1.1 --address="/$host/192.0.2.1" --log-queries --log-facility=/tmp/direct.log &
+external=$!
+sleep 1
+kill -0 "$external"
+# The same loopback address on a domain-specific rule must not opt in.
+uci set 'dhcp.@dnsmasq[0].server=/private/127.0.0.42'
+run_restore
+cmp "$PENDING" /tmp/pending.orig
+uci revert dhcp
+if grep -F "query[" /tmp/direct.log | grep -Fq " $host from ";then exit 1;fi
+echo PASS-dns-split-only
+# A healthy DNS answer, even a deliberate sinkhole, wins.
+kill "$localdns"; wait "$localdns" || :
+resolver 127.0.0.1 --address="/$host/0.0.0.0" &
+localdns=$!
+sleep 1
+kill -0 "$localdns"
+result=$(/rom/usr/libexec/beam-guard-feed probe)
+test -z "$result"
+if grep -F "query[" /tmp/direct.log | grep -Fq " $host from ";then exit 1;fi
+echo PASS-dns-local-answer
+kill "$localdns"; wait "$localdns" || :
+# The local upstream is configured but NetShift has not started yet.
+dnsmasq -k -C /dev/null --no-resolv --no-hosts --bind-interfaces --pid-file=/tmp/local.pid \
+    --listen-address=127.0.0.1 --server=127.0.0.42 --server=/ru/77.88.8.8 --user=root --group=root &
+localdns=$!
+sleep 1
+kill -0 "$localdns"
+run_restore
+grep -F "query[" /tmp/direct.log | grep -Fq " $host from "
+cat /tmp/be7000-apk-update.log /tmp/be7000-reinstall.log || :
+sha256sum -c /tmp/nand/dhcp.sha
+sha256sum -c /tmp/resolv.sha
+test ! -e "$DNS_BACKUP"
+test -z "$(find /tmp -maxdepth 1 -name 'beam-fetch.*')"
+apk info -e htop kmod-dummy wget-ssl netshift
+test ! -s "$PENDING"
+# sing-box adds one service account. Check every byte of the old root entry
+# before recording the expected two accounts for the next boot.
+root_hash=$(awk '$2=="/etc/shadow"{print $1}' /tmp/nand/keep)
+test -n "$root_hash"
+test "$(grep '^root:' /etc/shadow | sha256sum | cut -d' ' -f1)" = "$root_hash"
+test "$(cut -d: -f1 /etc/shadow | xargs)" = 'root sing-box'
+sed -i '/[ ]\/etc\/shadow$/d' /tmp/nand/keep
+sha256sum /etc/shadow >>/tmp/nand/keep
+echo PASS-dns-bootstrap

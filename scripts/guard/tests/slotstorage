@@ -1,0 +1,55 @@
+#!/bin/sh
+# Offline regression. Mock firmware variables, no access to a physical device.
+set -eu
+cd "$(dirname "$0")/../../.."
+. ./scripts/guard/files/lib/functions/beam-guard-slot.sh
+tmp=$(mktemp -d);trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+fw_printenv() { [ "$1" = -c ] && [ "$2" = fake ] || exit 1
+    if [ "$#" = 2 ];then
+        for f in flag_* be7000_*;do printf '%s=%s\n' "$f" "$(cat "$f")";done
+    else [ "$3" = -n ] && cat "$4";fi }
+fw_setenv() { [ "$1" = -c ] && [ "$2" = fake ] && [ "$3" = "$key" ] && [ "$4" = 0 ] || exit 1; echo 0 >"$3"; }
+for slot in 0 1;do
+    key=flag_try_sys$((slot+1))_failed
+    spare=rootfs;[ "$slot" = 1 ] || spare=rootfs_1
+    for n in 1 2 3 4 5 6;do
+        echo "$slot" >flag_boot_rootfs;echo "$slot" >flag_last_success
+        echo 0 >flag_ota_reboot;echo 1 >flag_boot_success;echo 0 >flag_upgrade_push
+        echo "$spare+overlay" >be7000_slot_storage;: >be7000_slot_storage_op
+        echo "$n" >"$key"
+        for bad in flag_last_success flag_boot_rootfs flag_boot_success flag_ota_reboot flag_upgrade_push be7000_slot_storage be7000_slot_storage_op;do
+            cp "$bad" good
+            case "$bad" in flag_last*|flag_boot_rootfs) echo "$((1-slot))";; flag_boot_success) echo 0;; be7000_slot_storage) echo other;; *) echo 1;;esac >"$bad"
+            bg_storage_budget fake "$slot" "$n" || :
+            test "$(cat "$key")" = "$n";mv good "$bad"
+        done
+        bg_storage_budget fake "$slot" "$n"
+        if [ "$n" -ge 4 ];then test "$(cat "$key")" = 0;else test "$(cat "$key")" = "$n";fi
+    done
+done
+echo PASS-storage-counter
+if [ "$#" -gt 0 ];then
+    tool=$1
+    mkdir old;echo preserve >old/data;echo removed >old/retired
+    ln old/data old/alias;echo large >old/large
+    ln -s /missing old/link
+    "$tool" --stage old next
+    test old/large -ef next/large
+    test next/data -ef next/alias
+    test ! old/data -ef next/data
+    rm next/retired
+    mv old before;mv next old
+    "$tool" --detach before old
+    "$tool" --detach before old
+    test ! -e before/large
+    test -s before/retired
+    test -L old/link
+    if "$tool" --detach old old;then exit 1;fi
+    ln -s before unsafe
+    if "$tool" --detach unsafe old;then exit 1;fi
+    test "$(cat old/large)" = large
+    "$tool" old full
+    test ! old/large -ef full/large
+    echo PASS-storage-stage
+fi

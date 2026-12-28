@@ -297,6 +297,8 @@ def protect_environment(root):
         echo "Beam Guard: Xiaomi slot flags unavailable, refusing boot confirmation" >/dev/kmsg
         return 0
     fi
+    bg_storage_budget "$EG_FWCFG" "$slot" "$n" ||
+        echo "Beam Guard: cannot protect storage slot from boot fallback" >/dev/kmsg
     var=flag_try_sys$((slot+1))_failed
     retry=beam_usb_retry_$slot
 '''))

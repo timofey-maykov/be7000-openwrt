@@ -347,7 +347,7 @@ reinstall_pending() {
 	fi
 	(
 		# wait for a route to the outside, give up quietly after ten minutes
-		local i=0
+		local i=0 feed_dns=0 downloader=/rom/bin/uclient-fetch
 		while [ $i -lt 60 ]; do
 			ip route show default 2>/dev/null | grep -q default && break
 			sleep 10; i=$((i + 1))
@@ -361,12 +361,22 @@ reinstall_pending() {
 					local fetchdir
 					fetchdir=$(mktemp -d /tmp/beam-fetch.XXXXXX) || exit 1
 					trap 'rm -f "$fetchdir/wget"; rmdir "$fetchdir"' EXIT
-					ln -s /rom/bin/uclient-fetch "$fetchdir/wget" || exit 1
+					# NetShift can be the default DNS upstream while still in
+					# the queue. Never replace the user's split DNS configuration.
+					if [ -x /rom/usr/libexec/beam-guard-feed ] && [ -x /rom/usr/bin/curl ] &&
+						grep -Eq '^(netshift|luci-app-netshift)$' "$PENDING" &&
+						grep -Fq "https://$FEED_HOST/feed/" /etc/apk/repositories.d/*.list 2>/dev/null &&
+						[ "$(uci -q get 'dhcp.@dnsmasq[0].noresolv')" = 1 ] &&
+						uci -q get 'dhcp.@dnsmasq[0].server' | grep -Eq '(^| )127[.]0[.]0[.]42( |$)'; then
+						feed_dns=1
+						downloader=/rom/usr/libexec/beam-guard-feed
+					fi
+					ln -s "$downloader" "$fetchdir/wget" || exit 1
 					export PATH="$fetchdir:$PATH"
 				fi
 				;;
 		esac
-		prepare_reinstall_dns
+		[ "$feed_dns" = 1 ] || prepare_reinstall_dns
 		# downloads from GitHub Pages occasionally get reset mid-way; a few
 		# tries are cheap, apk skips what is already there
 		local n=0 ok=0 p gone="" left="" retry=""
@@ -375,6 +385,16 @@ reinstall_pending() {
 		# (distfeeds) must not hold the reinstall back forever.
 		while [ $n -lt 5 ]; do
 			n=$((n + 1))
+			if [ "$feed_dns" = 1 ]; then
+				if ! BEAM_FEED_IP=$("$downloader" probe); then
+					echo "Cannot resolve Beam feed, keeping package queue" >/tmp/be7000-apk-update.log
+					logger -t be7000-romsync "Beam feed DNS unavailable (attempt $n)"
+					sleep 20
+					continue
+				fi
+				export BEAM_FEED_IP
+				[ -z "$BEAM_FEED_IP" ] || logger -t be7000-romsync "Using temporary DNS for Beam feed only (NetShift pending)"
+			fi
 			# A silent failure (including a full tmpfs) is not an empty feed.
 			local rc=0
 			apk update >/tmp/be7000-apk-update.log 2>&1 || rc=$?

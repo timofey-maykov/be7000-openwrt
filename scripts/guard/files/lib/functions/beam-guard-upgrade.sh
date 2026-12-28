@@ -39,6 +39,10 @@ bg_migrate() (
     external=
     bg_active_target || exit 1
     trap '[ -z "${external:-}" ] || umount "${external:?}"' EXIT
+    if [ "$volume" = ubi2_0 ] && [ "$(cat /sys/class/ubi/ubi2_0/name)" = be7000_storage ] &&
+       [ -f "$BR_DIR/sysupgrade.tgz" ];then
+        touch /tmp/beam-guard-storage-upgrade
+    fi
     old="$T/upper"
     db="$old/lib/apk/db/installed"
     work="$T/.beam-guard/upgrade-1610"
@@ -62,10 +66,28 @@ bg_migrate() (
     fi
     [ "$(readlink -f "$work")" = "$work" ] && bg_valid_dir "$work" || exit 1
     new=$work/next
+    [ ! -L "$work/before" ] && [ ! -L "$work/compact" ] || exit 1
     if [ ! -d "$work/before" ];then
         bg_valid_dir "$old" || exit 1
         rm -rf "$new"
-        /usr/libexec/beam-guard-clone "$old" "$new"
+        # Only the joined NAND volume is shared between releases. Keep a
+        # full diagnostic copy when it fits. Otherwise use temporary links
+        # and retain just the retired payload after the switch.
+        if [ "$volume" = ubi2_0 ] && [ "$(cat /sys/class/ubi/ubi2_0/name)" = be7000_storage ];then
+            free=$(df -k "$T" | awk 'END {print $(NF-2)}')
+            used=$(du -sk "$old" | cut -f1)
+            case "$free:$used" in *[!0-9:]*|:*|*:) exit 1;; esac
+            if [ "$free" -lt "$((used + 2048))" ];then
+                : >"$work/compact";sync
+            fi
+        fi
+        if [ -f "$work/compact" ];then
+            [ "$volume" = ubi2_0 ] || exit 1
+            echo "Beam Guard: compact slot storage migration" >/dev/kmsg
+            /usr/libexec/beam-guard-clone --stage "$old" "$new"
+        else
+            /usr/libexec/beam-guard-clone "$old" "$new"
+        fi
         touch /tmp/beam-guard-cloned
         for dir in etc etc/apk etc/apk/repositories.d etc/init.d etc/rc.d etc/modules.d etc/modules-boot.d lib lib/apk usr usr/share;do
             [ ! -L "$new/$dir" ] || exit 1
@@ -128,7 +150,14 @@ R30
         mv "$new" "$old";sync
     fi
     cmp -s "$old/etc/.guard-wanted" "$work/wanted" || exit 1
+    if [ -f "$work/compact" ];then
+        [ "$volume" = ubi2_0 ] || exit 1
+        # Idempotent even after a cut between either rename and journal removal.
+        /usr/libexec/beam-guard-clone --detach "$work/before" "$old"
+        sync
+    fi
     rm -f "$J/migrating";sync
+    rm -f /tmp/beam-guard-storage-upgrade
 )
 # S01, after the stock archive was restored. Consume once, before romsync.
 bg_import() (

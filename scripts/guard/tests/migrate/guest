@@ -118,6 +118,11 @@ if [ "$1" = upgrade ] || [ "$deny" = 1 ];then
     # Exercise APK's actual downloader before an offline restore can mask a dangling link.
     grep -qx wget-ssl /etc/be7000-reinstall
     test "$(readlink /usr/bin/wget)" = /bin/uclient-fetch
+    if grep -q 'fixture=dns' /proc/cmdline;then
+        unset -f apk
+        . /dns-test
+        exit 0
+    fi
     uhttpd -f -p 127.0.0.1:8080 -h /pkgs &
     server=$!
     sleep 1
@@ -170,6 +175,13 @@ apk list -I kmod-dummy |grep -F 7.3.10-r4
 test -e /lib/modules/7.3.10/dummy.ko
 if grep -Eq "633d07812d0a02b6c9911f82074f5e29|57e9df598282deb3ba311cb1ec2638b1" /lib/apk/db/installed;then exit 1;fi
 if [ "$deny" = 1 ];then exit 0;fi
+if [ "$1" = again ] && grep -q 'fixture=dns' /proc/cmdline;then
+ sha256sum -c /tmp/nand/dhcp.sha
+ test ! -s /etc/be7000-reinstall
+ apk info -e netshift sing-box
+ echo PASS-dns-persisted
+ exit 0
+fi
 if [ "$1" = again ] || [ "$1" = luci ];then
  mkdir /tmp/feeds
  mv /etc/apk/repositories.d/*.list /tmp/feeds/

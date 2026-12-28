@@ -12,6 +12,7 @@
 #include <unistd.h>
 static char *target;
 static size_t skip;
+static int stage, detach;
 struct link { ino_t ino; char *path; struct link *next; };
 static struct link *links;
 static int attrs(const char *p, const char *out) {
@@ -43,6 +44,15 @@ static int copy(const char *p,const struct stat *s,int type,struct FTW *unused) 
     (void)unused;
     char out[PATH_MAX],buf[PATH_MAX];
     if (snprintf(out,sizeof out,"%s%s",target,p+skip)>=(int)sizeof out) return -1;
+    // A compact migration only removes or atomically replaces staged
+    // entries. Never chmod, chown or write through a link to the live tree.
+    if (detach) {
+        if (type==FTW_NS || type==FTW_DNR) return -1;
+        if (type!=FTW_F || !S_ISREG(s->st_mode) || s->st_nlink<2) return 0;
+        struct stat active;
+        if (lstat(out,&active)) return errno==ENOENT || errno==ENOTDIR ? 0 : -1;
+        return active.st_dev==s->st_dev && active.st_ino==s->st_ino ? unlink(p) : 0;
+    }
     if (type==FTW_D) {
         if (mkdir(out,0700)) return -1;
     } else if (type==FTW_SL) {
@@ -52,6 +62,8 @@ static int copy(const char *p,const struct stat *s,int type,struct FTW *unused) 
         if (symlink(buf,out)) return -1;
     } else if (type!=FTW_F) return -1;
     else if (S_ISREG(s->st_mode)) {
+        // Existing hardlink groups get independent copies, as in a full snapshot.
+        if (stage && s->st_nlink==1) return link(p,out);
         if (file(p,out,s)) return -1;
     } else if (S_ISSOCK(s->st_mode) || mknod(out,s->st_mode,s->st_rdev)) return -1;
     if (lchown(out,s->st_uid,s->st_gid) || (type!=FTW_SL && chmod(out,s->st_mode&07777)) ||
@@ -62,8 +74,18 @@ static int copy(const char *p,const struct stat *s,int type,struct FTW *unused) 
 #include "hook.h"
 int main(int argc,char **argv) {
     if ((argc==4 || argc==5) && !strcmp(argv[1],"--hook")) return run_hook(argv);
+    if (argc==4) {
+        stage=!strcmp(argv[1],"--stage");
+        detach=!strcmp(argv[1],"--detach");
+        if (!stage && !detach) return 2;
+        argc--; argv++;
+    }
     struct stat s;
     if (argc!=3 || lstat(argv[1],&s) || !S_ISDIR(s.st_mode)) return 2;
+    if (detach) {
+        struct stat d;
+        if (lstat(argv[2],&d) || !S_ISDIR(d.st_mode) || d.st_dev!=s.st_dev || d.st_ino==s.st_ino) return 2;
+    }
     skip=strlen(argv[1]); target=argv[2]; umask(077);
     if(nftw(argv[1],copy,16,FTW_PHYS|FTW_MOUNT)) {perror("guard clone");return 1;}
     return 0;
