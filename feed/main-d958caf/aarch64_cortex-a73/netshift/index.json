@@ -2,8 +2,8 @@
   "version": 2,
   "architecture": "aarch64_cortex-a73",
   "packages": {
-    "luci-app-netshift": "0.01122026-r1",
-    "luci-i18n-netshift-ru": "26.275.65112~e57998e",
-    "netshift": "0.9.9-r1"
+    "luci-app-netshift": "0.9.17-r1",
+    "luci-i18n-netshift-ru": "26.354.41462~ff76a7b",
+    "netshift": "0.9.17-r1"
   }
 }
