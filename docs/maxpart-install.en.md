@@ -34,15 +34,17 @@ Use the same `sysupgrade.bin` as the other supported layouts. Before writing, ch
 cat /proc/mtd
 cat /proc/cmdline
 ubinfo -a
+for f in mtd_num eraseblock_size ro_mode volumes_count; do echo "$f $(cat /sys/class/ubi/ubi0/$f)"; done
+for d in /sys/class/ubi/ubi0_[0-9]*; do echo "$(cat $d/name) $(cat $d/type) corrupted=$(cat $d/corrupted) upd_marker=$(cat $d/upd_marker)"; done
 ```
 
-The kernel command line must contain `ubi.mtd=rootfs`. `ubi0` must have exactly three healthy dynamic volumes in the order `kernel`, `rootfs`, `rootfs_data`. If the check fails, stop and do not use `-F`.
+The kernel command line must contain `ubi.mtd=rootfs`. `ubi0` must be the MTD device of `rootfs`, with logical eraseblock size `126976`, `ro_mode` `0`, and exactly three healthy dynamic volumes in the order `kernel`, `rootfs`, `rootfs_data`, each with `corrupted` `0` and `upd_marker` `0`. If the check fails, stop and do not use `-F`.
 
 **A single slot has no automatic rollback.** The upgrade formats the single `rootfs` and restores the settings archive. Files that are not in that archive are removed and are not restored automatically. Back up those files separately. An MTD backup keeps a raw copy, but sysupgrade does not restore those files from it. Save the settings archive and the MTD backup to a computer first. `factory.ubi` and `install-from-stock.sh` are only for the factory dual 40 MiB slots and the Xiaomi U-Boot.
 
 **Stop if you have no verified recovery method.** A backup is not a way back: an interrupted upgrade can leave the only slot unbootable. The Xiaomi dual-slot fallback does not apply here, and this repository does not ship a recovery image for the replacement U-Boot recovery page. Before upgrading, have a verified image and a recovery procedure that you have already checked. If you have none, do not start the upgrade.
 
-Builds published before this guard, 1.6.8 through 1.6.11, do not enforce the maxpart three-volume check. The running system decides whether the single `rootfs` is formatted, and selecting a new sysupgrade file does not install its checks in advance. On those builds a maxpart table is treated as the generic single-slot layout and reaches the format even with an extra volume. The first build with the guard is the first release built from this branch after this change is merged. Until then, perform the `ubinfo -a` check above on the running system before writing, and stop on any extra volume or inconsistent geometry.
+Builds published before this guard, 1.6.8 through 1.6.11, do not enforce the maxpart three-volume check. The running system decides whether the single `rootfs` is formatted, and selecting a new sysupgrade file does not install its checks in advance. On those builds a maxpart table is treated as the generic single-slot layout and reaches the format even with an extra volume. The first build with the guard is the first release built from this branch after this change is merged. Until then, perform the checks above on the running system before writing, and stop on any extra volume, inconsistent geometry, any value mismatch, or any set update marker.
 
 ## Converting from the factory table
 
