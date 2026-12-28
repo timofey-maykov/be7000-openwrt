@@ -18,6 +18,27 @@ For a first IPsec installation, search for `strongswan-default`. The verified se
 
 Beam Guard checks supported packages and fixes before installation. If an operation is queued, reboot and check **System → Beam Guard**. You can restore one previous state, including the settings saved in that snapshot. The current administrator password is retained. [Beam Guard](beam-guard.en.md)
 
+### NetShift updated but the LuCI app stayed on an older release
+
+Some earlier LuCI builds used dates as versions. APK ranks `0.23112026-r1` above `0.9.17-r1` and may skip the app.
+
+If NetShift, its LuCI app and the Russian translation are already installed, back up your NetShift settings to your computer. Connect over the LAN and preview the plan over SSH.
+
+```sh
+apk update && apk add --simulate netshift=0.9.17-r1 luci-app-netshift=0.9.17-r1 luci-i18n-netshift-ru=26.354.41462~ff76a7b
+```
+
+Proceed only if the plan changes only the listed NetShift packages, removes nothing and offers `0.9.17-r1` for the old app. In this case `Downgrading` for LuCI reflects the numbering change.
+
+```sh
+apk add netshift=0.9.17-r1 luci-app-netshift=0.9.17-r1 luci-i18n-netshift-ru=26.354.41462~ff76a7b &&
+apk add netshift luci-app-netshift luci-i18n-netshift-ru
+```
+
+The first command installs the specified versions. The second removes the version pins for future upgrades.
+
+Connections through NetShift may drop during the upgrade. Refresh LuCI and check that NetShift started.
+
 ## Search
 
 Enter a name such as `adguardhome` or words from the description. Filter by feed or use the kernel module, LuCI and theme shortcuts. Exact matches are checked automatically. Select **Проверить** for other results.
