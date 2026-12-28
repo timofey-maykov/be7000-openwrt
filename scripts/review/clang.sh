@@ -13,12 +13,16 @@ ln -s /source.zst "$INPUT/beam-wrt-v1.6.4-linux7.3.8-source.tar.zst"
 increments=/increments
 (cd "$increments" && sha256sum -c "$repo/scripts/rc5/increments.sha256")
 # 1.6.10 inherits the Slim 1.6.9 kernel. Use the firmware's preparation steps.
+# shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
 VERSION=1.6.9
 # Match the candidate firmware tree the series gate builds.
 [[ ${BEAM_CONFIG:-config.be7000} = config.xfrm ]] || export BEAM_PPE_SERIES=1
 here=$repo/scripts/linux738
+# shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
 logs=$work
+# shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
 bp=$work/src/ath-backports
+# shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
 K=$work/src/linux-7.3.10
 export TAR_OPTIONS=--no-same-owner
 source "$repo/scripts/rc5/kernel-prepare.sh"

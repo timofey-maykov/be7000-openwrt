@@ -31,12 +31,16 @@ slim169|slim1611|candidate169)
     repo="$PWD/repo"
     here="$repo/scripts/linux738"
     INPUT="$PWD/inputs"
+    # shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
     increments="$INPUT"
+    # shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
     logs="$INPUT"
+    # shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
     VERSION=1.6.9
+    # shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
     K="$PWD/src/linux-7.3.10"
+    # shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
     bp="$PWD/src/ath-backports"
-    kernel_jobs=$(nproc)
     mkdir "$INPUT"
     (
         cd "$INPUT"
