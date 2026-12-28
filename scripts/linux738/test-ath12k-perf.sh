@@ -76,12 +76,25 @@ ok = False
 detail = "no unguarded he_support block in bss_info_changed"
 if m:
     block = m.group(1)
-    ok = ("WMI_VDEV_PARAM_BA_MODE" in block
-          and "WMI_BA_MODE_BUFFER_SIZE_1024" in block
-          and "info->eht_support ?" in block
-          and re.search(r"if \(info->he_oper\.params\) \{", block) is not None)
+    ba = re.search(
+        r"param_id = WMI_VDEV_PARAM_BA_MODE;.*?"
+        r"ath12k_wmi_vdev_set_param_cmd\(ar, arvif->vdev_id,\s*\n\s*param_id, param_value\)",
+        block, re.S)
+    gate = re.search(r"if \(info->he_oper\.params\) \{", block)
+    ok = False
     detail = "block found but BA mode / 1024 / inner he_oper gate missing"
-check("mac.c BA mode set for any HE bss, 1024 on EHT, he_oper guarded inside",
+    if ba and gate:
+        # The BA command must run before the he_oper.params guard opens,
+        # so an AP whose mac80211 leaves he_oper.params empty still gets
+        # its BA buffer size configured.
+        if ba.start() < gate.start():
+            ok = ("WMI_BA_MODE_BUFFER_SIZE_1024" in block
+                  and "info->eht_support ?" in block)
+            detail = "BA command outside the gate but 1024 on EHT missing"
+        else:
+            ok = False
+            detail = "BA command nested inside the he_oper.params guard"
+check("mac.c BA mode set for any HE bss before the he_oper gate, 1024 on EHT",
       ok, detail)
 check("no old BA gate 'he_support &&\\n ... he_oper.params' left",
       re.search(r"info->he_support &&\s*\n\s*info->he_oper\.params", mac_c) is None,

@@ -182,7 +182,7 @@ once a later flush succeeds, the teardown releases it once.
  	unsigned long event;
  	unsigned char addr[ETH_ALEN];
  	u16 vid;
-@@ -199,6 +238,254 @@
+@@ -199,6 +238,262 @@
  	return port_priv->ppe_port->port_id;
  }
  
@@ -326,7 +326,8 @@ once a later flush succeeds, the teardown releases it once.
 +
 +/* Retry the FDB flush of every parked software port, rescheduling
 + * itself while one stays parked. Ordered against the FDB events,
-+ * under RTNL like every other list walker.
++ * under RTNL like every other list walker. The flush always runs;
++ * a rejoined member keeps its reserved slot once it succeeds.
 + */
 +static void ppe_bridge_flush_retry_work(struct work_struct *work)
 +{
@@ -340,30 +341,37 @@ once a later flush succeeds, the teardown releases it once.
 +		goto out;
 +
 +	list_for_each_entry_safe(sw, tmp, &pb->sw_ports, list) {
-+		struct net_device *master;
++		struct net_device *master = NULL;
 +
 +		if (!sw->pending_flush)
 +			continue;
 +
++		/* The flush runs first, every time: a rejoin that still fails
++		 * it stays parked, and hardware access recovered is the way
++		 * out, not the membership. The membership only decides
++		 * what a success does with the entry.
++		 */
++		if (ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true))
++			continue;
++
 +		if (sw->netdev) {
-+			/* A rejoin that still fails its flush keeps the
-+			 * reservation and this retry: releasing it would
-+			 * hand the slot of an active member to the
-+			 * teardown paths.
-+			 */
 +			rcu_read_lock();
 +			master = netdev_master_upper_dev_get_rcu(sw->netdev);
 +			rcu_read_unlock();
-+			if (master)
-+				continue;
++		}
++
++		/* A member that came back to an offloaded bridge keeps its
++		 * slot and works again; an entry with no device left or no
++		 * bridge to serve releases the reservation, once.
++		 */
++		if (master && ppe_bridge_is_offloaded(pb, master)) {
++			sw->pending_flush = false;
++			continue;
 +		}
 +
 +		/* A failed flush keeps the reservation, so the first
 +		 * success releases the entry and the slot together, once.
 +		 */
-+		if (ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true))
-+			continue;
-+
 +		ppe_bridge_sw_port_release(pb, sw);
 +	}
 +
@@ -437,7 +445,7 @@ once a later flush succeeds, the teardown releases it once.
  /* Find the VSI backing (bridge, VID), negative when there is none. */
  static int ppe_bridge_vsi_find(struct ppe_bridge *pb, struct net_device *br,
  			       u16 vid)
-@@ -1478,23 +1765,55 @@
+@@ -1478,23 +1773,55 @@
  	struct netdev_notifier_changeupper_info *info;
  	int ret = 0;
  
@@ -499,7 +507,7 @@ once a later flush succeeds, the teardown releases it once.
  		break;
  	}
  
-@@ -1532,6 +1851,26 @@
+@@ -1532,6 +1859,26 @@
  	ether_addr_copy(entry.addr, fdb_work->addr);
  	entry.vsi = vsi;
  	entry.port = fdb_work->host_addr ? 0 : port;
@@ -526,7 +534,7 @@ once a later flush succeeds, the teardown releases it once.
  	entry.is_static = true;
  
  	if (fdb_work->event == SWITCHDEV_FDB_ADD_TO_DEVICE) {
-@@ -1559,6 +1898,8 @@
+@@ -1559,6 +1906,8 @@
  out:
  	rtnl_unlock();
  	dev_put(fdb_work->dev);
@@ -535,7 +543,7 @@ once a later flush succeeds, the teardown releases it once.
  	kfree(fdb_work);
  }
  
-@@ -1583,6 +1924,7 @@
+@@ -1583,6 +1932,7 @@
  	struct ppe_bridge *pb = port_priv->ppe_port->ppe_dev->bridge;
  	struct ppe_bridge_fdb_work *fdb_work;
  	bool host_addr;
@@ -543,7 +551,7 @@ once a later flush succeeds, the teardown releases it once.
  
  	if (!bridge_offload)
  		return 0;
-@@ -1593,12 +1935,21 @@
+@@ -1593,12 +1943,21 @@
  	if (fdb_info->locked)
  		return 0;
  
@@ -569,7 +577,7 @@ once a later flush succeeds, the teardown releases it once.
  
  	fdb_work = kzalloc(sizeof(*fdb_work), GFP_ATOMIC);
  	if (!fdb_work)
-@@ -1607,6 +1958,7 @@
+@@ -1607,6 +1966,7 @@
  	INIT_WORK(&fdb_work->work, ppe_bridge_fdb_work_fn);
  	fdb_work->pb = pb;
  	fdb_work->dev = dev;
@@ -577,7 +585,7 @@ once a later flush succeeds, the teardown releases it once.
  	fdb_work->event = event;
  	ether_addr_copy(fdb_work->addr, fdb_info->addr);
  	fdb_work->vid = fdb_info->vid;
-@@ -1615,6 +1967,8 @@
+@@ -1615,6 +1975,8 @@
  				     event == SWITCHDEV_FDB_ADD_TO_DEVICE;
  
  	dev_hold(dev);
@@ -586,7 +594,7 @@ once a later flush succeeds, the teardown releases it once.
  	queue_work(pb->fdb_wq, &fdb_work->work);
  
  	return 0;
-@@ -1768,7 +2122,9 @@
+@@ -1768,7 +2130,9 @@
  
  	hash_init(pb->fdb_ht);
  	hash_init(pb->mdb_ht);
@@ -596,7 +604,7 @@ once a later flush succeeds, the teardown releases it once.
  
  	pb->fdb_wq = alloc_ordered_workqueue("ppe_bridge_fdb", 0);
  	if (!pb->fdb_wq) {
-@@ -1832,13 +2188,15 @@
+@@ -1832,13 +2196,15 @@
  	unregister_switchdev_notifier(&pb->switchdev_nb);
  	unregister_netdevice_notifier(&pb->netdev_nb);
  
@@ -614,7 +622,7 @@ once a later flush succeeds, the teardown releases it once.
  	destroy_workqueue(pb->fdb_wq);
  
  	hash_for_each_safe(pb->fdb_ht, bkt, tmp, fdb, node) {
-@@ -1846,6 +2204,8 @@
+@@ -1846,6 +2212,8 @@
  		kfree(fdb);
  	}
  

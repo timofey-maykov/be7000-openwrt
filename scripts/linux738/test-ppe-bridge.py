@@ -151,12 +151,20 @@ assert add.count("ppe_vp_get_dst(pb->ppe_dev, dev)") == 1, (
     "the rejoin path can take a second virtual port")
 assert "dev_hold(dev);" in add, (
     "a parked entry holds no reference on its net device")
-# The retry never releases the slot of a member that rejoined a bridge,
-# and an entry whose device unregistered has no membership left to check.
+# The retry flushes a parked entry even when its port rejoined a bridge:
+# the membership decides what a success does, not whether the flush runs.
+# A member of an offloaded bridge keeps its slot, a parked entry with no
+# offloaded master releases the reservation once.
+assert retry.find("ppe_fdb_port_flush") > retry.find("if (!sw->pending_flush)"), (
+    "the retry flushes no parked entry of a rejoined member")
 assert "netdev_master_upper_dev_get_rcu(sw->netdev)" in retry, (
     "the flush retry can release the slot of a rejoined member")
-assert retry.find("netdev_master_upper_dev_get_rcu(sw->netdev)") < retry.find("ppe_fdb_port_flush"), (
-    "the retry flushes a rejoined member before checking its membership")
+assert retry.find("ppe_fdb_port_flush") < retry.find("netdev_master_upper_dev_get_rcu"), (
+    "the retry decides on the membership before flushing a parked entry")
+assert "ppe_bridge_is_offloaded(pb, master)" in retry, (
+    "a rejoined member can release the slot of a bridge still offloaded")
+assert retry.find("sw->pending_flush = false;") > retry.find("ppe_bridge_is_offloaded(pb, master)"), (
+    "a rejoined member stays parked after its flush succeeds")
 assert "if (sw->netdev)" in retry, (
     "the retry dereferences the netdev of an unregistered port")
 

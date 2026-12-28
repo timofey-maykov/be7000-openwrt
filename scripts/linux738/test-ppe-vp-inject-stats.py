@@ -56,9 +56,17 @@ for stat in ("PPE_VP_TX_QUEUE_BUSY", "PPE_VP_TX_NO_MEM"):
 show = function(vp_c, "static void ppe_vp_stats_show(")
 assert "stat <= PPE_VP_INGRESS_INJECT_FAILED" in show, (
     "the seen sum no longer stops at the ingress reasons")
-for stat in ("PPE_VP_TX_QUEUE_BUSY", "PPE_VP_TX_NO_MEM"):
-    assert stat in show, f"{stat} is not printed on the vp_edma line"
-assert show.count("%llu") >= 12, "the vp_edma format string lost arguments"
+# The vp_edma line is checked on its own: counting the placeholders of the
+# whole function would let a removed field hide behind the vp_ingress ones.
+edma_fmt = show[show.index('"vp_edma'):show.index('\\n",', show.index('"vp_edma'))]
+assert edma_fmt.count("%llu") == 12, (
+    f"the vp_edma format string lost or gained arguments: "
+    f"{edma_fmt.count('%llu')} of 12")
+for stat in ("PPE_VP_TX_QUEUE_BUSY", "PPE_VP_TX_NO_MEM", "PPE_VP_TX_NO_DESC",
+             "PPE_VP_TX_FAILED"):
+    assert f"count[{stat}]" in show, f"{stat} is not printed on the vp_edma line"
+assert "count[PPE_VP_RX_DROP]" in show, (
+    "the vp_edma line lost the rx_drop argument")
 
 print("PASS PPE VP inject failure counters: queue busy, no memory and "
       "no descriptor are counted in the inject path, the submit failure "
