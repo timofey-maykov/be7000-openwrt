@@ -24,7 +24,9 @@ wireless port may already sit in its bridge when the first PPE port
 joins, and that join is what makes the driver take the virtual port.
 
 The station entries go first when the virtual port is released, so no FDB
-entry outlives the port it points at.
+entry outlives the port it points at. A failed flush never recycles the
+slot: the entry stays parked and a retry work releases the reservation
+once a later flush succeeds, the teardown releases it once.
 ---
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe.c
@@ -105,7 +107,7 @@ entry outlives the port it points at.
  
  /**
   * struct ppe_bridge_vsi - State of a VSI backing an offloaded bridge.
-@@ -91,6 +93,29 @@
+@@ -91,6 +93,33 @@
  	bool forwarding;
  };
  
@@ -114,6 +116,9 @@ entry outlives the port it points at.
 + * @list: Linkage into the list of software ports of the bridge.
 + * @netdev: The software port, for example a wireless VAP.
 + * @vp: PPE port id of the virtual port bound to @netdev.
++ * @pending_flush: The FDB flush of @vp failed, so the entry stays
++ * linked and the slot reserved until a retry succeeds or the bridge
++ * teardown releases it once.
 + * @rcu: Grace period before the entry is freed.
 + *
 + * A software port of the bridge has no PPE port of its own, so a frame
@@ -129,30 +134,38 @@ entry outlives the port it points at.
 +	struct list_head list;
 +	struct net_device *netdev;
 +	int vp;
++	bool pending_flush;
 +	struct rcu_head rcu;
 +};
 +
  /* The bridge port flags the offload supports, matching the defaults of
   * a newly added bridge port.
   */
-@@ -112,6 +137,8 @@
+@@ -112,8 +141,12 @@
   * hardware table.
   * @mdb_ht: Offloaded multicast groups, hashed like @fdb_ht.
   * @xlt_used: Allocation bitmap of the ingress VLAN translation rules.
+- * @shutdown: Tear-down in progress, stops the FDB synchronization from
+- * rescheduling itself.
 + * @sw_ports: Software ports of the offloaded bridges and their virtual
 + * ports.
-  * @shutdown: Tear-down in progress, stops the FDB synchronization from
-  * rescheduling itself.
++ * @flush_retry: Delayed work retrying the FDB flushes of the software
++ * ports whose first flush failed.
++ * @shutdown: Tear-down in progress, stops the FDB synchronization and
++ * the flush retries from rescheduling themselves.
   * @vsis: State of the PPE VSIs.
-@@ -132,6 +159,7 @@
+  * @ports: Bridge state of the PPE ports, indexed by port ID.
+  *
+@@ -132,6 +165,8 @@
  	DECLARE_HASHTABLE(fdb_ht, 8);
  	DECLARE_HASHTABLE(mdb_ht, 6);
  	DECLARE_BITMAP(xlt_used, PPE_XLT_RULE_TBL_ENTRIES);
 +	struct list_head sw_ports;
++	struct delayed_work flush_retry;
  	bool shutdown;
  	struct ppe_bridge_vsi vsis[PPE_VSI_TBL_ENTRIES];
  	struct ppe_bridge_port ports[];
-@@ -179,12 +207,15 @@
+@@ -179,12 +214,15 @@
   * @host_addr: Entry points to the CPU port instead of the PPE port,
   * used for the addresses of the bridge itself and for addresses on
   * software ports of the bridge (assisted learning).
@@ -168,12 +181,10 @@ entry outlives the port it points at.
  	unsigned long event;
  	unsigned char addr[ETH_ALEN];
  	u16 vid;
-@@ -197,8 +228,158 @@
- 	struct edma_port_priv *port_priv = netdev_priv(dev);
- 
+@@ -199,6 +237,226 @@
  	return port_priv->ppe_port->port_id;
-+}
-+
+ }
+ 
 +/* The virtual port of a software port of the bridge, negative when the
 + * port is not one of them or has none bound.
 + */
@@ -187,12 +198,14 @@ entry outlives the port it points at.
 +		return -ENOENT;
 +
 +	/* Also called from the atomic switchdev notifier context, which does
-+	 * not hold RTNL, so the list is walked under RCU.
++	 * not hold RTNL, so the list is walked under RCU. A software port
++	 * whose flush failed is parked: its slot stays reserved until the
++	 * retry or the teardown releases it, and it takes no new entries.
 +	 */
 +	rcu_read_lock();
 +	list_for_each_entry_rcu(sw, &pb->sw_ports, list)
 +		if (sw->netdev == dev) {
-+			vp = sw->vp;
++			vp = sw->pending_flush ? -ENOENT : sw->vp;
 +			break;
 +		}
 +	rcu_read_unlock();
@@ -231,6 +244,16 @@ entry outlives the port it points at.
 +	if (ppe_bridge_sw_port_vp(pb, dev) >= 0)
 +		return 0;
 +
++	list_for_each_entry(sw, &pb->sw_ports, list)
++		if (sw->netdev == dev) {
++			/* A parked entry is back in business: the rejoin
++			 * keeps its slot and clears the reservation state.
++			 */
++			if (sw->pending_flush)
++				sw->pending_flush = false;
++			return 0;
++		}
++
 +	vp = ppe_vp_get_dst(pb->ppe_dev, dev);
 +	if (vp < 0)
 +		return vp;
@@ -243,29 +266,87 @@ entry outlives the port it points at.
 +
 +	sw->netdev = dev;
 +	sw->vp = vp;
++	/* A failed flush keeps the entry past NETDEV_UNREGISTER, so the
++	 * reference goes with the entry.
++	 */
++	dev_hold(dev);
 +	list_add_tail_rcu(&sw->list, &pb->sw_ports);
 +
 +	return 0;
- }
- 
++}
++
++/* Unlink the entry and release the slot it kept reserved, exactly
++ * once per entry: every release path funnels into here.
++ */
++static void ppe_bridge_sw_port_release(struct ppe_bridge *pb,
++				       struct ppe_bridge_sw_port *sw)
++{
++	list_del_rcu(&sw->list);
++	dev_put(sw->netdev);
++	ppe_vp_put(pb->ppe_dev, sw->vp);
++	kfree_rcu(sw, rcu);
++}
++
 +static void ppe_bridge_sw_port_free(struct ppe_bridge *pb,
 +				    struct ppe_bridge_sw_port *sw)
 +{
-+	/* The station entries installed towards the virtual port go first,
-+	 * they would otherwise outlive the port they point at. A failed
-+	 * flush means the hardware is going down: keep the slot reserved,
-+	 * stale entries must not gain a recycled owner.
++	/* The station entries go first, they would otherwise outlive
++	 * the port they point at. A failed flush parks the entry so
++	 * the stale entries never gain a recycled owner: the retry work
++	 * releases it once a later flush succeeds, the teardown skips
++	 * the flush and releases it once, the entries die with the
++	 * hardware tables anyway.
 +	 */
-+	if (ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true)) {
-+		netdev_err(sw->netdev, "FDB flush failed, VP %d leaked\n",
++	if (!pb->shutdown && ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true)) {
++		netdev_err(sw->netdev,
++			   "FDB flush failed, VP %d reserved, retry pending\n",
 +			   sw->vp);
-+		list_del_rcu(&sw->list);
-+		kfree_rcu(sw, rcu);
++		sw->pending_flush = true;
++		queue_delayed_work(pb->fdb_wq, &pb->flush_retry,
++				   PPE_BRIDGE_FDB_SYNC_INTERVAL);
 +		return;
 +	}
-+	list_del_rcu(&sw->list);
-+	ppe_vp_put(pb->ppe_dev, sw->vp);
-+	kfree_rcu(sw, rcu);
++
++	ppe_bridge_sw_port_release(pb, sw);
++}
++
++/* Retry the FDB flush of every parked software port, rescheduling
++ * itself while one stays parked. Ordered against the FDB events,
++ * under RTNL like every other list walker.
++ */
++static void ppe_bridge_flush_retry_work(struct work_struct *work)
++{
++	struct ppe_bridge *pb = container_of(work, struct ppe_bridge,
++					     flush_retry.work);
++	struct ppe_bridge_sw_port *sw, *tmp;
++	bool pending = false;
++
++	rtnl_lock();
++	if (pb->shutdown)
++		goto out;
++
++	list_for_each_entry_safe(sw, tmp, &pb->sw_ports, list) {
++		if (!sw->pending_flush)
++			continue;
++
++		/* A failed flush keeps the reservation, so the first
++		 * success releases the entry and the slot together, once.
++		 */
++		if (ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true))
++			continue;
++
++		ppe_bridge_sw_port_release(pb, sw);
++	}
++
++	list_for_each_entry(sw, &pb->sw_ports, list)
++		if (sw->pending_flush)
++			pending = true;
++
++	if (pending)
++		queue_delayed_work(pb->fdb_wq, &pb->flush_retry,
++				   PPE_BRIDGE_FDB_SYNC_INTERVAL);
++out:
++	rtnl_unlock();
 +}
 +
 +static void ppe_bridge_sw_port_del(struct ppe_bridge *pb,
@@ -327,14 +408,14 @@ entry outlives the port it points at.
  /* Find the VSI backing (bridge, VID), negative when there is none. */
  static int ppe_bridge_vsi_find(struct ppe_bridge *pb, struct net_device *br,
  			       u16 vid)
-@@ -1478,8 +1659,35 @@
+@@ -1478,23 +1736,55 @@
  	struct netdev_notifier_changeupper_info *info;
  	int ret = 0;
  
 -	if (!edma_port_dev_check(dev))
 +	if (!bridge_offload)
-+		return NOTIFY_DONE;
-+
+ 		return NOTIFY_DONE;
+ 
 +	/* A software port of an offloaded bridge, a wireless VAP for
 +	 * example, has no PPE port and is reached through a virtual port
 +	 * of its own.
@@ -359,12 +440,12 @@ entry outlives the port it points at.
 +			break;
 +		}
 +
- 		return NOTIFY_DONE;
++		return NOTIFY_DONE;
 +	}
- 
++
  	switch (event) {
  	case NETDEV_CHANGEUPPER:
-@@ -1487,14 +1695,19 @@
+ 		info = ptr;
  		if (!netif_is_bridge_master(info->upper_dev))
  			break;
  
@@ -389,7 +470,7 @@ entry outlives the port it points at.
  		break;
  	}
  
-@@ -1532,6 +1745,18 @@
+@@ -1532,6 +1822,18 @@
  	ether_addr_copy(entry.addr, fdb_work->addr);
  	entry.vsi = vsi;
  	entry.port = fdb_work->host_addr ? 0 : port;
@@ -408,7 +489,7 @@ entry outlives the port it points at.
  	entry.is_static = true;
  
  	if (fdb_work->event == SWITCHDEV_FDB_ADD_TO_DEVICE) {
-@@ -1559,6 +1784,8 @@
+@@ -1559,6 +1861,8 @@
  out:
  	rtnl_unlock();
  	dev_put(fdb_work->dev);
@@ -417,7 +498,7 @@ entry outlives the port it points at.
  	kfree(fdb_work);
  }
  
-@@ -1583,6 +1810,7 @@
+@@ -1583,6 +1887,7 @@
  	struct ppe_bridge *pb = port_priv->ppe_port->ppe_dev->bridge;
  	struct ppe_bridge_fdb_work *fdb_work;
  	bool host_addr;
@@ -425,7 +506,7 @@ entry outlives the port it points at.
  
  	if (!bridge_offload)
  		return 0;
-@@ -1593,12 +1821,21 @@
+@@ -1593,12 +1898,21 @@
  	if (fdb_info->locked)
  		return 0;
  
@@ -451,7 +532,7 @@ entry outlives the port it points at.
  
  	fdb_work = kzalloc(sizeof(*fdb_work), GFP_ATOMIC);
  	if (!fdb_work)
-@@ -1607,6 +1844,7 @@
+@@ -1607,6 +1921,7 @@
  	INIT_WORK(&fdb_work->work, ppe_bridge_fdb_work_fn);
  	fdb_work->pb = pb;
  	fdb_work->dev = dev;
@@ -459,7 +540,7 @@ entry outlives the port it points at.
  	fdb_work->event = event;
  	ether_addr_copy(fdb_work->addr, fdb_info->addr);
  	fdb_work->vid = fdb_info->vid;
-@@ -1615,6 +1853,8 @@
+@@ -1615,6 +1930,8 @@
  				     event == SWITCHDEV_FDB_ADD_TO_DEVICE;
  
  	dev_hold(dev);
@@ -468,15 +549,35 @@ entry outlives the port it points at.
  	queue_work(pb->fdb_wq, &fdb_work->work);
  
  	return 0;
-@@ -1768,6 +2008,7 @@
+@@ -1768,7 +2085,9 @@
  
  	hash_init(pb->fdb_ht);
  	hash_init(pb->mdb_ht);
 +	INIT_LIST_HEAD(&pb->sw_ports);
  	INIT_DELAYED_WORK(&pb->fdb_sync, ppe_bridge_fdb_sync_work);
++	INIT_DELAYED_WORK(&pb->flush_retry, ppe_bridge_flush_retry_work);
  
  	pb->fdb_wq = alloc_ordered_workqueue("ppe_bridge_fdb", 0);
-@@ -1846,6 +2087,8 @@
+ 	if (!pb->fdb_wq) {
+@@ -1832,13 +2151,15 @@
+ 	unregister_switchdev_notifier(&pb->switchdev_nb);
+ 	unregister_netdevice_notifier(&pb->netdev_nb);
+ 
+-	/* Stop the FDB synchronization from rescheduling itself before
+-	 * cancelling it, the flag is checked under RTNL.
++	/* Stop the FDB synchronization and the flush retries from
++	 * rescheduling themselves before cancelling them, the flags are
++	 * checked under RTNL.
+ 	 */
+ 	rtnl_lock();
+ 	pb->shutdown = true;
+ 	rtnl_unlock();
+ 	cancel_delayed_work_sync(&pb->fdb_sync);
++	cancel_delayed_work_sync(&pb->flush_retry);
+ 	destroy_workqueue(pb->fdb_wq);
+ 
+ 	hash_for_each_safe(pb->fdb_ht, bkt, tmp, fdb, node) {
+@@ -1846,6 +2167,8 @@
  		kfree(fdb);
  	}
  

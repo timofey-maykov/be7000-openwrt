@@ -76,5 +76,68 @@ assert "ppe_bridge_replay_joins(pb);" in setup, (
 assert setup.find("ppe_bridge_replay_joins(pb);") > switchdev_nb, (
     "the join replay runs before the notifiers are registered")
 
+# A failed FDB flush must not recycle the virtual port: the entry is
+# parked, the flush is retried, and a successful retry or the teardown
+# releases the reservation exactly once.
+parked = body(br_c, "static void ppe_bridge_sw_port_free(")
+assert "sw->pending_flush = true;" in parked, (
+    "a failed flush frees the reservation instead of parking the entry")
+assert "list_del_rcu(&sw->list);" not in parked, (
+    "a failed flush unlinks the entry it must keep parked")
+release = body(br_c, "static void ppe_bridge_sw_port_release(")
+assert "list_del_rcu(&sw->list);" in release, "release never unlinks the entry"
+assert "dev_put(sw->netdev);" in release, "release never drops the netdev ref"
+assert release.count("ppe_vp_put(pb->ppe_dev, sw->vp);") == 1, (
+    "release does not put the virtual port exactly once")
+assert "kfree_rcu(sw, rcu);" in release, "release never frees the entry"
+assert "ppe_bridge_sw_port_release(pb, sw);" in parked, (
+    "the free path does not funnel into the single release")
+assert "!pb->shutdown" in parked, (
+    "the teardown flushes instead of releasing a parked slot once")
+assert parked.find("queue_delayed_work(pb->fdb_wq, &pb->flush_retry,") > parked.find("sw->pending_flush = true;"), (
+    "a parked entry schedules no flush retry")
+
+# The retry work releases the reservation once a flush succeeds and
+# keeps rescheduling while one stays parked, never past shutdown.
+retry = body(br_c, "static void ppe_bridge_flush_retry_work(")
+assert "rtnl_lock();" in retry, "the flush retry takes no RTNL"
+assert "rtnl_unlock();" in retry, "the flush retry drops no RTNL"
+assert "if (pb->shutdown)" in retry, "the flush retry ignores the shutdown flag"
+assert "if (!sw->pending_flush)" in retry, "the flush retry walks non parked entries"
+assert retry.count("ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true)") == 1, (
+    "the retry flushes more than once per round")
+assert "ppe_bridge_sw_port_release(pb, sw);" in retry, (
+    "a successful retry releases the entry through no single release")
+assert retry.count("ppe_bridge_sw_port_release(pb, sw);") == 1, (
+    "the retry releases more than once per parked entry")
+assert "queue_delayed_work(pb->fdb_wq, &pb->flush_retry," in retry, (
+    "a still parked entry schedules no next retry")
+
+# A parked entry takes no new stations and a rejoin keeps its slot
+# instead of taking a second virtual port.
+lookup = body(br_c, "static int ppe_bridge_sw_port_vp(")
+assert "sw->pending_flush ? -ENOENT : sw->vp" in lookup, (
+    "a parked entry still resolves its virtual port")
+add = body(br_c, "static int ppe_bridge_sw_port_add(")
+assert "sw->pending_flush = false;" in add, (
+    "a rejoined parked entry keeps its reservation state")
+assert add.count("ppe_vp_get_dst(pb->ppe_dev, dev)") == 1, (
+    "the rejoin path can take a second virtual port")
+assert "dev_hold(dev);" in add, (
+    "a parked entry holds no reference on its net device")
+
+# The teardown cancels the retry and releases every parked entry once,
+# no double put survives it.
+destroy = body(br_c, "void ppe_bridge_destroy(")
+assert "cancel_delayed_work_sync(&pb->flush_retry);" in destroy, (
+    "the teardown cancels no flush retry")
+assert "INIT_DELAYED_WORK(&pb->flush_retry, ppe_bridge_flush_retry_work);" in body(br_c, "int ppe_bridge_setup("), (
+    "the setup initializes no flush retry work")
+assert br_c.count("ppe_vp_put(pb->ppe_dev, sw->vp);") == 1, (
+    "more than one path puts the virtual port of a software port")
+assert "dev_put(sw->netdev);" not in parked and "dev_put(sw->netdev);" not in retry, (
+    "the release is split outside the single release helper")
+
 print("PASS PPE bridge: software ports RCU protected, bridge state published "
-      "before notifiers, joins replayed at setup")
+      "before notifiers, joins replayed at setup, failed flush parked with "
+      "single release on retry or teardown")
