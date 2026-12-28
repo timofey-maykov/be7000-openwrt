@@ -34,7 +34,9 @@ for arg in "$@"; do
   esac
 done
 
-state() { RT "cat /sys/module/qcom_ppe/parameters/bridge_offload" 2>/dev/null; }
+state() { # normalize 1/0 and Y/N renders across kmod versions
+  RT "cat /sys/module/qcom_ppe/parameters/bridge_offload" 2>/dev/null | tr 'YN' '10' | tr -d '\n'
+}
 
 PPE_HELPER=/usr/libexec/be7000-ppe
 
