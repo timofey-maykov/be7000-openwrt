@@ -14,6 +14,8 @@ increments=/increments
 (cd "$increments" && sha256sum -c "$repo/scripts/rc5/increments.sha256")
 # 1.6.10 inherits the Slim 1.6.9 kernel. Use the firmware's preparation steps.
 VERSION=1.6.9
+# Match the candidate firmware tree the series gate builds.
+[[ ${BEAM_CONFIG:-config.be7000} = config.xfrm ]] || export BEAM_PPE_SERIES=1
 here=$repo/scripts/linux738
 logs=$work
 bp=$work/src/ath-backports

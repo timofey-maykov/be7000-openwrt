@@ -33,7 +33,7 @@ def verify(kernel, *, candidate=False):
     opts = sorted(re.findall(r'^CONFIG_\w+=[ym]$', (kernel/'.config').read_text(), re.M))
     tx = kernel/'drivers/net/ethernet/qualcomm/ppe/edma_tx.c'
     identity = ('\n'.join(opts)+'\n').encode()+hashlib.sha256(tx.read_bytes()).digest()
-    if PROFILE['recipe'] in ('slim169','slim1611'):
+    if PROFILE['recipe'] in ('slim169','slim1611','candidate169'):
         identity += hashlib.sha256(tx.with_name('ppe_port.c').read_bytes()).digest()
         identity += LINUX.encode()+bytes.fromhex(pins['Module.symvers'])
     if hashlib.md5(identity).hexdigest()!=ABI:
