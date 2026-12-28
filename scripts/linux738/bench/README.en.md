@@ -1,6 +1,6 @@
 # Wi-Fi offload benchmark scripts
 
-These are the measurement scripts behind the PR [#149](https://github.com/timofey-maykov/be7000-openwrt/pull/149) numbers. They drive a BE7000 under test and a wired iperf3 client over ssh, against a wifi relay that runs `iperf3 -s`. The full results and the analysis live in [`../OFFLOAD-NOTES.md`](../OFFLOAD-NOTES.md) and [`../../docs/benchmarks.en.md`](../../docs/benchmarks.en.md).
+These are the measurement scripts behind the PR [#149](https://github.com/timofey-maykov/be7000-openwrt/pull/149) numbers. They drive a BE7000 under test and a wired iperf3 client over ssh, against a wifi relay that runs `iperf3 -s -p 5300` (the scripts default to `RELAY_PORT=5300`). The full results and the analysis live in [`../OFFLOAD-NOTES.md`](../OFFLOAD-NOTES.md) and [`../../../docs/benchmarks.en.md`](../../../docs/benchmarks.en.md).
 
 ## Layout
 
