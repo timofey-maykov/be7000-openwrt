@@ -89,7 +89,7 @@ Two caveats. Almost all the load that remains with offload is softirq, 35 to 39 
 
 ## Wi-Fi offload bench, bridged and routed
 
-December 27, 2026, BE7000. The full matrix: bridge versus routed topology, hardware offload off and on, branch firmware versus official 1.6.10.
+December 27, 2026, BE7000. The full matrix: bridge versus routed topology, `flow_offloading_hw` off and on, branch firmware versus official 1.6.10. The `flow_offloading`/`flow_offloading_hw` firewall toggle is a runtime path selector and does not change the `bridge_offload` module parameter.
 
 Rig. A wired box at 192.168.1.2 runs iperf3. It sends through the BE7000 to a relay on a Mac over 5 GHz, channel 36, 80 MHz, EHT, 2SS, HE-MCS11, PHY 1200.9 Mbit/s. The relay is a socks5 proxy on port 5300. 10 parallel streams, 45 second windows, both directions. Bridged: the AP sits in lan, the Wi-Fi side stays in 192.168.1.0/24. Routed: the AP sits in wlan, 192.168.77.0/24, no NAT on the test path. The same rig ran every cell.
 
@@ -108,7 +108,7 @@ Throughput in Mbit/s, receiver side, medians. CPU in median busy cores, off/on.
 
 Findings.
 
-On the branch the toggle is throughput-neutral in both topologies. DL medians move 1 to 2 percent, inside the noise. The UL spread is radio airtime.
+On the branch the download medians move 1 to 2 percent between the toggle states, inside the noise. The upload medians differ more than the noise: 483 versus 707 Mbit/s bridged and 695 versus 630 Mbit/s routed, the pairs disagree on direction, and this matrix alone does not show whether the toggle or the radio caused it.
 
 The offload engages. Mid-test on routed, conntrack entries for the 192.168.1.2 to 192.168.77.186:5300 flows carry the `[HW_OFFLOAD]` tag, PPE per-flow counters tick at iperf volume, for example `192.168.1.2:40880 -> 192.168.77.186:5300 packets:176064 bytes:158578586`, and PPE port counters show about 4x fewer punt-to-CPU packets with hw on, from a labeled session-console capture.
 
