@@ -123,7 +123,7 @@ def main():
             if name == 'kmod-iptunnel4':
                 hooks = scripts
         if name == 'kmod-ath12k':
-            revision = '7.3.10.7.2-r12' if xfrm else '7.3.10.7.2-r10'
+            revision = '7.3.10.7.2-r12' if xfrm else '7.3.10.7.2-r11'
         info.update(version=version if name == 'kernel' else revision, depends=' '.join(deps))
         dest = feed / (name + '-' + info['version'] + '.apk')
         with TemporaryDirectory() as temp:
