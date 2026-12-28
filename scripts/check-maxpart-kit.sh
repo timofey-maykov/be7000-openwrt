@@ -257,4 +257,41 @@ for readme in README.en.md README.md README.zh.md; do
 		done
 done
 
+# Every published release ships without the maxpart three-volume check, so each
+# guard sentence in the docs has to name all of them from 1.6.8 on, when the
+# maxpart work started. The sentences go stale silently otherwise: 1.6.11
+# shipped after they were written and nothing caught it. Derive the list from
+# docs/release-notes and require each of the maxpart docs to name every release
+# from 1.6.8 to the newest one.
+published=$(
+	for note in "$root"/docs/release-notes/v*.md; do
+		[ -e "$note" ] || continue
+		basename "$note" .md | sed 's/^v//'
+	done | grep -E '^1\.6\.' | sort -V |
+		awk -v first=1.6.8 '
+			{ seen = seen || ($0 == first) }
+			seen { print }
+		'
+)
+[ -n "$published" ] || { echo 'no published release notes found' >&2; exit 1; }
+for doc in README.en.md README.md README.zh.md docs/features.en.md docs/features.md \
+	docs/features.zh.md docs/maxpart-install.en.md docs/maxpart-install.md \
+	docs/maxpart-install.zh.md; do
+	[ -f "$root/$doc" ] || { echo "missing $doc" >&2; exit 1; }
+	# The guard sentence is the one line in the doc that names maxpart and the
+	# oldest guarded release. Checking the whole file would pass on a mention
+	# elsewhere, which is how the 1.6.11 release slipped past this.
+	guard=$(grep 'maxpart' "$root/$doc" | grep -F '1.6.8')
+	[ -n "$guard" ] || {
+		echo "$doc has no maxpart guard sentence naming 1.6.8" >&2
+		exit 1
+	}
+	for release in $published; do
+		printf '%s\n' "$guard" | grep -Fq "$release" || {
+			echo "$doc guard sentence does not name published release $release" >&2
+			exit 1
+		}
+	done
+done
+
 echo "maxpart U-Boot kit checks passed"
