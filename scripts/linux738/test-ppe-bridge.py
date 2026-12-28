@@ -120,18 +120,28 @@ assert retry.count("ppe_bridge_sw_port_release(pb, sw);") == 1, (
 assert "queue_delayed_work(pb->fdb_wq, &pb->flush_retry," in retry, (
     "a still parked entry schedules no next retry")
 
-# A parked entry takes no new stations and a rejoin keeps its slot
-# instead of taking a second virtual port.
+# A parked entry takes no new stations. A rejoin flushes the old
+# entries before clearing the reservation and keeps its slot instead of
+# taking a second virtual port.
 lookup = body(br_c, "static int ppe_bridge_sw_port_vp(")
 assert "sw->pending_flush ? -ENOENT : sw->vp" in lookup, (
     "a parked entry still resolves its virtual port")
 add = body(br_c, "static int ppe_bridge_sw_port_add(")
+assert "ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true)" in add, (
+    "a rejoin clears its reservation without flushing the old entries")
 assert "sw->pending_flush = false;" in add, (
     "a rejoined parked entry keeps its reservation state")
+assert add.find("sw->pending_flush = false;") > add.find("ppe_fdb_port_flush"), (
+    "a rejoin clears the reservation before its flush succeeds")
 assert add.count("ppe_vp_get_dst(pb->ppe_dev, dev)") == 1, (
     "the rejoin path can take a second virtual port")
 assert "dev_hold(dev);" in add, (
     "a parked entry holds no reference on its net device")
+# The retry never releases the slot of a member that rejoined a bridge.
+assert "netdev_master_upper_dev_get_rcu(sw->netdev)" in retry, (
+    "the flush retry can release the slot of a rejoined member")
+assert retry.find("netdev_master_upper_dev_get_rcu(sw->netdev)") < retry.find("ppe_fdb_port_flush"), (
+    "the retry flushes a rejoined member before checking its membership")
 
 # The teardown cancels the retry and releases every parked entry once,
 # no double put survives it.

@@ -35,6 +35,7 @@
   "7.3.10~9adfaa743973794b4bbc6d70c77c9602-r1": {
     "release": "v1.6.9",
     "image": "f6ab9f671d5c2b82f53f53fbbff77ba0897af511d531f2d1e327c8bee351b9fe",
+    "asset": "openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade-candidate169.bin",
     "recipe": "candidate169",
     "pins": {
       ".config": "7f527b520f77a9c370fcde65a182da8c3b76729a960023139c0551081b95a3de",

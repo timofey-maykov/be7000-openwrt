@@ -43,9 +43,10 @@ if [[ -n ${BEAM_KERNEL:-} ]]; then
     registry=repo/scripts/package-request/kernels.json
     release=$(jq -er --arg k "$BEAM_KERNEL" '.[$k].release' "$registry")
     digest=$(jq -er --arg k "$BEAM_KERNEL" '.[$k].image' "$registry")
+    asset=$(jq -er --arg k "$BEAM_KERNEL" '.[$k].asset // "openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin"' "$registry")
 fi
 url=https://github.com/timofey-maykov/be7000-openwrt/releases/download/$release
-curl -fsSL --retry 3 "$url/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin" -o sys.bin
+curl -fsSL --retry 3 "$url/$asset" -o sys.bin
 echo "$digest  sys.bin" | sha256sum -c -
 tar xfO sys.bin sysupgrade-xiaomi_be7000/root >rom.sq
 unsquashfs -quiet -no-progress -d root rom.sq etc/apk etc/be7000-release lib/apk/db lib/modules

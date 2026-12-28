@@ -35,9 +35,16 @@ if [[ $VERSION == 1.6.9* ]]; then
             cp "$repo/patches/linux738/$ppe.patch" src/replay/
         done
     fi
-    for fix in ppdu regulatory rx-timer rxdma-ring cong-ctrl ba-1024 irq-affinity; do
+    for fix in ppdu regulatory; do
         patch --batch --fuzz=0 -d src/ath-backports -p1 < "$here/ath12k-$fix.patch"
     done
+    # The pinned XFRM profile keeps its released backports tree: only the
+    # candidate gate opts into the remaining ath12k fixes.
+    if [[ ${BEAM_PPE_SERIES:-} == 1 ]]; then
+        for fix in rx-timer rxdma-ring cong-ctrl ba-1024 irq-affinity; do
+            patch --batch --fuzz=0 -d src/ath-backports -p1 < "$here/ath12k-$fix.patch"
+        done
+    fi
 fi
 mv src/linux-7.3.8 "$K"
 cd "$K"
