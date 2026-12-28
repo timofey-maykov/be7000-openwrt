@@ -28,9 +28,13 @@ render() { # $1 = abi, $2 = image dir
 	(
 		cd "$2"
 		abi=$1
-		# The build runs the line on GNU sed inside its container. Give the
-		# same in-place edit a portable suffix so the check works on BSD sed.
-		eval "${line/sed -i /sed -i \"\" }"
+		# The build runs the line verbatim on GNU sed inside its container.
+		# BSD sed needs the explicit empty suffix for the same in-place edit.
+		if grep -q GNU < <(sed --version 2>/dev/null); then
+			eval "$line"
+		else
+			eval "${line/sed -i /sed -i \"\" }"
+		fi
 	)
 }
 
@@ -66,14 +70,16 @@ EOF
 }
 
 subst() { # $1 = script, $2 = fixture dir: rewrite absolute device paths into the fixture
-	sed -e "s|/rom/etc/be7000-release|$2/rom/etc/be7000-release|g" \
+	# The /tmp/ rewrite runs first: the fixture dir lives under the host
+	# temp root, so inserted paths would double if it ran last.
+	sed -e "s|/tmp/|$2/tmp/|g" \
+		-e "s|/rom/etc/be7000-release|$2/rom/etc/be7000-release|g" \
 		-e "s|/rom/etc/be7000-test|$2/rom/etc/be7000-test|g" \
 		-e "s|/rom/\$f|$2/rom/\$f|g" \
 		-e "s|\"/\$f\"|\"$2/\$f\"|g" \
 		-e "s|/lib/apk/db|$2/lib/apk/db|g" \
 		-e "s|/etc/apk/world|$2/etc/apk/world|g" \
-		-e "s|/etc/beam-legacy|$2/etc/beam-legacy|g" \
-		-e "s|/tmp/|$2/tmp/|g" "$1"
+		-e "s|/etc/beam-legacy|$2/etc/beam-legacy|g" "$1"
 }
 
 check_world() { # $1 = abi, $2 = label
