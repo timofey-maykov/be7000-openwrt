@@ -127,6 +127,25 @@ theme_present() {
 	[ "$seen" = 1 ]
 }
 
+# The preinit sweep only mounts UBI volumes, so an old-ABI copy of the
+# bundled kmod-qcom-ppe shadowing the image's module on USB extroot survives
+# every upgrade and crashes the kernel when OpenWrt loads it. apk never
+# repairs it: the ROM database already names the bundled package. Any bytes
+# under that path but the image's own are wrong, so the image always wins.
+# A missing merged file is the user's whiteout: keep it deleted.
+guard_ppe_module() {
+	local kver p t
+	kver=$(uname -r) || return 0
+	p=/lib/modules/$kver/qcom-ppe.ko
+	[ -f "/rom$p" ] && [ ! -L "/rom$p" ] || return 0
+	[ -f "$p" ] && [ ! -L "$p" ] || return 0
+	cmp -s "$p" "/rom$p" && return 0
+	t=$(mktemp "$p.XXXXXX") || return 1
+	cp -p "/rom$p" "$t" && cmp -s "/rom$p" "$t" && mv -f "$t" "$p" ||
+		{ rm -f "$t"; return 1; }
+	logger -t be7000-romsync "restored the bundled qcom-ppe module from the image"
+}
+
 # Use apk itself to solve each candidate against the new base offline.
 # Preserve the original world constraint and the package's lifecycle scripts.
 keep_theme() {
@@ -229,6 +248,7 @@ reconcile() {
         return 1
     fi
     refresh_updater || logger -t be7000-romsync "could not refresh updater, will retry next boot"
+    guard_ppe_module || logger -t be7000-romsync "could not restore the bundled qcom-ppe module, will retry next boot"
 	[ "$rom_k" != "$cur_k" ] || return 0
 	logger -t be7000-romsync "image changed (kernel $cur_k -> $rom_k), rebuilding apk database"
 	reset_packages
