@@ -23,7 +23,7 @@
   },
   "7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1": {
     "release": "v1.6.11",
-    "image": "b7bf8203e8222c5bc9258bb16da4b7352081914d3bf0b40a7eeb71a6a9ad170d",
+    "image": "0378c16afdd9da409245a9e9b119530a900a1088ff84339b8b0d65881126d704",
     "recipe": "slim1611",
     "pins": {
       ".config": "93f6b4185c01f8f50cb9a15ba92a348f23e5ea059a8e0bf7012912ce527c0650",

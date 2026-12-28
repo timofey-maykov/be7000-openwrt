@@ -353,6 +353,19 @@ reinstall_pending() {
 			sleep 10; i=$((i + 1))
 		done
 		sleep 15
+		# APK can activate wget-ssl even if a dependency failed to download.
+		# Keep this worker on the ROM downloader until the entire retry is done.
+		case "$(readlink /usr/bin/wget)" in
+			/bin/uclient-fetch|/usr/libexec/wget-ssl)
+				if [ "$(readlink /rom/usr/bin/wget)" = /bin/uclient-fetch ] && [ -x /rom/bin/uclient-fetch ]; then
+					local fetchdir
+					fetchdir=$(mktemp -d /tmp/beam-fetch.XXXXXX) || exit 1
+					trap 'rm -f "$fetchdir/wget"; rmdir "$fetchdir"' EXIT
+					ln -s /rom/bin/uclient-fetch "$fetchdir/wget" || exit 1
+					export PATH="$fetchdir:$PATH"
+				fi
+				;;
+		esac
 		prepare_reinstall_dns
 		# downloads from GitHub Pages occasionally get reset mid-way; a few
 		# tries are cheap, apk skips what is already there
