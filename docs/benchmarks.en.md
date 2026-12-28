@@ -104,11 +104,11 @@ Firmware. Branch image 15e311f8 (1.6.10 r20260929-d958caf plus the Wi-Fi offload
 | 1.6.10, bridged | 804 | 800 | 684 | 747 | 0.60/0.56 | 0.47/0.43 |
 | 1.6.10, routed | 707 | 586 | 622 | 356 | 0.95/0.40 | 0.69/0.15 |
 
-Throughput in Mbit/s, receiver side, medians. CPU in median busy cores, off/on.
+Throughput in Mbit/s, receiver side, medians, per `flow_offloading_hw` state. CPU in median busy cores, off/on.
 
 Findings.
 
-On the branch the download medians move 1 to 2 percent between the toggle states, inside the noise. The upload medians differ more than the noise: 483 versus 707 Mbit/s bridged and 695 versus 630 Mbit/s routed, the pairs disagree on direction, and this matrix alone does not show whether the toggle or the radio caused it.
+On the branch the download medians move 1 to 2 percent between the `flow_offloading_hw` states, inside the noise. The upload medians differ more than the noise: 483 versus 707 Mbit/s bridged and 695 versus 630 Mbit/s routed, the pairs disagree on direction, and this matrix alone does not show whether the `flow_offloading_hw` toggle or the radio caused it.
 
 The offload engages. Mid-test on routed, conntrack entries for the 192.168.1.2 to 192.168.77.186:5300 flows carry the `[HW_OFFLOAD]` tag, PPE per-flow counters tick at iperf volume, for example `192.168.1.2:40880 -> 192.168.77.186:5300 packets:176064 bytes:158578586`, and PPE port counters show about 4x fewer punt-to-CPU packets with hw on, from a labeled session-console capture.
 
@@ -116,7 +116,7 @@ On official 1.6.10 hw on is a hazard. Routed UL median 356 Mbit/s, minus 43 perc
 
 The regression is measured, from the result files. The cause attribution comes from code inspection, not from the captures: 1.6.10 lists `phy1-ap0` in the hw flowtable but its kernel lacks the 0925-0928 reliability fixes and the 0931-0934 bridge-to-wifi-VP delivery series, plus the `.sta*` device prefix, so hw-bound flows hit an incomplete path.
 
-Config verdict. Ship defaults `flow_offloading=1`, `flow_offloading_hw=1`, `bridge_offload=N`, see the next section.
+Config verdict. The shipped image sets `flow_offloading=1`, `flow_offloading_hw=1`, `bridge_offload=N` on a clean install, and bridge offload stays opt-in; this is the current configuration, not a recommendation. See the next section.
 
 Reproduction hints.
 
@@ -142,7 +142,7 @@ In-flight evidence under Y: the l2_forward RX counter tracks download linearly, 
 
 One trap worth recording. The bridged cells in the matrix above ran with bridge_offload still N at runtime: the uci value is load-time and no reboot had applied it yet. Their upload, 467 to 756 Mbit/s, is N-state data. The CPU fingerprint confirms it, 0.26 to 0.51 busy cores on upload, matching N, not the 0.05 of Y.
 
-Config verdict. Ship defaults `flow_offloading=1`, `flow_offloading_hw=1`, `bridge_offload=N`. Y trades 4.5x upload throughput for a quarter of one core at most. If a deployment wants the hardware path regardless, the tradeoff numbers are above.
+Config verdict. The shipped image sets `flow_offloading=1`, `flow_offloading_hw=1`, `bridge_offload=N`, and bridge offload stays opt-in. Y trades 4.5x upload throughput for a quarter of one core at most. If a deployment wants the hardware path regardless, the tradeoff numbers are above.
 
 Reproduction hints, same as the section above, plus two. The parameter only loads at boot: toggle uci, reboot, then verify `/sys/module/qcom_ppe/parameters/bridge_offload`. And the relay re-DHCPs across those reboots: read the fresh lease from the proxy log before each phase, the old IP answers nothing.
 
