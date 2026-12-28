@@ -11,11 +11,20 @@ in_flowtable() {
 		grep -qF "\"$1\""
 }
 
+in_ruleset() {
+	fw4 print 2>/dev/null | grep -F 'devices = ' | grep -qF "\"$1\""
+}
+
 base=${INTERFACE%.sta*}
 in_flowtable "$base" && exit 0
 
 # Both radios report within milliseconds: serialize, recheck inside the lock.
 (
 	flock -x 9
-	in_flowtable "$base" || fw4 -q reload >/dev/null 2>&1
+	in_flowtable "$base" && exit 0
+	# A reload can only add an AP the ruleset fw4 renders already
+	# includes: one on a network outside every zone is excluded by
+	# the resolver, so leave it alone and wait for a real change.
+	in_ruleset "$base" || exit 0
+	fw4 -q reload >/dev/null 2>&1
 ) 9>/var/run/be7000-wifi-offload.lock

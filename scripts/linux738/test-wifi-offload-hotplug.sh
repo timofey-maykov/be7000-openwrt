@@ -24,7 +24,16 @@ printf '\t\tflowtable ft {\n\t\t\tdevices = { %s }\n\t\t}\n' "$(cat /tmp/wifioff
 NFT
 cat >/tmp/wifioffload/fw4 <<'FW4'
 #!/bin/sh
-echo "fw4 $*" >>/tmp/wifioffload/calls
+if [ "$1 $2" = "-q reload" ]; then
+	echo '- reload' >>/tmp/wifioffload/calls
+	exit 0
+fi
+[ "$1" = print ] || exit 0
+if [ -s /tmp/wifioffload/ruleset ]; then
+	printf '\t\tflowtable ft {\n\t\t\tdevices = { %s }\n\t\t}\n' "$(cat /tmp/wifioffload/ruleset)"
+elif [ -s /tmp/wifioffload/devices ]; then
+	printf '\t\tflowtable ft {\n\t\t\tdevices = { %s }\n\t\t}\n' "$(cat /tmp/wifioffload/devices)"
+fi
 FW4
 cat >/tmp/wifioffload/uci <<'UCI'
 #!/bin/sh
@@ -40,20 +49,23 @@ run() {
 		sh /tmp/wifioffload/hook
 }
 
-reloads() { grep -c '^fw4' /tmp/wifioffload/calls || true; }
+reloads() { grep -c '^- reload$' /tmp/wifioffload/calls || true; }
 
 echo 1 >/tmp/wifioffload/offloading
 
-# AP absent from the boot ruleset, its flows stay on the CPU. Hook reloads once.
+# AP absent from the boot flowtable but rendered in the ruleset: the hook
+# brings the live table up to date with one reload.
 echo '"lan1", "lan2"' >/tmp/wifioffload/devices
+echo '"lan1", "phy0-ap0"' >/tmp/wifioffload/ruleset
 run add wlan phy0-ap0
 test "$(reloads)" = 1 || fail "expected one reload, got $(reloads)"
-grep -qx 'fw4 -q reload' /tmp/wifioffload/calls || fail "reload was not quiet"
+grep -q -- '- reload' /tmp/wifioffload/calls || fail "the reload log is missing"
 echo 'PASS access point outside the flowtable triggers one reload'
 
 # Ruleset already names the AP and its station port prefix: what a wifi
 # down and up leaves behind.
 echo '"lan1", "phy0-ap0", "phy0-ap0.sta*"' >/tmp/wifioffload/devices
+echo '"lan1", "phy0-ap0", "phy0-ap0.sta*"' >/tmp/wifioffload/ruleset
 run add wlan phy0-ap0
 test "$(reloads)" = 0 || fail "reloaded with the access point already listed"
 echo 'PASS access point already listed is left alone'
@@ -61,6 +73,7 @@ echo 'PASS access point already listed is left alone'
 # 4-address station port raises its own event, the list carries the base AP:
 # key on the name without the suffix.
 echo '"lan1", "phy0-ap0"' >/tmp/wifioffload/devices
+echo '"lan1", "phy0-ap0"' >/tmp/wifioffload/ruleset
 run add wlan phy0-ap0.sta1
 test "$(reloads)" = 0 || fail "reloaded for a station port"
 echo 'PASS station port event does not reload'
@@ -71,6 +84,21 @@ run add wlan phy0-ap0
 test "$(reloads)" = 0 || fail "reloaded with offloading off"
 echo 1 >/tmp/wifioffload/offloading
 echo 'PASS offloading off is left alone'
+
+# An AP whose network sits outside every zone never renders into the ruleset,
+# so a reload cannot add it: leave it alone and wait for a real change.
+echo '"lan1", "lan2"' >/tmp/wifioffload/devices
+echo '"lan1", "lan2"' >/tmp/wifioffload/ruleset
+run add wlan phy0-ap0
+test "$(reloads)" = 0 || fail "reloaded for an access point outside every zone"
+echo 'PASS access point outside every zone is left alone'
+
+# The same AP on a zoned network renders into the ruleset: reload.
+echo '"lan1", "lan2"' >/tmp/wifioffload/devices
+echo '"lan1", "phy0-ap0"' >/tmp/wifioffload/ruleset
+run add wlan phy0-ap0
+test "$(reloads)" = 1 || fail "expected one reload for the eligible access point, got $(reloads)"
+echo 'PASS eligible access point reloads once'
 
 # Only a wireless device arriving is a reason to look.
 run remove wlan phy0-ap0
