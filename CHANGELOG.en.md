@@ -4,6 +4,8 @@
 
 **[1.6.11 Slim](docs/release-notes/v1.6.11.md#english)**
 
+We updated 1.6.11 Slim to restore packages when DNS depends on NetShift and to migrate data when Beam WRT slot storage is nearly full.
+
 Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI. Arrakis wraps horizontal menus on desktop and offers a section list on phones. Beam Home shows Beam Guard status.
 
 Beam Guard checks supported packages and fixes before installation. If an operation is queued, reboot and check **System → Beam Guard**. You can restore one previous state, including the settings saved in that snapshot. The current administrator password is retained.

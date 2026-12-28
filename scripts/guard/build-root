@@ -25,7 +25,7 @@ bash "$here/install" "$r" "$tmp/clone"
  cd "$r"
  sha256sum -c usr/share/beam-rescue/installed.sha256
  (cd usr/share/beam-rescue/clean;sha256sum -c ../installed.sha256)
- for script in usr/sbin/beam-guard usr/libexec/beam-guard-{apk,health,watch,wget,install,service} usr/libexec/rpcd/beam-guard www/cgi-bin/beam-guard etc/init.d/beam-guard;do
+ for script in usr/sbin/beam-guard usr/libexec/beam-guard-{apk,health,watch,wget,feed,install,service} usr/libexec/rpcd/beam-guard www/cgi-bin/beam-guard etc/init.d/beam-guard;do
   test -x "$script"
  done
  for link in S01beam-guard K01beam-guard;do

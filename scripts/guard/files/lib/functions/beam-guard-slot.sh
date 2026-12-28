@@ -15,6 +15,28 @@ bg_slot_env_ok() (
     done
 )
 
+# With slot storage there is no alternate kernel. Leave early USB recovery
+# attempts alone, but do not let APPSBL select the data volume on boot 7.
+# This never confirms an image or changes the selected slot.
+bg_storage_budget() (
+    case "$2:$3" in 0:[456]) spare=rootfs_1;; 1:[456]) spare=rootfs;; *) exit 0;; esac
+    counter=flag_try_sys$((1+$2))_failed
+    values=$(fw_printenv -c "$1" 2>/dev/null) || exit 1
+    printf '%s\n' "$values" | awk -F= -v slot="$2" -v spare="$spare+overlay" -v key="$counter" -v count="$3" '
+        /^(flag_boot_rootfs|flag_last_success|flag_boot_success|flag_ota_reboot|flag_upgrade_push|be7000_slot_storage|be7000_slot_storage_op)=/ || $1==key {
+            if (NF!=2 || seen[$1]++) bad=1
+            v[$1]=$2
+        }
+        END {exit !(!bad && v["be7000_slot_storage"]==spare && v["be7000_slot_storage_op"]=="" &&
+            v["flag_boot_rootfs"] ~ /^[01]$/ && v["flag_boot_rootfs"]==slot &&
+            v["flag_last_success"] ~ /^[01]$/ && v["flag_last_success"]==slot &&
+            v["flag_boot_success"]=="1" && v["flag_ota_reboot"]=="0" &&
+            (!("flag_upgrade_push" in v) || v["flag_upgrade_push"]=="0") &&
+            v[key] ~ /^[456]$/ && v[key]==count)}' || exit 0
+    fw_setenv -c "$1" "$counter" 0 || exit 1
+    [ "$(fw_printenv -c "$1" -n "$counter")" = 0 ]
+)
+
 # In RAM recovery accept only the credential recorded by this installation.
 # Before the first migration, during reset or without this record stay locked.
 bg_slot_env_account() (

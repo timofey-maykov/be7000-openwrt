@@ -42,6 +42,21 @@ for gen in old new;do
             cp /feed/targets/*/*/d1612314de91e93cef8bb13dae47aa1b/packages/kmod-veth-7.3.10-r4.apk "$root/pkgs/mods/"
         fi
         install -m755 "$here/../missing-status" "$root/missing-status"
+        if [[ ${BEAM_TEST_DNS:-0} == 1 ]];then
+            # Only the disposable guest trusts this short-lived local test server.
+            cp "$here/dns-test" "$root/"
+            mkdir "$root/tls" "$root/pkgs/be7000-openwrt" "$root/pkgs/be7000-openwrt/feed"
+            openssl req -x509 -nodes -newkey rsa:2048 -subj /CN=timofey-maykov.github.io \
+                -addext subjectAltName=DNS:timofey-maykov.github.io -days 1 \
+                -keyout "$root/tls/key.pem" -out "$root/tls/cert.pem" 2>/dev/null
+            cat "$root/tls/cert.pem" >>"$root/etc/ssl/certs/ca-certificates.crt"
+            date +%s >"$root/tls/now"
+            ( cd /feed
+              find . -name packages.adb -o -name '*.apk' |
+              grep -E '/packages[.]adb$|/(netshift|liburcu|libuv1|bind-libs|bind-dig|coreutils|coreutils-base64|jq|kmod-inet-diag|sing-box|wget-ssl|libpcre2|htop|kmod-dummy)-[0-9].*[.]apk$' |
+              tar cf - -T -
+            ) | tar xf - -C "$root/pkgs/be7000-openwrt/feed"
+        fi
         python3 "$here/cuts.py" "$root"
         # This fixture exercises the original single-slot migration.
         sed -i 's/case "$(be7000_layout)" in/case single in/' "$root/lib/functions/beam-guard-slot.sh"

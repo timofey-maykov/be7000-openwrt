@@ -25,6 +25,8 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 ## 1.6.11 Slim
 
+已更新 1.6.11 Slim 的下载文件，修复了DNS 依赖 NetShift 时无法恢复软件包的问题，也修复了 Beam WRT 合并分区空间不足时的数据迁移问题。
+
 内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r6。内核已启用 XFRM，IPsec 模块通过匹配新 ABI 的软件源单独安装。
 
 **[Beam Guard](docs/beam-guard.zh.md)** 有助于在安装应用、驱动或修复包时保持路由器正常运行。如果受保护的安装完成后主要功能未通过检查，路由器会自动尝试恢复之前的软件和设置。在 LuCI 中保存设置不会创建恢复点。可在**系统 → Beam Guard** 中查看结果。

@@ -22,8 +22,12 @@ done
 mkdir "$3"
 out=$(cd "$3" && pwd -P)
 (cd "$src";shasum -a 256 "${inputs[@]}") >"$out/inputs.sha256"
-docker run --rm --pull=never --network none --platform linux/arm64 -e BEAM_MIGRATE_FROM="$from" \
+docker run --rm --pull=never --network none --platform linux/arm64 -e BEAM_TEST_DNS="${BEAM_TEST_DNS:-0}" -e BEAM_MIGRATE_FROM="$from" \
  -v "$repo:/repo:ro" -v "$src:/input:ro" -v "$feed:/feed:ro" -v "$out:/lab" \
  --entrypoint bash "${LAB_TOOLS:-local/beam168-check:1}" -ec 'bash /repo/scripts/guard/tests/migrate/prepare'
-(cd "$out";bash all)
+if [[ ${BEAM_TEST_DNS:-0} == 1 ]];then
+    (cd "$out"; bash run dns old upgrade again; bash run dns-ext old upgrade again)
+else
+    (cd "$out";bash all)
+fi
 (cd "$src";shasum -a 256 -c "$out/inputs.sha256")

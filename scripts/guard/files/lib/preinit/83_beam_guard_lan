@@ -2,12 +2,26 @@
 # slot's upgrade archive, never a password or key from a failed USB.
 bg_upgrade_ssh() (
     umask 077
-    [ -f /tmp/beam-guard-upgrade-ssh ] && [ ! -e /tmp/beam-guard-env-lost ] || exit 1
+    [ ! -e /tmp/beam-guard-env-lost ] || exit 1
+    [ -f /tmp/beam-guard-upgrade-ssh ] || [ -f /tmp/beam-guard-storage-upgrade ] || exit 1
     . /lib/functions/be7000-factory-reset-guard.sh || exit 1
     be7000_reset_open ro || exit 1
     work=
     trap '[ -z "$work" ] || rm -rf "$work"; be7000_reset_close' EXIT
-    for file in .beam-guard .beam-slot .beam-slot-pending .beam-slot-off .be7000_factory_reset;do
+    # Only the first failed migration may use the internal upgrade archive.
+    # Never replace credentials from an existing Guard transaction.
+    journal=$BR_DIR/.beam-guard
+    [ ! -L "$journal" ] || exit 1
+    if [ -e "$journal" ];then
+        [ -f /tmp/beam-guard-storage-upgrade ] && [ -d "$journal" ] || exit 1
+        for item in "$journal"/* "$journal"/.[!.]* "$journal"/..?*;do
+            [ ! -L "$item" ] || exit 1
+            [ -e "$item" ] || continue
+            [ "$item" = "$journal/migrating" ] && [ -f "$item" ] &&
+                [ "$(cat "$item")" = ubi2_0 ] || exit 1
+        done
+    fi
+    for file in .beam-slot .beam-slot-pending .beam-slot-off .be7000_factory_reset;do
         [ ! -e "$BR_DIR/$file" ] && [ ! -L "$BR_DIR/$file" ] || exit 1
     done
     archive=$BR_DIR/sysupgrade.tgz
