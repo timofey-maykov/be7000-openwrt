@@ -15,7 +15,23 @@ unsquashfs -quiet -no-progress -d "$tmp/check" root.squashfs
 cp -a feed "$tmp/check/tmp/driver-feed"
 cd "$tmp/check"
 if [[ ${VERSION:-} == 1.6.9 ]]; then
-    cmp "$repo/scripts/rc5/romsync" etc/init.d/be7000-romsync
+    # The pack stage renders the build ABI over the released hash in every
+    # installed upgrade script. Compare against the source with the same
+    # substitution applied, then require that ABI in the version, ROM and
+    # package checks of all three scripts.
+    abi=$(sed -n 's/^KERNEL=//p' etc/be7000-release)
+    sed "s/57e9df598282deb3ba311cb1ec2638b1/$abi/" \
+        "$repo/scripts/rc5/romsync" | cmp - etc/init.d/be7000-romsync
+    grep -Fq "KERNEL=$abi /rom/etc/be7000-release" etc/init.d/be7000-romsync
+    grep -Fq "KERNEL=$abi /rom/etc/be7000-release" usr/share/beam-169/legacy-fixes.sh
+    grep -Fq "V:7.3.10~$abi-r1" usr/share/beam-169/legacy-fixes.sh
+    grep -Fq "KERNEL=$abi' /rom/etc/be7000-release" etc/init.d/beam-lite
+    grep -Fq "V:7.3.10~$abi-r1" etc/init.d/beam-lite
+    if [ "$abi" != 57e9df598282deb3ba311cb1ec2638b1 ]; then
+        ! grep -Fq 57e9df598282deb3ba311cb1ec2638b1 etc/init.d/be7000-romsync
+        ! grep -Fq 57e9df598282deb3ba311cb1ec2638b1 usr/share/beam-169/legacy-fixes.sh
+        ! grep -Fq 57e9df598282deb3ba311cb1ec2638b1 etc/init.d/beam-lite
+    fi
 else
     cmp "$repo/overlay-files/etc/init.d/be7000-romsync" etc/init.d/be7000-romsync
 fi
