@@ -38,8 +38,8 @@ RT() { rssh "$ROUTER_HOST" "$@"; }
 R2() { rssh "$CLIENT_HOST" "$@"; }
 
 wait_router() { # up to WAIT_LOOPS x WAIT_STEP seconds after a reboot
-  local i
-  for i in $(seq 1 "${WAIT_LOOPS:-60}"); do
+  local _
+  for _ in $(seq 1 "${WAIT_LOOPS:-60}"); do
     RT "echo XBG7" 2>/dev/null | grep -q XBG7 && return 0
     sleep "${WAIT_STEP:-5}"
   done
