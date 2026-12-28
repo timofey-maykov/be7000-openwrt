@@ -30,6 +30,7 @@ for path in www/luci-static/resources/view/status/include/05_be7000.js lib/funct
     etc/init.d/beam-store-sync etc/init.d/bigoverlay lib/functions/be7000-factory-reset-guard.sh \
     lib/preinit/79_be7000_extroot_seed lib/preinit/79_be7000_stale_modules usr/sbin/be7000-extroot usr/sbin/be7000-docker \
     www/luci-static/resources/view/be7000-docker/stacks.js \
+    www/luci-static/resources/view/be7000-slots/slots.js \
     usr/lib/lua/luci/i18n/be7000.{en,zh-cn}.lmo; do
     case "$path" in *.js|*.css|*.json|*.lmo|usr/share/rpcd/ucode/*) mode=644 ;; *) mode=755 ;; esac
     install -m "$mode" "$repo/overlay-files/$path" "root/$path"

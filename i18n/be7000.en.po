@@ -2000,3 +2000,6 @@ msgstr "Could not enable extroot."
 
 msgid "Подробности операции"
 msgstr "Operation details"
+
+msgid "LuCI"
+msgstr "LuCI"
