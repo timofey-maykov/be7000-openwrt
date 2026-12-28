@@ -113,7 +113,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 | **小米原厂固件** | 初次安装可了解 [Beam Installer](#beam-installer)。如果已下载 ZIP，请解压并打开 `instruction-zh.txt`<br>[首次安装](docs/instruction/1-install-zh.txt) |
 | **QWRT 或其他固件** | 先确认引导程序与分区大小，请勿运行原厂安装脚本<br>[检查分区](docs/qwrt-install.md) |
 
-同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB、#10 中的 111 MiB Beam WRT 1.6.5 测试版，以及 ubootmax 的 108.5 MiB maxpart 分区。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。maxpart 需要一个大小为 `06c80000` 的 `rootfs`、同样的三个卷，以及 `bootloader/maxpart/` 中的替换 U-Boot。任何已发布的版本都不执行 maxpart 的三卷检查，包括 1.6.8、1.6.9、1.6.10 和 1.6.11：使用其中任何一个镜像时，请在运行中的系统上手工完成这项检查。固件镜像不包含 U-Boot。单槽无法自动回退。factory.ubi 仅用于原厂分区。 [检查分区](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.zh.md) · [maxpart U-Boot](bootloader/maxpart/README.zh.md)
+同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB、#10 中的 111 MiB Beam WRT 1.6.5 测试版，以及 ubootmax 的 108.5 MiB maxpart 分区。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。maxpart 需要一个大小为 `06c80000` 的 `rootfs`、同样的三个卷，以及单独转换套件中的替换 U-Boot。任何已发布的版本都不执行 maxpart 的三卷检查，包括 1.6.8、1.6.9、1.6.10 和 1.6.11：使用其中任何一个镜像时，请在运行中的系统上手工完成这项检查。固件镜像不包含 U-Boot。单槽无法自动回退。factory.ubi 仅用于原厂分区。 [检查分区](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.zh.md)
 
 <details>
 <summary>如何验证固件</summary>
@@ -140,7 +140,7 @@ Linux 7.3.10 的目标软件源包含 196 个已签名的 APK 文件。安装内
 ## 文档
 
 - **配置** · [功能](docs/features.zh.md) · [配置示例](docs/cookbook.zh.md) · [压缩包说明](docs/instruction/4-features-zh.txt) · [LuCI 主题](docs/themes.zh.md)
-- **安装与恢复** · [Beam Installer](#beam-installer) · [回退和排障](docs/instruction/3-rollback-and-problems-zh.txt) · [QWRT](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.zh.md) · [maxpart U-Boot](bootloader/maxpart/README.zh.md) · [引导程序](docs/bootloader.zh.md) · [MTD 备份](docs/mtd-backup.md) · [槽位和 extroot](docs/storage.zh.md)
+- **安装与恢复** · [Beam Installer](#beam-installer) · [回退和排障](docs/instruction/3-rollback-and-problems-zh.txt) · [QWRT](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.zh.md) · [引导程序](docs/bootloader.zh.md) · [MTD 备份](docs/mtd-backup.md) · [槽位和 extroot](docs/storage.zh.md)
 - **测试与诊断** · [性能测试](docs/benchmarks.zh.md) · [启动日志](docs/debugging.zh.md) · [崩溃日志](docs/crash-reports.md) · [反馈问题](https://github.com/timofey-maykov/be7000-openwrt/issues)
 - **开发** · [补丁](docs/patches.zh.md) · [构建](docs/building.zh.md) · [更新记录](CHANGELOG.zh.md) · [全部版本](https://github.com/timofey-maykov/be7000-openwrt/releases)
 

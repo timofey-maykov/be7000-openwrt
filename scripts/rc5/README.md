@@ -126,7 +126,7 @@ Use a new destination. The first command invokes scripts/linux738/build.sh in an
 
 ## Maxpart layout
 
-This path does not support the ubootmax / maxpart 108.5 MiB layout. It inherits the pinned 1.6.9 layout helper and `bigoverlay`, which have no maxpart profile and no three-volume check, and the ubootmax path needs the replacement U-Boot from `bootloader/maxpart/` and its own conversion. Do not install a build from here on a maxpart router. Use the documented flow in [`bootloader/maxpart/`](../../bootloader/maxpart/README.en.md) and the published sysupgrade images instead.
+This path does not support the ubootmax / maxpart 108.5 MiB layout. It inherits the pinned 1.6.9 layout helper and `bigoverlay`, which have no maxpart profile and no three-volume check, and the ubootmax path needs the replacement U-Boot and its own conversion from the separate conversion kit. Do not install a build from here on a maxpart router. Use the published sysupgrade images and the maxpart documentation instead.
 
 ## GitHub Actions
 
