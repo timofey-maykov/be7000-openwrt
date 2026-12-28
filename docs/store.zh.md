@@ -18,6 +18,27 @@
 
 Beam Guard 会在安装前检查受支持的软件包和修复包。操作进入队列后，请重启路由器，在**系统 → Beam Guard**中查看结果。可以恢复到上一次快照，包括当时的设置，当前管理员密码会保留。 [Beam Guard](beam-guard.zh.md)
 
+### NetShift 已更新，但 LuCI 界面还是旧版
+
+早期的一些 LuCI 软件包用日期作为版本号。APK 认为 `0.23112026-r1` 高于 `0.9.17-r1`，因此可能跳过界面更新。
+
+如果已安装 NetShift、LuCI 界面和俄语翻译包，请先将 NetShift 设置备份到电脑。通过局域网连接路由器，在 SSH 中预览更新计划。
+
+```sh
+apk update && apk add --simulate netshift=0.9.17-r1 luci-app-netshift=0.9.17-r1 luci-i18n-netshift-ru=26.354.41462~ff76a7b
+```
+
+请确认计划只涉及命令中列出的 NetShift 软件包，不删除任何软件包，并将旧界面更新至 `0.9.17-r1`，再执行下一条命令。此时 LuCI 显示 `Downgrading` 是因为版本编号方式发生了变化。
+
+```sh
+apk add netshift=0.9.17-r1 luci-app-netshift=0.9.17-r1 luci-i18n-netshift-ru=26.354.41462~ff76a7b &&
+apk add netshift luci-app-netshift luci-i18n-netshift-ru
+```
+
+第一条命令安装指定版本，第二条命令解除版本锁定，以便后续更新。
+
+更新期间通过 NetShift 建立的连接可能中断。完成后刷新 LuCI，检查 NetShift 是否已启动。
+
 ## 搜索软件包
 
 输入名称（如 `adguardhome`）或描述关键词。可以按软件源筛选，或使用内核模块、LuCI 和主题快捷按钮。精确匹配时自动查询状态，其他结果请点击 **Проверить**。
