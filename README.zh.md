@@ -113,7 +113,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 | **小米原厂固件** | 初次安装可了解 [Beam Installer](#beam-installer)。如果已下载 ZIP，请解压并打开 `instruction-zh.txt`<br>[首次安装](docs/instruction/1-install-zh.txt) |
 | **QWRT 或其他固件** | 先确认引导程序与分区大小，请勿运行原厂安装脚本<br>[检查分区](docs/qwrt-install.md) |
 
-同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB、#10 中的 111 MiB Beam WRT 1.6.5 测试版，以及 ubootmax 的 108.5 MiB maxpart 分区。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。maxpart 需要一个大小为 `06c80000` 的 `rootfs`、同样的三个卷，以及 `bootloader/maxpart/` 中的替换 U-Boot。已发布的 1.6.8 镜像不会执行 maxpart 的三卷检查，使用该镜像时请手工完成这项检查。固件镜像不包含 U-Boot。单槽无法自动回退。factory.ubi 仅用于原厂分区。 [检查分区](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.zh.md) · [maxpart U-Boot](bootloader/maxpart/README.zh.md)
+同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB、#10 中的 111 MiB Beam WRT 1.6.5 测试版，以及 ubootmax 的 108.5 MiB maxpart 分区。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。maxpart 需要一个大小为 `06c80000` 的 `rootfs`、同样的三个卷，以及 `bootloader/maxpart/` 中的替换 U-Boot。任何已发布的版本都不执行 maxpart 的三卷检查，包括 1.6.8、1.6.9 和 1.6.10：使用其中任何一个镜像时，请在运行中的系统上手工完成这项检查。固件镜像不包含 U-Boot。单槽无法自动回退。factory.ubi 仅用于原厂分区。 [检查分区](docs/qwrt-install.md) · [maxpart](docs/maxpart-install.zh.md) · [maxpart U-Boot](bootloader/maxpart/README.zh.md)
 
 <details>
 <summary>如何验证固件</summary>

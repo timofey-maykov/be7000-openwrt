@@ -45,7 +45,7 @@ A stock Beam WRT image on the factory table does not need this U-Boot. A maxpart
 
 This procedure rewrites the bootloader and the partition table. A single-slot layout has no automatic rollback. Save MIBIB, both U-Boot copies, the environment, ART, the full `bdata` partition and the factory `overlay` to a computer first. Never write `0:SBL*`, `0:QSEE*`, `0:CDT*` or `0:ART`.
 
-This repository and the current 1.6.8 release do not contain a verified first-install image for the replacement U-Boot recovery page. Do not start this procedure until that image has been named and checked. `sysupgrade.bin` updates a Beam WRT system that is already running. The stock `factory.ubi` is only for the dual 40 MiB slots and the Xiaomi U-Boot.
+This repository and no published release contain a verified first-install image for the replacement U-Boot recovery page. Do not start this procedure until that image has been named and checked. `sysupgrade.bin` updates a Beam WRT system that is already running. The stock `factory.ubi` is only for the dual 40 MiB slots and the Xiaomi U-Boot.
 
 The conversion is forward-only after the erase of `0x7dc0000`. There is no validated way to abort back to the stock firmware from that point: writing the saved overlay dump back needs a working stock boot, the replacement U-Boot cannot boot the stock table, and restoring `0:APPSBLENV` from its console is not validated. If the copy cannot be completed or verified, repeating it can still finish the move to maxpart, but it cannot recover the factory settings. Do not run the erase unless you hold the verified recovery image for this layout and the factory dumps.
 
