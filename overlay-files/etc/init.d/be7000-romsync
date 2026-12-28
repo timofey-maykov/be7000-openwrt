@@ -20,6 +20,7 @@
 # top of the old image (world minus the old ROM's world is not available any
 # more, so: world minus the new ROM's world), keep compatible local themes and
 # reinstall other additions from the matching feed once the network is up.
+# shellcheck disable=SC2034
 START=13
 
 DB=/lib/apk/db
