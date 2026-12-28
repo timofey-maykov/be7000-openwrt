@@ -91,7 +91,7 @@ iperf3 -c 192.168.11.1 -P 4 -t 15 -R
 
 2026 年 12 月 27 日，BE7000。完整矩阵：桥接对路由拓扑，`flow_offloading_hw` 开与关，分支固件对官方 1.6.10。firewall 里的 `flow_offloading`/`flow_offloading_hw` 开关在运行时选择路径，不改变模块参数 `bridge_offload`。
 
-测试环境。网线连接的 192.168.1.2 运行 iperf3，经 BE7000 发往 Mac 上的中继，走 5 GHz，信道 36，80 MHz，EHT，2SS，HE-MCS11，PHY 1200.9 Mbit/s。中继是 5300 端口上的 socks5 代理。10 个并行流，每窗 45 秒，双向。桥接：AP 在 lan，Wi-Fi 侧留在 192.168.1.0/24。路由：AP 在 wlan，192.168.77.0/24，测试路径上没有 NAT。每个单元格都用同一套环境。
+测试环境。网线连接的 192.168.1.2 运行 iperf3，经 BE7000 发往 Mac 上的中继，走 5 GHz，信道 36，80 MHz，EHT，2SS，HE-MCS11，PHY 1200.9 Mbit/s。中继是代理自带的 iperf3 中继，监听 5300 端口，是 iperf3 数据转发器，不是 SOCKS5 监听；1080 端口上的 socks5 代理只用于 SSH 管理。10 个并行流，每窗 45 秒，双向。桥接：AP 在 lan，Wi-Fi 侧留在 192.168.1.0/24。路由：AP 在 wlan，192.168.77.0/24，测试路径上没有 NAT。每个单元格都用同一套环境。
 
 方法。每个单元格 3 对测试，先关后开，背靠背进行，抵消无线电漂移。观察到的噪声为 3 % 到 5 %。切换只在运行时进行，`uci` `flow_offloading_hw` 加 `fw4` 重载，在同一次固件会话内，不重启。取 3 对的中位数。重跑的数据从不进入平均：出现明显失败的窗口重新跑，而不是平均进去。CPU 是繁忙核数，user+system+irq+softirq 对 4 个核求和，取自 HZ=100 下 `/proc/stat` 的增量。伪装保持开启，Wi-Fi 客户端不断网。
 
@@ -116,7 +116,7 @@ iperf3 -c 192.168.11.1 -P 4 -t 15 -R
 
 回归是从结果文件里测出来的。原因归属来自代码检查，不是来自抓包：1.6.10 把 `phy1-ap0` 列进 hw flowtable，但它的内核缺少 0925-0928 可靠性修复和 0931-0934 桥接到 wifi-VP 的投递系列，以及 `.sta*` 设备前缀，绑到 hw 的流走了不完整的路径。
 
-配置结论。镜像在干净安装时设定 `flow_offloading=1`，`flow_offloading_hw=1`，`bridge_offload=N`，桥接卸载保持可选；这是当前配置，不是推荐。见下一节。
+配置结论。本 PR 未发布的 1.6.9-rc1 分支镜像在干净安装时设定 `flow_offloading=1`，`flow_offloading_hw=1`，`bridge_offload=N`，桥接卸载保持可选；没有任何已发布的镜像带这个默认值。这是当前配置，不是推荐。见下一节。
 
 复现提示。
 
@@ -143,7 +143,7 @@ Y 下的现场证据：l2_forward 的 RX 计数在下载时线性增长，30 秒
 
 一个值得记录的坑。上面矩阵里的桥接单元当时在运行时处于 bridge_offload=N：uci 的值只在启动时加载，之前没有重启过。它们的上传，467 到 756 Mbit/s，是 N 状态的数字。CPU 指纹证实了这一点，上传占用 0.26 到 0.51 核，与 N 一致，而不是 Y 的 0.05。
 
-配置结论。镜像设定 `flow_offloading=1`，`flow_offloading_hw=1`，`bridge_offload=N`，桥接卸载保持可选。Y 拿 4.5 倍上传换最多四分之一核的 CPU。如果某个部署仍要硬件路径，权衡数据在上面。
+配置结论。未发布的 1.6.9-rc1 分支镜像设定 `flow_offloading=1`，`flow_offloading_hw=1`，`bridge_offload=N`，桥接卸载保持可选。Y 拿 4.5 倍上传换最多四分之一核的 CPU。如果某个部署仍要硬件路径，权衡数据在上面。
 
 复现提示与上一节相同，另加两条。参数只在启动时加载：改 uci，重启，再查 `/sys/module/qcom_ppe/parameters/bridge_offload`。中继在这些重启后重新 DHCP：每阶段前从代理日志读新地址，旧地址不会应答。
 

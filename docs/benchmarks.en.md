@@ -91,7 +91,7 @@ Two caveats. Almost all the load that remains with offload is softirq, 35 to 39 
 
 December 27, 2026, BE7000. The full matrix: bridge versus routed topology, `flow_offloading_hw` off and on, branch firmware versus official 1.6.10. The `flow_offloading`/`flow_offloading_hw` firewall toggle is a runtime path selector and does not change the `bridge_offload` module parameter.
 
-Rig. A wired box at 192.168.1.2 runs iperf3. It sends through the BE7000 to a relay on a Mac over 5 GHz, channel 36, 80 MHz, EHT, 2SS, HE-MCS11, PHY 1200.9 Mbit/s. The relay is a socks5 proxy on port 5300. 10 parallel streams, 45 second windows, both directions. Bridged: the AP sits in lan, the Wi-Fi side stays in 192.168.1.0/24. Routed: the AP sits in wlan, 192.168.77.0/24, no NAT on the test path. The same rig ran every cell.
+Rig. A wired box at 192.168.1.2 runs iperf3. It sends through the BE7000 to a relay on a Mac over 5 GHz, channel 36, 80 MHz, EHT, 2SS, HE-MCS11, PHY 1200.9 Mbit/s. The relay is the proxy's native iperf3 relay listening on port 5300, an iperf3 data forwarder, not a SOCKS5 listener; the socks5 proxy on port 1080 is only the SSH management path. 10 parallel streams, 45 second windows, both directions. Bridged: the AP sits in lan, the Wi-Fi side stays in 192.168.1.0/24. Routed: the AP sits in wlan, 192.168.77.0/24, no NAT on the test path. The same rig ran every cell.
 
 Method. Each cell is 3 pairs, off then on, back to back, so radio drift cancels. Observed noise 3 to 5 percent. The toggle is runtime only, `uci` `flow_offloading_hw` plus a `fw4` reload, inside one firmware session, no reboot. Medians over the 3 pairs. Never means over reruns: a window with a visible failure was rerun, not averaged in. CPU is busy cores, user+system+irq+softirq summed over 4 cores, from `/proc/stat` deltas at HZ=100. Masquerade stayed on so Wi-Fi clients kept internet.
 
@@ -116,7 +116,7 @@ On official 1.6.10 hw on is a hazard. Routed UL median 356 Mbit/s, minus 43 perc
 
 The regression is measured, from the result files. The cause attribution comes from code inspection, not from the captures: 1.6.10 lists `phy1-ap0` in the hw flowtable but its kernel lacks the 0925-0928 reliability fixes and the 0931-0934 bridge-to-wifi-VP delivery series, plus the `.sta*` device prefix, so hw-bound flows hit an incomplete path.
 
-Config verdict. The shipped image sets `flow_offloading=1`, `flow_offloading_hw=1`, `bridge_offload=N` on a clean install, and bridge offload stays opt-in; this is the current configuration, not a recommendation. See the next section.
+Config verdict. The unreleased 1.6.9-rc1 branch image of this PR sets `flow_offloading=1`, `flow_offloading_hw=1`, `bridge_offload=N` on a clean install, and bridge offload stays opt-in; no released image carries this default. This is the current configuration, not a recommendation. See the next section.
 
 Reproduction hints.
 
@@ -142,7 +142,7 @@ In-flight evidence under Y: the l2_forward RX counter tracks download linearly, 
 
 One trap worth recording. The bridged cells in the matrix above ran with bridge_offload still N at runtime: the uci value is load-time and no reboot had applied it yet. Their upload, 467 to 756 Mbit/s, is N-state data. The CPU fingerprint confirms it, 0.26 to 0.51 busy cores on upload, matching N, not the 0.05 of Y.
 
-Config verdict. The shipped image sets `flow_offloading=1`, `flow_offloading_hw=1`, `bridge_offload=N`, and bridge offload stays opt-in. Y trades 4.5x upload throughput for a quarter of one core at most. If a deployment wants the hardware path regardless, the tradeoff numbers are above.
+Config verdict. The unreleased 1.6.9-rc1 branch image sets `flow_offloading=1`, `flow_offloading_hw=1`, `bridge_offload=N`, and bridge offload stays opt-in. Y trades 4.5x upload throughput for a quarter of one core at most. If a deployment wants the hardware path regardless, the tradeoff numbers are above.
 
 Reproduction hints, same as the section above, plus two. The parameter only loads at boot: toggle uci, reboot, then verify `/sys/module/qcom_ppe/parameters/bridge_offload`. And the relay re-DHCPs across those reboots: read the fresh lease from the proxy log before each phase, the old IP answers nothing.
 
