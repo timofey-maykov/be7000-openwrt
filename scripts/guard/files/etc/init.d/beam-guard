@@ -9,6 +9,9 @@ START=01
 STOP=01
 boot() {
     [ ! -e /tmp/beam-guard-safe ] || return 0
+    if [ -f /etc/.guard-wanted ] || [ -f /etc/backup/installed_packages.txt ] || [ -s /etc/be7000-reinstall ];then
+        /rom/usr/libexec/beam-guard-wget || logger -t beam-guard "wget unavailable before package restore"
+    fi
     . /rom/lib/functions/beam-guard-upgrade.sh
     bg_import || { touch /tmp/beam-guard-import-failed;return 1; }
     if [ -s /tmp/beam-guard-deny ] && [ ! -f /tmp/beam-guard-safe ];then

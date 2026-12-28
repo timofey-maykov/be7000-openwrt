@@ -5,6 +5,9 @@ ubusd &
 sleep 1
 rpcd &
 if [ "$1" = old ];then
+ if grep -qw extended=1 /proc/cmdline;then
+    cp /wget-old/*.apk /pkgs/
+ fi
  echo 'root:PLACEHOLDER:0:0:99999:7:::' >/etc/shadow
  echo "config interface 'lan'" > /etc/config/network
  echo " option proto 'static'" >>/etc/config/network
@@ -32,6 +35,10 @@ if [ "$1" = old ];then
     apk --no-network --repositories-file /dev/null add /pkgs/*.apk
  fi
  if grep -qw guarddeny=1 /proc/cmdline;then tree --version;fi
+ if grep -qw extended=1 /proc/cmdline;then
+    test "$(readlink /usr/bin/wget)" = /usr/libexec/wget-ssl
+    wget --version | grep 'GNU Wget'
+ fi
  htop --version
  apk info -e kmod-dummy
  case "$from" in
@@ -107,12 +114,35 @@ if [ "$1" = upgrade ] || [ "$deny" = 1 ];then
  . /rom/usr/share/beam-169/restore-guard
  restore_ready
  apk(){ /usr/bin/apk --no-network --repositories-file /dev/null -X /pkgs/packages/packages.adb -X /pkgs/mods/packages.adb --no-progress "$@"; }
- # The air-gapped guest reads the unmodified signed indexes on the test disk.
+ if grep -qw extended=1 /proc/cmdline && [ "$1" = upgrade ];then
+    # Exercise APK's actual downloader before an offline restore can mask a dangling link.
+    grep -qx wget-ssl /etc/be7000-reinstall
+    test "$(readlink /usr/bin/wget)" = /bin/uclient-fetch
+    uhttpd -f -p 127.0.0.1:8080 -h /pkgs &
+    server=$!
+    sleep 1
+    apk() {
+        /usr/bin/apk --repositories-file /dev/null --no-progress \
+            -X http://127.0.0.1:8080/base/packages.adb \
+            -X http://127.0.0.1:8080/packages/packages.adb \
+            -X http://127.0.0.1:8080/mods/packages.adb "$@"
+    }
+ fi
  # Input to the sourced feed functions.
  # shellcheck disable=SC2034
  FEED_HOST=timofey-maykov.github.io/be7000-openwrt
  ip(){ echo default; }
  sleep(){ :; }
+ if [ -n "${server:-}" ] && grep -qw ext=1 /proc/cmdline;then
+    # APK runs the alternative hook even when the library download fails.
+    mv /pkgs/base/libpcre2-*.apk /tmp/
+    reinstall_pending
+    worker=$!;wait "$worker"
+    grep -qx libpcre2 /etc/be7000-reinstall
+    apk info -e htop kmod-dummy
+    mv /tmp/libpcre2-*.apk /pkgs/base/
+    echo PASS-wget-interrupted
+ fi
  reinstall_pending
  worker=$!;wait "$worker"
  if [ "$deny" = 1 ];then
@@ -122,7 +152,17 @@ if [ "$1" = upgrade ] || [ "$deny" = 1 ];then
     test ! -e /usr/bin/tree
     echo PASS-deny-restored
  elif [ -s /etc/be7000-reinstall ];then cat /tmp/be7000-apk-update.log /tmp/be7000-reinstall.log;exit 1;fi
+ if [ -n "${server:-}" ];then
+    kill "$server"
+    test -z "$(find /tmp -maxdepth 1 -name 'beam-fetch.*')"
+ fi
  unset -f sleep ip apk
+fi
+if grep -qw extended=1 /proc/cmdline;then
+ apk info -e wget-ssl libpcre2
+ test "$(readlink /usr/bin/wget)" = /usr/libexec/wget-ssl
+ wget --version | grep 'GNU Wget'
+ echo PASS-wget-ssl
 fi
 apk info -e htop kmod-dummy
 htop --version

@@ -16,7 +16,7 @@ done
 work=$(mktemp -d)
 cd "$work"
 echo '18f5f74eaa95e6e0297652700af30b2447d2ab2a6c018e3eb2eef953b8ae85fe  /legacy.bin' | sha256sum -c -
-echo 'b7bf8203e8222c5bc9258bb16da4b7352081914d3bf0b40a7eeb71a6a9ad170d  /base.bin' | sha256sum -c -
+echo '0378c16afdd9da409245a9e9b119530a900a1088ff84339b8b0d65881126d704  /base.bin' | sha256sum -c -
 tar -xOf /legacy.bin sysupgrade-xiaomi_be7000/root > legacy.sq
 unsquashfs -no-progress -d legacy legacy.sq etc/be7000-release lib/modules
 grep -Fx VERSION=1.6.8 legacy/etc/be7000-release

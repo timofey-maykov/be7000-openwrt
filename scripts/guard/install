@@ -6,7 +6,7 @@ r=$(cd "${1:?rootfs}"; pwd -P)
 [[ "$r" != / && -f "$r/etc/be7000-release" && ! -e "$r/check" ]]
 src=$(cd "$(dirname "$0")"/../..;pwd)/scripts/guard/files
 clone=${2:?compiled beam-guard-clone}
-for f in usr/sbin/beam-guard usr/libexec/beam-guard-{apk,health,watch,install} etc/init.d/beam-guard;do
+for f in usr/sbin/beam-guard usr/libexec/beam-guard-{apk,health,watch,wget,install} etc/init.d/beam-guard;do
  install -Dm755 "$src/$f" "$r/$f"
 done
 install -Dm755 "$clone" "$r/usr/libexec/beam-guard-clone"
