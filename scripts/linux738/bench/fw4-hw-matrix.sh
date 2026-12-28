@@ -41,17 +41,26 @@ done
 [ -n "$RELAY_IP" ] || RELAY_IP=$(find_relay) || die "no relay reachable, set RELAY_IP"
 OUT=${OUT:-fw4-hw-matrix-results.txt}
 
-uci_get() { # stdout = value, rc 2 = absent, rc 1 = read failure
-  local out urc
+uci_get() { # stdout = value, rc 2 = option confirmed absent, rc 1 = read failure
+  local out urc sec
   out=$(RT "uci -q get firewall.@defaults[0].$1; echo urc=\$?")
   urc=${out##*urc=}
   if ! printf '%s' "$out" | grep -q 'urc='; then
     return 1 # ssh or shell failure, no marker came back
   fi
-  if [ "$urc" != 0 ]; then
-    return 2 # uci reports the option absent
-  fi
-  printf '%s\n' "${out%urc=*}"
+  case "$urc" in
+    0) printf '%s\n' "${out%urc=*}"; return 0 ;;
+    1)
+      # uci reports not found; confirm the section reads and the option is
+      # really absent, so a broken read cannot look like an absent option
+      sec=$(RT "uci -q show firewall.@defaults[0]" 2>/dev/null) || return 1
+      if printf '%s\n' "$sec" | grep -q "\.$1="; then
+        return 1 # the option exists, the get failed
+      fi
+      return 2
+      ;;
+    *) return 1 ;;
+  esac
 }
 
 setoff() { # on|off: checked uci set + fw4 reload, verify the ruleset
@@ -94,28 +103,29 @@ sample() { # pre|post around each leg
 }
 
 run_leg() { # label, iperf3 args
-  local out rc
+  local out rc srow rrow
   out=$(R2 "iperf3 -c $RELAY_IP -p $RELAY_PORT -P $STREAMS -t $DUR $2" 2>&1)
   rc=$?
-  # -P 1 emits no [SUM] rows, so fall back to individual result rows
-  if ! echo "$out" | grep -q '^\[SUM\]'; then
-    echo "$out" | grep -E '(receiver|sender)' | grep 'bits/sec' | tail -2
-  else
-    echo "$out" | grep -E "SUM.*(receiver|sender)" | tail -2
-  fi
+  # result rows only: a [SUM] or per-stream [ N] line with a duration, a
+  # byte or bit rate and the direction word at the end. The words sender
+  # and receiver alone, in a banner or an error line, do not count.
+  srow=$(printf '%s\n' "$out" | grep -E '^\[(SUM| *[0-9]+)\].* sec .*[bB]ytes.* sender *$' | tail -1)
+  rrow=$(printf '%s\n' "$out" | grep -E '^\[(SUM| *[0-9]+)\].* sec .*[bB]ytes.* receiver *$' | tail -1)
+  [ -n "$srow" ] && echo "$srow"
+  [ -n "$rrow" ] && echo "$rrow"
   if [ "$rc" != 0 ]; then
     echo "ERROR: iperf3 $1 failed (exit $rc):"
     echo "$out" | tail -5
     exit 1
   fi
   # a leg without both result rows is incomplete, keep the raw diagnostic
-  if ! echo "$out" | grep -q receiver; then
-    echo "ERROR: iperf3 $1 produced no receiver row:"
+  if [ -z "$rrow" ]; then
+    echo "ERROR: iperf3 $1 produced no receiver result row:"
     echo "$out" | tail -5
     exit 1
   fi
-  if ! echo "$out" | grep -q sender; then
-    echo "ERROR: iperf3 $1 produced no sender row:"
+  if [ -z "$srow" ]; then
+    echo "ERROR: iperf3 $1 produced no sender result row:"
     echo "$out" | tail -5
     exit 1
   fi
