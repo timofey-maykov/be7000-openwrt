@@ -335,7 +335,7 @@ do_flash() {
 	echo "U-Boot 写入并校验通过"
 
 	echo
-	echo "完成。备份目录 $BK 先留在路由器上,不要再跑一次 backup。"
+	echo "完成。备份目录 $dir 先留在路由器上,不要再跑一次 backup。"
 	echo "原厂 U-Boot 和原厂环境的副本在 $RECOV,/tmp 重启就没了。"
 	echo "bdata 的 md5 是 $BDATA_MD5,最后进新系统核对要用,请记下。"
 	echo "转换会改写原厂 overlay 分区。先确认 overlay 备份已经在电脑上。"

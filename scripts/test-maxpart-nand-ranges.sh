@@ -83,6 +83,13 @@ printf '\n# STOP RANGE extra 0x10000000 0x10000001\n' >>"$restore"
 grep -q 'unexpected stop ranges' "$T/out" || fail 'an extra stop range prints no reason'
 
 reset
+# An extra write outside every declared stop range must fail even when the
+# copy, write and compare sequence around it stays correct.
+printf '\nnand write 0x44000000 0x0 0x20000\n' >>"$restore"
+[ "$(run_checker)" != 0 ] || fail 'an out-of-range extra nand write must fail'
+grep -q 'stop ranges do not cover' "$T/out" || fail 'an out-of-range extra nand write prints no reason'
+
+reset
 [ "$(run_checker)" = 0 ] || fail 'the restored copy must pass again'
 
 # The conversion gates: a dropped source-read stop or a validated-looking abort
@@ -119,6 +126,10 @@ sed 's/^# repository does not currently ship that recovery image, so with no$/# 
 [ "$(run_checker)" != 0 ] || fail 'a recovery note that does not say none ships must fail'
 grep -q 'recovery image prerequisite does not say none ships' "$T/out" ||
 	fail 'a missing no-image note prints no reason'
+resetc
+printf '\nnand write 0x44000000 0x0 0x20000\n' >>"$convert"
+[ "$(run_checker)" != 0 ] || fail 'an out-of-range extra nand write in the convert list must fail'
+grep -q 'stop ranges do not cover' "$T/out" || fail 'an out-of-range convert write prints no reason'
 resetc
 [ "$(run_checker)" = 0 ] || fail 'the restored convert copy must pass again'
 

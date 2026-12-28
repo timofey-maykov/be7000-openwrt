@@ -46,9 +46,10 @@ def declared_ranges(path):
 
 
 def nand_ranges(path):
-    """Return (erase, read) ranges taken from the actual NAND commands."""
+    """Return (erase, read, write) ranges taken from the actual NAND commands."""
     erase = []
     read = []
+    write = []
     for _, text in commands(path):
         fields = text.split()
         if fields[0] != "nand" or len(fields) < 4:
@@ -59,7 +60,10 @@ def nand_ranges(path):
         elif fields[1] == "read" and len(fields) >= 5:
             start, length = int(fields[3], 16), int(fields[4], 16)
             read.append((start, start + length - 1))
-    return erase, read
+        elif fields[1] == "write" and len(fields) >= 5:
+            start, length = int(fields[3], 16), int(fields[4], 16)
+            write.append((start, start + length - 1))
+    return erase, read, write
 
 
 def simulate(path, bad_blocks):
@@ -282,7 +286,7 @@ def check_convert_gates(path, failures):
 def check(path, failures, stop_cases, proceed_cases):
     name = path.name
     stops = declared_ranges(path)
-    erase, read = nand_ranges(path)
+    erase, read, write = nand_ranges(path)
     problem = order_ok(path)
     if problem:
         failures.append(f"{name}: {problem}")
@@ -292,7 +296,7 @@ def check(path, failures, stop_cases, proceed_cases):
         if first is not None and number > first:
             failures.append(f"{name}: stop range {label} is declared after the first read or erase")
             break
-    for low, high in erase + read:
+    for low, high in erase + read + write:
         if not contains(stops, low, high):
             failures.append(f"{name}: stop ranges do not cover {low:#x}-{high:#x}")
     for address in stop_cases:
@@ -307,7 +311,7 @@ def check(path, failures, stop_cases, proceed_cases):
     clean = simulate(path, [])
     if "stop" in clean or "erase" not in clean:
         failures.append(f"{name}: a clean device does not reach the erase: {clean}")
-    return stops, erase, read
+    return stops, erase, read, write
 
 
 def main():
@@ -318,23 +322,27 @@ def main():
 
     restore = KIT / "restore-stock.txt"
     check_restore_gate(restore, failures)
-    stops, erase, read = check(restore, failures, RESTORE_STOPS, RESTORE_PROCEEDS)
+    stops, erase, read, write = check(restore, failures, RESTORE_STOPS, RESTORE_PROCEEDS)
     if range_set(stops) != [("source", 0x07DC0000, 0x07E3FFFF), ("target", 0x06140000, 0x061BFFFF)]:
         failures.append(f"restore-stock.txt: unexpected stop ranges {range_set(stops)}")
     if erase != [(0x06140000, 0x061BFFFF)]:
         failures.append(f"restore-stock.txt: unexpected erase ranges {erase}")
     if read != [(0x07DC0000, 0x07DDFFFF), (0x06140000, 0x0615FFFF)]:
         failures.append(f"restore-stock.txt: unexpected read ranges {read}")
+    if write != [(0x06140000, 0x0615FFFF)]:
+        failures.append(f"restore-stock.txt: unexpected write ranges {write}")
 
     convert = KIT / "convert-maxpart.txt"
     check_convert_gates(convert, failures)
-    convert_stops, erase, read = check(convert, failures, CONVERT_STOPS, CONVERT_PROCEEDS)
+    convert_stops, erase, read, write = check(convert, failures, CONVERT_STOPS, CONVERT_PROCEEDS)
     if range_set(convert_stops) != [("new-bdata", 0x07DC0000, 0x07E3FFFF), ("old-bdata", 0x06140000, 0x0615FFFF)]:
         failures.append(f"convert-maxpart.txt: unexpected stop ranges {range_set(convert_stops)}")
     if erase != [(0x07DC0000, 0x07E3FFFF)]:
         failures.append(f"convert-maxpart.txt: unexpected erase ranges {erase}")
     if read != [(0x06140000, 0x0615FFFF), (0x07DC0000, 0x07DDFFFF)]:
         failures.append(f"convert-maxpart.txt: unexpected read ranges {read}")
+    if write != [(0x07DC0000, 0x07DDFFFF)]:
+        failures.append(f"convert-maxpart.txt: unexpected write ranges {write}")
 
     if args.print_ranges:
         for name, ranges in (("restore-stock.txt", stops), ("convert-maxpart.txt", convert_stops)):
@@ -344,7 +352,7 @@ def main():
         print(failure, file=sys.stderr)
     if failures:
         return 1
-    print("bad-block ranges cover the whole erase and read ranges")
+    print("bad-block ranges cover the whole erase, read and write ranges")
     return 0
 
 

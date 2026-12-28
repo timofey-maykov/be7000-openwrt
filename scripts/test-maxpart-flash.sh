@@ -371,6 +371,16 @@ run 0 flash flash tmp/be7000-backup "$token"
 recovery_copies_ok 'a successful flash'
 grep -q 'be7000-recovery' out || fail 'the success path does not name the persistent recovery directory'
 
+# The success message must name the directory flash actually used: the operator
+# may pass a backup moved off the default location, and $BK need not exist then.
+make_ok
+cp -R tmp/be7000-backup tmp/moved-backup
+run 0 'flash from a moved backup directory' flash tmp/moved-backup "$(md5 tmp/moved-backup/manifest.txt)"
+grep -q '备份目录 tmp/moved-backup' out || fail 'the success message does not name the backup dir used'
+if grep -q 'be7000-backup' out; then
+	fail 'the success message still points at the default backup dir' </dev/null
+fi
+
 # The copy must exist before the very first nvram set, not only after success.
 make_ok
 touch fail_set_boot_wait
