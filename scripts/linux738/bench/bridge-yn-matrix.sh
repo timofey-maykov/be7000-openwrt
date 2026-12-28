@@ -75,9 +75,14 @@ run_leg() { # label, iperf3 args
     echo "$out" | tail -5
     exit 1
   fi
-  # a leg without a receiver row is incomplete, keep the raw diagnostic
+  # a leg without both result rows is incomplete, keep the raw diagnostic
   if ! echo "$out" | grep -q receiver; then
     echo "ERROR: iperf3 $1 produced no receiver row:"
+    echo "$out" | tail -5
+    exit 1
+  fi
+  if ! echo "$out" | grep -q sender; then
+    echo "ERROR: iperf3 $1 produced no sender row:"
     echo "$out" | tail -5
     exit 1
   fi

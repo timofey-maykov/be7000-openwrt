@@ -84,10 +84,10 @@ if m:
     ok = False
     detail = "block found but BA mode / 1024 / inner he_oper gate missing"
     if ba and gate:
-        # The BA command must run before the he_oper.params guard opens,
-        # so an AP whose mac80211 leaves he_oper.params empty still gets
-        # its BA buffer size configured.
-        if ba.start() < gate.start():
+        # The whole BA sequence, assignment through command, must finish
+        # before the he_oper.params guard opens, so an AP whose mac80211
+        # leaves he_oper.params empty still gets its BA buffer size set.
+        if ba.end() < gate.start():
             ok = ("WMI_BA_MODE_BUFFER_SIZE_1024" in block
                   and "info->eht_support ?" in block)
             detail = "BA command outside the gate but 1024 on EHT missing"

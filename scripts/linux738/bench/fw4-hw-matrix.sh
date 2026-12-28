@@ -41,19 +41,36 @@ done
 [ -n "$RELAY_IP" ] || RELAY_IP=$(find_relay) || die "no relay reachable, set RELAY_IP"
 OUT=${OUT:-fw4-hw-matrix-results.txt}
 
-uci_get() { RT "uci -q get firewall.@defaults[0].$1" 2>/dev/null; }
+uci_get() { # stdout = value, rc 2 = absent, rc 1 = read failure
+  local out urc
+  out=$(RT "uci -q get firewall.@defaults[0].$1; echo urc=\$?")
+  urc=${out##*urc=}
+  if ! printf '%s' "$out" | grep -q 'urc='; then
+    return 1 # ssh or shell failure, no marker came back
+  fi
+  if [ "$urc" != 0 ]; then
+    return 2 # uci reports the option absent
+  fi
+  printf '%s\n' "${out%urc=*}"
+}
 
 setoff() { # on|off: checked uci set + fw4 reload, verify the ruleset
   local want=$1 hw ft
   hw=$([ "$want" = on ] && echo 1 || echo 0)
-  if ! RT "uci set firewall.@defaults[0].flow_offloading=1; uci set firewall.@defaults[0].flow_offloading_hw=$hw; uci commit firewall" >/dev/null 2>&1; then
+  if ! RT "uci set firewall.@defaults[0].flow_offloading=1 && uci set firewall.@defaults[0].flow_offloading_hw=$hw && uci commit firewall" >/dev/null 2>&1; then
     die "uci set/commit failed for flow_offloading_hw=$hw"
   fi
   if ! RT "fw4 reload" >/dev/null 2>&1; then
     die "fw4 reload failed for flow_offloading_hw=$hw"
   fi
   sleep 3
-  ft=$(RT "nft list ruleset" 2>/dev/null | grep -A4 "flowtable ft")
+  if ! ft=$(RT "nft list ruleset"); then
+    die "nft list ruleset failed for state $want"
+  fi
+  ft=$(echo "$ft" | grep -A4 "flowtable ft")
+  if [ -z "$ft" ]; then
+    die "no flowtable in the ruleset for state $want"
+  fi
   if [ "$want" = on ] && ! echo "$ft" | grep -q "flags off"; then
     : # hw path active, flowtable without the off flag
   elif [ "$want" = off ] && echo "$ft" | grep -q "flags off"; then
@@ -89,17 +106,25 @@ run_leg() { # label, iperf3 args
     echo "$out" | tail -5
     exit 1
   fi
+  # a leg without both result rows is incomplete, keep the raw diagnostic
   if ! echo "$out" | grep -q receiver; then
     echo "ERROR: iperf3 $1 produced no receiver row:"
     echo "$out" | tail -5
     exit 1
   fi
+  if ! echo "$out" | grep -q sender; then
+    echo "ERROR: iperf3 $1 produced no sender row:"
+    echo "$out" | tail -5
+    exit 1
+  fi
 }
 
-# save both options before the first change, including absence
-SAVED_SW=$(uci_get flow_offloading)
-SAVED_HW=$(uci_get flow_offloading_hw)
-[ -n "$SAVED_SW" ] || die "cannot read firewall flow_offloading at start"
+# save both options before the first change, distinguishing absence
+# from a read failure
+SAVED_SW=$(uci_get flow_offloading); rc=$?
+[ "$rc" = 0 ] || die "cannot read firewall flow_offloading at start"
+SAVED_HW=$(uci_get flow_offloading_hw); rc=$?
+case "$rc" in 0|2) ;; *) die "cannot read firewall flow_offloading_hw at start";; esac
 [ "$SAVED_SW" = 1 ] || die "flow_offloading must be 1 (got '$SAVED_SW'); the off resolver rejects 0 and both states would run without a flowtable. Enable it with: /usr/libexec/be7000-ppe nat on"
 
 restore() {
@@ -109,7 +134,8 @@ restore() {
   else
     RT "uci delete firewall.@defaults[0].flow_offloading_hw" >/dev/null 2>&1 || rc=1
   fi
-  RT "uci commit firewall; fw4 reload" >/dev/null 2>&1 || rc=1
+  RT "uci commit firewall" >/dev/null 2>&1 || rc=1
+  RT "fw4 reload" >/dev/null 2>&1 || rc=1
   if [ "$rc" != 0 ]; then
     echo "ERROR: failed to restore flow_offloading_hw='${SAVED_HW:-absent}'" >&2
   fi
