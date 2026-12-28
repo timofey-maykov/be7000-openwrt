@@ -93,7 +93,10 @@ assert "list_del_rcu(&sw->list);" not in parked, (
     "a failed flush unlinks the entry it must keep parked")
 release = body(br_c, "static void ppe_bridge_sw_port_release(")
 assert "list_del_rcu(&sw->list);" in release, "release never unlinks the entry"
-assert "dev_put(sw->netdev);" in release, "release never drops the netdev ref"
+assert release.count("dev_put(sw->netdev);") == 1, (
+    "release never drops the netdev ref")
+assert "if (sw->netdev)" in release, (
+    "release dereferences the netdev of an unregistered port")
 assert release.count("ppe_vp_put(pb->ppe_dev, sw->vp);") == 1, (
     "release does not put the virtual port exactly once")
 assert "kfree_rcu(sw, rcu);" in release, "release never frees the entry"
@@ -103,6 +106,17 @@ assert "!pb->shutdown" in parked, (
     "the teardown flushes instead of releasing a parked slot once")
 assert parked.find("queue_delayed_work(pb->fdb_wq, &pb->flush_retry,") > parked.find("sw->pending_flush = true;"), (
     "a parked entry schedules no flush retry")
+# A device that unregisters while its flush keeps failing must not keep
+# the unregister wait blocked on the retry: the park drops its reference
+# and clears the pointer, the reservation alone stays.
+assert "bool unregistering" in parked, (
+    "the park path cannot tell an unregistering device")
+assert parked.find("dev_put(sw->netdev);") < parked.find("sw->pending_flush = true;"), (
+    "the park drops no reference of an unregistering device")
+assert parked.find("sw->netdev = NULL;") < parked.find("sw->pending_flush = true;"), (
+    "the park keeps the pointer of an unregistering device")
+assert "if (unregistering)" in parked, (
+    "the park drops the reference without being told the device unregistered")
 
 # The retry work releases the reservation once a flush succeeds and
 # keeps rescheduling while one stays parked, never past shutdown.
@@ -137,11 +151,22 @@ assert add.count("ppe_vp_get_dst(pb->ppe_dev, dev)") == 1, (
     "the rejoin path can take a second virtual port")
 assert "dev_hold(dev);" in add, (
     "a parked entry holds no reference on its net device")
-# The retry never releases the slot of a member that rejoined a bridge.
+# The retry never releases the slot of a member that rejoined a bridge,
+# and an entry whose device unregistered has no membership left to check.
 assert "netdev_master_upper_dev_get_rcu(sw->netdev)" in retry, (
     "the flush retry can release the slot of a rejoined member")
 assert retry.find("netdev_master_upper_dev_get_rcu(sw->netdev)") < retry.find("ppe_fdb_port_flush"), (
     "the retry flushes a rejoined member before checking its membership")
+assert "if (sw->netdev)" in retry, (
+    "the retry dereferences the netdev of an unregistered port")
+
+# A software port that moved to another bridge after the entry was queued
+# must not resolve the virtual port of its new bridge.
+worker = body(br_c, "static void ppe_bridge_fdb_work_fn(")
+assert "netdev_master_upper_dev_get(fdb_work->sw_dev) == br" in worker, (
+    "the worker resolves the virtual port without the same-bridge check")
+assert worker.find("netdev_master_upper_dev_get(fdb_work->sw_dev)") < worker.find("ppe_bridge_sw_port_vp("), (
+    "the worker checks the bridge membership after resolving the port")
 
 # The teardown cancels the retry and releases every parked entry once,
 # no double put survives it.
@@ -152,8 +177,9 @@ assert "INIT_DELAYED_WORK(&pb->flush_retry, ppe_bridge_flush_retry_work);" in bo
     "the setup initializes no flush retry work")
 assert br_c.count("ppe_vp_put(pb->ppe_dev, sw->vp);") == 1, (
     "more than one path puts the virtual port of a software port")
-assert "dev_put(sw->netdev);" not in parked and "dev_put(sw->netdev);" not in retry, (
-    "the release is split outside the single release helper")
+assert br_c.count("dev_put(sw->netdev);") == 2, (
+    "the release of the netdev is not split between the release helper "
+    "and the unregister park")
 
 print("PASS PPE bridge: software ports RCU protected, bridge state published "
       "before notifiers, joins replayed at setup, failed flush parked with "

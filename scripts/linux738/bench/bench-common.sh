@@ -53,15 +53,13 @@ wait_router() { # up to WAIT_LOOPS x WAIT_STEP seconds after a reboot
   return 1
 }
 
-# Optional relay discovery: take $RELAY_IP if set, else probe each
-# RELAY_CANDIDATES (space separated) with a 2 s single-stream iperf3
-# from the client until one accepts the port.
+# Optional relay discovery: probe each RELAY_CANDIDATES (space
+# separated) with a 2 s single-stream iperf3 from the client until
+# one accepts the port. Callers gate the operator-supplied RELAY_IP,
+# so here it is a cached result that must not suppress probing
+# after a candidate reboot changed its DHCP address.
 find_relay() {
   local ip
-  if [ -n "$RELAY_IP" ]; then
-    echo "$RELAY_IP"
-    return 0
-  fi
   for ip in ${RELAY_CANDIDATES:-192.168.1.4 192.168.1.197}; do
     if R2 "iperf3 -c $ip -p $RELAY_PORT -P 1 -t 2" 2>&1 | grep -q "connected"; then
       echo "$ip"

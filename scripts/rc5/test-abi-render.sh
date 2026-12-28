@@ -29,11 +29,20 @@ render() { # $1 = abi, $2 = image dir
 		cd "$2"
 		abi=$1
 		# The build runs the line verbatim on GNU sed inside its container.
-		# BSD sed needs the explicit empty suffix for the same in-place edit.
+		# BSD sed needs a mandatory suffix, and eval-ing a rewritten command
+		# line would break GNU sed if the branches ever swap, so apply the
+		# same edit through a backup suffix and drop it after.
 		if grep -q GNU < <(sed --version 2>/dev/null); then
 			eval "$line"
 		else
-			eval "${line/sed -i /sed -i \"\" }"
+			expr=${line#*\"}
+			expr=${expr%%\"*}
+			expr=${expr//\$abi/$abi}
+			read -r -a files <<<"${line##*\"}"
+			for f in "${files[@]}"; do
+				sed -i.bak "$expr" "$f"
+				rm -f "$f.bak"
+			done
 		fi
 	)
 }

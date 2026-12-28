@@ -159,7 +159,7 @@ The factory flash layout has two slots. System, Slots shows what each one holds,
 
 ## Hardware offload
 
-Offload is turned on at Network, Hardware offload. The PPE network engine can take over NAT and routing, and the LAN port bridge too. On a fresh install NAT offload is on by default, and an upgrade keeps the choice you made, including off. The LAN port bridge is a separate setting, off by default, and applies after a reboot. With bridge offload on, the PPE carries the forwarding decision of an offloaded bridge in hardware, so a Linux bridge forward rule is no longer in the path for a station the hardware FDB holds, keep that in mind if you filter with bridge rules. The page explains what is offloaded and what it does not mix with, for example SQM.
+Offload is turned on at Network, Hardware offload. The PPE network engine can take over NAT and routing, and the LAN port bridge too. On a fresh install of the 1.6.9-rc1 branch image (BUILD=linux7.3.8-59390254d397) NAT offload is on by default, and an upgrade keeps the choice you made, including off. The LAN port bridge is a separate setting, off by default, and applies after a reboot. With bridge offload on, the PPE carries the forwarding decision of an offloaded bridge in hardware, so a Linux bridge forward rule is no longer in the path for a station the hardware FDB holds, keep that in mind if you filter with bridge rules. The page explains what is offloaded and what it does not mix with, for example SQM.
 
 From the console it is turned on like this.
 
