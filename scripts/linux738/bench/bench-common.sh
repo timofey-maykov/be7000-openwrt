@@ -57,6 +57,7 @@ check_relay_ip() { # $1: label of the phase asking; the router itself never forw
   local ours client=${CLIENT_HOST#*@}
   ours=$(RT "ip -4 addr show" 2>/dev/null | grep -oE 'inet [0-9.]+' | cut -d' ' -f2) || true
   [ -n "$ours" ] || die "cannot read router addresses to validate relay ${1:-}"
+  [ "$client" = "$RELAY_IP" ] && die "relay $RELAY_IP is also the client host (${1:-}), traffic would never cross the router"
   for a in $ours; do
     [ "$a" = "$RELAY_IP" ] && die "relay $RELAY_IP is an address of the router itself (${1:-}), traffic would terminate on its own stack"
     [ "$a" = "$client" ] && die "client $client is an address of the router itself (${1:-}), the bench would measure the router against itself"
