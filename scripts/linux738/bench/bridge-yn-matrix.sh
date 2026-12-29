@@ -14,7 +14,9 @@
 # rerun, not averaged. The phase order and labels come from the state
 # loaded at start, so a first run on N cannot label N windows as Y.
 # Optional phases (--reasons): PPE reason_counters snapshots around the
-# UL leg of pair 1 only, keeping the output file small.
+# UL leg of pair 1 only, keeping the output file small. Every sample also
+# records relay_cpu, the %cpu of the local relay listener, beside the router
+# and client reads, so a rate cap can be attributed to one side or the other.
 # Gaps, not implemented here, tracked for the next runs:
 # TODO: interleave Y/N per pair (each state change costs a reboot here)
 # TODO: reconnect repeat: tear the streams down and re-establish between legs
@@ -59,6 +61,7 @@ switch_state() { # 0|1: use the shipped setter (creates the uci section),
 sample() {
   RT "date +%s; iw dev phy1-ap0 station dump 2>/dev/null | grep -E '^(Station|.*tx bitrate)'; grep '^cpu' /proc/stat | tail -4; grep NET_RX /proc/softirqs; cat /sys/kernel/debug/ppe/l2_forward | head -5" 2>/dev/null
   echo "client_loadavg: $(R2 "cut -d' ' -f1-3 /proc/loadavg" 2>/dev/null)"
+  relay_cpu
 }
 
 reasons() { RT "cat /sys/kernel/debug/ppe/reason_counters" 2>/dev/null | grep -v "packets:0 bytes:0"; }

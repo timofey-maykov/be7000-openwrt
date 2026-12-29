@@ -136,6 +136,8 @@ December 27, 2026, later the same evening, BE7000, bridged topology, branch firm
 
 Throughput in Mbit/s, receiver side, medians. The rerun gave UL 90.2 versus 469 with DL 669 versus 658, same shape.
 
+One more trap, recorded after the fact. The upload cells above, 90.1 with Y and 408 with N, were measured before the relay guards and the relay CPU sample existed, on the same unvalidated relay path. The vmnet bypass leg later showed the relay's userspace stack tops out near 90 Mbit/s, which matches the Y upload exactly. Treat both upload medians as superseded relay-path numbers, not router numbers; the download and CPU columns keep their meaning. A rerun with the `relay_cpu` sample now in the bench scripts has to re-establish the upload row.
+
 Upload collapses 4.5x with Y. The cap survives a single flow, 62.5 Mbit/s against 284 with N, so it is a path budget, not per-flow starvation. Download is a wash. CPU is the mirror image: Y hands the path to hardware, 0.05 busy cores on upload against 0.21, but the saving is a fraction of one core out of four while the upload loss is user-visible on any uplink faster than 100 Mbit/s.
 
 In-flight evidence under Y: the l2_forward RX counter tracks download linearly, 2.88M to 4.51M packets over 30 s with zero drops, and crawls on upload, roughly 20x slower, so some upload still bridges at L2, at a rate consistent with the cap. With the parameter off the debugfs node reports nothing, a state artifact, not missing data.

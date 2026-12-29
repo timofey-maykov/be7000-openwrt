@@ -80,6 +80,17 @@ find_relay() {
   return 1
 }
 
+relay_cpu() { # %cpu of the local relay listener. The relay is the proxy's
+  # iperf3 forwarder on the operator Mac, the same host this script runs on,
+  # so this is a local ps read, not an ssh one. Best effort only: a missing
+  # lsof, a relay on another host or a port nobody listens on blanks the
+  # sample, it never fails a leg.
+  local pids out
+  pids=$(lsof -ti tcp:"$RELAY_PORT" -sTCP:LISTEN 2>/dev/null | paste -sd, -)
+  [ -n "$pids" ] && out=$(ps -o %cpu= -p "$pids" 2>/dev/null | awk '{s+=$1} END {printf "%.1f", s}')
+  echo "relay_cpu: ${out:-unavailable (no local listener on port $RELAY_PORT)}"
+}
+
 usage() { # print the leading comment block of a script, minus the '# ' and
   # the policy banner that every tracked script carries
   awk 'NR>1 && /^#/ {
