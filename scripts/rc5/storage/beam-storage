@@ -14,8 +14,6 @@ shift
 [ ! -e /tmp/beam-storage-env-lost ] && [ ! -e /tmp/beam-storage-safe ] || exit 1
 exec 8>/tmp/beam-storage.lock
 flock -n 8 || exit 1
-BR_MNT=
-export BR_MNT
 trap 'be7000_reset_close' EXIT
 if ! be7000_reset_open rw;then
     # On a fresh flash rootfs_data is an erased UBI volume until mount_root.

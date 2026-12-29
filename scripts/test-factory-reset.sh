@@ -189,7 +189,7 @@ assert_eq "$(cat "$S/calls")" reboot "-r reboot"
 
 # An interrupted cleanup of an already completed job must not block a new one.
 setup_schedule_case stale_done
-command mkdir -p "$S/rd/.be7000_factory_reset_done.old/config"
+/bin/mkdir -p "$S/rd/.be7000_factory_reset_done.old/config"
 printf '%s\n' partial > "$S/rd/.be7000_factory_reset_done.old/config/remnant"
 (be7000_firstboot_main -y)
 assert_file "$S/rd/$JOB/token" "stale completed state blocked scheduling"
