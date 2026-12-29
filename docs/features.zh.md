@@ -22,7 +22,7 @@ Beam WRT 是适用于小米 BE7000 RC06 的 OpenWrt 固件。
 
 ## Beam WRT 和其他固件的区别
 
-**内核与无线驱动。** Beam WRT 1.6.11 使用 Linux 7.3.10 和 Wi-Fi backports 7.2。原厂固件使用 Linux 5.4.164。
+**内核与无线驱动。** Beam WRT 1.6.12 使用 Linux 7.3.10 和 Wi-Fi backports 7.2。原厂固件使用 Linux 5.4.164。
 
 [构建与验证](../scripts/rc5/README.md)
 

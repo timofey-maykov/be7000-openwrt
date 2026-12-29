@@ -22,7 +22,7 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 ## How Beam WRT differs from other firmware
 
-**Kernel and Wi-Fi.** Beam WRT 1.6.11 uses Linux 7.3.10 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
+**Kernel and Wi-Fi.** Beam WRT 1.6.12 uses Linux 7.3.10 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
 
 [Build and verification](../scripts/rc5/README.md)
 

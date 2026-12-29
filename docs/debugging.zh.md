@@ -4,7 +4,7 @@
 
 使用 1.6.11 时，重启后先运行 `be7000-last-crash`。如果保存了本地崩溃日志，命令会输出日志。[获取和上传崩溃日志](crash-reports.md)
 
-软件包安装失败时请在重启前下载日志。USB 异常时检查 `/overlay` 挂载来源与 extroot 日志。进入恢复模式后请通过有线 LAN 连接，勿重置设置或格式化磁盘。 [USB extroot](storage.zh.md) · [Beam Guard](beam-guard.zh.md)
+软件包安装失败时请在重启前下载日志。USB 异常时检查 `/overlay` 挂载来源与 extroot 日志。进入恢复模式后请通过有线 LAN 连接，勿重置设置或格式化磁盘。 [USB extroot](storage.zh.md)
 
 运行 `dmesg | grep -E "Disabling unused clocks|scheduling while atomic"` 检查 QCA8084 启动日志。`clk: Disabling unused clocks` 属于正常信息。若随后出现 `scheduling while atomic`，请保存包含调用栈的完整 `dmesg` 输出。若早期启动日志已被覆盖，则无法根据空输出判断。
 
