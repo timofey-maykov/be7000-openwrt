@@ -2,6 +2,16 @@
 
 [Русская версия](CHANGELOG.md) · [中文](CHANGELOG.zh.md)
 
+**[1.6.12 Slim](docs/release-notes/v1.6.12.md#english)**
+
+Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
+
+We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
+
+Use the regular apk command. It looks for A73 packages first, then checks A53 and Generic if a package is missing. Kernel modules still require an exact ABI match.
+
+We fixed factory reset with USB extroot. A reset removes settings and installed packages. Files outside the system directories on the USB drive are preserved. Back up important data before resetting.
+
 **[1.6.11 Slim](docs/release-notes/v1.6.11.md#english)**
 
 We updated 1.6.11 Slim to restore packages when DNS depends on NetShift and to migrate data when Beam WRT slot storage is nearly full.

@@ -1,5 +1,7 @@
 # Arrakis для LuCI
 
+> 1.6.12 Slim · В 1.6.12 Slim по умолчанию открывается Nimbus. Если больше нравится Arrakis, установите luci-theme-arrakis в магазине и выберите её в разделе «Система → Система → Язык и стиль». [1.6.12](release-notes/v1.6.12.md)
+
 [Все темы LuCI](themes.md) · [Снимки на главной](../README.md) · [Nimbus](themes.md#nimbus)
 
 После чистой установки 1.6.11 Slim или сброса настроек откроется Arrakis.

@@ -1,0 +1,23 @@
+#!/bin/bash
+# Offline check of a staged Slim root.
+set -euo pipefail
+cd "${1:?staged root required}"
+test -f etc/be7000-release
+left=$(find etc lib usr www sbin bin \( -iname '*beam-guard*' -o -iname '*beam_guard*' \) -print)
+if [[ -n "$left" ]];then echo "Unexpected Beam Guard files: $left" >&2;exit 1;fi
+for f in usr/libexec/beam-store usr/libexec/package-manager-call usr/sbin/beam-fixes usr/share/rpcd/ucode/beam-store www/luci-static/resources/view/{beam-store,package-manager}.js;do
+ test -s "$f"
+ if grep -Ei 'beam[-_ ]guard|guard[_-](install|pending|bundle)' "$f";then exit 1;fi
+done
+for dir in www usr/share/luci/menu.d usr/share/rpcd/acl.d;do
+ if grep -rilE 'beam[-_ ]guard|guard_pending|guard-install' "$dir";then exit 1;fi
+done
+for f in sbin/firstboot usr/libexec/beam-storage{,-clone,-wget,-feed} etc/init.d/beam-storage;do test -x "$f";done
+test -L etc/rc.d/S01beam-storage
+sha256sum -c usr/share/beam-rescue/installed.sha256
+(cd usr/share/beam-rescue/clean;sha256sum -c ../installed.sha256)
+grep -Fq '#view #action-label+.control-group{display:flex;flex-wrap:wrap;' www/luci-static/resources/view/package-manager.js
+grep -Fq "'admin/system/beam-rescue'].includes" www/luci-static/resources/preload/beam-fixes.js
+status=0
+chroot . /usr/libexec/beam-storage-clone || status=$?
+test "$status" = 2

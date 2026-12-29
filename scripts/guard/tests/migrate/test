@@ -13,6 +13,7 @@ inputs=(old.bin new.bin)
 case "$from" in
  1.6.8) inputs+=(kmod-dummy-7.3.8-r3.apk beam-fixes-1.6.8-r30.apk luci-app-beam-bdf-1.6.8-r8.apk kmod-ath12k-7.3.8.7.2-r9.apk);;
  1.6.9) inputs+=(kmod-dummy-7.3.10-r3.apk store.apk dashboard.apk);;
+ 1.6.11) :;;
  1.6.10) inputs+=(kmod-dummy-7.3.10-r3.apk r7.apk);;
  *) echo "Unsupported source version: $from" >&2; exit 2;;
 esac
@@ -27,6 +28,14 @@ docker run --rm --pull=never --network none --platform linux/arm64 -e BEAM_TEST_
  --entrypoint bash "${LAB_TOOLS:-local/beam168-check:1}" -ec 'bash /repo/scripts/guard/tests/migrate/prepare'
 if [[ ${BEAM_TEST_DNS:-0} == 1 ]];then
     (cd "$out"; bash run dns old upgrade again; bash run dns-ext old upgrade again)
+elif [[ -f "$out/direct" ]];then
+    (cd "$out"
+     bash run plain old upgrade again persist
+     bash run ext old upgrade lost-idle again persist
+     if [[ "$from" != 1.6.11 ]];then
+         for cut in before after;do bash run "ext-$cut" old "cut-$cut" upgrade again;done
+     fi
+     for d in luci luci-ext;do bash run "$d" old upgrade luci persist;done)
 else
     (cd "$out";bash all)
 fi

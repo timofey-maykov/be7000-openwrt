@@ -1,5 +1,7 @@
 # Installing fixes on 1.6.11 Slim
 
+> 1.6.12 Slim · We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback. [1.6.12](release-notes/v1.6.12.md#english)
+
 The installer is included. You can check for fixes in LuCI without a website account.
 
 1. Open **System → Beam WRT → Fixes** and select **Check now**.

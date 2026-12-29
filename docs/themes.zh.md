@@ -2,9 +2,9 @@
 
 # LuCI 主题
 
-**1.6.11 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+**1.6.12 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
 
-Slim 内置 Arrakis。要使用 Nimbus，请在软件包商店安装 `luci-theme-nimbus`，然后在**系统 → 系统 → 语言和界面**中选择 Nimbus。 截图展示 1.6.11 Slim 上的 Arrakis `0.261214.3_p1-r3` 和 Nimbus `0.261212.6-r1`。
+1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
 
 Arrakis 横向菜单中的项目会自动换行。使用手机时，点击**全部页面**可展开完整列表。
 
@@ -60,7 +60,7 @@ Arrakis 横向菜单中的项目会自动换行。使用手机时，点击**全�
 
 ## 切换主题
 
-1. 如果没有 Nimbus，请在**服务 → Beam WRT 软件包商店**搜索并安装 `luci-theme-nimbus`。如果 Beam Guard 将其加入队列，请重启并检查结果。
+1. 1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
 2. 刷新页面，打开 **系统 → 系统 → 语言和界面**。
 3. 选择 **Nimbus** 或 **Arrakis**，点击 **保存并应用**。
 
@@ -76,10 +76,10 @@ apk update && apk add --upgrade luci-theme-arrakis
 
 ## 恢复原来的主题
 
-选择 Arrakis 并应用。无需卸载 Nimbus。如需释放空间，请先切换主题，再卸载额外安装的主题包。
+卸载其他主题前，请先切换到内置的 Nimbus 主题。
 
-如果切换主题后无法打开 LuCI，请通过 SSH 运行 `uci changes luci`，先检查并处理未提交的更改。1.6.11 Slim 可用以下命令恢复内置的 Arrakis，然后强制刷新网页。
+如 1.6.12 Slim 的 LuCI 无法打开，请通过 SSH 用 `uci changes luci` 检查未提交的设置，再恢复 Nimbus。
 
 ```sh
-test -f /www/luci-static/arrakis/cascade.css && uci set luci.main.mediaurlbase=/luci-static/arrakis && uci commit luci
+test -f /www/luci-static/nimbus/cascade.css && uci set luci.main.mediaurlbase=/luci-static/nimbus && uci commit luci
 ```

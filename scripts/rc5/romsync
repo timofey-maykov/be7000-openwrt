@@ -363,13 +363,13 @@ reinstall_pending() {
 					trap 'rm -f "$fetchdir/wget"; rmdir "$fetchdir"' EXIT
 					# NetShift can be the default DNS upstream while still in
 					# the queue. Never replace the user's split DNS configuration.
-					if [ -x /rom/usr/libexec/beam-guard-feed ] && [ -x /rom/usr/bin/curl ] &&
+					if [ -x /rom/usr/libexec/beam-storage-feed ] && [ -x /rom/usr/bin/curl ] &&
 						grep -Eq '^(netshift|luci-app-netshift)$' "$PENDING" &&
 						grep -Fq "https://$FEED_HOST/feed/" /etc/apk/repositories.d/*.list 2>/dev/null &&
 						[ "$(uci -q get 'dhcp.@dnsmasq[0].noresolv')" = 1 ] &&
 						uci -q get 'dhcp.@dnsmasq[0].server' | grep -Eq '(^| )127[.]0[.]0[.]42( |$)'; then
 						feed_dns=1
-						downloader=/rom/usr/libexec/beam-guard-feed
+						downloader=/rom/usr/libexec/beam-storage-feed
 					fi
 					ln -s "$downloader" "$fetchdir/wget" || exit 1
 					export PATH="$fetchdir:$PATH"

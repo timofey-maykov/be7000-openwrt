@@ -2,9 +2,9 @@
 
 # LuCI themes
 
-**1.6.11 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.12 Slim** · [Beam Home on your phone](beam-home.en.md)
 
-Slim includes Arrakis. To add Nimbus, install `luci-theme-nimbus` from the package store and select it under **System → System → Language and Style**. The screenshots show Arrakis `0.261214.3_p1-r3` and Nimbus `0.261212.6-r1` on 1.6.11 Slim.
+Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 
 Arrakis wraps menu items onto the next line. On a phone, tap **All pages** to see the full list.
 
@@ -60,7 +60,7 @@ Screenshots show a virtual router running 1.6.11 Slim with sample network data. 
 
 ## Switch themes
 
-1. If Nimbus is missing, open **Services → Beam WRT Package Store**, search for `luci-theme-nimbus` and install the package. If Beam Guard queues it, reboot and check the result.
+1. Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 2. Refresh the page and open **System → System → Language and Style**.
 3. Select **Nimbus** or **Arrakis** and click **Save & Apply**.
 
@@ -76,10 +76,10 @@ Installing Arrakis keeps your current theme active. If the old styles remain aft
 
 ## Restore the previous theme
 
-Select Arrakis and apply changes. Removing Nimbus is optional. Switch away from an add-on theme before removing its package.
+Switch back to the built-in Nimbus theme before removing an optional theme.
 
-If LuCI stops loading after a theme change, connect over SSH and check `uci changes luci`. Review any pending edits before continuing. On 1.6.11 Slim restore the bundled Arrakis theme and reload the page without using the browser cache.
+If LuCI stops opening in 1.6.12 Slim, restore Nimbus over SSH after checking for pending LuCI changes with `uci changes luci`.
 
 ```sh
-test -f /www/luci-static/arrakis/cascade.css && uci set luci.main.mediaurlbase=/luci-static/arrakis && uci commit luci
+test -f /www/luci-static/nimbus/cascade.css && uci set luci.main.mediaurlbase=/luci-static/nimbus && uci commit luci
 ```

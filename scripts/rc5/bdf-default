@@ -1,9 +1,9 @@
 #!/bin/bash
-# Run inside the unpacked 1.6.11 root. Use the kernel's firmware updates
+# Run inside the unpacked 1.6.12 root. Use the kernel's firmware updates
 # directory so apk still owns the unmodified files used by the legacy trial.
 set -euo pipefail
 here=$(dirname "$0")
-grep -qx VERSION=1.6.11 etc/be7000-release
+grep -qx VERSION=1.6.12 etc/be7000-release
 for radio in ath11k/IPQ9574/hw1.0 ath12k/QCN9274/hw2.0; do
     dst=lib/firmware/updates/$radio/board-2.bin
     test ! -e "$dst"
@@ -23,8 +23,8 @@ manifest=usr/share/beam-bdf/legacy
 : >"$manifest"
 for f in etc/init.d/beam-bdf usr/libexec/beam-bdf{,24} www/luci-static/resources/view/beam-bdf/profile.js; do
     awk -v path="$f" '$1==path {print}' usr/share/beam-169/legacy >>"$manifest"
-    for version in 1.6.9 1.6.10 1.6.11; do
-        hash=$(sed "s/1[.]6[.]11/$version/g" "$f" | sha256sum)
+    for version in 1.6.9 1.6.10 1.6.11 1.6.12; do
+        hash=$(sed "s/1[.]6[.]12/$version/g" "$f" | sha256sum)
         printf '%s %s\n' "$f" "${hash%% *}" >>"$manifest"
     done
 done

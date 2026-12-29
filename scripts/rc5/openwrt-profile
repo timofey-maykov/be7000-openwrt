@@ -1,0 +1,27 @@
+#!/bin/bash
+# In the pinned 1.6.12 Slim root only. Preserve the device and ABI in
+# sysupgrade metadata and keep the Beam version in /etc/be7000-release.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd -P)
+cd "$1"
+source etc/openwrt_release
+source etc/be7000-release
+label="OpenWrt $DISTRIB_RELEASE $DISTRIB_REVISION (Beam WRT $VERSION)"
+sed -i "s|^DISTRIB_DESCRIPTION='Beam WRT $VERSION $DISTRIB_REVISION'$|DISTRIB_DESCRIPTION='$label'|" etc/openwrt_release
+sed -i "s|^PRETTY_NAME=\"Beam WRT $VERSION\"$|PRETTY_NAME=\"OpenWrt $DISTRIB_RELEASE (Beam WRT $VERSION)\"|;s|^OPENWRT_RELEASE=\"Beam WRT $VERSION $DISTRIB_REVISION\"$|OPENWRT_RELEASE=\"$label\"|" usr/lib/os-release
+
+# Readers in the immutable 1.6.10 base used a leading Beam WRT string.
+python3 - <<'PY'
+from pathlib import Path
+root=Path('www/luci-static/resources')
+for path,old,new in [
+    ('view/status/include/05_be7000.js', 'ver = ver.replace(', r'ver = ver.match(/\bBeam WRT v?([\d.]+)/)?.[1] || ver.replace('),
+    ('view/beam-profile.js',r'/^Beam WRT v?(\S+)/',r'/\bBeam WRT v?([^\s)]+)/'),
+    ('preload/beam-manager-help.js',r'/^Beam WRT v?(\S+)/',r'/\bBeam WRT v?([^\s)]+)/')]:
+    p=root/path
+    s=p.read_text()
+    if s.count(old)!=1: raise ValueError(path)
+    p.write_text(s.replace(old,new))
+PY
+bash "$here/install-apk" .
+sh "$here/test-openwrt" .

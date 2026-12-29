@@ -12,9 +12,9 @@ set -eu
 : "${KEYS:?}" "${RESCUE_KEY:?}"
 [ "$#" = 3 ] || exit 2
 release=$1 rules=$2 dest=$3
-case "$release" in 1.6.8|1.6.11|1.6.10|1.6.9|1.6.9-rc[123]) ;; *) exit 2;; esac
+case "$release" in 1.6.8|1.6.12|1.6.11|1.6.10|1.6.9|1.6.9-rc[123]) ;; *) exit 2;; esac
 case "$release" in
-    1.6.11) abi=d1612314de91e93cef8bb13dae47aa1b ;;
+    1.6.11|1.6.12) abi=d1612314de91e93cef8bb13dae47aa1b ;;
     1.6.9|1.6.10) abi=57e9df598282deb3ba311cb1ec2638b1 ;;
     *) abi=633d07812d0a02b6c9911f82074f5e29 ;;
 esac
@@ -56,20 +56,24 @@ if [ -n "${LEGACY:-}" ];then
         cp "$LEGACY/$hash.sh" "$work/feed/"
     done
 fi
-if [ "$release" = 1.6.9 ] || [ "$release" = 1.6.10 ] || [ "$release" = 1.6.11 ]; then
+if [ "$release" = 1.6.9 ] || [ "$release" = 1.6.10 ] || [ "$release" = 1.6.11 ] || [ "$release" = 1.6.12 ]; then
+    theme=Arrakis css=arrakis
+    if [ "$release" = 1.6.12 ]; then theme=Nimbus css=nimbus; fi
     script=$work/dashboard.sh
     sed -e "s/VERSION=1[.]6[.]9 /VERSION=$release /" \
         -e "s/KERNEL=57e9df598282deb3ba311cb1ec2638b1 /KERNEL=$abi /" \
+        -e "s@/luci-static/arrakis@/luci-static/$css@g" \
         "$(dirname "$0")/dashboard-repair.sh" >"$script"
     grep -Fq "VERSION=$release /etc/be7000-release" "$script"
     grep -Fq "KERNEL=$abi /etc/be7000-release" "$script"
+    grep -Fq "/luci-static/$css/cascade.css" "$script"
     sh -n "$script"
     hash=$(sha256sum "$script" | cut -d' ' -f1)
     cp "$script" "$work/feed/$hash.sh"
     printf 'manual\t%s\t0\t%s\t%s\t%s\n' "$hash" \
-      'Проверить конфликт Dashboard с MaoFan 1.3.2. При конфликте сохранить копию меню и настроек LuCI, установить панель Vantage и отключить меню MaoFan. Активную тему MaoFan сменить на Arrakis. Затем обновите страницу.' \
-      'MaoFan Dashboard check (1.3.2). On conflict, back up the menu and LuCI settings, install the Vantage panel, disable the MaoFan menu and switch an active MaoFan theme to Arrakis. Reload LuCI afterwards.' \
-      '检查 MaoFan 1.3.2 的首页冲突。如有冲突，备份菜单和 LuCI 设置，安装 Vantage 面板，禁用 MaoFan 菜单，若当前使用 MaoFan 主题则切换到 Arrakis。完成后请刷新页面。' >>"$index"
+      'Проверить конфликт Dashboard с MaoFan 1.3.2. При конфликте сохранить копию меню и настроек LuCI, установить панель Vantage и отключить меню MaoFan. Активную тему MaoFan сменить на '"$theme"'. Затем обновите страницу.' \
+      'MaoFan Dashboard check (1.3.2). On conflict, back up the menu and LuCI settings, install the Vantage panel, disable the MaoFan menu and switch an active MaoFan theme to '"$theme"'. Reload LuCI afterwards.' \
+      '检查 MaoFan 1.3.2 的首页冲突。如有冲突，备份菜单和 LuCI 设置，安装 Vantage 面板，禁用 MaoFan 菜单，若当前使用 MaoFan 主题则切换到 '"$theme"'。完成后请刷新页面。' >>"$index"
 fi
 awk -F '\t' 'NF!=6 || $3!~/^[01]$/{exit 1}
     {for(i=1;i<=6;i++)if(!length($i)||length($i)>600||$i~/[[:cntrl:]]/)exit 1}' "$rules"

@@ -2,7 +2,7 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
-## USB extroot · 1.6.11 Slim
+## USB extroot · 1.6.12 Slim
 
 At boot the system checks the USB drive and its slot association. After a power loss it can replay the ext4 journal on a verified drive and check it again. If the drive is unavailable, keep its contents and check Storage for the reason. Do not format it.
 
@@ -14,13 +14,15 @@ Open System → Storage to see the reason. Back up important data before confirm
 
 On a physical BE7000 running 1.6.11 Slim, USB extroot mounted on first boot and after reboot. On the second boot the router replayed the ext4 journal and completed the check without errors.
 
-**On virtual routers** we verified direct upgrades from 1.6.8, 1.6.9 and 1.6.10 with and without extroot. All six cases passed first boot and reboot. The 135 stages included six interrupted USB migrations and a separate upgrade from 1.6.8 without fixes.
 
-**1.6.11 Slim** · [Beam Home on your phone](beam-home.en.md)
 
-Upgrade directly from 1.6.8, 1.6.9 or 1.6.10. Save settings and the package list to your computer. Back up important USB data separately and leave extroot connected. In LuCI open **System → Backup / Flash Firmware**, select the file ending in `-squashfs-sysupgrade.bin`, verify SHA-256 and keep settings enabled. Stop if verification fails.
+**1.6.12 Slim** · [Beam Home on your phone](beam-home.en.md)
+
+Upgrade directly from 1.6.8, 1.6.9, 1.6.10 or 1.6.11. Save settings and the package list to your computer. Back up important USB data separately and leave extroot connected. In LuCI open **System → Backup / Flash Firmware**, select the file ending in `-squashfs-sysupgrade.bin`, verify SHA-256 and keep settings enabled. Stop if verification fails.
 
 After boot check the backing device for `/overlay`, both Wi-Fi bands, internet access and the package list. Restoring packages from the feed needs internet access. Versions 1.6.9 and 1.6.10 have the same Linux version but a different ABI. Do not copy their kernel modules manually. Flashing firmware through LuCI does not create a Beam Guard restore point.
+
+We fixed factory reset with USB extroot. A reset removes settings and installed packages. Files outside the system directories on the USB drive are preserved. Back up important data before resetting.
 
 ## 1.6.8 · USB
 

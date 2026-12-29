@@ -15,7 +15,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
   <a href="https://beamwrt.cc/"><strong>Beam WRT 官网</strong></a> ·
   <a href="https://github.com/timofey-maykov/be7000-openwrt/releases"><strong>下载固件</strong></a> ·
   <a href="#beam-installer">Beam&nbsp;Installer</a> ·
-  <a href="docs/release-notes/v1.6.11.md#中文">更新内容</a> ·
+  <a href="docs/release-notes/v1.6.12.md#中文">更新内容</a> ·
   <a href="docs/themes.zh.md">LuCI 主题</a> ·
   <a href="#该下载哪个文件">安装</a> ·
   <a href="#文档">文档</a>
@@ -23,15 +23,17 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><a href="README.md">Русский</a> · <a href="README.en.md">English</a> · <strong>中文</strong></p>
 
-## 1.6.11 Slim
+## 1.6.12 Slim
 
-已更新 1.6.11 Slim 的下载文件，修复了DNS 依赖 NetShift 时无法恢复软件包的问题，也修复了 Beam WRT 合并分区空间不足时的数据迁移问题。
+1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
 
-内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r6。内核已启用 XFRM，IPsec 模块通过匹配新 ABI 的软件源单独安装。
+已移除 Beam Guard。商店会立即安装软件包，安装后不再自动回滚，请提前备份设置。
 
-**[Beam Guard](docs/beam-guard.zh.md)** 有助于在安装应用、驱动或修复包时保持路由器正常运行。如果受保护的安装完成后主要功能未通过检查，路由器会自动尝试恢复之前的软件和设置。在 LuCI 中保存设置不会创建恢复点。可在**系统 → Beam Guard** 中查看结果。
+直接使用 apk 即可。优先查找 A73 软件包，未找到时依次查找 A53 和 Generic。内核模块仍须与内核 ABI 完全匹配。
 
-Arrakis 的横向菜单在桌面端自动换行，在手机上可展开分区列表。可在 Beam Home 中查看 Beam Guard 状态。 按 MAC 地址设置的设备名称会显示在 LuCI、Beam Home 和排除列表中。
+修复了使用 USB extroot 时恢复出厂设置的问题。重置会清除设置和安装的软件包，保留 USB 存储设备系统目录以外的文件。重置前请备份重要数据。
+
+应用程序识别到的系统为 OpenWrt 25.12.6。Beam WRT 版本见 /etc/be7000-release。镜像包含 Linux 7.3.10、ath12k r12 和 PPE r6。
 
 [Beam Home](docs/beam-home.zh.md) · [远程管理路由器 · SSH / LuCI](docs/remote-management.zh.md)
 
@@ -43,15 +45,15 @@ Arrakis 的横向菜单在桌面端自动换行，在手机上可展开分区列
 
 </details>
 
-> 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.11。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
+> 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.12。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
 
 **以太网 BQL 默认开启。** 它限制发送队列中的字节数，有助于降低网络繁忙时的延迟。在 LuCI 的 **网络 → 硬件加速 → 以太网队列 (BQL)** 中可以查看当前状态和下次启动时的设置，重启前可撤销更改。无需更改硬件 NAT 或 LAN 桥接设置。
 
 ## LuCI 主题
 
-Slim 内置 Arrakis。要使用 Nimbus，请在软件包商店安装 `luci-theme-nimbus`，然后在**系统 → 系统 → 语言和界面**中选择 Nimbus。
+1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
 
-| [Arrakis](docs/themes.zh.md#arrakis) · 默认主题 | [Nimbus](docs/themes.zh.md#nimbus) · 从商店安装 |
+| [Arrakis](docs/themes.zh.md#arrakis) · 从商店安装 | [Nimbus](docs/themes.zh.md#nimbus) · 默认主题 |
 | :---: | :---: |
 | [![Arrakis · 概览](docs/img/arrakis/overview.jpg)](docs/img/arrakis/overview.jpg) | [![Nimbus · 深色模式](docs/img/themes/nimbus-dark.webp)](docs/img/themes/nimbus-dark.webp) |
 
@@ -67,7 +69,6 @@ Slim 内置 Arrakis。要使用 Nimbus，请在软件包商店安装 `luci-theme
 ### [Beam Home](docs/beam-home.zh.md)
 
 <p align="center"><a href="docs/img/home/zh-dashboard.png"><img src="docs/img/home/zh-dashboard.png" width="240" alt="Beam Home · 概览"></a> <a href="docs/img/home/zh-updates.png"><img src="docs/img/home/zh-updates.png" width="240" alt="Beam Home · 修复"></a></p>
-
 
 ## Beam Installer
 
@@ -94,7 +95,7 @@ Slim 内置 Arrakis。要使用 Nimbus，请在软件包商店安装 `luci-theme
 
 ## 该下载哪个文件
 
-在[发布页](https://github.com/timofey-maykov/be7000-openwrt/releases)选择 **1.6.11 Slim**，按分区布局选择文件。请分别备份配置和 USB 数据。
+在[发布页](https://github.com/timofey-maykov/be7000-openwrt/releases)选择 **1.6.12 Slim**，按分区布局选择文件。请分别备份配置和 USB 数据。
 
 | 当前固件 | 操作 |
 | --- | --- |
@@ -107,7 +108,7 @@ Slim 内置 Arrakis。要使用 Nimbus，请在软件包商店安装 `luci-theme
 <details>
 <summary>如何验证固件</summary>
 
-从 1.6.8、1.6.9 或 1.6.10 升级时请使用以下文件。保持 extroot 连接，启动后检查 `/overlay` 的挂载来源和软件包恢复情况。
+从 1.6.8、1.6.9、1.6.10 或 1.6.11 升级时请使用以下文件。保持 extroot 连接，启动后检查 `/overlay` 的挂载来源和软件包恢复情况。
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
@@ -128,7 +129,7 @@ Linux 7.3.10 的目标软件源包含 192 个签名包。安装内核模块前�
 
 ## 文档
 
-- **配置** · [功能](docs/features.zh.md) · [配置示例](docs/cookbook.zh.md) · [压缩包说明](docs/instruction/4-features-zh.txt) · [LuCI 主题](docs/themes.zh.md) · [Beam Guard](docs/beam-guard.zh.md)
+- **配置** · [功能](docs/features.zh.md) · [配置示例](docs/cookbook.zh.md) · [压缩包说明](docs/instruction/4-features-zh.txt) · [LuCI 主题](docs/themes.zh.md)
 - **安装与恢复** · [Beam Installer](#beam-installer) · [回退和排障](docs/instruction/3-rollback-and-problems-zh.txt) · [QWRT](docs/qwrt-install.md) · [引导程序](docs/bootloader.zh.md) · [MTD 备份](docs/mtd-backup.md) · [槽位和 extroot](docs/storage.zh.md)
 - **测试与诊断** · [性能测试](docs/benchmarks.zh.md) · [启动日志](docs/debugging.zh.md) · [崩溃日志](docs/crash-reports.md) · [反馈问题](https://github.com/timofey-maykov/be7000-openwrt/issues)
 - **开发** · [补丁](docs/patches.zh.md) · [构建](docs/building.zh.md) · [更新记录](CHANGELOG.zh.md) · [全部版本](https://github.com/timofey-maykov/be7000-openwrt/releases)
@@ -136,11 +137,9 @@ Linux 7.3.10 的目标软件源包含 192 个签名包。安装内核模块前�
 <details>
 <summary>测试过的内容</summary>
 
-**小米 BE7000 实机验证**。我们在启用 USB extroot 的设备上将 1.6.11 Slim 写入槽位 0。首次启动和重启后，双频 Wi-Fi、互联网和 Hybrid Failover 均正常工作。全部 286 个软件包的版本及 33 个配置文件均保持不变。第二次启动时系统自动回放了 ext4 日志，Beam Guard 未触发回滚。
+我们在小米 BE7000 实机上测试了包含这些更改、版本号仍为 1.6.11 的上一构建。双频 Wi-Fi、USB extroot、互联网和 Hybrid Failover 均正常。该设备未刷入标记为 1.6.12 的镜像。
 
-随后在同一台路由器上单独安装 ath12k r12，经两次启动验证了 5 GHz 和 2.4 GHz 之间的双向切换。两个驱动模块与发布镜像中的文件逐字节一致。较早的内置 r12 镜像已在 BE7000 实机上通过 `sysupgrade -T` 校验。调整 Beam Guard 后，我们使用相同的内核和驱动重新构建了发布镜像，并在虚拟路由器上完成了验证。 [漫游实测](docs/benchmarks.zh.md#ath12k-r12)
-
-**虚拟路由器验证**。分别从 1.6.8、1.6.9 和 1.6.10 直接升级，启用和未启用 extroot 的六种组合均通过首次启动和重启检查。共 135 个阶段，包含六次中断 USB 迁移后的恢复，以及未安装修复包的 1.6.8 升级。
+虚拟路由器分别从 1.6.8、1.6.9、1.6.10 和 1.6.11 升级到 1.6.12，启用和未启用 USB extroot 的八种组合均通过首次启动和重启测试。
 
 **早期版本的结果**
 

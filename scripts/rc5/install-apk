@@ -1,0 +1,57 @@
+#!/bin/bash
+# Register the rebuilt apk in the staged ROM. The ephemeral private key never goes into it.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(realpath "$1")
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+mkdir data keys repo
+arch=aarch64_cortex-a73
+version=3.0.5_p1-r4
+file=/previous/feed/main-d958caf/$arch/base/apk-mbedtls-3.0.5-r4.apk
+apk --keys-dir "$root/etc/apk/keys" verify "$file"
+apk --keys-dir "$root/etc/apk/keys" extract --destination data "$file"
+apk adbdump --format json "$file" >metadata
+python3 - <<'PY'
+import json, pathlib
+for name, body in json.load(open("metadata"))["scripts"].items():
+    if name not in ("post-install","post-upgrade","pre-deinstall"):
+        raise ValueError(name)
+    pathlib.Path(name).write_text(body)
+PY
+bash "$here/build-apk" "$tmp/data/usr/bin/apk"
+dir=data/usr/share/beam-apk
+install -Dm644 "$here/openwrt-25.12.pem" "$dir/openwrt-25.12.pem"
+for cpu in cortex-a53 generic;do
+    printf 'https://downloads.openwrt.org/releases/25.12.6/packages/aarch64_%s/%s/packages.adb\n' \
+        "$cpu" base "$cpu" packages >"$dir/${cpu#cortex-}.list"
+done
+(cd data && printf '/%s\n' usr/share/beam-apk/* >>lib/apk/packages/apk-mbedtls.list)
+cp "$root/etc/apk/repositories.d/customfeeds.list" feeds
+new="$root/etc/apk/repositories.d/customfeeds.list.apk-new"
+test ! -e "$new"
+openssl ecparam -name prime256v1 -genkey -noout -out key.pem
+openssl pkey -in key.pem -pubout -out keys/stage.pem
+apk mkpkg --sign-key key.pem -F data -I name:apk-mbedtls -I version:"$version" -I arch:"$arch" \
+    -I license:GPL-2.0-only -I origin:feeds/base/system/apk -I provider-priority:100 \
+    -I 'description:apk package manager (mbedtls), Beam WRT architecture fallback' \
+    -I 'depends:libc libmbedtls21 wget-any zlib' -I "provides:apk=$version apk-mbedtls-any" \
+    --script post-install:post-install --script post-upgrade:post-upgrade --script pre-deinstall:pre-deinstall \
+    -o "repo/apk-mbedtls-$version.apk"
+apk --keys-dir "$tmp/keys" verify repo/*.apk
+apk mkndx --keys-dir "$tmp/keys" --sign-key key.pem -o repo/packages.adb repo/*.apk
+echo "$tmp/repo/packages.adb" >repos
+apk --root "$root" --keys-dir "$tmp/keys" --repositories-file "$tmp/repos" --no-network \
+    add --no-scripts --upgrade apk-mbedtls
+cmp feeds "$root/etc/apk/repositories.d/customfeeds.list"
+if [ -f "$new" ];then
+    cmp data/etc/apk/repositories.d/customfeeds.list "$new"
+    rm "$new"
+fi
+# On an existing extroot, apk can retain an installed record from the previous
+# ROM. Keep a verifiable local copy for that offline database transition only.
+install -Dm644 keys/stage.pem "$root/usr/share/beam-169/apk-keys/stage.pem"
+install -m644 "repo/apk-mbedtls-$version.apk" "$root/usr/share/beam-169/apk-mbedtls.apk"
+cmp data/usr/bin/apk "$root/usr/bin/apk"
+chroot "$root" /usr/bin/apk --version

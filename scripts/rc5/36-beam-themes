@@ -1,0 +1,18 @@
+#!/bin/sh
+# Register the built-in theme even if an older UCI default was consumed.
+uci set luci.themes.Nimbus=/luci-static/nimbus
+has_style() {
+    case "$1" in
+        /luci-static/*) ;;
+        *) return 1;;
+    esac
+    case "${1#/luci-static/}" in ''|*[!a-zA-Z0-9_.-]*|.|..) return 1;; esac
+    [ -s "/www$1/cascade.css" ] || [ -s "/www$1/vantage.css" ]
+}
+for option in Arrakis Bootstrap BootstrapDark BootstrapLight Maofan Volna Vantage; do
+    path=$(uci -q get "luci.themes.$option") || continue
+    has_style "$path" || uci -q delete "luci.themes.$option"
+done
+current=$(uci -q get luci.main.mediaurlbase || :)
+has_style "$current" || uci set luci.main.mediaurlbase=/luci-static/nimbus
+exit 0

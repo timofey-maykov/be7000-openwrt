@@ -125,7 +125,7 @@ token_valid "$token" || abort_schedule "cannot generate the reset token"
 # Record filesystem identity as well as the current /dev name. The latter can
 # change when USB enumeration order changes on the next boot.
 if [ "$ovtype" != ubifs ]; then
-	uuid=$(block info "$ov" 2>/dev/null | sed -n 's/.*UUID="\([A-Za-z0-9-]*\)".*/\1/p')
+	uuid=$(block info "$ov" 2>/dev/null | sed -n 's/.* UUID="\([A-Za-z0-9-]*\)".*/\1/p')
 	[ -n "$uuid" ] || abort_schedule "cannot identify the external filesystem"
 	printf '%s\n' "$uuid" > "$tmp/uuid" || abort_schedule "cannot preserve the filesystem identity"
 fi

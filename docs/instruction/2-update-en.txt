@@ -2,9 +2,9 @@ Updating an installed firmware
 
 One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB and the 111 MiB Beam WRT 1.6.5 test build from #10. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only.
 
-UPDATING TO 1.6.11
+UPDATING TO 1.6.12
 
-Upgrade directly from 1.6.8, 1.6.9 or 1.6.10. Save settings and the package list to your computer. Back up important USB data separately and leave extroot connected. In LuCI open System → Backup / Flash Firmware, select the file ending in -squashfs-sysupgrade.bin, verify SHA-256 and keep settings enabled. Stop if verification fails.
+Upgrade directly from 1.6.8, 1.6.9, 1.6.10 or 1.6.11. Save settings and the package list to your computer. Back up important USB data separately and leave extroot connected. In LuCI open System → Backup / Flash Firmware, select the file ending in -squashfs-sysupgrade.bin, verify SHA-256 and keep settings enabled. Stop if verification fails.
 https://github.com/timofey-maykov/be7000-openwrt/releases
 
 Use one sysupgrade.bin. Do not use factory.ubi to upgrade.
@@ -15,7 +15,7 @@ After boot check the backing device for /overlay, both Wi-Fi bands, internet acc
 
 At boot the system checks the USB drive and its slot association. After a power loss it can replay the ext4 journal on a verified drive and check it again. If the drive is unavailable, keep its contents and check Storage for the reason. Do not format it.
 
-Beam Guard protects supported package installations. It cannot undo a firmware upgrade through LuCI.
+We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
 
 The sections below cover older upgrades, including 1.4.
 
@@ -82,7 +82,6 @@ You can go back to 1.3.1 the same way, with sysupgrade.bin from the 1.3.1 releas
 
 The Slots page does not help here. The other slot holds the factory firmware, not the previous Beam WRT version.
 
-
 Regular update
 
 From the web interface
@@ -99,7 +98,6 @@ scp -O openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin root@192
 ssh root@192.168.1.1 "sysupgrade -v /tmp/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin"
 
 The update is written into the slot the router booted from. The factory firmware in the other slot is not touched. Settings, packages and enabled services move over by themselves.
-
 
 If your version is older than 1.2.3
 

@@ -35,17 +35,34 @@ else
   fi
  fi
  if [ "${cmd%%-*}" = lost ];then umount /tmp/usb;rmdir /tmp/usb;fi
- /usr/sbin/beam-guard early
+ if [ -x /usr/libexec/beam-storage ];then
+    /usr/libexec/beam-storage early
+    if [ "$cmd" = lost-idle ];then
+        test -s /tmp/beam-storage-shadow
+        test -e /tmp/beam-storage-safe
+    else
+        test ! -e /tmp/beam-storage-safe
+    fi
+ else
+    /usr/sbin/beam-guard early
+ fi
  if [ "${cmd%%-*}" = lost ];then
-   test -s /tmp/beam-guard-shadow
-   touch /tmp/beam-image-test
-   sh /missing-status "$cmd"
+   if [ ! -x /usr/libexec/beam-storage ];then
+     test -s /tmp/beam-guard-shadow
+     touch /tmp/beam-image-test
+     sh /missing-status "$cmd"
+   fi
    . /lib/functions/preinit.sh
    # Read by the preinit hook.
    # shellcheck disable=SC2034
    INITRAMFS=1
-   . /lib/preinit/79_zz_beam_guard
-   beam_guard_preinit
+   if [ -x /usr/libexec/beam-storage ];then
+     . /lib/preinit/79_zz_beam_storage
+     beam_storage_preinit
+   else
+     . /lib/preinit/79_zz_beam_guard
+     beam_guard_preinit
+   fi
    set +e;do_mount_root;set -e
    ubusd &
    sleep 1

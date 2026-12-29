@@ -2,6 +2,16 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
+**[1.6.12 Slim](docs/release-notes/v1.6.12.md#中文)**
+
+1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
+
+已移除 Beam Guard。商店会立即安装软件包，安装后不再自动回滚，请提前备份设置。
+
+直接使用 apk 即可。优先查找 A73 软件包，未找到时依次查找 A53 和 Generic。内核模块仍须与内核 ABI 完全匹配。
+
+修复了使用 USB extroot 时恢复出厂设置的问题。重置会清除设置和安装的软件包，保留 USB 存储设备系统目录以外的文件。重置前请备份重要数据。
+
 **[1.6.11 Slim](docs/release-notes/v1.6.11.md#中文)**
 
 已更新 1.6.11 Slim 的下载文件，修复了DNS 依赖 NetShift 时无法恢复软件包的问题，也修复了 Beam WRT 合并分区空间不足时的数据迁移问题。

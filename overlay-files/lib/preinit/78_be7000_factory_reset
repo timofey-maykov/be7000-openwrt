@@ -138,14 +138,17 @@ bfr_mount_target() {
 	fi
 	case "$uuid" in *[!A-Za-z0-9-]*) BFR_MOUNT_ERROR=invalid-job; return 1 ;; esac
 	while :; do
+		if [ -r /lib/functions/be7000-extroot-check.sh ]; then
+			( . /lib/functions/be7000-extroot-check.sh && er_early_nodes ) || return 1
+		fi
 		candidate="$device"
 		if [ -n "$uuid" ]; then
 			candidate=""
 			info=$(block info 2>/dev/null)
 			candidate=$(printf '%s\n' "$info" | awk -v u="\"$uuid\"" '
 				{ for (i=2; i<=NF; i++) if ($i == "UUID=" u) {
-					sub(/:$/, "", $1); print $1; exit
-				} }')
+					sub(/:$/, "", $1); path=$1; n++
+				} } END { if (n==1) print path }')
 			BFR_MOUNT_ERROR=uuid-missing
 		fi
 		if [ -n "$candidate" ] && bfr_device_valid "$candidate"; then
@@ -170,7 +173,10 @@ bfr_block_extroot() {
 	local cfg="$rdmnt/upper/etc/config" fstab="$rdmnt/upper/etc/config/fstab"
 	local rootfstab="$rdmnt/etc/config/fstab"
 	local saved="$job/rootfs-fstab.saved" rootsaved="$job/rootfs-fstab.root.saved"
-	local blocked="$job/extroot-blocked"
+	local blocked="$job/extroot-blocked" part
+	for part in upper upper/etc upper/etc/config etc etc/config; do
+		[ ! -L "$rdmnt/$part" ] || return 1
+	done
 
 	if [ -f "$blocked" ] && [ ! -L "$blocked" ] &&
 	   [ "$(cat "$blocked" 2>/dev/null)" = "$token" ]; then
@@ -362,6 +368,13 @@ bfr_run() {
 		bfr_close_rd "$rdmnt"
 		return 0
 	fi
+	if [ -r /lib/functions/beam-storage-slot.sh ] &&
+	   ! ( . /lib/functions/beam-storage-slot.sh &&
+	       bs_slot_reset "$rdmnt" "$target" "$(bfr_field "$job/uuid" 2>/dev/null || :)" ); then
+		bfr_error "$job" slot-mismatch
+		bfr_leave_retry "$target" "$rdmnt" "wrong USB slot, reset job left for retry"
+		return 0
+	fi
 	marker=$(cat "$target/$BFR_MARK" 2>/dev/null)
 	ready="$target/.be7000_factory_reset_ready.$token"
 	if [ "$prepared" != "$token" ]; then
@@ -398,6 +411,27 @@ bfr_run() {
 			bfr_leave_retry "$target" "$rdmnt" "prepared overlay cleanup did not verify, reset job kept"
 			return 0
 		}
+	fi
+	# Only after verifying the selected external system and syncing prepared.
+	# Keep the job and the slot identity outside upper so a retry is safe.
+	if [ "$keep" = 0 ] && [ "$fstype" != ubifs ]; then
+		if ! rm -rf "$rdmnt/upper" "$rdmnt/work" "$rdmnt/.beam-storage" "$rdmnt/.beam-guard" ||
+		   ! rm -f "$rdmnt/sysupgrade.tgz" ||
+		   ! mkdir -p "$rdmnt/work"; then
+			bfr_error "$job" cleanup-failed
+			bfr_leave_retry "$target" "$rdmnt" "cannot clean fallback overlay, reset job kept"
+			return 0
+		fi
+		# Names in the root of a shared USB filesystem can belong to the
+		# user. Only the verified private slot owns these directories.
+		if [ -f "$rdmnt/.beam-slot" ] && [ -f "$target/.identity" ] &&
+		   cmp -s "$rdmnt/.beam-slot" "$target/.identity" &&
+		   ! rm -rf "$target/.beam-storage" "$target/.beam-guard"; then
+			bfr_error "$job" cleanup-failed
+			bfr_leave_retry "$target" "$rdmnt" "cannot clean private slot metadata"
+			return 0
+		fi
+		sync
 	fi
 	if ! bfr_restore_extroot "$rdmnt" "$job"; then
 		bfr_error "$job" restore-failed

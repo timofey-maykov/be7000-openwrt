@@ -27,11 +27,14 @@ for gen in old new;do
                 mkdir "$root/fixes"
                 cp /input/{store,dashboard}.apk "$root/fixes/"
                 cp /input/kmod-dummy-7.3.10-r3.apk "$root/pkgs/";;
+            1.6.11)
+                cp /feed/beam-1.6.0/aarch64_cortex-a73/base/luci-theme-vantage-1.3.7-r1.apk "$root/vantage.apk"
+                cp /feed/targets/*/*/d1612314de91e93cef8bb13dae47aa1b/packages/kmod-dummy-7.3.10-r4.apk "$root/pkgs/";;
             1.6.10) cp /input/{kmod-dummy-7.3.10-r3.apk,r7.apk} "$root/pkgs/";;
             *) exit 2;;
         esac
     else
-        grep -Fxq VERSION=1.6.11 "$root/etc/be7000-release"
+        grep -Fxq VERSION=1.6.12 "$root/etc/be7000-release"
         mkdir "$root"/pkgs/{mods,packages,base}
         cp /feed/targets/*/*/d1612314de91e93cef8bb13dae47aa1b/packages/{packages.adb,kmod-dummy-7.3.10-r4.apk} "$root/pkgs/mods/"
         cp /feed/main-d958caf/aarch64_cortex-a73/packages/{packages.adb,htop-3.5.1-r1.apk,tree-2.3.1-r1.apk,wget-ssl-1.25.0-r5.apk} "$root/pkgs/packages/"
@@ -57,10 +60,18 @@ for gen in old new;do
               tar cf - -T -
             ) | tar xf - -C "$root/pkgs/be7000-openwrt/feed"
         fi
-        python3 "$here/cuts.py" "$root"
-        # This fixture exercises the original single-slot migration.
-        sed -i 's/case "$(be7000_layout)" in/case single in/' "$root/lib/functions/beam-guard-slot.sh"
-        cat "$here/../fake" >>"$root/lib/functions/beam-guard.sh"
+        if [ -x "$root/usr/libexec/beam-storage" ];then
+            touch /lab/direct
+            python3 "$here/cuts.py" "$root"
+            sed -i 's/case "$(be7000_layout)" in/case single in/' "$root/lib/functions/beam-storage-slot.sh"
+            sed 's/bg_/bs_/g' "$here/../fake" >>"$root/lib/functions/beam-storage.sh"
+            if [ -f "$root/dns-test" ];then sed -i 's/beam-guard-feed/beam-storage-feed/g' "$root/dns-test";fi
+        else
+            python3 "$here/cuts.py" "$root"
+            # This fixture exercises the original single-slot migration.
+            sed -i 's/case "$(be7000_layout)" in/case single in/' "$root/lib/functions/beam-guard-slot.sh"
+            cat "$here/../fake" >>"$root/lib/functions/beam-guard.sh"
+        fi
     fi
     install -m755 "$here/check" "$root/check"
     install -m755 "$here/guest" "$root/guest"

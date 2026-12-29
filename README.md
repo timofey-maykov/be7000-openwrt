@@ -15,7 +15,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
   <a href="https://beamwrt.cc/"><strong>Сайт Beam WRT</strong></a> ·
   <a href="https://github.com/timofey-maykov/be7000-openwrt/releases"><strong>Скачать прошивку</strong></a> ·
   <a href="#beam-installer">Beam&nbsp;Installer</a> ·
-  <a href="docs/release-notes/v1.6.11.md">Что нового</a> ·
+  <a href="docs/release-notes/v1.6.12.md">Что нового</a> ·
   <a href="docs/themes.md">Темы LuCI</a> ·
   <a href="#какой-файл-скачать">Установка</a> ·
   <a href="#документация">Документация</a>
@@ -23,31 +23,17 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><strong>Русский</strong> · <a href="README.en.md">English</a> · <a href="README.zh.md">中文</a></p>
 
-## 1.6.11 Slim
+## 1.6.12 Slim
 
-Обновили файлы 1.6.11 Slim. Исправили восстановление пакетов, когда DNS зависит от NetShift, и перенос данных при нехватке места на объединённых слотах Beam WRT.
+В 1.6.12 Slim по умолчанию открывается Nimbus. Если больше нравится Arrakis, установите luci-theme-arrakis в магазине и выберите её в разделе «Система → Система → Язык и стиль».
 
-В 1.6.11 Slim используем Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 и PPE r6.
+Beam Guard убрали. Теперь магазин устанавливает пакеты сразу. Автоматического отката после установки нет, поэтому заранее сохраните настройки.
 
-В ядре уже включили XFRM, модули IPsec можно поставить из фида под новый ABI.
+Обычный apk сначала ищет пакет для A73. Если такого пакета нет, проверяет A53, затем Generic. Отдельная команда не нужна. Для модулей ядра по-прежнему требуется точное совпадение ABI.
 
-**[Зачем нужен Beam Guard](docs/beam-guard.md)**
+Исправили полный сброс с USB extroot. Сброс удаляет настройки и установленные пакеты. Файлы на флешке вне системных каталогов сохраняются. Важные данные перед сбросом скопируйте на компьютер.
 
-Поставили программу, перезагрузили роутер, а в панель управления зайти не получается.
-
-Для таких случаев мы и сделали Beam Guard, чтобы роутер мог сам вернуть рабочие программы и настройки, даже если вы не можете зайти в LuCI.
-
-В магазине выберите **Установить с откатом**, после перезагрузки откройте **Система → Beam Guard**.
-
-Обычное сохранение настроек в LuCI точку возврата не создаёт.
-
-**Что поменялось в интерфейсе**
-
-В Arrakis длинное меню теперь занимает несколько строк, на телефоне разделы открываются списком.
-
-В Beam Home можно посмотреть, как прошла установка через Beam Guard.
-
-Имена устройств по MAC видны в LuCI, Beam Home и списках исключений.
+Прошивка сообщает программам версию OpenWrt 25.12.6. Версию Beam WRT можно посмотреть в /etc/be7000-release. В образе Linux 7.3.10, ath12k r12 и PPE r6.
 
 [Beam Home](docs/beam-home.md) · [Удалённое управление роутером · SSH / LuCI](docs/remote-management.md)
 
@@ -59,7 +45,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 </details>
 
-> Если у вас 1.6.2 или 1.6.3, обновитесь до 1.6.11.
+> Если у вас 1.6.2 или 1.6.3, обновитесь до 1.6.12.
 >
 > Обе версии убрали из-за утечки памяти в PPE, отключение BQL проблему не решает.
 
@@ -73,11 +59,9 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 ## Темы LuCI
 
-В Slim уже есть Arrakis, а Nimbus можно установить из магазина.
+В 1.6.12 Slim по умолчанию открывается Nimbus. Если больше нравится Arrakis, установите luci-theme-arrakis в магазине и выберите её в разделе «Система → Система → Язык и стиль».
 
-Найдите `luci-theme-nimbus`, после установки откройте **Система → Система → Язык и стиль** и выберите Nimbus.
-
-| [Arrakis](docs/themes.md#arrakis) · По умолчанию | [Nimbus](docs/themes.md#nimbus) · Из магазина |
+| [Arrakis](docs/themes.md#arrakis) · Из магазина | [Nimbus](docs/themes.md#nimbus) · По умолчанию |
 | :---: | :---: |
 | [![Arrakis · Обзор](docs/img/arrakis/overview.jpg)](docs/img/arrakis/overview.jpg) | [![Nimbus · Тёмная тема](docs/img/themes/nimbus-dark.webp)](docs/img/themes/nimbus-dark.webp) |
 
@@ -95,7 +79,6 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 ### [Beam Home](docs/beam-home.md)
 
 <p align="center"><a href="docs/img/home/ru-dashboard.png"><img src="docs/img/home/ru-dashboard.png" width="240" alt="Beam Home · Обзор"></a> <a href="docs/img/home/ru-updates.png"><img src="docs/img/home/ru-updates.png" width="240" alt="Beam Home · Исправления"></a></p>
-
 
 ## Beam Installer
 
@@ -124,7 +107,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 ## Какой файл скачать
 
-Откройте [список выпусков](https://github.com/timofey-maykov/be7000-openwrt/releases), выберите **1.6.11 Slim** и скачайте файл для своей разметки.
+Откройте [список выпусков](https://github.com/timofey-maykov/be7000-openwrt/releases), выберите **1.6.12 Slim** и скачайте файл для своей разметки.
 
 Сохраните настройки и сделайте отдельную копию данных USB.
 
@@ -143,7 +126,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>Как проверить образ</summary>
 
-С 1.6.8, 1.6.9 и 1.6.10 обновляйтесь файлом ниже, USB с extroot оставьте подключённым.
+С 1.6.8, 1.6.9, 1.6.10 и 1.6.11 обновляйтесь файлом ниже, USB с extroot оставьте подключённым.
 
 После загрузки проверьте источник `/overlay` и восстановление пакетов.
 
@@ -170,7 +153,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 ## Документация
 
-- **Настройка** · [Возможности](docs/features.md) · [Примеры настройки](docs/cookbook.md) · [Справка из ZIP](docs/instruction/4-features.txt) · [Темы LuCI](docs/themes.md) · [Beam Guard](docs/beam-guard.md)
+- **Настройка** · [Возможности](docs/features.md) · [Примеры настройки](docs/cookbook.md) · [Справка из ZIP](docs/instruction/4-features.txt) · [Темы LuCI](docs/themes.md)
 - **Установка и восстановление** · [Beam Installer](#beam-installer) · [Откат и проблемы](docs/instruction/3-rollback-and-problems.txt) · [QWRT](docs/qwrt-install.md) · [Загрузчик](docs/bootloader.md) · [Бэкап MTD](docs/mtd-backup.md) · [Слоты и extroot](docs/storage.md)
 - **Проверка и отладка** · [Замеры](docs/benchmarks.md) · [Логи загрузки](docs/debugging.md) · [Крашлоги](docs/crash-reports.md) · [Сообщить о проблеме](https://github.com/timofey-maykov/be7000-openwrt/issues)
 - **Разработка** · [Патчи](docs/patches.md) · [Сборка](docs/building.md) · [История версий](CHANGELOG.md) · [Все релизы](https://github.com/timofey-maykov/be7000-openwrt/releases)
@@ -178,27 +161,9 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>Что проверено</summary>
 
-**На физическом Xiaomi BE7000** поставили 1.6.11 Slim в слот 0, настройки и пакеты оставили на USB extroot.
+На физическом BE7000 проверили предыдущую сборку с этими изменениями под номером 1.6.11. Работали оба диапазона Wi-Fi, USB extroot, интернет и Hybrid Failover. Образ с номером 1.6.12 на этот роутер не ставили.
 
-Проверили первый запуск и ещё раз перезагрузили роутер. Оба раза работали интернет, Hybrid Failover и Wi-Fi на обоих диапазонах.
-
-Сохранились все 286 пакетов с прежними версиями и 33 файла настроек.
-
-При повторной загрузке система сама восстановила журнал ext4, откат через Beam Guard не понадобился.
-
-На том же BE7000 отдельно поставили ath12k r12, за две загрузки проверили переходы с 5 на 2,4 ГГц и обратно.
-
-Оба модуля драйвера побайтно совпали с теми, что вошли в релизный образ.
-
-Сборка со встроенным r12 прошла проверку `sysupgrade -T` на BE7000. После правок Beam Guard образ пересобрали с тем же ядром и драйвером, эту сборку проверили на виртуальных роутерах.
-
-[Замеры роуминга](docs/benchmarks.md#ath12k-r12)
-
-**На виртуальных роутерах** проверили обновление с 1.6.8, 1.6.9 и 1.6.10, каждую версию прошли с extroot и без него.
-
-Во всех шести случаях проверили первый запуск и повторную загрузку.
-
-В основной серии прошли 135 этапов, шесть раз прерывали перенос на USB и отдельно обновлялись с 1.6.8 без фиксов.
+На виртуальных роутерах проверили 1.6.12 после обновления с 1.6.8, 1.6.9, 1.6.10 и 1.6.11 с USB extroot и без него. Во всех восьми вариантах прошли первый запуск и повторная загрузка.
 
 **Результаты предыдущих выпусков**
 

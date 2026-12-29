@@ -8,7 +8,7 @@ Open **Services → Beam WRT Package Store**. Search and downloads require inter
 
 **Website builder.** [Build a sysupgrade](https://beamwrt.cc/#build) with your packages. Supported recipes can build missing dependencies and kernel modules require an exact ABI match. The LuCI store can open a JSON package list for the same device and version or save a local network, memory and storage snapshot.
 
-## Compatibility in 1.6.11
+## Compatibility in 1.6.12
 
 A73 has priority. Only verified builds are available for A53 and Generic. The compatibility feed includes `dos2unix`, `xxd`, `pigz`, `jq-full` and its dependency `oniguruma5`. Keep the supplied feeds.
 
@@ -16,7 +16,9 @@ Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XF
 
 For a first IPsec installation, search for `strongswan-default`. The verified set contains 43 userspace packages and 10 kernel modules. Back up any existing IPsec settings and review the plan. A conflict stops installation.
 
-Beam Guard checks supported packages and fixes before installation. If an operation is queued, reboot and check **System → Beam Guard**. You can restore one previous state, including the settings saved in that snapshot. The current administrator password is retained. [Beam Guard](beam-guard.en.md)
+We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
+
+Use the regular apk command. It looks for A73 packages first, then checks A53 and Generic if a package is missing. Kernel modules still require an exact ABI match.
 
 ### NetShift updated but the LuCI app stayed on an older release
 
@@ -60,7 +62,7 @@ Notifications appear in the open store or when you return in the same browser wi
 
 ## Install
 
-Open **План установки** (installation plan) and review dependencies and free space. Reopen the plan if it changes. Select **Install with rollback**. Once the store confirms the package is queued, reboot and check **System → Beam Guard**.
+Open the installation plan in the store, check the packages and free space, then confirm installation.
 
 ![Installation plan for tree](img/store/plan.png)
 

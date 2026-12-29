@@ -2,9 +2,9 @@
 
 [Русский](beam-home.md) · [English](beam-home.en.md) · [中文](beam-home.zh.md)
 
-With 1.6.11 Slim you can set up the router from your phone, import Xiaomi Wi-Fi settings and check for updates. Arrakis is the only bundled LuCI theme.
+Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 
-Open **More → Beam Guard** to review installation status and history. [Restoring a snapshot](beam-guard.en.md)
+We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
 
 Screenshots show a demo router. Device names and update versions are examples.
 
@@ -32,6 +32,6 @@ Upgrade directly from 1.6.8, 1.6.9 or 1.6.10. Save settings and the package list
 
 After boot check the backing device for `/overlay`, both Wi-Fi bands, internet access and the package list. Restoring packages from the feed needs internet access. Versions 1.6.9 and 1.6.10 have the same Linux version but a different ABI. Do not copy their kernel modules manually.
 
-Beam Guard cannot undo a firmware upgrade through LuCI.
+To update from 1.6.8 through 1.6.11 in LuCI, back up your settings and package list to a computer. Keep USB extroot connected. Select the sysupgrade.bin for your layout, check its SHA-256 and keep settings enabled. Stop if validation fails.
 
-Do not use factory.ubi on single-slot QWRT. [QWRT](qwrt-install.md) · [1.6.11 Slim](release-notes/v1.6.11.md)
+Do not use factory.ubi on single-slot QWRT. [QWRT](qwrt-install.md) · [1.6.12 Slim](release-notes/v1.6.12.md)

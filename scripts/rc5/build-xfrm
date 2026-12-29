@@ -1,5 +1,5 @@
 #!/bin/bash
-# Isolated 1.6.11 lab profile. Same mounts as rc5/kernel, plus the verified
+# Isolated 1.6.12 lab profile. Same mounts as rc5/kernel, plus the verified
 # 1.6.9 universal sysupgrade at /release. Never publish the generated key.
 source /repo/scripts/rc5/env
 export BEAM_CONFIG=config.xfrm VERSION=1.6.9

@@ -1,0 +1,71 @@
+#!/bin/sh
+# The first 1.6.11 carried Arrakis in squashfs. The ABI did not change,
+# so a persistent APK database can still describe the old ROM. Work only
+# on known ROM records. Never run hooks or delete live package files.
+set -eu
+db=/lib/apk/db
+world=/etc/apk/world
+old_theme() {
+    awk '/^P:/{p=$0} /^V:0[.]261214[.]3_p1-r3$/{if (p=="P:luci-theme-arrakis") found=1}
+         END{exit !found}' "$db/installed"
+}
+grep -Fxq 'V:7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1' "$db/installed" || exit 0
+changes() {
+    theme=0
+    manager=0
+    if old_theme && [ ! -e /www/luci-static/arrakis/cascade.css ];then theme=1;fi
+    if [ -s /rom/usr/share/beam-169/apk-mbedtls.apk ] &&
+       grep -Fxq apk-mbedtls "$world" &&
+       awk '/^P:/{p=$0} $0=="V:3.0.5-r4" && p=="P:apk-mbedtls"{found=1} END{exit !found}' "$db/installed" &&
+       cmp -s /usr/bin/apk /rom/usr/bin/apk;then manager=1;fi
+    [ "$theme" = 1 ] || [ "$manager" = 1 ]
+}
+changes || exit 0
+exec 8>>"$db/lock"
+flock -n 8
+changes || exit 0
+umask 077
+t=$(mktemp -d /tmp/beam-theme.XXXXXX)
+trap 'rm -rf "$t"' EXIT
+mkdir -p "$t$db" "$t/etc/apk"
+files="$world $db/scripts.tar.gz $db/triggers $db/installed"
+for f in $files /etc/apk/arch;do
+    [ -f "$f" ] && [ "$(readlink -f "$f")" = "$f" ] || exit 1
+    cp -p "$f" "$t$f"
+done
+offline(){ apk --root "$t" --keys-dir /rom/etc/apk/keys --no-network --repositories-file /dev/null --no-scripts "$@"; }
+if [ "$manager" = 1 ];then
+    apk --root "$t" --keys-dir /rom/usr/share/beam-169/apk-keys --no-network \
+        --repositories-file /dev/null --no-scripts add --force-non-repository /rom/usr/share/beam-169/apk-mbedtls.apk
+    cmp "$t/usr/bin/apk" /rom/usr/bin/apk
+    cp -p "$world" "$t$world"
+    awk '/^P:/{p=$0} $0=="V:3.0.5_p1-r4" && p=="P:apk-mbedtls"{found=1} END{exit !found}' "$t$db/installed"
+fi
+if [ "$theme" = 1 ];then
+    [ -s /rom/www/luci-static/nimbus/cascade.css ]
+    if ! grep -Fxq P:luci-theme-nimbus "$db/installed";then
+        offline add --force-non-repository /rom/usr/share/beam-169/nimbus.apk
+        sed -i 's/^luci-theme-nimbus><.*$/luci-theme-nimbus/' "$t$world"
+    fi
+    offline del luci-theme-arrakis
+    grep -Fxq P:luci-theme-nimbus "$t$db/installed"
+    if grep -Fxq P:luci-theme-arrakis "$t$db/installed";then exit 1;fi
+fi
+offline add --simulate
+other_versions(){
+    awk -v theme="$theme" -v manager="$manager" '
+        /^P:/{p=$0}
+        theme && p ~ /^P:luci-theme-(arrakis|nimbus)$/ {next}
+        manager && p=="P:apk-mbedtls" {next}
+        /^V:/{print p,$0}' "$1" | sort
+}
+other_versions "$db/installed" >"$t/before"
+other_versions "$t$db/installed" | cmp - "$t/before"
+# Publish installed last so interrupted transitions are retried on boot.
+for f in $files;do
+    [ ! -L "$f.theme-new" ] && [ ! -d "$f.theme-new" ] || exit 1
+    cp -p "$t$f" "$f.theme-new"
+done
+sync
+for f in $files;do mv -f "$f.theme-new" "$f";done
+sync

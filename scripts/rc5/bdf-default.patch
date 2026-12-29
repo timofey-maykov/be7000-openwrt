@@ -20,7 +20,7 @@
  }
  radio_mode(){
 @@ -59,5 +60,5 @@
-  grep -Fxq VERSION=1.6.11 /etc/be7000-release &&
+  grep -Fxq VERSION=1.6.12 /etc/be7000-release &&
   grep -qx 'xiaomi,be7000' /tmp/sysinfo/board_name &&
 - [ "$(hash "${b%/*}/firmware-2.bin")" = 5115c1c1e91278f0c50dcf2bbdacf9ba666cd5e99d225005c4d462d234deebfc ] &&
 + [ "$(hash "${original%/*}/firmware-2.bin")" = 5115c1c1e91278f0c50dcf2bbdacf9ba666cd5e99d225005c4d462d234deebfc ] &&
@@ -139,7 +139,7 @@
  hash(){ sha256sum "$1" | cut -d' ' -f1; }
  mounted(){ grep -Fq " $b " /proc/mounts; }
 @@ -19,5 +19,5 @@
-  grep -qx VERSION=1.6.11 /etc/be7000-release &&
+  grep -qx VERSION=1.6.12 /etc/be7000-release &&
   grep -qx xiaomi,be7000 /tmp/sysinfo/board_name &&
 - [ "$(hash "$x")" = b64d5a29cfb12809f909f47edf825cd29f7ad028c3eb7b2930ab7ada465bf2b6 ] &&
 + [ "$(hash "$original")" = "$new" ] &&
@@ -204,7 +204,7 @@
 -     mlo_saved:'MLO. '+dual+'Для одного радио сохранён Xiaomi.',
 +     split_saved:'Два радио. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.',
 +     mlo_saved:'MLO. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.',
-      unsupported:'Переключение недоступно. Нужна Beam WRT 1.6.11 на BE7000 с одним активным интерфейсом 5 ГГц, фиксированным каналом и штатными файлами радио. Проверьте, что изменения Wi-Fi применены.',
+      unsupported:'Переключение недоступно. Нужна Beam WRT 1.6.12 на BE7000 с одним активным интерфейсом 5 ГГц, фиксированным каналом и штатными файлами радио. Проверьте, что изменения Wi-Fi применены.',
 -     starting:'Включаю Xiaomi, дождитесь восстановления сети',
 +     starting:'Включаю прежний профиль, дождитесь восстановления сети',
       returning:'Возвращаю профиль Beam WRT…',
@@ -236,7 +236,7 @@
      [ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be7000 ] || return 0
 -    grep -Eq '^VERSION=1[.]6[.](9|10)(-rc[1-9][0-9]*)?$' /rom/etc/be7000-release || return 0
 +    local manifest=/rom/usr/share/beam-169/legacy
-+    if grep -Fxq 'VERSION=1.6.11' /rom/etc/be7000-release; then
++    if grep -Fxq 'VERSION=1.6.12' /rom/etc/be7000-release; then
 +        # Only superseded BDF controls. Never import the previous slot's files.
 +        manifest=/rom/usr/share/beam-bdf/legacy
 +    else

@@ -43,7 +43,7 @@ ubinfo -a
 
 Для обновления уже установленной Beam WRT на поддерживаемых разметках подойдёт штатный обновлятор.
 
-Для ручной установки возьми из [релиза 1.6.11](https://github.com/timofey-maykov/be7000-openwrt/releases) файл `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`.
+Для ручной установки возьми из [релиза 1.6.12](https://github.com/timofey-maykov/be7000-openwrt/releases) файл `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`.
 
 Для первой установки с заводской прошивки скачайте ZIP для BE7000 из того же выпуска и следуйте инструкции внутри.
 
@@ -69,7 +69,7 @@ ubinfo -a
 
 Для первой установки выбирай выпуск, который прямо описывает переход с твоей QWRT и указывает образ для загрузчика.
 
-На QWRT выпуск 1.6.11 подходит для обновления уже установленной Beam WRT.
+На QWRT выпуск 1.6.12 подходит для обновления уже установленной Beam WRT.
 
 Образ `factory.ubi` и скрипт `install-from-stock.sh` из ZIP предназначены только для заводской двухслотовой разметки.
 
