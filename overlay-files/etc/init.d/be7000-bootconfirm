@@ -42,8 +42,30 @@ set_if_changed() {
 	}
 }
 
+# Warn only, never fix: whoever switched the firewall off must find it off
+# after a boot, only told the price. be7000-banner rebuilds /etc/banner at S96
+# on every boot, so an append at S99 cannot pile up; the grep covers a second
+# start of this service within one boot.
+firewall_sanity() {
+	if /etc/init.d/firewall enabled >/dev/null 2>&1 &&
+		nft list table inet fw4 >/dev/null 2>&1; then
+		return 0
+	fi
+	logger -t bootconfirm "firewall not fully up: WAN unfiltered, Wi-Fi offload inactive; not changing anything"
+	grep -qF 'Firewall is off' /etc/banner 2>/dev/null || {
+		{
+			echo
+			echo ' Firewall is off. The WAN is unfiltered and Wi-Fi offload does nothing.'
+			echo ' Restore: /etc/init.d/firewall enable && /etc/init.d/firewall start'
+			echo ' Then: /usr/libexec/be7000-ppe nat on'
+		} >>/etc/banner
+	}
+	echo 'Firewall is off, WAN unfiltered. See /etc/banner.' >/dev/console 2>/dev/null
+}
+
 start() {
 	local slot
+	firewall_sanity
 	. /lib/functions/be7000-layout.sh || return 0
 	[ "$(be7000_layout)" = stock ] || return 0
 	# A local test build (its ROM carries /etc/be7000-test) is booted as a
