@@ -122,8 +122,11 @@ replay=$(awk '/^static void ppe_bridge_replay_joins\(/ { inside = 1 } inside { p
 [ -n "$replay" ] || fail "ppe_bridge_replay_joins is missing from $ppe"
 printf '%s\n' "$replay" | grep -q -- 'rtnl_lock();' || fail "the join replay takes no RTNL"
 printf '%s\n' "$replay" | grep -q -- 'rtnl_unlock();' || fail "the join replay drops no RTNL"
-printf '%s\n' "$replay" | grep -q -- 'hw_info->max_ports' ||
-	fail "the join replay walks past the netdev array"
+# The bound has to be the inclusive hardware port count and nothing wider:
+# netdev_arr holds max_ports entries, so an off-by-one walks past the array
+# and a narrower bound skips the last port.
+printf '%s\n' "$replay" | grep -q -- 'for (i = 1; i <= hw_info->max_ports; i++)' ||
+	fail "the join replay does not walk the hardware port count exactly"
 printf '%s\n' "$replay" | grep -qF -- 'edma_ctx->netdev_arr[i - 1]' ||
 	fail "the join replay reads no port net device"
 printf '%s\n' "$replay" | grep -q -- 'netdev_master_upper_dev_get(port_dev)' ||
@@ -132,7 +135,16 @@ printf '%s\n' "$replay" | grep -q -- 'netif_is_bridge_master(br)' ||
 	fail "the join replay joins a non bridge"
 printf '%s\n' "$replay" | grep -q -- 'ppe_bridge_port_join(pb, port_dev, br, NULL)' ||
 	fail "the join replay does not join the port"
-printf '%s\n' "$replay" | grep -qF -- 'if (READ_ONCE(pb->ports[i].bridge))' ||
+# A port an earlier event already offloaded must be skipped, not joined
+# twice: the guard has to actually skip, so the statement it guards is a
+# continue. A bare guard with the skip removed still matches a token
+# search for the condition.
+guard=$(printf '%s\n' "$replay" | awk '
+	/if \(READ_ONCE\(pb->ports\[i\]\.bridge\)\)/ { inside = 1; print; next }
+	inside && /^[[:space:]]*$/ { next }
+	inside { print; exit }
+')
+printf '%s\n' "$guard" | grep -q -- 'continue;' ||
 	fail "the join replay rejoins a port an event already offloaded"
 
 line_of_file() {
@@ -142,6 +154,15 @@ replay_call=$(printf '%s\n' "$setup" | grep -n -- 'ppe_bridge_replay_joins(pb);'
 [ -n "$replay_call" ] || fail "the setup never replays the joins"
 [ "$replay_call" -gt "$blocking_nb" ] ||
 	fail "the join replay runs before the notifiers are registered"
+# A replay placed after the successful return never runs. Compare against
+# the first return after the last notifier registration, which is the
+# success path of setup.
+success_return=$(printf '%s\n' "$setup" | tail -n +"$blocking_nb" |
+	grep -n -- '^[[:space:]]*return 0;' | head -1 | cut -d: -f1)
+[ -n "$success_return" ] || fail "the setup reaches no successful return"
+success_return=$((success_return + blocking_nb - 1))
+[ "$replay_call" -lt "$success_return" ] ||
+	fail "the join replay runs after the successful return and never executes"
 
 grep -q -- '#include "edma.h"' "$file" || fail "the join replay has no edma context"
 
