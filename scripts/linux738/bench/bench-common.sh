@@ -54,7 +54,7 @@ wait_router() { # up to WAIT_LOOPS x WAIT_STEP seconds after a reboot
 }
 
 check_relay_ip() { # $1: label of the phase asking; the router itself never forwards
-  local ours= a client=${CLIENT_HOST#*@}
+  local ours client=${CLIENT_HOST#*@}
   ours=$(RT "ip -4 addr show" 2>/dev/null | grep -oE 'inet [0-9.]+' | cut -d' ' -f2) || true
   [ -n "$ours" ] || die "cannot read router addresses to validate relay ${1:-}"
   for a in $ours; do
