@@ -8,6 +8,7 @@
 
 """Check the bridge offload patches 0931 to 0933 in the PPE driver."""
 from pathlib import Path
+import re
 import sys
 
 kernel = Path(sys.argv[1])
@@ -195,6 +196,26 @@ assert "ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);" in retry, (
     "the retry never resumes delivery of a rejoined member")
 assert retry.find("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);") > retry.find("WRITE_ONCE(sw->pending_flush, false);"), (
     "the retry resumes delivery before the entry leaves the parked state")
+
+# A successful flush leaves nothing for the gate to hold back. The slot
+# can outlive the bridge entry through a routed flow of its own, and a
+# gate left standing would drop that flow's downlink frames.
+free_guard = body(parked, "if (!pb->shutdown)")
+assert "ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);" in free_guard, (
+    "a successful flush on the release path leaves the delivery gate closed")
+assert free_guard.find("ppe_fdb_port_flush") < free_guard.find("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);"), (
+    "the release path opens the gate before its flush succeeded")
+retry_release = re.search(
+    r"ppe_vp_deliver_block\(pb->ppe_dev, sw->vp, false\);\s*"
+    r"ppe_bridge_sw_port_release\(pb, sw\);", retry)
+assert retry_release, (
+    "the retry releases a parked slot without opening the delivery gate first")
+# One gate clear per release path, none on the failed flush branch: the
+# block there is the park, and the retry or the teardown owns the release.
+assert free_guard.count("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);") == 1, (
+    "the release path clears the gate more than once")
+assert retry.count("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);") == 2, (
+    "the retry clears the gate on a path other than the rejoin and the release")
 vp_c = (ppe / "ppe_vp.c").read_text()
 assert "bool deliver_blocked;" in vp_c, "the virtual port slot has no delivery gate"
 dev_fn = body(vp_c, "struct net_device *ppe_vp_dev(")
@@ -202,6 +223,15 @@ assert "smp_load_acquire(&vpt->slots[i].deliver_blocked)" in dev_fn, (
     "the delivery lookup ignores the gate of a blocked slot")
 assert dev_fn.find("deliver_blocked") < dev_fn.find("rcu_dereference(vpt->slots[i].dev)"), (
     "the delivery lookup reads the bound device before the gate")
+# The gate has to refuse delivery, not merely read the flag: returning the
+# bound device from the blocked branch would keep handing frames to the
+# parked slot while every ordering assertion above still held.
+gated = re.search(r"if \(smp_load_acquire\(&vpt->slots\[i\]\.deliver_blocked\)\)\s*(\{[^}]*\}|[^;]*;)", dev_fn)
+assert gated, "the delivery lookup has no blocked branch"
+assert "return NULL;" in gated.group(1), (
+    "the blocked branch of the delivery lookup returns a device instead of NULL")
+assert "rcu_dereference" not in gated.group(1), (
+    "the blocked branch of the delivery lookup reads the bound device")
 block_fn = body(vp_c, "void ppe_vp_deliver_block(")
 assert "smp_store_release(&vpt->slots[i].deliver_blocked, blocked);" in block_fn, (
     "the gate is not published with release semantics")

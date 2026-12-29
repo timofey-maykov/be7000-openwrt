@@ -31,7 +31,9 @@ virtual port delivers nothing until that flush succeeds: the entries that
 still point at it belong to the bridge the device has left, so a frame
 forwarded there by the hardware would reach a segment the device is no
 longer part of. ppe_vp_dev() returns NULL for a blocked slot, and the
-delivery path drops the frame.
+delivery path drops the frame. A flush that succeeds clears the gate
+again: the entries it was holding back are gone, and a slot a routed flow
+still holds must deliver for that flow.
 ---
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe.c
@@ -187,7 +189,7 @@ delivery path drops the frame.
  	unsigned long event;
  	unsigned char addr[ETH_ALEN];
  	u16 vid;
-@@ -197,6 +236,270 @@
+@@ -197,8 +236,284 @@
  	struct edma_port_priv *port_priv = netdev_priv(dev);
  
  	return port_priv->ppe_port->port_id;
@@ -312,27 +314,36 @@ delivery path drops the frame.
 +	 * the flush and releases it once, the entries die with the
 +	 * hardware tables anyway.
 +	 */
-+	if (!pb->shutdown && ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true)) {
-+		netdev_err(sw->netdev,
-+			   "FDB flush failed, VP %d reserved, retry pending\n",
-+			   sw->vp);
-+		if (unregistering) {
-+			/* The unregister wait must not depend on the
-+			 * retry: drop the reference of the device going
-+			 * away, the slot stays reserved.
++	if (!pb->shutdown) {
++		if (ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true)) {
++			netdev_err(sw->netdev,
++				   "FDB flush failed, VP %d reserved, retry pending\n",
++				   sw->vp);
++			if (unregistering) {
++				/* The unregister wait must not depend on the
++				 * retry: drop the reference of the device going
++				 * away, the slot stays reserved.
++				 */
++				dev_put(sw->netdev);
++				WRITE_ONCE(sw->netdev, NULL);
++			}
++			/* The old station entries still point at this virtual
++			 * port. Delivery stops with the park, so a device that
++			 * moves to another bridge cannot be reached through them.
 +			 */
-+			dev_put(sw->netdev);
-+			WRITE_ONCE(sw->netdev, NULL);
++			ppe_vp_deliver_block(pb->ppe_dev, sw->vp, true);
++			WRITE_ONCE(sw->pending_flush, true);
++			queue_delayed_work(pb->fdb_wq, &pb->flush_retry,
++					   PPE_BRIDGE_FDB_SYNC_INTERVAL);
++			return;
 +		}
-+		/* The old station entries still point at this virtual port.
-+		 * Delivery stops with the park, so a device that moves to
-+		 * another bridge cannot be reached through them.
++		/* The entries are gone, so the gate an earlier failed flush
++		 * left behind has nothing left to hold back. The slot can
++		 * outlive this entry through a routed flow of its own, and
++		 * ppe_vp_dev() would keep answering NULL for as long as the
++		 * gate stands, dropping that flow's downlink frames.
 +		 */
-+		ppe_vp_deliver_block(pb->ppe_dev, sw->vp, true);
-+		WRITE_ONCE(sw->pending_flush, true);
-+		queue_delayed_work(pb->fdb_wq, &pb->flush_retry,
-+				   PPE_BRIDGE_FDB_SYNC_INTERVAL);
-+		return;
++		ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);
 +	}
 +
 +	ppe_bridge_sw_port_release(pb, sw);
@@ -385,8 +396,11 @@ delivery path drops the frame.
 +		}
 +
 +		/* A failed flush keeps the reservation, so the first
-+		 * success releases the entry and the slot together, once.
++		 * success releases the entry and the slot together, once. The
++		 * flush just succeeded, so the gate goes with the entries: a
++		 * slot another flow still holds must deliver again.
 +		 */
++		ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);
 +		ppe_bridge_sw_port_release(pb, sw);
 +	}
 +
@@ -399,8 +413,8 @@ delivery path drops the frame.
 +				   PPE_BRIDGE_FDB_SYNC_INTERVAL);
 +out:
 +	rtnl_unlock();
-+}
-+
+ }
+ 
 +static void ppe_bridge_sw_port_del(struct ppe_bridge *pb,
 +				   struct net_device *dev, bool unregistering)
 +{
@@ -455,10 +469,12 @@ delivery path drops the frame.
 +
 +		ppe_bridge_sw_port_free(pb, sw, false);
 +	}
- }
- 
++}
++
  /* Find the VSI backing (bridge, VID), negative when there is none. */
-@@ -1478,23 +1781,55 @@
+ static int ppe_bridge_vsi_find(struct ppe_bridge *pb, struct net_device *br,
+ 			       u16 vid)
+@@ -1478,23 +1793,55 @@
  	struct netdev_notifier_changeupper_info *info;
  	int ret = 0;
  
@@ -520,7 +536,7 @@ delivery path drops the frame.
  		break;
  	}
  
-@@ -1532,6 +1867,26 @@
+@@ -1532,6 +1879,26 @@
  	ether_addr_copy(entry.addr, fdb_work->addr);
  	entry.vsi = vsi;
  	entry.port = fdb_work->host_addr ? 0 : port;
@@ -547,7 +563,7 @@ delivery path drops the frame.
  	entry.is_static = true;
  
  	if (fdb_work->event == SWITCHDEV_FDB_ADD_TO_DEVICE) {
-@@ -1559,6 +1914,8 @@
+@@ -1559,6 +1926,8 @@
  out:
  	rtnl_unlock();
  	dev_put(fdb_work->dev);
@@ -556,7 +572,7 @@ delivery path drops the frame.
  	kfree(fdb_work);
  }
  
-@@ -1583,6 +1940,7 @@
+@@ -1583,6 +1952,7 @@
  	struct ppe_bridge *pb = port_priv->ppe_port->ppe_dev->bridge;
  	struct ppe_bridge_fdb_work *fdb_work;
  	bool host_addr;
@@ -564,7 +580,7 @@ delivery path drops the frame.
  
  	if (!bridge_offload)
  		return 0;
-@@ -1593,12 +1951,21 @@
+@@ -1593,12 +1963,21 @@
  	if (fdb_info->locked)
  		return 0;
  
@@ -590,7 +606,7 @@ delivery path drops the frame.
  
  	fdb_work = kzalloc(sizeof(*fdb_work), GFP_ATOMIC);
  	if (!fdb_work)
-@@ -1607,6 +1974,7 @@
+@@ -1607,6 +1986,7 @@
  	INIT_WORK(&fdb_work->work, ppe_bridge_fdb_work_fn);
  	fdb_work->pb = pb;
  	fdb_work->dev = dev;
@@ -598,7 +614,7 @@ delivery path drops the frame.
  	fdb_work->event = event;
  	ether_addr_copy(fdb_work->addr, fdb_info->addr);
  	fdb_work->vid = fdb_info->vid;
-@@ -1615,6 +1983,8 @@
+@@ -1615,6 +1995,8 @@
  				     event == SWITCHDEV_FDB_ADD_TO_DEVICE;
  
  	dev_hold(dev);
@@ -607,7 +623,7 @@ delivery path drops the frame.
  	queue_work(pb->fdb_wq, &fdb_work->work);
  
  	return 0;
-@@ -1768,7 +2138,9 @@
+@@ -1768,7 +2150,9 @@
  
  	hash_init(pb->fdb_ht);
  	hash_init(pb->mdb_ht);
@@ -617,7 +633,7 @@ delivery path drops the frame.
  
  	pb->fdb_wq = alloc_ordered_workqueue("ppe_bridge_fdb", 0);
  	if (!pb->fdb_wq) {
-@@ -1832,13 +2204,15 @@
+@@ -1832,13 +2216,15 @@
  	unregister_switchdev_notifier(&pb->switchdev_nb);
  	unregister_netdevice_notifier(&pb->netdev_nb);
  
@@ -635,7 +651,7 @@ delivery path drops the frame.
  	destroy_workqueue(pb->fdb_wq);
  
  	hash_for_each_safe(pb->fdb_ht, bkt, tmp, fdb, node) {
-@@ -1846,6 +2220,8 @@
+@@ -1846,6 +2232,8 @@
  		kfree(fdb);
  	}
  
