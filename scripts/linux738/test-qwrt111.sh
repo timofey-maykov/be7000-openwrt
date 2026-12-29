@@ -112,6 +112,7 @@ mtd22: 02800000 00020000 "rootfs"
 mtd23: 02800000 00020000 "rootfs_1"' >/proc/mtd
 test "$(update_layout)" = stock
 BE7000_TARGET_SLOT=1 be7000_upgrade_target
+# shellcheck disable=SC2154  # set by be7000_upgrade_target
 test "$target_part" = rootfs_1
 # The qwrt111 guard must refuse only on single-family layouts with the
 # option on, and never when it is 0, unset, or the table is stock.
