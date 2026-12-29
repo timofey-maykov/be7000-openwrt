@@ -54,11 +54,6 @@ for op in print set; do
 	sed "s|exec /usr/sbin/fw_${op}env .*|touch /tmp/env-called|" "/usr/sbin/fw_${op}sys" >/tmp/wrapper
 	if /bin/sh /tmp/wrapper || [ -e /tmp/env-called ]; then exit 1; fi
 done
-# test-bql.sh may have run first in the same chroot and left the option on.
-[ "$(uci -q get be7000.ppe.bridge_offload)" = 1 ] && {
-	uci set be7000.ppe.bridge_offload=0
-	uci commit be7000
-}
 test "$(be7000_partition_profile)" = qwrt111
 layout=$(update_layout)
 test "$layout" = single
@@ -106,7 +101,14 @@ test "$(update_layout)" = single
 echo 'mtd22: 05000000 00020000 "rootfs"
 mtd23: 01c00000 00020000 "overlay"' >/proc/mtd
 test "$(update_layout)" = single-overlay
+# bridge_offload=1 must not block a single-slot upgrade: the boot panic is fixed
+# in patches 0932 and 0933 and verified on the single-slot unit.
+uci set be7000.ppe.bridge_offload=1
+uci commit be7000
+test "$(update_layout)" = single-overlay
 platform_check_image /tmp/test.bin
+uci delete be7000.ppe.bridge_offload
+uci commit be7000
 echo 'mtd17: 00080000 00020000 "0:appsblenv"
 mtd22: 02800000 00020000 "rootfs"
 mtd23: 02800000 00020000 "rootfs_1"' >/proc/mtd
@@ -114,40 +116,4 @@ test "$(update_layout)" = stock
 BE7000_TARGET_SLOT=1 be7000_upgrade_target
 # shellcheck disable=SC2154  # set by be7000_upgrade_target
 test "$target_part" = rootfs_1
-# The qwrt111 guard must refuse only on single-family layouts with the
-# option on, and never when it is 0, unset, or the table is stock.
-cp /tmp/qwrt /proc/mtd
-refuse_guard() {
-	if update_layout >/dev/null 2>/tmp/guard-msg; then
-		echo "guard did not refuse: $1" >&2
-		exit 1
-	fi
-	grep -q 'bridge_offload=0 && uci commit be7000 && reboot' /tmp/guard-msg || {
-		echo "guard message has no fix command" >&2
-		exit 1
-	}
-}
-uci set be7000.ppe.bridge_offload=1
-uci commit be7000
-refuse_guard single
-BE7000_TARGET_SLOT=1 reject forced-guard
-echo 'mtd22: 05000000 00020000 "rootfs"
-mtd23: 01c00000 00020000 "overlay"' >/proc/mtd
-refuse_guard single-overlay
-echo 'mtd22: 05000000 00020000 "rootfs"' >/proc/mtd
-uci set be7000.ppe.bridge_offload=0
-uci commit be7000
-test "$(update_layout)" = single
-uci delete be7000.ppe.bridge_offload
-uci commit be7000
-test "$(update_layout)" = single
-uci set be7000.ppe.bridge_offload=1
-uci commit be7000
-echo 'mtd17: 00080000 00020000 "0:appsblenv"
-mtd22: 02800000 00020000 "rootfs"
-mtd23: 02800000 00020000 "rootfs_1"' >/proc/mtd
-test "$(update_layout)" = stock
-uci delete be7000.ppe.bridge_offload
-uci commit be7000
-rm -f /tmp/guard-msg
 echo 'QWRT 111 MiB, QWRT 80+28 and stock layout checks passed'
