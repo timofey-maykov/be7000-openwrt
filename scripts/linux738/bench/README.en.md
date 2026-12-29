@@ -38,7 +38,7 @@ Every sample in `bridge-yn-matrix.sh` also prints a `relay_cpu` line: the `%cpu`
 
 Reading a capped leg:
 
-- `relay_cpu` near 100 percent with the router's busy cores low means the relay's userspace stack is the ceiling. This is what the 90.1 Mbit/s upload in `docs/benchmarks.en.md` turned out to be.
+- `relay_cpu` near 100 percent with the router's busy cores low means the relay's userspace stack is the ceiling. This rule is what the sample is for. The superseded 90.1 Mbit/s upload in `docs/benchmarks.en.md` was measured before the sample existed, so it carries no `relay_cpu` reading and stays unvalidated either way.
 - Router busy cores near saturation with low `relay_cpu` means the router is the cap.
 - Both sides low with a flat rate points at the radio or the path budget, not at either endpoint.
 - `relay_cpu: unavailable` means the sample cannot discriminate; check where the relay actually listens before trusting the leg.
