@@ -514,25 +514,25 @@
     "model": "xiaomi,be7000",
     "release": "1.6.10",
     "abi": "57e9df598282deb3ba311cb1ec2638b1",
-    "pkg": "bundle-layout-guard",
-    "version": "1.0-r1",
+    "pkg": "bundle-layout-guard-up",
+    "version": "1.0-r2",
     "installedOnly": true,
     "reboot": false,
-    "sha256": "f2d2695bc67f577dddde43fc225a012a2ad4ebab3480450277843ef22fa2d602",
+    "sha256": "a57551b702287e03fd9cc6458b520c7c9d705c2660bebab80fa3e571d7870e0c",
     "title": [
-      "Проверка разметки перед обновлением",
-      "Partition checks before upgrade",
-      "升级前检查分区布局"
+      "Проверка разметки перед обновлением (с r1)",
+      "Partition checks before upgrade (from r1)",
+      "升级前检查分区布局（从 r1 更新）"
     ],
     "summary": [
-      "На Maxpart 108,5 МиБ обновление остановится до записи, если разметка не совпадает или обнаружен лишний том UBI.",
-      "On 108.5 MiB Maxpart, an unexpected layout or an extra UBI volume stops the upgrade before any write.",
-      "在 108.5 MiB Maxpart 上，若分区布局不匹配或存在额外的 UBI 卷，升级将在写入前停止。"
+      "Исправлена ошибка проверки QWRT с разделами 80 и 28 МиБ. На такой разметке r1 мог блокировать обновление из-за раздела KF. Защита Maxpart сохранена.",
+      "Fixes a false rejection of QWRT layouts with 80 MiB and 28 MiB partitions and KF. Maxpart checks remain active.",
+      "修复了 r1 因 KF 分区而误拒绝 QWRT 80 和 28 MiB 分区布局的问题。保留 Maxpart 安全检查。"
     ],
     "text": [
-      "Установите до обновления прошивки. Перезагрузка не требуется. При отказе проверьте разметку и тома UBI, сохраните данные. Не используйте принудительную прошивку. Исправление не меняет загрузчик и разметку. Для отката удалите beam-layout-guard в LuCI.",
-      "Install before upgrading. No reboot required. If blocked, check the partition table and UBI volumes and back up your data. Do not force the upgrade. This fix leaves the bootloader and partition table unchanged. Remove beam-layout-guard in LuCI to roll back.",
-      "请在升级固件前安装，无需重启。若升级被阻止，请检查分区表和 UBI 卷并备份数据。不要强制升级。此修复不会更改引导程序或分区表。如需回退，请在 LuCI 中卸载 beam-layout-guard。"
+      "Если у вас установлен beam-layout-guard r1, обновите его до r2 перед прошивкой. Перезагрузка не нужна. Разметка и загрузчик останутся прежними. Если проверка снова остановит обновление, сохраните журнал и проверьте разделы и тома UBI. Не прошивайте принудительно.",
+      "Update beam-layout-guard r1 to r2 before flashing. No reboot required. The bootloader and partition table stay unchanged. If blocked again, save the log and check the partitions and UBI volumes. Do not force the upgrade.",
+      "刷机前请将 beam-layout-guard 从 r1 更新至 r2，无需重启。引导程序和分区表不会改变。若仍无法升级，请保存日志并检查分区和 UBI 卷，切勿强制刷机。"
     ]
   }
 ]
