@@ -87,7 +87,7 @@ assert setup.find("ppe_bridge_replay_joins(pb);") > switchdev_nb, (
 # parked, the flush is retried, and a successful retry or the teardown
 # releases the reservation exactly once.
 parked = body(br_c, "static void ppe_bridge_sw_port_free(")
-assert "sw->pending_flush = true;" in parked, (
+assert "WRITE_ONCE(sw->pending_flush, true);" in parked, (
     "a failed flush frees the reservation instead of parking the entry")
 assert "list_del_rcu(&sw->list);" not in parked, (
     "a failed flush unlinks the entry it must keep parked")
@@ -104,16 +104,16 @@ assert "ppe_bridge_sw_port_release(pb, sw);" in parked, (
     "the free path does not funnel into the single release")
 assert "!pb->shutdown" in parked, (
     "the teardown flushes instead of releasing a parked slot once")
-assert parked.find("queue_delayed_work(pb->fdb_wq, &pb->flush_retry,") > parked.find("sw->pending_flush = true;"), (
+assert parked.find("queue_delayed_work(pb->fdb_wq, &pb->flush_retry,") > parked.find("WRITE_ONCE(sw->pending_flush, true);"), (
     "a parked entry schedules no flush retry")
 # A device that unregisters while its flush keeps failing must not keep
 # the unregister wait blocked on the retry: the park drops its reference
 # and clears the pointer, the reservation alone stays.
 assert "bool unregistering" in parked, (
     "the park path cannot tell an unregistering device")
-assert parked.find("dev_put(sw->netdev);") < parked.find("sw->pending_flush = true;"), (
+assert parked.find("dev_put(sw->netdev);") < parked.find("WRITE_ONCE(sw->pending_flush, true);"), (
     "the park drops no reference of an unregistering device")
-assert parked.find("sw->netdev = NULL;") < parked.find("sw->pending_flush = true;"), (
+assert parked.find("WRITE_ONCE(sw->netdev, NULL);") < parked.find("WRITE_ONCE(sw->pending_flush, true);"), (
     "the park keeps the pointer of an unregistering device")
 assert "if (unregistering)" in parked, (
     "the park drops the reference without being told the device unregistered")
@@ -138,14 +138,16 @@ assert "queue_delayed_work(pb->fdb_wq, &pb->flush_retry," in retry, (
 # entries before clearing the reservation and keeps its slot instead of
 # taking a second virtual port.
 lookup = body(br_c, "static int ppe_bridge_sw_port_vp(")
-assert "sw->pending_flush ? -ENOENT : sw->vp" in lookup, (
+assert "READ_ONCE(sw->pending_flush) ? -ENOENT : sw->vp" in lookup, (
     "a parked entry still resolves its virtual port")
+assert "READ_ONCE(sw->netdev) == dev" in lookup, (
+    "the RCU walk of the software ports reads the netdev without READ_ONCE")
 add = body(br_c, "static int ppe_bridge_sw_port_add(")
 assert "ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true)" in add, (
     "a rejoin clears its reservation without flushing the old entries")
-assert "sw->pending_flush = false;" in add, (
+assert "WRITE_ONCE(sw->pending_flush, false);" in add, (
     "a rejoined parked entry keeps its reservation state")
-assert add.find("sw->pending_flush = false;") > add.find("ppe_fdb_port_flush"), (
+assert add.find("WRITE_ONCE(sw->pending_flush, false);") > add.find("ppe_fdb_port_flush"), (
     "a rejoin clears the reservation before its flush succeeds")
 assert add.count("ppe_vp_get_dst(pb->ppe_dev, dev)") == 1, (
     "the rejoin path can take a second virtual port")
@@ -163,7 +165,7 @@ assert retry.find("ppe_fdb_port_flush") < retry.find("netdev_master_upper_dev_ge
     "the retry decides on the membership before flushing a parked entry")
 assert "ppe_bridge_is_offloaded(pb, master)" in retry, (
     "a rejoined member can release the slot of a bridge still offloaded")
-assert retry.find("sw->pending_flush = false;") > retry.find("ppe_bridge_is_offloaded(pb, master)"), (
+assert retry.find("WRITE_ONCE(sw->pending_flush, false);") > retry.find("ppe_bridge_is_offloaded(pb, master)"), (
     "a rejoined member stays parked after its flush succeeds")
 assert "if (sw->netdev)" in retry, (
     "the retry dereferences the netdev of an unregistered port")

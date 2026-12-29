@@ -205,8 +205,8 @@ once a later flush succeeds, the teardown releases it once.
 +	 */
 +	rcu_read_lock();
 +	list_for_each_entry_rcu(sw, &pb->sw_ports, list)
-+		if (sw->netdev == dev) {
-+			vp = sw->pending_flush ? -ENOENT : sw->vp;
++		if (READ_ONCE(sw->netdev) == dev) {
++			vp = READ_ONCE(sw->pending_flush) ? -ENOENT : sw->vp;
 +			break;
 +		}
 +	rcu_read_unlock();
@@ -252,9 +252,9 @@ once a later flush succeeds, the teardown releases it once.
 +			 * reservation, a failed one keeps it parked, so the
 +			 * retry work stays responsible for both.
 +			 */
-+			if (sw->pending_flush &&
++			if (READ_ONCE(sw->pending_flush) &&
 +			    !ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true))
-+				sw->pending_flush = false;
++				WRITE_ONCE(sw->pending_flush, false);
 +			return 0;
 +		}
 +
@@ -313,9 +313,9 @@ once a later flush succeeds, the teardown releases it once.
 +			 * away, the slot stays reserved.
 +			 */
 +			dev_put(sw->netdev);
-+			sw->netdev = NULL;
++			WRITE_ONCE(sw->netdev, NULL);
 +		}
-+		sw->pending_flush = true;
++		WRITE_ONCE(sw->pending_flush, true);
 +		queue_delayed_work(pb->fdb_wq, &pb->flush_retry,
 +				   PPE_BRIDGE_FDB_SYNC_INTERVAL);
 +		return;
@@ -365,7 +365,7 @@ once a later flush succeeds, the teardown releases it once.
 +		 * bridge to serve releases the reservation, once.
 +		 */
 +		if (master && ppe_bridge_is_offloaded(pb, master)) {
-+			sw->pending_flush = false;
++			WRITE_ONCE(sw->pending_flush, false);
 +			continue;
 +		}
 +
