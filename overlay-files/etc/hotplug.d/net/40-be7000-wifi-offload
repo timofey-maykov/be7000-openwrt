@@ -23,6 +23,9 @@ in_ruleset() {
 }
 
 base=${INTERFACE%.sta*}
+# A wifi VLAN keeps its .N suffix after the sta strip, but the flowtable
+# lists the base AP: match on that name.
+base=${base%.*}
 in_flowtable "$base" && exit 0
 
 # Both radios report within milliseconds: serialize, recheck inside the lock.

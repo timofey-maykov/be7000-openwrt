@@ -85,6 +85,21 @@ run add wlan phy0-ap0.sta1
 test "$(reloads)" = 0 || fail "reloaded for a station port"
 echo 'PASS station port event does not reload'
 
+# A wifi VLAN raises its own event with the .N suffix in the name, the list
+# carries the base AP: strip the suffix before matching.
+echo '"lan1", "phy0-ap0"' >/tmp/wifioffload/devices
+echo '"lan1", "phy0-ap0"' >/tmp/wifioffload/ruleset
+run add wlan phy0-ap0.1
+test "$(reloads)" = 0 || fail "reloaded for a wifi VLAN"
+echo 'PASS wifi VLAN event does not reload'
+
+# The VLAN name alone is never the match key: only the stripped base counts.
+echo '"lan1", "lan2"' >/tmp/wifioffload/devices
+echo '"lan1", "phy0-ap0.1"' >/tmp/wifioffload/ruleset
+run add wlan phy0-ap0.1
+test "$(reloads)" = 0 || fail "reloaded with only the VLAN name in the ruleset"
+echo 'PASS ruleset naming only the VLAN is not a match'
+
 # No flowtable, offloading off: nothing to bring up to date.
 echo 0 >/tmp/wifioffload/offloading
 run add wlan phy0-ap0
