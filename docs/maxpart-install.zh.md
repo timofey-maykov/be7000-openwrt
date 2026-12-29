@@ -42,7 +42,7 @@ for d in /sys/class/ubi/ubi0_[0-9]*; do echo "$(cat $d/name) $(cat $d/type) corr
 
 **单槽没有自动回退。** 升级会格式化唯一的 `rootfs`，并只恢复配置归档。不在该归档中的文件会被删除，也不会自动恢复。请另行备份这些文件。MTD 备份保留的是原始副本，sysupgrade 不会从中恢复这些文件。请先把配置归档和 MTD 备份保存到电脑。`factory.ubi` 和 `install-from-stock.sh` 只适用于原厂两个 40 MiB 槽和小米 U-Boot。
 
-**升级前先关闭桥接卸载。** 桥接卸载由模块参数 `be7000.ppe.bridge_offload` 控制，在启动时读取，并由 `/etc/modules.conf` 带过来。带有补丁 [0925](../patches/0925-net-qcom-ppe-publish-bridge-before-notifiers.patch) 的构建可以在开启该参数时启动，因为桥接状态在注册 notifier 之前就已发布。在没有该补丁的构建上，升级前请先关闭它并重启，等新镜像启动后再重新开启。在单槽布局上，如果新内核在开启该参数时无法启动，没有可回退的槽。
+**升级前先关闭桥接卸载。** 桥接卸载由模块参数 `be7000.ppe.bridge_offload` 控制，在启动时读取，并由 `/etc/modules.conf` 带过来。开启该参数时，若端口在驱动仍在注册 notifier 期间加入网桥，它会访问尚未发布的桥接状态并导致启动崩溃；补丁 [0925](../patches/0925-net-qcom-ppe-publish-bridge-before-notifiers.patch) 会提前发布该状态。在没有该补丁的构建上，升级前请先关闭它并重启，等新镜像启动后再重新开启。在单槽布局上，如果新内核在开启该参数时无法启动，没有可回退的槽。
 
 **没有经过验证的恢复方式时请停止。** 备份不等于退路：升级中断可能让唯一的槽无法启动。原厂的双槽回退在这里不适用，本仓库也没有替换 U-Boot 恢复页面可用的恢复镜像。升级前请先准备好已经验证过的镜像和恢复步骤。如果没有，就不要开始升级。
 
