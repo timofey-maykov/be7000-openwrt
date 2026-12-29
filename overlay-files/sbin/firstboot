@@ -52,6 +52,7 @@ while getopts "yrk" o; do
 	y) yes=1 ;;
 	r) reset=1 ;;
 	k) keep=1 ;;
+	*) return 2 ;;
 	esac
 done
 

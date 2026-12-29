@@ -149,7 +149,7 @@ bfr_mount_target() {
 				{ for (i=2; i<=NF; i++) if ($i == "UUID=" u) {
 					sub(/:$/, "", $1); path=$1; n++
 				} } END { if (n==1) print path }')
-			BFR_MOUNT_ERROR=uuid-missing
+			BFR_MOUNT_ERROR='uuid-missing'
 		fi
 		if [ -n "$candidate" ] && bfr_device_valid "$candidate"; then
 			if mount -t "$fstype" -o rw,noatime "$candidate" "$target" 2>/dev/null; then
@@ -316,7 +316,7 @@ bfr_cleanup_target() {
 }
 
 bfr_run() {
-	local rd job version device fstype token keep prepared marker ready done
+	local rd job version device fstype token keep prepared marker ready completed_dir
 	local rdmnt="$BFR_TMP/rootfs_data" target="$BFR_TMP/target"
 
 	rd=$(bfr_rootfs_data) || return 0
@@ -453,22 +453,22 @@ bfr_run() {
 	# Publish completion by one atomic rename. A power cut during the later
 	# cleanup can leave only a token-specific done directory, which neither
 	# preinit nor firstboot treats as a pending reset.
-	done="$rdmnt/.be7000_factory_reset_done.$token"
-	if [ -e "$done" ] || [ -L "$done" ]; then
-		rm -rf "$done" || {
+	completed_dir="$rdmnt/.be7000_factory_reset_done.$token"
+	if [ -e "$completed_dir" ] || [ -L "$completed_dir" ]; then
+		rm -rf "$completed_dir" || {
 			bfr_log "cannot clear previous completed reset state"
 			umount "$rdmnt" 2>/dev/null
 			return 0
 		}
 	fi
-	if ! mv "$job" "$done"; then
+	if ! mv "$job" "$completed_dir"; then
 		bfr_error "$job" cleanup-failed
 		bfr_log "cannot publish completed reset state"
 		umount "$rdmnt" 2>/dev/null
 		return 0
 	fi
 	sync
-	rm -rf "$done" 2>/dev/null || bfr_log "completed reset cleanup will be left behind"
+	rm -rf "$completed_dir" 2>/dev/null || bfr_log "completed reset cleanup will be left behind"
 	sync
 	if ! umount "$rdmnt"; then
 		bfr_log "reset completed but rootfs_data could not be unmounted"

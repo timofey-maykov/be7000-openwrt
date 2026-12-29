@@ -9,7 +9,7 @@
 
 set -eu
 
-ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+ROOT=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/be7000-factory-reset-test.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
@@ -123,6 +123,7 @@ setup_schedule_case() {
 	FB_OVERLAY="$S/overlay"
 	FB_CONFIG="$S/etc/config"
 	FB_TMPDIR="$S/tmp"
+	export FB_SYS_UBI FB_OVERLAY FB_CONFIG FB_TMPDIR
 	MOCK_RD_BACKING="$S/rd"
 	MOCK_TARGET_BACKING="$S/target-unused"
 	MOCK_RD_MOUNT=
@@ -138,6 +139,12 @@ setup_schedule_case() {
 # makes it deliberately static here; external scheduling is exercised below.
 grep -F 'exec /sbin/factoryreset "$@"' "$ROOT/overlay-files/sbin/firstboot" >/dev/null ||
 	fail "ordinary rootfs_data no longer delegates all arguments"
+
+setup_schedule_case invalid_option
+if (be7000_firstboot_main -y -Z) >/dev/null 2>&1; then
+    fail "accepted unknown reset option"
+fi
+assert_absent "$S/rd/$JOB" "invalid option scheduled a reset"
 
 setup_schedule_case declined
 if printf '%s\n' n | (be7000_firstboot_main) >/dev/null 2>&1; then
@@ -182,7 +189,7 @@ assert_eq "$(cat "$S/calls")" reboot "-r reboot"
 
 # An interrupted cleanup of an already completed job must not block a new one.
 setup_schedule_case stale_done
-mkdir -p "$S/rd/.be7000_factory_reset_done.old/config"
+command mkdir -p "$S/rd/.be7000_factory_reset_done.old/config"
 printf '%s\n' partial > "$S/rd/.be7000_factory_reset_done.old/config/remnant"
 (be7000_firstboot_main -y)
 assert_file "$S/rd/$JOB/token" "stale completed state blocked scheduling"
@@ -451,7 +458,7 @@ setup_run_case usb_legacy_uuid /dev/sda ext4 0
 MOCK_SAVED_UUID=12345678-abcd
 MOCK_BLOCK_INFO='/dev/sdc1: UUID="12345678-abcd" TYPE="ext4"'
 bfr_run
-MOCK_BLOCK_INFO= MOCK_SAVED_UUID=
+MOCK_BLOCK_INFO='' MOCK_SAVED_UUID=''
 grep -F -- '-t ext4 -o rw,noatime /dev/sdc1' "$MOCK_MOUNTS" >/dev/null ||
 	fail "legacy reset did not use the preserved filesystem identity"
 assert_fresh_target "$MOCK_TARGET_BACKING"

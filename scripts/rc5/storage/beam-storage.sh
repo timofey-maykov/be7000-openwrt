@@ -41,6 +41,8 @@ bs_open_target() {
     esac
     T=$(mktemp -d /tmp/bs-target.XXXXXX) || return 1
     mount -t "$fs" -o noatime "$dev" "$T" || return 1
+    # Callers in the slot and upgrade helpers unmount this path on exit.
+    # shellcheck disable=SC2034
     external=$T
 }
 bs_slot_read() (
