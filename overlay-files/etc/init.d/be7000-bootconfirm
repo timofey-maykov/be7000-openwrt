@@ -47,11 +47,28 @@ set_if_changed() {
 # on every boot, so an append at S99 cannot pile up; the grep covers a second
 # start of this service within one boot.
 firewall_sanity() {
-	if /etc/init.d/firewall enabled >/dev/null 2>&1 &&
-		nft list table inet fw4 >/dev/null 2>&1; then
+	local enabled=1 running=1
+	/etc/init.d/firewall enabled >/dev/null 2>&1 || enabled=0
+	nft list table inet fw4 >/dev/null 2>&1 || running=0
+	if [ "$enabled" = 1 ] && [ "$running" = 1 ]; then
 		return 0
 	fi
-	logger -t bootconfirm "firewall not fully up: WAN unfiltered, Wi-Fi offload inactive; not changing anything"
+	# The two failures mean different things: an inactive firewall leaves the
+	# WAN open now, a disabled autostart only leaves it open after the next
+	# boot. Reporting either one as the other would be a false alarm.
+	if [ "$running" = 1 ]; then
+		logger -t bootconfirm "firewall autostart disabled, the next boot leaves the WAN unfiltered; not changing anything"
+		grep -qF 'Firewall autostart is off' /etc/banner 2>/dev/null || {
+			{
+				echo
+				echo ' Firewall autostart is off. It runs now, but the next boot leaves the WAN unfiltered.'
+				echo ' Restore: /etc/init.d/firewall enable'
+			} >>/etc/banner
+		}
+		echo 'Firewall autostart is off, the next boot is unfiltered. See /etc/banner.' >/dev/console 2>/dev/null
+		return 0
+	fi
+	logger -t bootconfirm "firewall not up: WAN unfiltered, Wi-Fi offload inactive; not changing anything"
 	grep -qF 'Firewall is off' /etc/banner 2>/dev/null || {
 		{
 			echo
