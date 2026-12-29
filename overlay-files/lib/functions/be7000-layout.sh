@@ -141,6 +141,29 @@ be7000_upgrade_layout() {
 		done
 		case "$profile" in qwrt80kf) profile=single-overlay;; *) profile=single;; esac
 		;;
+	single|single-overlay)
+		# This firmware writes kernel, rootfs and rootfs_data as the only ubi0
+		# volumes on these layouts too (platform.sh: CI_ROOTPART=rootfs), so an
+		# extra ubi0 volume would be lost at the format. The 80 MiB QWRT table
+		# with a separate overlay partition is covered by the case above only
+		# after conversion; on this firmware rootfs_data lives on ubi0 in both
+		# states. ro_mode stays checked: the format must be possible.
+		[ "$(be7000_boot_part "$cmd")" = rootfs ] || return 1
+		num=$(awk '$4 == "\"rootfs\"" { sub(/^mtd/, "", $1); sub(/:$/, "", $1); print $1 }' "$table") || return 1
+		[ "$(cat "$sys/ubi0/mtd_num")" = "$num" ] &&
+			[ "$(cat "$sys/ubi0/eraseblock_size")" = 126976 ] &&
+			[ "$(cat "$sys/ubi0/ro_mode")" = 0 ] &&
+			[ "$(cat "$sys/ubi0/volumes_count")" = 3 ] || return 1
+		id=0
+		for name in kernel rootfs rootfs_data; do
+			dir="$sys/ubi0_$id"
+			[ "$(cat "$dir/name")" = "$name" ] &&
+				[ "$(cat "$dir/type")" = dynamic ] &&
+				[ "$(cat "$dir/corrupted")" = 0 ] &&
+				[ "$(cat "$dir/upd_marker")" = 0 ] || return 1
+			id=$((id + 1))
+		done
+		;;
 	esac
 	printf '%s\n' "$profile"
 }

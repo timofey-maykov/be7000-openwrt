@@ -295,3 +295,43 @@ for edit in 's/06c80000/06c60000/' 's/^mtd24: 00080000/mtd24: 00020000/'; do
 	fi
 	echo "ok maxpart-geometry-refused ($edit)"
 	done
+
+# --- be7000_upgrade_layout: the single and single-overlay profiles -----------
+# A generic single table with three healthy volumes in order passes; a fourth
+# volume or a bad volume value is refused before the format can erase it.
+cat >proc/mtd <<'MTD'
+mtd0: 08000000 00020000 "rootfs"
+MTD
+echo 0 >"$uci/ubi0/mtd_num"
+[ "$(be7000_upgrade_layout proc/mtd proc/cmdline "$uci")" = single ] ||
+	fail 'single with three healthy volumes does not pass the upgrade check'
+echo "ok single-three-healthy-volumes"
+cat >proc/mtd <<'MTD'
+mtd0: 05000000 00020000 "rootfs"
+mtd1: 01c00000 00020000 "overlay"
+MTD
+[ "$(be7000_upgrade_layout proc/mtd proc/cmdline "$uci")" = single-overlay ] ||
+	fail 'single-overlay with three healthy volumes does not pass the upgrade check'
+echo "ok single-overlay-three-healthy-volumes"
+cat >proc/mtd <<'MTD'
+mtd0: 08000000 00020000 "rootfs"
+MTD
+mkdir -p "$uci/ubi0_3"
+echo userdata >"$uci/ubi0_3/name"
+echo dynamic >"$uci/ubi0_3/type"
+echo 0 >"$uci/ubi0_3/corrupted"
+echo 0 >"$uci/ubi0_3/upd_marker"
+echo 4 >"$uci/ubi0/volumes_count"
+if be7000_upgrade_layout proc/mtd proc/cmdline "$uci" >/dev/null; then
+	fail 'single with an extra volume passes the upgrade check'
+fi
+echo "ok single-extra-volume-refused"
+rm -rf "$uci/ubi0_3"
+echo 3 >"$uci/ubi0/volumes_count"
+old=$(cat "$uci/ubi0_2/name")
+echo kernel >"$uci/ubi0_2/name"
+if be7000_upgrade_layout proc/mtd proc/cmdline "$uci" >/dev/null; then
+	fail 'single with a wrong volume name passes the upgrade check'
+fi
+echo "$old" >"$uci/ubi0_2/name"
+echo "ok single-wrong-volume-name-refused"
