@@ -9,7 +9,8 @@
 
 # The boot firewall warning has three states: firewall up, firewall running with
 # autostart disabled, firewall not running. Only the first two may differ in
-# message, and only the last may call the WAN unfiltered now.
+# message, and only the last may call the WAN unfiltered now. A state change
+# back to a healthy firewall within one boot must take the warning away again.
 set -eu
 
 repo=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
@@ -22,9 +23,20 @@ fail() {
 	exit 1
 }
 
-# Pull firewall_sanity out of the real init script and run it with stubs.
-func=$(awk '/^firewall_sanity\(\) \{/,/^\}$/' "$init")
-[ -n "$func" ] || fail "firewall_sanity is missing from the init script"
+# Pull the warning helpers and firewall_sanity out of the real init script and
+# run them with stubs. All three are listed so an extracted one cannot call a
+# helper the fixture left behind.
+pristine=
+for fn in banner_clear banner_warn firewall_sanity; do
+	text=$(awk -v fn="$fn" '
+		index($0, fn "() {") == 1 { inside = 1 }
+		inside { print }
+		inside && /^\}$/ { exit }
+	' "$init")
+	[ -n "$text" ] || fail "$fn is missing from the init script"
+	pristine="$pristine$text
+"
+done
 
 run_case() { # enabled rc, fw4 table present
 	enabled_rc=$1
@@ -43,13 +55,15 @@ exit $enabled_rc
 EOF
 	chmod +x "$work/bin/nft" "$work/root/etc/init.d/firewall"
 	# The script writes absolute paths, so redirect them into the fixture.
-	body=$(printf '%s\n' "$func" |
+	body=$(printf '%s\n' "$pristine" |
 		sed -e "s|/etc/init.d/firewall|$work/root/etc/init.d/firewall|g" \
+			-e "s|/etc/banner\.tmp|@BANNER_TMP@|g" \
 			-e "s|/etc/banner|$work/root/etc/banner|g" \
+			-e "s|@BANNER_TMP@|$work/root/etc/banner.tmp|g" \
 			-e "s|/dev/console|$work/root/dev/console|g")
 	logger() { printf '%s\n' "$*" >"$work/root/logged"; }
 	PATH="$work/bin:$PATH"
-	# The extracted body is the real function, byte for byte except paths.
+	# The extracted body is the real functions, byte for byte except paths.
 	eval "$body"
 	firewall_sanity
 }
@@ -88,3 +102,39 @@ banner_lines=$(grep -cF 'Firewall is off' "$work/root/etc/banner")
 console_lines=$(grep -cF 'Firewall is off, WAN unfiltered' "$work/root/dev/console")
 [ "$console_lines" = 1 ] || fail "console has $console_lines copies after one run"
 echo 'PASS banner is written once per state'
+
+# The operator turns autostart back on within the same boot: the warning must
+# go away instead of surviving until the next boot rebuilds the banner.
+run_case 1 1
+grep -qF 'Firewall autostart is off' "$work/root/etc/banner" ||
+	fail "autostart case wrote no banner to recover from"
+# Recovery is the same boot: the firewall now runs and starts itself.
+cat >"$work/root/etc/init.d/firewall" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+chmod +x "$work/root/etc/init.d/firewall"
+firewall_sanity
+grep -qF 'Firewall autostart is off' "$work/root/etc/banner" &&
+	fail "the recovered firewall kept the autostart warning: $(cat "$work/root/etc/banner")"
+grep -qF 'Firewall is off' "$work/root/etc/banner" &&
+	fail "the recovered firewall kept a firewall-off warning: $(cat "$work/root/etc/banner")"
+[ ! -s "$work/root/etc/banner" ] ||
+	fail "clearing the warning left the banner behind: $(cat "$work/root/etc/banner")"
+echo 'PASS enabling autostart clears the warning in the same boot'
+
+# The same-boot recovery must leave the rest of the banner alone when it was
+# written by another service.
+run_case 1 1
+printf '%s\n' 'Reached bootconfirm at S99' >>"$work/root/etc/banner"
+cat >"$work/root/etc/init.d/firewall" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+chmod +x "$work/root/etc/init.d/firewall"
+firewall_sanity
+grep -qF 'Reached bootconfirm at S99' "$work/root/etc/banner" ||
+	fail "clearing the warning dropped the rest of the banner: $(cat "$work/root/etc/banner")"
+grep -qF 'Firewall autostart is off' "$work/root/etc/banner" &&
+	fail "the second recovery kept the autostart warning"
+echo 'PASS clearing the warning keeps the rest of the banner'
