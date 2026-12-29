@@ -161,9 +161,17 @@ SAVED=$(state)
 # The persistent UCI choice, read before the first write: the loaded module
 # parameter says nothing about it, since every phase writes the option
 # before the reboot that applies it. 0 and 1 keep their value, absent means
-# the option was not set at all.
-SAVED_UCI=$(RT "uci -q get be7000.ppe.bridge_offload" 2>/dev/null) || SAVED_UCI=absent
-case "$SAVED_UCI" in 0|1|absent) ;; *) SAVED_UCI=absent ;; esac
+# the option was not set at all. uci exits 1 for a missing option, the same
+# status a failed ssh returns, so the value and its status come back
+# together: a read nobody answered is not an option that was never set, and
+# restoring it as absent would delete a preference that existed.
+SAVED_UCI=$(RT 'v=$(uci -q get be7000.ppe.bridge_offload 2>/dev/null); echo "v=$v rc=$?"' 2>/dev/null) || SAVED_UCI=
+case "$SAVED_UCI" in
+  "v=0 rc=0") SAVED_UCI=0 ;;
+  "v=1 rc=0") SAVED_UCI=1 ;;
+  "v= rc=1") SAVED_UCI=absent ;;
+  *) die "cannot read the persistent bridge_offload option (got '${SAVED_UCI:-no answer}'), router untouched" ;;
+esac
 if [ "$SAVED" = 1 ]; then FIRST=Y SECOND=N; else FIRST=N SECOND=Y; fi
 
 # Put the persistent choice back without going through the runtime setter,
@@ -187,15 +195,19 @@ restore() {
       echo "ERROR: failed to restore bridge_offload=$SAVED, router is in the other state" >&2
       exit 1
     fi
-    RELAY_IP=${RELAY_IP_FIXED:-$(find_relay)} || echo "WARN: relay not found after restore reboot"
-    [ -n "$RELAY_IP" ] && check_relay_ip restore || true
   fi
   # Restore the persistent choice even when the loaded parameter already
   # matches: a phase committed the option before its reboot, so a reboot
-  # that never happened leaves UCI on the last phase's value.
+  # that never happened leaves UCI on the last phase's value. This goes
+  # before the relay rediscovery and validation below, both of which die
+  # and would otherwise leave the option changed.
   if ! restore_uci; then
     echo "ERROR: failed to restore uci be7000.ppe.bridge_offload=${SAVED_UCI}" >&2
     rc=1
+  fi
+  if [ "$loaded" != "$SAVED" ]; then
+    RELAY_IP=${RELAY_IP_FIXED:-$(find_relay)} || echo "WARN: relay not found after restore reboot"
+    [ -n "$RELAY_IP" ] && check_relay_ip restore || true
   fi
   return $rc
 }
@@ -221,5 +233,5 @@ run_pairs "$SECOND"
 echo "=== done $(date -u +%FT%TZ) ==="
 } >> "$OUT" 2>&1 || die "cannot write results to $OUT, matrix aborted"
 trap - EXIT INT TERM
-restore
+restore || die "bridge_offload=${SAVED_UCI} was not restored, results in $OUT"
 echo "bridge y/n matrix done -> $OUT"

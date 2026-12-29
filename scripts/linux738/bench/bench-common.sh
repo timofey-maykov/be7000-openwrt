@@ -55,6 +55,11 @@ wait_router() { # up to WAIT_LOOPS x WAIT_STEP seconds after a reboot
 
 check_relay_ip() { # $1: label of the phase asking; the router itself never forwards
   local ours client=${CLIENT_HOST#*@} addrs
+  # 127.0.0.0/8 belongs to every host at once, so the cross-host
+  # comparison below would read any two distinct machines as the same
+  # one. The relay checks keep comparing every address, loopback
+  # included: a relay behind loopback terminates locally, which is the
+  # failure those checks exist to catch.
   ours=$(RT "ip -4 addr show" 2>/dev/null | grep -oE 'inet [0-9.]+' | cut -d' ' -f2) || true
   [ -n "$ours" ] || die "cannot read router addresses to validate relay ${1:-}"
   # The client is named by an ssh target, which may be a hostname or a
@@ -69,7 +74,9 @@ check_relay_ip() { # $1: label of the phase asking; the router itself never forw
   done
   for a in $addrs; do
     [ "$a" = "$RELAY_IP" ] && die "relay $RELAY_IP is an address of the client host (${1:-}), traffic would never cross the router"
+    case "$a" in 127.*) continue ;; esac
     for c in $ours; do
+      case "$c" in 127.*) continue ;; esac
       [ "$a" = "$c" ] || continue
       die "client $a is an address of the router itself (${1:-}), the bench would measure the router against itself"
     done

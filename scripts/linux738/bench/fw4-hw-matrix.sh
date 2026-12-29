@@ -169,6 +169,7 @@ restore() {
   if [ "$rc" != 0 ]; then
     echo "ERROR: failed to restore flow_offloading_hw='${SAVED_HW:-absent}'" >&2
   fi
+  return $rc
 }
 trap 'rc=$?; restore; exit $rc' EXIT
 trap 'exit 130' INT
@@ -192,5 +193,5 @@ done
 echo "=== done $(date -u +%FT%TZ) ==="
 } >> "$OUT" 2>&1 || die "cannot write results to $OUT, matrix aborted"
 trap - EXIT INT TERM
-restore
+restore || die "flow_offloading_hw='${SAVED_HW:-absent}' was not restored, results in $OUT"
 echo "fw4 hw matrix done -> $OUT"
