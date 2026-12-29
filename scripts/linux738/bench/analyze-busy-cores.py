@@ -87,11 +87,13 @@ for b in blocks:
             netrx = str(sum(z["netrx"][c] - a["netrx"][c] for c in range(min(4, len(a["netrx"]), len(z["netrx"])))))
         print(f"{b['pair']:>4} {b['state']:>5} {wname:>3} {dt:>5} {busy_cores(a, z):>10.3f} {netrx:>9}")
 
-# throughput: every receiver line ([SUM] or single-stream), in file order,
-# with iperf3's adaptive units normalized to Mbps
+# throughput: every accepted receiver line ([SUM] or single-stream), in
+# file order, with iperf3's adaptive units normalized to Mbps. A rejected
+# leg dumps the raw iperf3 rows behind a RAW: prefix and those are not
+# results, so they are skipped here.
 UNIT = {"K": 1e-3, "M": 1.0, "G": 1e3, "T": 1e6}
 for l in lines:
-    if "receiver" not in l:
+    if l.startswith("RAW:") or "receiver" not in l:
         continue
     m = re.search(r"([\d.]+) ([KMGT])bits/sec", l)
     if m:

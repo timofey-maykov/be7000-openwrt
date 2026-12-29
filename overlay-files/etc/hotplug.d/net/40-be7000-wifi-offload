@@ -23,18 +23,25 @@ in_ruleset() {
 }
 
 base=${INTERFACE%.sta*}
-# A wifi VLAN keeps its .N suffix after the sta strip, but the flowtable
-# lists the base AP: match on that name.
-base=${base%.*}
-in_flowtable "$base" && exit 0
+# A wifi VLAN keeps its .N suffix after the sta strip. The resolver can list
+# it under that exact name or under the base AP, so match whichever name the
+# rendered ruleset uses for this interface. A device on a network outside
+# every zone renders into neither and is left alone until a real change.
+vlan=${base%.*}
+target=
+if in_ruleset "$base"; then
+	target=$base
+elif in_ruleset "$vlan"; then
+	target=$vlan
+else
+	exit 0
+fi
+
+in_flowtable "$target" && exit 0
 
 # Both radios report within milliseconds: serialize, recheck inside the lock.
 (
 	flock -x 9
-	in_flowtable "$base" && exit 0
-	# A reload can only add an AP the ruleset fw4 renders already
-	# includes: one on a network outside every zone is excluded by
-	# the resolver, so leave it alone and wait for a real change.
-	in_ruleset "$base" || exit 0
+	in_flowtable "$target" && exit 0
 	fw4 -q reload >/dev/null 2>&1
 ) 9>/var/run/be7000-wifi-offload.lock

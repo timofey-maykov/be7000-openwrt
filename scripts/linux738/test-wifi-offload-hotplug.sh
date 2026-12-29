@@ -85,20 +85,28 @@ run add wlan phy0-ap0.sta1
 test "$(reloads)" = 0 || fail "reloaded for a station port"
 echo 'PASS station port event does not reload'
 
-# A wifi VLAN raises its own event with the .N suffix in the name, the list
-# carries the base AP: strip the suffix before matching.
+# A wifi VLAN raises its own event with the .N suffix in the name. When the
+# ruleset lists the base AP, that is the name to match.
 echo '"lan1", "phy0-ap0"' >/tmp/wifioffload/devices
 echo '"lan1", "phy0-ap0"' >/tmp/wifioffload/ruleset
 run add wlan phy0-ap0.1
 test "$(reloads)" = 0 || fail "reloaded for a wifi VLAN"
-echo 'PASS wifi VLAN event does not reload'
+echo 'PASS wifi VLAN covered by the base AP does not reload'
 
-# The VLAN name alone is never the match key: only the stripped base counts.
+# When the resolver lists the VLAN itself, that exact name is the one the
+# flowtable needs, and missing it means one reload.
 echo '"lan1", "lan2"' >/tmp/wifioffload/devices
 echo '"lan1", "phy0-ap0.1"' >/tmp/wifioffload/ruleset
 run add wlan phy0-ap0.1
-test "$(reloads)" = 0 || fail "reloaded with only the VLAN name in the ruleset"
-echo 'PASS ruleset naming only the VLAN is not a match'
+test "$(reloads)" = 1 || fail "expected one reload for the VLAN-only ruleset, got $(reloads)"
+echo 'PASS ruleset naming only the VLAN reloads once'
+
+# Same VLAN, already in the live flowtable: nothing to do.
+echo '"lan1", "phy0-ap0.1"' >/tmp/wifioffload/devices
+echo '"lan1", "phy0-ap0.1"' >/tmp/wifioffload/ruleset
+run add wlan phy0-ap0.1
+test "$(reloads)" = 0 || fail "reloaded with the VLAN already in the flowtable"
+echo 'PASS VLAN already in the flowtable is left alone'
 
 # No flowtable, offloading off: nothing to bring up to date.
 echo 0 >/tmp/wifioffload/offloading

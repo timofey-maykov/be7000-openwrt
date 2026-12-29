@@ -115,32 +115,38 @@ run_leg() { # label, iperf3 args, expected streams (default STREAMS)
   sum=$(printf '%s\n' "$out" | grep '^\[SUM\].* sec .*[bB]ytes.* receiver *$' | tail -1)
   srow=$(printf '%s\n' "$out" | grep -E '^\[(SUM| *[0-9]+)\].* sec .*[bB]ytes.* sender *$' | tail -1)
   rrow=$(printf '%s\n' "$out" | grep -E '^\[(SUM| *[0-9]+)\].* sec .*[bB]ytes.* receiver *$' | tail -1)
-  [ -n "$srow" ] && echo "$srow"
-  [ -n "$rrow" ] && echo "$rrow"
   if [ "$rc" != 0 ]; then
     echo "ERROR: iperf3 $1 failed (exit $rc):"
-    echo "$out" | tail -5
+    echo "$out" | tail -5 | sed 's/^/RAW: /'
     exit 1
   fi
   # a leg without both result rows is incomplete, keep the raw diagnostic
   if [ -z "$rrow" ]; then
     echo "ERROR: iperf3 $1 produced no receiver result row:"
-    echo "$out" | tail -5
+    echo "$out" | tail -5 | sed 's/^/RAW: /'
     exit 1
   fi
   if [ -z "$srow" ]; then
     echo "ERROR: iperf3 $1 produced no sender result row:"
-    echo "$out" | tail -5
+    echo "$out" | tail -5 | sed 's/^/RAW: /'
     exit 1
+  fi
+  exp=${3:-$STREAMS}
+  # A single-stream run prints no [SUM] row, so its own row carries the
+  # receiver total. Accepted rows carry no prefix and raw diagnostics carry
+  # RAW:, so the analyzer only counts validated legs.
+  if [ -z "$sum" ] && [ "$exp" = 1 ]; then
+    sum=$rrow
   fi
   bytes=$(printf '%s\n' "$sum" | awk '{for (i=1;i<=NF;i++) if ($i ~ /[GMK]?Bytes$/) {v=$(i-1); s=$i}} END {m=s=="Bytes"?1:s=="KBytes"?1024:s=="MBytes"?1048576:1073741824; printf "%d", v*m}')
-  exp=${3:-$STREAMS}
   if [ "$rows" != "$exp" ] || [ "$bytes" -le 0 ]; then
     dead=$(( exp - rows ))
-    echo "ERROR: iperf3 $1: $rows/$exp live streams, $dead dead, SUM receiver bytes $bytes; leg rejected"
-    echo "$out" | grep -E '^\[ *[0-9]+\]' | tail -"$STREAMS"
+    echo "ERROR: iperf3 $1: $rows/$exp live streams, $dead dead, receiver bytes $bytes; leg rejected"
+    echo "$out" | grep -E '^\[ *[0-9]+\]' | tail -"$STREAMS" | sed 's/^/RAW: /'
     exit 1
   fi
+  echo "$srow"
+  echo "$rrow"
 }
 
 # save both options before the first change, distinguishing absence
@@ -184,7 +190,7 @@ for p in $(seq 1 "$PAIRS"); do
   done
 done
 echo "=== done $(date -u +%FT%TZ) ==="
-} >> "$OUT" 2>&1
+} >> "$OUT" 2>&1 || die "cannot write results to $OUT, matrix aborted"
 trap - EXIT INT TERM
 restore
 echo "fw4 hw matrix done -> $OUT"
