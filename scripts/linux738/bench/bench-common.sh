@@ -53,6 +53,15 @@ wait_router() { # up to WAIT_LOOPS x WAIT_STEP seconds after a reboot
   return 1
 }
 
+check_relay_ip() { # $1: label of the phase asking; the router itself never forwards
+  local ours= a
+  ours=$(RT "ip -4 addr show" 2>/dev/null | grep -oE 'inet [0-9.]+' | cut -d' ' -f2) || true
+  [ -n "$ours" ] || die "cannot read router addresses to validate relay ${1:-}"
+  for a in $ours; do
+    [ "$a" = "$RELAY_IP" ] && die "relay $RELAY_IP is an address of the router itself (${1:-}), traffic would terminate on its own stack"
+  done
+}
+
 # Optional relay discovery: probe each RELAY_CANDIDATES (space
 # separated) with a 2 s single-stream iperf3 from the client until
 # one accepts the port. Callers gate the operator-supplied RELAY_IP,

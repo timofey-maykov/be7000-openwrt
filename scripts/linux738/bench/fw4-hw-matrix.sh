@@ -39,6 +39,7 @@ for arg in "$@"; do
 done
 
 [ -n "$RELAY_IP" ] || RELAY_IP=$(find_relay) || die "no relay reachable, set RELAY_IP"
+check_relay_ip initial
 OUT=${OUT:-fw4-hw-matrix-results.txt}
 
 uci_get() { # stdout = value, rc 2 = option confirmed absent, rc 1 = read failure
@@ -96,19 +97,22 @@ setoff() { # on|off: checked uci set + fw4 reload, verify the ruleset
 
 sample() { # pre|post around each leg
   RT "date +%s; grep '^cpu' /proc/stat | tail -4; grep NET_RX /proc/softirqs" 2>/dev/null
+  echo "client_loadavg: $(R2 "cut -d' ' -f1-3 /proc/loadavg" 2>/dev/null)"
   if [ "$COUNTERS" = 1 ]; then
     echo "ct_offload: $(RT "grep -c OFFLOAD /proc/net/nf_conntrack" 2>/dev/null)"
     RT "head -3 /sys/kernel/debug/ppe/flows" 2>/dev/null
   fi
 }
 
-run_leg() { # label, iperf3 args
-  local out rc srow rrow
+run_leg() { # label, iperf3 args, expected streams (default STREAMS)
+  local out rc srow rrow sum bytes rows dead exp
   out=$(R2 "iperf3 -c $RELAY_IP -p $RELAY_PORT -P $STREAMS -t $DUR $2" 2>&1)
   rc=$?
   # result rows only: a [SUM] or per-stream [ N] line with a duration, a
   # byte or bit rate and the direction word at the end. The words sender
   # and receiver alone, in a banner or an error line, do not count.
+  rows=$(printf '%s\n' "$out" | grep -cE '^\[ *[0-9]+\].* sec .*[bB]ytes.* receiver *$')
+  sum=$(printf '%s\n' "$out" | grep '^\[SUM\].* sec .*[bB]ytes.* receiver *$' | tail -1)
   srow=$(printf '%s\n' "$out" | grep -E '^\[(SUM| *[0-9]+)\].* sec .*[bB]ytes.* sender *$' | tail -1)
   rrow=$(printf '%s\n' "$out" | grep -E '^\[(SUM| *[0-9]+)\].* sec .*[bB]ytes.* receiver *$' | tail -1)
   [ -n "$srow" ] && echo "$srow"
@@ -127,6 +131,14 @@ run_leg() { # label, iperf3 args
   if [ -z "$srow" ]; then
     echo "ERROR: iperf3 $1 produced no sender result row:"
     echo "$out" | tail -5
+    exit 1
+  fi
+  bytes=$(printf '%s\n' "$sum" | awk '{for (i=1;i<=NF;i++) if ($i ~ /[GMK]?Bytes$/) {v=$(i-1); s=$i}} END {m=s=="Bytes"?1:s=="KBytes"?1024:s=="MBytes"?1048576:1073741824; printf "%d", v*m}')
+  exp=${3:-$STREAMS}
+  if [ "$rows" != "$exp" ] || [ "$bytes" -le 0 ]; then
+    dead=$(( exp - rows ))
+    echo "ERROR: iperf3 $1: $rows/$exp live streams, $dead dead, SUM receiver bytes $bytes; leg rejected"
+    echo "$out" | grep -E '^\[ *[0-9]+\]' | tail -"$STREAMS"
     exit 1
   fi
 }

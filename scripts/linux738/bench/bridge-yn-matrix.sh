@@ -57,18 +57,37 @@ switch_state() { # 0|1: use the shipped setter (creates the uci section),
 }
 
 sample() {
-  RT "date +%s; grep '^cpu' /proc/stat | tail -4; grep NET_RX /proc/softirqs; cat /sys/kernel/debug/ppe/l2_forward | head -5" 2>/dev/null
+  RT "date +%s; iw dev phy1-ap0 station dump 2>/dev/null | grep -E '^(Station|.*tx bitrate)'; grep '^cpu' /proc/stat | tail -4; grep NET_RX /proc/softirqs; cat /sys/kernel/debug/ppe/l2_forward | head -5" 2>/dev/null
+  echo "client_loadavg: $(R2 "cut -d' ' -f1-3 /proc/loadavg" 2>/dev/null)"
 }
 
 reasons() { RT "cat /sys/kernel/debug/ppe/reason_counters" 2>/dev/null | grep -v "packets:0 bytes:0"; }
 
-run_leg() { # label, iperf3 args
-  local out rc srow rrow
+l2rx() { RT "cat /sys/kernel/debug/ppe/l2_forward | head -1" 2>/dev/null | grep -oE 'L2 RX/RX_DROP: *[0-9]+' | grep -oE '[0-9]+' | tail -1; }
+
+leg_l2_check() { # state Y|N, before, after (l2_forward RX counter), transferred bytes
+  local min delta
+  delta=$(( $3 - $2 ))
+  min=$(( $4 / 1600 / 100 ))
+  if [ "$1" = Y ]; then
+    [ "$delta" -ge "$min" ] || die "bridge_offload=Y leg advanced l2_forward RX by only $delta, floor $min (bytes $4): the bridge never forwarded"
+  else
+    [ "$delta" -lt "$(( $4 / 1600 / 100 + 100000 ))" ] || die "bridge_offload=N leg advanced l2_forward RX by $delta, the bridge forwarded"
+  fi
+}
+
+run_leg() { # label, iperf3 args, bridge state Y|N or empty, l2_forward RX before or empty, expected streams
+  local out rc srow rrow sum bytes rows dead exp
+  if [ "$3" = Y ] && [ -z "$4" ]; then
+    die "l2_forward RX unreadable before $1, bridge_offload=Y has no L2 tables"
+  fi
   out=$(R2 "iperf3 -c $RELAY_IP -p $RELAY_PORT -P $STREAMS -t $DUR $2" 2>&1)
   rc=$?
   # result rows only: a [SUM] or per-stream [ N] line with a duration, a
   # byte or bit rate and the direction word at the end. The words sender
   # and receiver alone, in a banner or an error line, do not count.
+  rows=$(printf '%s\n' "$out" | grep -cE '^\[ *[0-9]+\].* sec .*[bB]ytes.* receiver *$')
+  sum=$(printf '%s\n' "$out" | grep '^\[SUM\].* sec .*[bB]ytes.* receiver *$' | tail -1)
   srow=$(printf '%s\n' "$out" | grep -E '^\[(SUM| *[0-9]+)\].* sec .*[bB]ytes.* sender *$' | tail -1)
   rrow=$(printf '%s\n' "$out" | grep -E '^\[(SUM| *[0-9]+)\].* sec .*[bB]ytes.* receiver *$' | tail -1)
   [ -n "$srow" ] && echo "$srow"
@@ -89,6 +108,15 @@ run_leg() { # label, iperf3 args
     echo "$out" | tail -5
     exit 1
   fi
+  bytes=$(printf '%s\n' "$sum" | awk '{for (i=1;i<=NF;i++) if ($i ~ /[GMK]?Bytes$/) {v=$(i-1); s=$i}} END {m=s=="Bytes"?1:s=="KBytes"?1024:s=="MBytes"?1048576:1073741824; printf "%d", v*m}')
+  exp=${5:-$STREAMS}
+  if [ "$rows" != "$exp" ] || [ "$bytes" -le 0 ]; then
+    dead=$(( exp - rows ))
+    echo "ERROR: iperf3 $1: $rows/$exp live streams, $dead dead, SUM receiver bytes $bytes; leg rejected"
+    echo "$out" | grep -E '^\[ *[0-9]+\]' | tail -"$STREAMS"
+    exit 1
+  fi
+  [ -n "$4" ] && leg_l2_check "$3" "$4" "$(l2rx)" "$bytes"
 }
 
 run_pairs() { # state label Y|N
@@ -97,22 +125,23 @@ run_pairs() { # state label Y|N
     echo "### pair $p state=$s @ $(date -u +%FT%TZ) relay=$RELAY_IP"
     sample
     echo "--- DL (client -> relay, $STREAMS streams):"
-    run_leg "DL pair $p" ""
+    run_leg "DL pair $p" "" "$s" "$(l2rx)"
     sample
     echo "--- UL (relay -> client, $STREAMS streams):"
     if [ "$REASONS" = 1 ] && [ "$p" = 1 ]; then echo "--- reason pre-UL:"; reasons; fi
-    run_leg "UL pair $p" "-R"
+    run_leg "UL pair $p" "-R" "" ""
     if [ "$REASONS" = 1 ] && [ "$p" = 1 ]; then echo "--- reason post-UL:"; reasons; fi
     sample
   done
   echo "--- single-stream UL 20s (per-flow cap diagnostic) state=$s:"
-  run_leg "single-stream UL" "-P 1 -t 20 -R"
+  run_leg "single-stream UL" "-P 1 -t 20 -R" "" "" 1
 }
 
 # operator-supplied override and automatic discovery stay separate:
 # a cached discovery result must not suppress the post-reboot probing
 RELAY_IP_FIXED=$RELAY_IP
 RELAY_IP=${RELAY_IP_FIXED:-$(find_relay)} || die "no relay reachable, set RELAY_IP"
+check_relay_ip initial
 
 OUT=${OUT:-bridge-yn-matrix-results.txt}
 SAVED=$(state)
@@ -129,6 +158,7 @@ restore() {
     exit 1
   fi
   RELAY_IP=${RELAY_IP_FIXED:-$(find_relay)} || echo "WARN: relay not found after restore reboot"
+  [ -n "$RELAY_IP" ] && check_relay_ip restore || true
 }
 trap 'rc=$?; restore; exit $rc' EXIT
 trap 'exit 130' INT
@@ -144,6 +174,7 @@ run_pairs "$FIRST"
 echo "===== switching to $SECOND: be7000-ppe bridge + reboot ====="
 switch_state "$([ "$SECOND" = Y ] && echo 1 || echo 0)"
 RELAY_IP=${RELAY_IP_FIXED:-$(find_relay)} || die "relay not found after reboot"
+check_relay_ip "post-reboot"
 echo "--- relay after reboot: $RELAY_IP"
 
 echo "===== PHASE $SECOND (bridge_offload=$([ "$SECOND" = Y ] && echo 1 || echo 0), verified) ====="
