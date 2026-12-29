@@ -26,7 +26,12 @@ joins, and that join is what makes the driver take the virtual port.
 The station entries go first when the virtual port is released, so no FDB
 entry outlives the port it points at. A failed flush never recycles the
 slot: the entry stays parked and a retry work releases the reservation
-once a later flush succeeds, the teardown releases it once.
+once a later flush succeeds, the teardown releases it once. A parked
+virtual port delivers nothing until that flush succeeds: the entries that
+still point at it belong to the bridge the device has left, so a frame
+forwarded there by the hardware would reach a segment the device is no
+longer part of. ppe_vp_dev() returns NULL for a blocked slot, and the
+delivery path drops the frame.
 ---
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe.c
@@ -182,10 +187,12 @@ once a later flush succeeds, the teardown releases it once.
  	unsigned long event;
  	unsigned char addr[ETH_ALEN];
  	u16 vid;
-@@ -199,6 +238,262 @@
- 	return port_priv->ppe_port->port_id;
- }
+@@ -197,6 +236,270 @@
+ 	struct edma_port_priv *port_priv = netdev_priv(dev);
  
+ 	return port_priv->ppe_port->port_id;
++}
++
 +/* The virtual port of a software port of the bridge, negative when the
 + * port is not one of them or has none bound.
 + */
@@ -253,8 +260,10 @@ once a later flush succeeds, the teardown releases it once.
 +			 * retry work stays responsible for both.
 +			 */
 +			if (READ_ONCE(sw->pending_flush) &&
-+			    !ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true))
++			    !ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true)) {
 +				WRITE_ONCE(sw->pending_flush, false);
++				ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);
++			}
 +			return 0;
 +		}
 +
@@ -315,6 +324,11 @@ once a later flush succeeds, the teardown releases it once.
 +			dev_put(sw->netdev);
 +			WRITE_ONCE(sw->netdev, NULL);
 +		}
++		/* The old station entries still point at this virtual port.
++		 * Delivery stops with the park, so a device that moves to
++		 * another bridge cannot be reached through them.
++		 */
++		ppe_vp_deliver_block(pb->ppe_dev, sw->vp, true);
 +		WRITE_ONCE(sw->pending_flush, true);
 +		queue_delayed_work(pb->fdb_wq, &pb->flush_retry,
 +				   PPE_BRIDGE_FDB_SYNC_INTERVAL);
@@ -366,6 +380,7 @@ once a later flush succeeds, the teardown releases it once.
 +		 */
 +		if (master && ppe_bridge_is_offloaded(pb, master)) {
 +			WRITE_ONCE(sw->pending_flush, false);
++			ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);
 +			continue;
 +		}
 +
@@ -440,12 +455,10 @@ once a later flush succeeds, the teardown releases it once.
 +
 +		ppe_bridge_sw_port_free(pb, sw, false);
 +	}
-+}
-+
+ }
+ 
  /* Find the VSI backing (bridge, VID), negative when there is none. */
- static int ppe_bridge_vsi_find(struct ppe_bridge *pb, struct net_device *br,
- 			       u16 vid)
-@@ -1478,23 +1773,55 @@
+@@ -1478,23 +1781,55 @@
  	struct netdev_notifier_changeupper_info *info;
  	int ret = 0;
  
@@ -507,7 +520,7 @@ once a later flush succeeds, the teardown releases it once.
  		break;
  	}
  
-@@ -1532,6 +1859,26 @@
+@@ -1532,6 +1867,26 @@
  	ether_addr_copy(entry.addr, fdb_work->addr);
  	entry.vsi = vsi;
  	entry.port = fdb_work->host_addr ? 0 : port;
@@ -534,7 +547,7 @@ once a later flush succeeds, the teardown releases it once.
  	entry.is_static = true;
  
  	if (fdb_work->event == SWITCHDEV_FDB_ADD_TO_DEVICE) {
-@@ -1559,6 +1906,8 @@
+@@ -1559,6 +1914,8 @@
  out:
  	rtnl_unlock();
  	dev_put(fdb_work->dev);
@@ -543,7 +556,7 @@ once a later flush succeeds, the teardown releases it once.
  	kfree(fdb_work);
  }
  
-@@ -1583,6 +1932,7 @@
+@@ -1583,6 +1940,7 @@
  	struct ppe_bridge *pb = port_priv->ppe_port->ppe_dev->bridge;
  	struct ppe_bridge_fdb_work *fdb_work;
  	bool host_addr;
@@ -551,7 +564,7 @@ once a later flush succeeds, the teardown releases it once.
  
  	if (!bridge_offload)
  		return 0;
-@@ -1593,12 +1943,21 @@
+@@ -1593,12 +1951,21 @@
  	if (fdb_info->locked)
  		return 0;
  
@@ -577,7 +590,7 @@ once a later flush succeeds, the teardown releases it once.
  
  	fdb_work = kzalloc(sizeof(*fdb_work), GFP_ATOMIC);
  	if (!fdb_work)
-@@ -1607,6 +1966,7 @@
+@@ -1607,6 +1974,7 @@
  	INIT_WORK(&fdb_work->work, ppe_bridge_fdb_work_fn);
  	fdb_work->pb = pb;
  	fdb_work->dev = dev;
@@ -585,7 +598,7 @@ once a later flush succeeds, the teardown releases it once.
  	fdb_work->event = event;
  	ether_addr_copy(fdb_work->addr, fdb_info->addr);
  	fdb_work->vid = fdb_info->vid;
-@@ -1615,6 +1975,8 @@
+@@ -1615,6 +1983,8 @@
  				     event == SWITCHDEV_FDB_ADD_TO_DEVICE;
  
  	dev_hold(dev);
@@ -594,7 +607,7 @@ once a later flush succeeds, the teardown releases it once.
  	queue_work(pb->fdb_wq, &fdb_work->work);
  
  	return 0;
-@@ -1768,7 +2130,9 @@
+@@ -1768,7 +2138,9 @@
  
  	hash_init(pb->fdb_ht);
  	hash_init(pb->mdb_ht);
@@ -604,7 +617,7 @@ once a later flush succeeds, the teardown releases it once.
  
  	pb->fdb_wq = alloc_ordered_workqueue("ppe_bridge_fdb", 0);
  	if (!pb->fdb_wq) {
-@@ -1832,13 +2196,15 @@
+@@ -1832,13 +2204,15 @@
  	unregister_switchdev_notifier(&pb->switchdev_nb);
  	unregister_netdevice_notifier(&pb->netdev_nb);
  
@@ -622,7 +635,7 @@ once a later flush succeeds, the teardown releases it once.
  	destroy_workqueue(pb->fdb_wq);
  
  	hash_for_each_safe(pb->fdb_ht, bkt, tmp, fdb, node) {
-@@ -1846,6 +2212,8 @@
+@@ -1846,6 +2220,8 @@
  		kfree(fdb);
  	}
  
@@ -633,7 +646,15 @@ once a later flush succeeds, the teardown releases it once.
  	if (ppe_mac_trap_clear(ppe_dev, 0))
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe_vp.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe_vp.c
-@@ -335,6 +335,22 @@
+@@ -70,6 +70,7 @@
+ 	bool hook_registered;
+ 	bool poisoned;
+ 	bool miss_disabled;
++	bool deliver_blocked;
+ };
+ 
+ struct ppe_vp {
+@@ -335,6 +336,22 @@
  	if (!ret)
  		slot->hook_registered = true;
  	return ret;
@@ -656,7 +677,7 @@ once a later flush succeeds, the teardown releases it once.
  }
  
  /* The RCU ingress callback does not take the slot mutex. */
-@@ -368,20 +384,16 @@
+@@ -368,20 +385,16 @@
  }
  
  /**
@@ -683,7 +704,7 @@ once a later flush succeeds, the teardown releases it once.
  {
  	struct ppe_vp *vp = ppe_dev->vp;
  	int free = -1, i, ret;
-@@ -400,11 +412,26 @@
+@@ -400,11 +413,26 @@
  			/* Keep rules from differently ordered flowtables
  			 * from sharing the same virtual source port.
  			 */
@@ -711,8 +732,11 @@ once a later flush succeeds, the teardown releases it once.
  			vp->slots[i].refcnt++;
  			mutex_unlock(&vp->lock);
  			return PPE_VP_PORT_BASE + i;
-@@ -431,8 +458,12 @@
+@@ -429,10 +457,15 @@
+ 	/* Publish the mapping before its optional ingress hook goes live. */
+ 	vp->slots[free].refcnt = 1;
  	WRITE_ONCE(vp->slots[free].miss_disabled, false);
++	WRITE_ONCE(vp->slots[free].deliver_blocked, false);
  	rcu_assign_pointer(vp->slots[free].dev, dev);
  
 -	ret = ppe_vp_hook_register(&vp->slots[free], dev,
@@ -726,7 +750,7 @@ once a later flush succeeds, the teardown releases it once.
  	if (ret) {
  		/* Uplink interception is optional. Keep the independently useful
  		 * destination VP alive when the software hook is unavailable.
-@@ -451,6 +482,44 @@
+@@ -451,6 +484,44 @@
  }
  
  /**
@@ -771,13 +795,57 @@ once a later flush succeeds, the teardown releases it once.
   * ppe_vp_put - Release a virtual port
   * @ppe_dev: PPE device
   * @vp: PPE port id returned by ppe_vp_get()
+@@ -671,9 +742,41 @@
+ 	if (!vpt || i < 0 || i >= PPE_VP_SLOTS)
+ 		return NULL;
+ 
++	/* A blocked slot delivers nothing: the station entries that still
++	 * point at it belong to a bridge the device has left, so a frame the
++	 * hardware forwards here would reach the wrong segment.
++	 */
++	if (smp_load_acquire(&vpt->slots[i].deliver_blocked))
++		return NULL;
++
+ 	return rcu_dereference(vpt->slots[i].dev);
+ }
+ 
++/**
++ * ppe_vp_deliver_block - Stop or resume delivery to a virtual port
++ * @ppe_dev: PPE device
++ * @vp: PPE port id of a virtual port
++ * @blocked: the port must not deliver while its stale bridge entries remain
++ *
++ * A virtual port whose FDB flush failed keeps its slot reserved and its
++ * old station entries programmed. Delivery stays off until a later flush
++ * succeeds, so those entries cannot steer frames to the device after it
++ * joins another bridge.
++ */
++void ppe_vp_deliver_block(struct ppe_device *ppe_dev, int vp, bool blocked)
++{
++	struct ppe_vp *vpt = ppe_dev->vp;
++	int i = vp - PPE_VP_PORT_BASE;
++
++	if (!vpt || i < 0 || i >= PPE_VP_SLOTS)
++		return;
++
++	/* Pairs with the acquire load in ppe_vp_dev(): the block lands
++	 * before the stale entries are reported as parked.
++	 */
++	smp_store_release(&vpt->slots[i].deliver_blocked, blocked);
++}
++
+ static int ppe_vp_netdev_event(struct notifier_block *nb, unsigned long event,
+ 			       void *ptr)
+ {
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe_vp.h
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe_vp.h
-@@ -80,6 +80,7 @@
+@@ -80,7 +80,9 @@
  
  int ppe_vp_get(struct ppe_device *ppe_dev, struct net_device *dev,
  	       int priority);
 +int ppe_vp_get_dst(struct ppe_device *ppe_dev, struct net_device *dev);
  void ppe_vp_put(struct ppe_device *ppe_dev, int vp);
++void ppe_vp_deliver_block(struct ppe_device *ppe_dev, int vp, bool blocked);
  struct net_device *ppe_vp_dev(struct ppe_device *ppe_dev, int vp);
  void ppe_vp_uplink_show(struct ppe_device *ppe_dev, struct seq_file *seq);
+ void ppe_vp_count(struct ppe_device *ppe_dev, int vp, enum ppe_vp_stat stat,

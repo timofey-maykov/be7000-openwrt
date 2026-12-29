@@ -111,10 +111,12 @@ assert parked.find("queue_delayed_work(pb->fdb_wq, &pb->flush_retry,") > parked.
 # and clears the pointer, the reservation alone stays.
 assert "bool unregistering" in parked, (
     "the park path cannot tell an unregistering device")
-assert parked.find("dev_put(sw->netdev);") < parked.find("WRITE_ONCE(sw->pending_flush, true);"), (
-    "the park drops no reference of an unregistering device")
-assert parked.find("WRITE_ONCE(sw->netdev, NULL);") < parked.find("WRITE_ONCE(sw->pending_flush, true);"), (
-    "the park keeps the pointer of an unregistering device")
+clear = parked.find("WRITE_ONCE(sw->netdev, NULL);")
+assert clear >= 0, "the park never clears the pointer of an unregistering device"
+assert parked.find("dev_put(sw->netdev);") < clear, (
+    "the park drops the reference after clearing the pointer")
+assert clear < parked.find("WRITE_ONCE(sw->pending_flush, true);"), (
+    "the park clears the pointer after marking the entry parked")
 assert "if (unregistering)" in parked, (
     "the park drops the reference without being told the device unregistered")
 
@@ -177,6 +179,37 @@ assert "netdev_master_upper_dev_get(fdb_work->sw_dev) == br" in worker, (
     "the worker resolves the virtual port without the same-bridge check")
 assert worker.find("netdev_master_upper_dev_get(fdb_work->sw_dev)") < worker.find("ppe_bridge_sw_port_vp("), (
     "the worker checks the bridge membership after resolving the port")
+
+# A parked virtual port delivers nothing until its flush succeeds: the
+# entries that still point at it belong to the bridge the device left, so
+# a device that joins another bridge must not be reachable through them.
+assert "ppe_vp_deliver_block(pb->ppe_dev, sw->vp, true);" in parked, (
+    "a parked entry keeps delivering through its stale entries")
+assert parked.find("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, true);") < parked.find("WRITE_ONCE(sw->pending_flush, true);"), (
+    "the park blocks delivery after marking the entry parked")
+assert "ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);" in add, (
+    "a rejoined entry never resumes delivery after its flush succeeds")
+assert add.find("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);") > add.find("WRITE_ONCE(sw->pending_flush, false);"), (
+    "a rejoined entry resumes delivery before its flush succeeded")
+assert "ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);" in retry, (
+    "the retry never resumes delivery of a rejoined member")
+assert retry.find("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);") > retry.find("WRITE_ONCE(sw->pending_flush, false);"), (
+    "the retry resumes delivery before the entry leaves the parked state")
+vp_c = (ppe / "ppe_vp.c").read_text()
+assert "bool deliver_blocked;" in vp_c, "the virtual port slot has no delivery gate"
+dev_fn = body(vp_c, "struct net_device *ppe_vp_dev(")
+assert "smp_load_acquire(&vpt->slots[i].deliver_blocked)" in dev_fn, (
+    "the delivery lookup ignores the gate of a blocked slot")
+assert dev_fn.find("deliver_blocked") < dev_fn.find("rcu_dereference(vpt->slots[i].dev)"), (
+    "the delivery lookup reads the bound device before the gate")
+block_fn = body(vp_c, "void ppe_vp_deliver_block(")
+assert "smp_store_release(&vpt->slots[i].deliver_blocked, blocked);" in block_fn, (
+    "the gate is not published with release semantics")
+assert "i < 0 || i >= PPE_VP_SLOTS" in block_fn, (
+    "the gate indexes the slot table without bounds")
+alloc = body(vp_c, "static int ppe_vp_get_common(")
+assert "WRITE_ONCE(vp->slots[free].deliver_blocked, false);" in alloc, (
+    "a freshly allocated slot inherits the gate of its previous owner")
 
 # The teardown cancels the retry and releases every parked entry once,
 # no double put survives it.
