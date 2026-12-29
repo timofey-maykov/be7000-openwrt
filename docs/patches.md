@@ -201,6 +201,7 @@ UART на плате 1.8 В, адаптера под него у меня не �
 | [0916](../patches/0916-net-qcom-ppe-deliver-foreign-fdb-events.patch) | Доставляет в PPE события таблицы MAC-адресов моста при переходе клиента с LAN на Wi-Fi. |
 | [0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) | Переносит проверку тактовых сигналов QCA8084 по MDIO в `.is_prepared`. |
 | [0925](../patches/0925-net-qcom-ppe-publish-bridge-before-notifiers.patch) | qcom-ppe: состояние моста публикуется в PPE-устройстве до регистрации его notifier, поэтому раннее подключение порта не читает NULL-указатель моста |
+| [0926](../patches/0926-net-qcom-ppe-join-ports-already-in-bridge.patch) | qcom-ppe: порты PPE, уже подключённые к мосту к моменту регистрации notifier, подключаются один раз при настройке, поэтому их события не теряются |
 
 ## Правки дерева OpenWrt
 

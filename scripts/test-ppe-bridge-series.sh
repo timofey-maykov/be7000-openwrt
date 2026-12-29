@@ -79,7 +79,8 @@ done
 
 for patch_file in 0907-net-qcom-ppe-bridge-offload-opt-in \
 	0916-net-qcom-ppe-deliver-foreign-fdb-events \
-	0925-net-qcom-ppe-publish-bridge-before-notifiers; do
+	0925-net-qcom-ppe-publish-bridge-before-notifiers \
+	0926-net-qcom-ppe-join-ports-already-in-bridge; do
 	if ! patch --batch --fuzz=0 --no-backup-if-mismatch -d "$work/tree" -p1 \
 		<"$repo/patches/$patch_file.patch" >"$work/patch.log" 2>&1; then
 		cat "$work/patch.log" >&2
@@ -115,4 +116,33 @@ error=$(printf '%s\n' "$setup" | awk '/^err_wq:/ { inside = 1 } inside { print }
 printf '%s\n' "$error" | grep -q -- 'ppe_dev->bridge = NULL;' ||
 	fail "a failed registration leaves a stale bridge pointer"
 
-echo "PASS PPE bridge series: state published before the notifiers, cleared on failure"
+# A port whose join event arrived before the notifier is registered stays
+# outside the VSI unless setup replays the joins.
+replay=$(awk '/^static void ppe_bridge_replay_joins\(/ { inside = 1 } inside { print } inside && /^}$/ { exit }' "$file")
+[ -n "$replay" ] || fail "ppe_bridge_replay_joins is missing from $ppe"
+printf '%s\n' "$replay" | grep -q -- 'rtnl_lock();' || fail "the join replay takes no RTNL"
+printf '%s\n' "$replay" | grep -q -- 'rtnl_unlock();' || fail "the join replay drops no RTNL"
+printf '%s\n' "$replay" | grep -q -- 'hw_info->max_ports' ||
+	fail "the join replay walks past the netdev array"
+printf '%s\n' "$replay" | grep -qF -- 'edma_ctx->netdev_arr[i - 1]' ||
+	fail "the join replay reads no port net device"
+printf '%s\n' "$replay" | grep -q -- 'netdev_master_upper_dev_get(port_dev)' ||
+	fail "the join replay does not look for the bridge master"
+printf '%s\n' "$replay" | grep -q -- 'netif_is_bridge_master(br)' ||
+	fail "the join replay joins a non bridge"
+printf '%s\n' "$replay" | grep -q -- 'ppe_bridge_port_join(pb, port_dev, br, NULL)' ||
+	fail "the join replay does not join the port"
+printf '%s\n' "$replay" | grep -qF -- 'if (READ_ONCE(pb->ports[i].bridge))' ||
+	fail "the join replay rejoins a port an event already offloaded"
+
+line_of_file() {
+	grep -n -- "$1" "$file" | head -1 | cut -d: -f1
+}
+replay_call=$(printf '%s\n' "$setup" | grep -n -- 'ppe_bridge_replay_joins(pb);' | head -1 | cut -d: -f1)
+[ -n "$replay_call" ] || fail "the setup never replays the joins"
+[ "$replay_call" -gt "$blocking_nb" ] ||
+	fail "the join replay runs before the notifiers are registered"
+
+grep -q -- '#include "edma.h"' "$file" || fail "the join replay has no edma context"
+
+echo "PASS PPE bridge series: state published before the notifiers, cleared on failure, joins already in a bridge replayed at setup"

@@ -133,6 +133,7 @@ Older lists include 0904. The OpenWrt base already fixed the EDMA RX DMA directi
 | [0916](../patches/0916-net-qcom-ppe-deliver-foreign-fdb-events.patch) | Delivers bridge FDB events to PPE when a client moves from LAN to Wi-Fi. |
 | [0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) | Moves QCA8084 clock reads over MDIO to `.is_prepared`. |
 | [0925](../patches/0925-net-qcom-ppe-publish-bridge-before-notifiers.patch) | qcom-ppe: the bridge state is published in the PPE device before its notifiers, so a port join that arrives early does not read a NULL bridge pointer |
+| [0926](../patches/0926-net-qcom-ppe-join-ports-already-in-bridge.patch) | qcom-ppe: the PPE ports already under a bridge when the notifiers register are joined once at setup, so their join events are not lost |
 
 ## OpenWrt tree changes
 
