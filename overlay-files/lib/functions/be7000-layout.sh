@@ -142,5 +142,16 @@ be7000_upgrade_layout() {
 		case "$profile" in qwrt80kf) profile=single-overlay;; *) profile=single;; esac
 		;;
 	esac
+	# This flash leaves no second image to boot, so never start an upgrade
+	# that would load the new kernel with bridge offload on.
+	case "$profile" in
+	single|single-overlay)
+		if [ "$(uci -q get be7000.ppe.bridge_offload)" = 1 ]; then
+			echo "Upgrade refused: bridge offload is enabled and this router has no recovery slot." >&2
+			echo "Run: uci set be7000.ppe.bridge_offload=0 && uci commit be7000 && reboot, then try again." >&2
+			return 1
+		fi
+		;;
+	esac
 	printf '%s\n' "$profile"
 }
