@@ -103,6 +103,8 @@ mtd23: 01c00000 00020000 "overlay"' >/proc/mtd
 test "$(update_layout)" = single-overlay
 # bridge_offload=1 must not block a single-slot upgrade: the boot panic is fixed
 # in patches 0932 and 0933 and verified on the single-slot unit.
+mkdir -p /tmp/.uci /tmp/run /tmp/lock
+[ -f /etc/config/be7000 ] || : > /etc/config/be7000
 uci set be7000.ppe.bridge_offload=1
 uci commit be7000
 test "$(update_layout)" = single-overlay
