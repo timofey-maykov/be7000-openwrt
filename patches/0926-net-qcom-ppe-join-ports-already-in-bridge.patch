@@ -17,7 +17,10 @@ with bridge_offload=1.
 Walk the PPE ports once the notifiers are registered and join the ones
 which are already under a bridge. The walk is bounded by the hardware
 port count which sizes the netdev array, and it skips a port a join event
-already offloaded.
+already offloaded. A joined port also takes the spanning tree state the
+bridge already holds for it: the join starts from the fresh port state,
+which excludes it from TX flood replication, and no state change is
+reported again for a port that reached forwarding before the notifier.
 
 Signed-off-by: Timofey Maykov <itnitro@gmail.com>
 ---
@@ -31,10 +34,13 @@ Signed-off-by: Timofey Maykov <itnitro@gmail.com>
  #include "edma_port.h"
  #include "ppe.h"
  #include "ppe_bridge.h"
-@@ -1732,6 +1733,52 @@
- }
+@@ -1729,6 +1730,61 @@
+ 	}
  
- /**
+ 	return NOTIFY_DONE;
++}
++
++/**
 + * ppe_bridge_replay_joins - Offload the PPE ports already in a bridge
 + * @pb: Global PPE bridge offload state
 + *
@@ -75,16 +81,22 @@ Signed-off-by: Timofey Maykov <itnitro@gmail.com>
 +
 +		if (ppe_bridge_port_join(pb, port_dev, br, NULL))
 +			continue;
++
++		/* The join starts from the fresh port state, but this port
++		 * may already have reached forwarding before the notifier
++		 * was registered and no state change will be reported
++		 * again. Restore what the bridge holds so its flooded
++		 * frames keep reaching the port.
++		 */
++		ppe_bridge_stp_state_set(pb, port_dev,
++					 br_port_get_stp_state(port_dev));
 +	}
 +
 +	rtnl_unlock();
-+}
-+
-+/**
-  * ppe_bridge_setup - Set up the bridge offload of the PPE ports
-  * @ppe_dev: PPE device
-  *
-@@ -1797,6 +1844,8 @@
+ }
+ 
+ /**
+@@ -1805,6 +1861,8 @@
  	if (ret)
  		goto err_switchdev_nb;
  

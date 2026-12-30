@@ -111,6 +111,21 @@ blocking_nb=$(line_of 'register_switchdev_blocking_notifier(&pb->switchdev_block
 [ "$publish" -lt "$switchdev_nb" ] || fail "the state is published after the switchdev notifier"
 [ "$publish" -lt "$blocking_nb" ] || fail "the state is published after the blocking notifier"
 
+# The bridge replays a port join through the switchdev blocks as soon as the
+# blocks are picked up, so every callback has to be in place before the first
+# registration, not after it.
+callback_nb=$(line_of 'pb->netdev_nb.notifier_call =')
+switchdev_cb=$(line_of 'pb->switchdev_nb.notifier_call =')
+blocking_cb=$(line_of 'pb->switchdev_blocking_nb.notifier_call =')
+[ -n "$callback_nb" ] || fail "the netdev callback is never assigned"
+[ -n "$switchdev_cb" ] || fail "the switchdev callback is never assigned"
+[ -n "$blocking_cb" ] || fail "the blocking callback is never assigned"
+[ "$callback_nb" -lt "$netdev_nb" ] || fail "the netdev callback is assigned after its registration"
+[ "$switchdev_cb" -lt "$netdev_nb" ] ||
+	fail "the switchdev callback is assigned after the first registration"
+[ "$blocking_cb" -lt "$netdev_nb" ] ||
+	fail "the blocking callback is assigned after the first registration"
+
 error=$(printf '%s\n' "$setup" | awk '/^err_wq:/ { inside = 1 } inside { print }')
 [ -n "$error" ] || fail "no error path after the last notifier"
 printf '%s\n' "$error" | grep -q -- 'ppe_dev->bridge = NULL;' ||
@@ -135,6 +150,14 @@ printf '%s\n' "$replay" | grep -q -- 'netif_is_bridge_master(br)' ||
 	fail "the join replay joins a non bridge"
 printf '%s\n' "$replay" | grep -q -- 'ppe_bridge_port_join(pb, port_dev, br, NULL)' ||
 	fail "the join replay does not join the port"
+# The join starts from the fresh port state, which excludes the port from TX
+# flood replication, and no state change is reported again for a port which
+# reached forwarding before the notifiers. The replay has to restore the
+# state the bridge already holds.
+printf '%s\n' "$replay" | grep -q -- 'br_port_get_stp_state(port_dev)' ||
+	fail "the join replay does not read the state the bridge holds"
+printf '%s\n' "$replay" | grep -q -- 'ppe_bridge_stp_state_set(pb, port_dev,' ||
+	fail "the join replay does not restore the spanning tree state"
 # A port an earlier event already offloaded must be skipped, not joined
 # twice: the guard has to actually skip, so the statement it guards is a
 # continue. A bare guard with the skip removed still matches a token

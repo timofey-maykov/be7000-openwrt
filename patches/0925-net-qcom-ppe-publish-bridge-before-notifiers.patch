@@ -14,26 +14,47 @@ as the PPE net devices exist, dereferences a NULL bridge pointer, and the
 kernel panics on the boot with bridge_offload=1.
 
 Store the pointer first and clear it if a notifier registration fails, so
-none of the handlers can run against an unpublished bridge.
+none of the handlers can run against an unpublished bridge. Every notifier
+block also carries its callback before the first registration, because the
+bridge replays a port join through the switchdev blocks as soon as it picks
+them up, and a callback assigned after that point is a NULL call.
 
 Signed-off-by: Timofey Maykov <itnitro@gmail.com>
 ---
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe_bridge.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe_bridge.c
-@@ -1776,6 +1776,12 @@ int ppe_bridge_setup(struct ppe_device *ppe_dev)
+@@ -1776,23 +1776,35 @@
  		goto err_free;
  	}
  
++	/* Every notifier block is complete before the first registration.
++	 * The bridge picks the switchdev blocks up as soon as it is
++	 * registered and replays a port join through them, so a callback
++	 * assigned after that point is a NULL call on a bridge that joins
++	 * in the window.
++	 */
+ 	pb->netdev_nb.notifier_call = ppe_bridge_netdev_event;
++	pb->switchdev_nb.notifier_call = ppe_bridge_switchdev_event;
++	pb->switchdev_blocking_nb.notifier_call =
++		ppe_bridge_switchdev_blocking_event;
++
 +	/* Publish the bridge state before the notifiers go in: a port join
 +	 * can reach the switchdev handlers as soon as the PPE net devices
 +	 * exist, and they read the state back from the PPE device.
 +	 */
 +	ppe_dev->bridge = pb;
 +
- 	pb->netdev_nb.notifier_call = ppe_bridge_netdev_event;
  	ret = register_netdevice_notifier(&pb->netdev_nb);
  	if (ret)
-@@ -1791,8 +1797,6 @@ int ppe_bridge_setup(struct ppe_device *ppe_dev)
+ 		goto err_wq;
+ 
+-	pb->switchdev_nb.notifier_call = ppe_bridge_switchdev_event;
+ 	ret = register_switchdev_notifier(&pb->switchdev_nb);
+ 	if (ret)
+ 		goto err_netdev_nb;
+ 
+-	pb->switchdev_blocking_nb.notifier_call = ppe_bridge_switchdev_blocking_event;
+ 	ret = register_switchdev_blocking_notifier(&pb->switchdev_blocking_nb);
  	if (ret)
  		goto err_switchdev_nb;
  
@@ -42,7 +63,7 @@ Signed-off-by: Timofey Maykov <itnitro@gmail.com>
  	return 0;
  
  err_switchdev_nb:
-@@ -1800,6 +1804,7 @@ err_switchdev_nb:
+@@ -1800,6 +1812,7 @@
  err_netdev_nb:
  	unregister_netdevice_notifier(&pb->netdev_nb);
  err_wq:
