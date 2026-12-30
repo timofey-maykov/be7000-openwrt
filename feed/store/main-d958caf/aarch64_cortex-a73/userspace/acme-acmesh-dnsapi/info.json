@@ -1,0 +1,13 @@
+{
+  "package": "acme-acmesh-dnsapi",
+  "state": "ready",
+  "dependencies": [
+    "acme-acmesh",
+    "acme-common",
+    "libpcre2",
+    "socat",
+    "wget-ssl"
+  ],
+  "size": 2737497,
+  "kernel": null
+}
