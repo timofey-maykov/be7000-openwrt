@@ -2,7 +2,7 @@
 
 [Русский](bootloader.md) · [English](bootloader.en.md)
 
-本页说明原厂 U-Boot。QWRT 单槽分区和 ubootmax maxpart 分区都没有备用槽。maxpart 需要替换 U-Boot，它包含在单独的转换套件中，该套件尚未发布；Beam WRT 镜像不包含它。[分区和升级](qwrt-install.md) · [maxpart](maxpart-install.zh.md)
+本页说明原厂 U-Boot。QWRT 单槽分区和 ubootmax maxpart 分区都没有备用槽。maxpart 需要 [`bootloader/maxpart/`](../bootloader/maxpart/README.zh.md) 中的替换 U-Boot；Beam WRT 镜像不包含它。[分区和升级](qwrt-install.md) · [maxpart](maxpart-install.zh.md)
 
 从小米原厂固件首次安装时使用非活动槽位。在 LuCI 中正常升级 Beam WRT 时写入当前槽位。
 

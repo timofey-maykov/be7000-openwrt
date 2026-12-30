@@ -1,8 +1,8 @@
 # ubootmax / maxpart layout on the Xiaomi BE7000
 
-The 108.5 MiB maxpart layout requires the replacement U-Boot. The conversion kit with the U-Boot image, the maxpart MIBIB and the flash script ships in a separate follow-up pull request. Beam WRT images do not contain that U-Boot. They do not write the bootloader and they do not replace the MIBIB.
+The 108.5 MiB maxpart layout requires the replacement U-Boot in [`bootloader/maxpart/`](../bootloader/maxpart/README.en.md). Beam WRT images do not contain that U-Boot. They do not write the bootloader and they do not replace the MIBIB.
 
-The factory dual-slot install keeps the Xiaomi U-Boot. Use this page only after the maxpart table is already on the router. Converting a factory router is out of scope for this pull request. The conversion kit arrives in the follow-up.
+The factory dual-slot install keeps the Xiaomi U-Boot. Use this page only after the maxpart table is already on the router. To convert a factory router, follow the files and steps in [`bootloader/maxpart/`](../bootloader/maxpart/README.en.md).
 
 ## How to recognise the layout
 
@@ -52,4 +52,4 @@ Releases 1.6.8 through 1.6.11 do not enforce the maxpart three-volume check. The
 
 This repository and no published release contain a verified first-install image for the replacement U-Boot recovery page. Do not start the conversion until such an image has been named and checked. `sysupgrade.bin` is a tar archive for a Beam WRT system that is already running. The stock `factory.ubi` is only for the dual 40 MiB slots and the Xiaomi U-Boot.
 
-Moving a stock router onto maxpart is a bootloader and partition-table change. The firmware image does not perform it. The required U-Boot image, maxpart MIBIB, flash script and conversion commands ship in a separate follow-up pull request. Back up the full `bdata` partition, the factory `overlay`, the MIBIB, both U-Boot copies and the environment first. The conversion erase overwrites part of the factory overlay. After the erase there is no validated way back to the stock firmware, so treat the conversion as forward-only and start it only with the verified recovery image for this layout and the factory dumps in hand. After the conversion, confirm the table above. Later updates of an already running Beam WRT system use sysupgrade.
+Moving a stock router onto maxpart is a bootloader and partition-table change. The firmware image does not perform it. The required U-Boot image, maxpart MIBIB, flash script and conversion commands are in [`bootloader/maxpart/`](../bootloader/maxpart/README.en.md). Back up the full `bdata` partition, the factory `overlay`, the MIBIB, both U-Boot copies and the environment first. The conversion erase overwrites part of the factory overlay. After the erase there is no validated way back to the stock firmware, so treat the conversion as forward-only and start it only with the verified recovery image for this layout and the factory dumps in hand. After the conversion, confirm the table above. Later updates of an already running Beam WRT system use sysupgrade.

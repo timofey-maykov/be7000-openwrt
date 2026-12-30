@@ -126,7 +126,7 @@ Use a new destination. The first command invokes scripts/linux738/build.sh in an
 
 ## Maxpart layout
 
-This path does not support the ubootmax / maxpart 108.5 MiB layout. The layout helper and `bigoverlay` it installs are current and include the maxpart profile, but the three-volume upgrade guard (`lib/upgrade/platform.sh`, `usr/sbin/be7000-update`, `usr/libexec/be7000-backup-space`) is absent from these builds, and the ubootmax path needs the replacement U-Boot and its own conversion from the separate conversion kit. Do not install a build from here on a maxpart router. Use the published sysupgrade images and the maxpart documentation instead.
+This path does not support the ubootmax / maxpart 108.5 MiB layout. The layout helper and `bigoverlay` it installs are current and include the maxpart profile, but the three-volume upgrade guard (`lib/upgrade/platform.sh`, `usr/sbin/be7000-update`, `usr/libexec/be7000-backup-space`) is absent from these builds, and the ubootmax path needs the replacement U-Boot and its own conversion from `bootloader/maxpart/`. Do not install a build from here on a maxpart router. Use the published sysupgrade images and the maxpart documentation instead.
 
 ## GitHub Actions
 

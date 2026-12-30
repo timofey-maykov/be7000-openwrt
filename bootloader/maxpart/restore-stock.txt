@@ -1,0 +1,99 @@
+# Xiaomi BE7000: restore the factory table after maxpart
+# Run the bdata move in the replacement U-Boot console first.
+# Use the MIBIB, U-Boot, APPSBLENV, overlay and full bdata dumps saved
+# before the conversion.
+#
+# STOP before the first command: this restore is not complete yet.
+# The flash script changed four values in APPSBLENV (boot_wait,
+# uart_en, ipaddr, serverip) and this repository has no validated way
+# to write that partition back from the replacement U-Boot console or
+# to read it back before booting. Checking the four values after the
+# factory U-Boot is in place only reports the difference, it cannot
+# repair it, and the erase below cannot be undone. While maxpart still
+# boots, stop here and keep the router on maxpart until a validated
+# environment restore exists.
+#
+# `nand erase 0x6140000 0x80000` overwrites 0x06140000-0x061bffff, a
+# range that still belongs to the maxpart rootfs. Save the current
+# settings and an MTD backup before starting. After that erase, the
+# current firmware slot is damaged.
+#
+# These commands copy and compare only the first 0x20000 bytes of bdata.
+# Restore any omitted tail from the original full bdata dump, not from
+# the already truncated device copy.
+#
+# `md.b` must show text such as SN= and CountryCode=.
+# `cmp.b` must report that 131072 bytes were the same.
+#
+# Interrupted restore:
+# - Before `nand erase 0x6140000`, the maxpart rootfs is still intact.
+# - After that erase, and before the factory MIBIB is uploaded, the
+#   maxpart table is still active and the erased rootfs blocks are
+#   already overwritten. Retrying the bdata copy does not restore that
+#   firmware. If power failed between `nand erase` and `nand write`,
+#   the factory bdata target is erased: repeat `nand read`, `nand erase`,
+#   `nand write`, `nand read` and `cmp.b` and continue only when `cmp.b`
+#   reports the bytes are the same. Then finish the factory MIBIB,
+#   U-Boot and firmware restore. Do not boot the damaged maxpart image.
+# - After the factory MIBIB is uploaded and before the factory U-Boot is
+#   written, the factory table is active while the replacement U-Boot is
+#   still installed. Do not boot either firmware from that state: write
+#   the factory U-Boot next.
+# - After the APPSBLENV dump is written and before the factory MIBIB is
+#   uploaded, the factory environment is already back and the maxpart
+#   table is still active. That state is harmless, continue with the
+#   MIBIB and U-Boot uploads.
+
+nand device 0
+nand bad
+
+# STOP when `nand bad` lists any block in these ranges:
+# STOP RANGE target 0x06140000 0x061bffff
+# STOP RANGE source 0x07dc0000 0x07e3ffff
+#
+# The target range is the whole erase of 0x06140000 0x80000, not only
+# 0x06140000-0x0615ffff. The source range is the maxpart bdata
+# partition that is read back. A block at 0x061c0000 or higher is
+# outside this erase and is fine.
+
+nand read 0x44000000 0x7dc0000 0x20000
+md.b 0x44000004 0x40
+nand erase 0x6140000 0x80000
+nand write 0x44000000 0x6140000 0x20000
+nand read 0x45000000 0x6140000 0x20000
+cmp.b 0x44000000 0x45000000 0x20000
+
+# Do not upload the factory MIBIB or the factory U-Boot until `cmp.b`
+# above reports 131072 bytes the same. The factory bdata, the setting
+# the factory firmware reads, lives in that copy.
+#
+# The factory environment is part of APPSBLENV (0:APPSBLENV, mtd17).
+# The flash script changed boot_wait, uart_en, ipaddr and serverip
+# through nvram, so those four values live in that partition now. The
+# factory values are only in the saved APPSBLENV dump
+# (`mtd17_0APPSBLENV.bin` in /tmp/be7000-backup).
+#
+# `setenv ipaddr ...` plus `saveenv` gives the upload page an address on the
+# factory network. It writes the current environment, which still holds the
+# four values from the flash script. It does not restore the factory values.
+setenv ipaddr 192.168.31.1
+setenv serverip 192.168.31.100
+saveenv
+#
+# Restore order from here:
+#   1. INCOMPLETE: write the saved APPSBLENV dump back to 0:APPSBLENV,
+#      so boot_wait, uart_en, ipaddr and serverip return to the factory
+#      values together with the slot flags. This repository ships no
+#      validated command for it, see the note below.
+#   2. Upload the saved factory MIBIB on the partition-table page.
+#   3. Upload the saved factory U-Boot on the U-Boot page.
+#   4. Restore factory firmware with the Xiaomi repair tool.
+#   5. Boot the factory firmware and check the environment.
+#
+# Step 1 is incomplete. Until a validated 0:APPSBLENV write and
+# read-back exist, stop at the top warning and do not run the commands
+# above. `printenv boot_wait uart_en ipaddr serverip` in the factory
+# U-Boot console only reports the values; it cannot set them back, so
+# do not start the restore hoping to finish it there.
+#
+# Never write 0:SBL*, 0:QSEE*, 0:CDT* or 0:ART.
