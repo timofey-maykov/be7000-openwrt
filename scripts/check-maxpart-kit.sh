@@ -258,11 +258,13 @@ for readme in README.en.md README.md README.zh.md; do
 done
 
 # Every published release ships without the maxpart three-volume check, so each
-# guard sentence in the docs has to name all of them from 1.6.8 on, when the
-# maxpart work started. The sentences go stale silently otherwise: 1.6.11
-# shipped after they were written and nothing caught it. Derive the list from
-# docs/release-notes and require each of the maxpart docs to name every release
-# from 1.6.8 to the newest one.
+# guard sentence in the docs has to stay current from 1.6.8 on, when the maxpart
+# work started. The sentences go stale silently otherwise: 1.6.11 shipped after
+# they were written and nothing caught it. Derive the list from
+# docs/release-notes and require each doc to name either every release from
+# 1.6.8 to the newest one, or the pair the range wording "1.6.8 through 1.6.11"
+# uses: the oldest and the newest. Naming a stale newest release still fails
+# once a newer release note exists.
 published=$(
 	for note in "$root"/docs/release-notes/v*.md; do
 		[ -e "$note" ] || continue
@@ -274,6 +276,8 @@ published=$(
 		'
 )
 [ -n "$published" ] || { echo 'no published release notes found' >&2; exit 1; }
+oldest=$(printf '%s\n' $published | sed -n '1p')
+newest=$(printf '%s\n' $published | sed -n '$p')
 for doc in README.en.md README.md README.zh.md docs/features.en.md docs/features.md \
 	docs/features.zh.md docs/maxpart-install.en.md docs/maxpart-install.md \
 	docs/maxpart-install.zh.md; do
@@ -286,12 +290,16 @@ for doc in README.en.md README.md README.zh.md docs/features.en.md docs/features
 		echo "$doc has no maxpart guard sentence naming 1.6.8" >&2
 		exit 1
 	}
+	missing=
 	for release in $published; do
-		printf '%s\n' "$guard" | grep -Fq "$release" || {
-			echo "$doc guard sentence does not name published release $release" >&2
-			exit 1
-		}
+		printf '%s\n' "$guard" | grep -Fq "$release" || missing="$missing $release"
 	done
+	if [ -n "$missing" ] &&
+		! { printf '%s\n' "$guard" | grep -Fq "$oldest" &&
+		   printf '%s\n' "$guard" | grep -Fq "$newest"; }; then
+		echo "$doc guard sentence names neither every published release nor the range from $oldest to $newest:$missing" >&2
+		exit 1
+	fi
 done
 
 echo "maxpart U-Boot kit checks passed"

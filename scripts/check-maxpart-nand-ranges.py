@@ -222,6 +222,15 @@ def sequence_problems(path):
     readback_buffer = int(readback_fields[2], 16)
     if int(readback_fields[3], 16) != erase_start:
         problems.append(f"{name}: read-back does not start at the erased range")
+    if source_read:
+        source_end = source_read[1] + source_read[3]
+        readback_end = readback_buffer + int(readback_fields[4], 16)
+        if source_read[1] < readback_end and readback_buffer < source_end:
+            problems.append(
+                f"{name}: the source read buffer {source_read[1]:#x}-{source_end:#x} and the "
+                f"read-back buffer {readback_buffer:#x}-{readback_end:#x} overlap, so cmp.b "
+                "compares a buffer with itself"
+            )
 
     compare_index = next(
         (index for index, (_, fields, _) in enumerate(events)

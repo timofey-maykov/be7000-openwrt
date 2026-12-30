@@ -59,6 +59,23 @@ sed 's/^nand read 0x45000000 0x6140000 0x20000/nand read 0x45000000 0x6240000 0x
 [ "$(run_checker)" != 0 ] || fail 'a read-back at the wrong address must fail'
 grep -q 'read-back does not start at the erased range' "$T/out" || fail 'a wrong read-back prints no reason'
 
+# A read-back into the same buffer the source read filled, or into one that
+# only partly overlaps it, makes cmp.b compare a buffer with itself. The cmp.b
+# line is rewritten too so only the overlap check can catch these.
+reset
+sed -e 's/^nand read 0x45000000 0x6140000 0x20000$/nand read 0x44000000 0x6140000 0x20000/' \
+	-e 's/^cmp\.b 0x44000000 0x45000000 0x20000$/cmp.b 0x44000000 0x44000000 0x20000/' "$restore" >"$T/new" &&
+	mv "$T/new" "$restore"
+[ "$(run_checker)" != 0 ] || fail 'a read-back into the source buffer must fail'
+grep -q 'overlap' "$T/out" || fail 'an identical read-back buffer prints no reason'
+
+reset
+sed -e 's/^nand read 0x45000000 0x6140000 0x20000$/nand read 0x44010000 0x6140000 0x20000/' \
+	-e 's/^cmp\.b 0x44000000 0x45000000 0x20000$/cmp.b 0x44000000 0x44010000 0x20000/' "$restore" >"$T/new" &&
+	mv "$T/new" "$restore"
+[ "$(run_checker)" != 0 ] || fail 'a partly overlapping read-back buffer must fail'
+grep -q 'overlap' "$T/out" || fail 'a partly overlapping read-back prints no reason'
+
 # A gate that the operator only reads after the erase is useless.
 reset
 sed -e 's/^# STOP RANGE target 0x06140000 0x061bffff$/# moved target gate/' \
