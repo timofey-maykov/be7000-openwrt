@@ -30,6 +30,54 @@ def body(source, signature):
     raise AssertionError(f"{signature} has no closing brace")
 
 
+def brace_block(source, start):
+    """Return the brace balanced block that opens at the first { after start."""
+    open_index = source.find("{", start)
+    assert open_index >= 0, "the branch has no opening brace"
+    depth = 0
+    for position in range(open_index, len(source)):
+        if source[position] == "{":
+            depth += 1
+        elif source[position] == "}":
+            depth -= 1
+            if not depth:
+                return source[open_index:position + 1]
+    raise AssertionError("the branch has no closing brace")
+
+
+def branch_of(source, condition):
+    """Return the statement guarded by the if whose condition starts with condition.
+
+    The condition text is matched literally, then the rest of the condition up
+    to its closing parenthesis is skipped, so the guarded statement is what
+    the if controls and not the condition itself.
+    """
+    start = source.find(condition)
+    assert start >= 0, f"{condition} not found"
+    depth = 0
+    for position in range(source.find("(", start), len(source)):
+        if source[position] == "(":
+            depth += 1
+        elif source[position] == ")":
+            depth -= 1
+            if not depth:
+                rest = position + 1
+                break
+    else:
+        raise AssertionError(f"the condition of {condition} has no closing parenthesis")
+    tail = source[rest:].lstrip()
+    if tail.startswith("{"):
+        return brace_block(source, rest)
+    semicolon = source.find(";", rest)
+    assert semicolon >= 0, f"the branch of {condition} has no statement"
+    return source[rest:semicolon + 1]
+
+
+def uncommented(text):
+    """Drop C comments so a branch is judged by its code alone."""
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+
+
 br_c = (ppe / "ppe_bridge.c").read_text()
 
 # 0931: software ports of a bridge each hold a Wi-Fi virtual port, the
@@ -199,12 +247,22 @@ assert retry.find("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);") > retry.f
 
 # A successful flush leaves nothing for the gate to hold back. The slot
 # can outlive the bridge entry through a routed flow of its own, and a
-# gate left standing would drop that flow's downlink frames.
-free_guard = body(parked, "if (!pb->shutdown)")
-assert "ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);" in free_guard, (
+# gate left standing would drop that flow's downlink frames. The clear
+# belongs outside the failed flush branch: inside it, the gate would open
+# after a failure and stay shut after a success.
+failed_flush = branch_of(parked, "if (ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true))")
+assert "return;" in failed_flush, "the failed flush branch does not park and return"
+assert "ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);" not in failed_flush, (
+    "the failed flush branch opens the delivery gate of an entry it parks")
+fail_open = branch_of(parked, "if (!pb->shutdown)")
+assert "ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);" in fail_open, (
     "a successful flush on the release path leaves the delivery gate closed")
-assert free_guard.find("ppe_fdb_port_flush") < free_guard.find("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);"), (
+assert fail_open.find("ppe_fdb_port_flush") < fail_open.find("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);"), (
     "the release path opens the gate before its flush succeeded")
+# The clear must sit after the failed flush branch, not before it: a clear
+# placed ahead of the branch runs on both outcomes.
+assert fail_open.find("if (ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true))") < fail_open.find("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);"), (
+    "the release path opens the gate before it decides whether the flush failed")
 retry_release = re.search(
     r"ppe_vp_deliver_block\(pb->ppe_dev, sw->vp, false\);\s*"
     r"ppe_bridge_sw_port_release\(pb, sw\);", retry)
@@ -212,7 +270,7 @@ assert retry_release, (
     "the retry releases a parked slot without opening the delivery gate first")
 # One gate clear per release path, none on the failed flush branch: the
 # block there is the park, and the retry or the teardown owns the release.
-assert free_guard.count("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);") == 1, (
+assert fail_open.count("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);") == 1, (
     "the release path clears the gate more than once")
 assert retry.count("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);") == 2, (
     "the retry clears the gate on a path other than the rejoin and the release")
@@ -225,13 +283,12 @@ assert dev_fn.find("deliver_blocked") < dev_fn.find("rcu_dereference(vpt->slots[
     "the delivery lookup reads the bound device before the gate")
 # The gate has to refuse delivery, not merely read the flag: returning the
 # bound device from the blocked branch would keep handing frames to the
-# parked slot while every ordering assertion above still held.
-gated = re.search(r"if \(smp_load_acquire\(&vpt->slots\[i\]\.deliver_blocked\)\)\s*(\{[^}]*\}|[^;]*;)", dev_fn)
-assert gated, "the delivery lookup has no blocked branch"
-assert "return NULL;" in gated.group(1), (
-    "the blocked branch of the delivery lookup returns a device instead of NULL")
-assert "rcu_dereference" not in gated.group(1), (
-    "the blocked branch of the delivery lookup reads the bound device")
+# parked slot while every ordering assertion above still held. The branch
+# is brace balanced, so a nested condition cannot pass as an unconditional
+# refusal, and its code alone is judged, not its comments.
+blocked = branch_of(uncommented(dev_fn), "if (smp_load_acquire(&vpt->slots[i].deliver_blocked))")
+assert blocked.strip() == "return NULL;", (
+    f"the blocked branch of the delivery lookup is not an unconditional return NULL: {blocked.strip()!r}")
 block_fn = body(vp_c, "void ppe_vp_deliver_block(")
 assert "smp_store_release(&vpt->slots[i].deliver_blocked, blocked);" in block_fn, (
     "the gate is not published with release semantics")
