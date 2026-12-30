@@ -20,11 +20,11 @@ Run `cat /proc/mtd` on the router. MTD numbers can differ. The sizes in the seco
 
 Every partition in that table must exist exactly once, with erase size `00020000`. The table must not contain `rootfs_1`, a separate `overlay`, or `crash_syslog`. These are the sizes in the supported maxpart MIBIB; no other variant is supported.
 
-The firmware then reports the layout as `maxpart`. A table that looks close to this one but differs in one of those sizes, or that carries `kf` or a moved `bdata` with another `rootfs` size, is rejected before any write instead of being treated as a generic single-slot layout. Those layouts have different UBI volume checks.
+The firmware then reports the layout as `single`. A table that looks close to this one but differs in one of those sizes, or that carries `kf` or a moved `bdata` with another `rootfs` size, is rejected before any write instead of being treated as a generic single-slot layout. Those layouts have different UBI volume checks.
 
 Settings live in the UBI volume `rootfs_data` inside that single `rootfs`. No MTD `overlay` partition is required. `bigoverlay` does not move `/overlay` on this layout.
 
-Confirm that the running bootloader is the replacement U-Boot. The first 530724 bytes of `0:APPSBL` must match `openwrt-ipq9574_xiaomi_be7000-u-boot.mbn` with MD5 `6300d5899ffbb515805758fedf4c71ca`. The kernel command line must contain `ubi.mtd=rootfs`.
+Confirm that the running bootloader is the replacement U-Boot. The first 530724 bytes of `0:APPSBL` must match `openwrt-ipq9574_xiaomi_be7000-u-boot.mbn` with MD5 `6300d5899ffbb515805758fedf4c71ca`. The kernel command line must contain `ubi.mtd=rootfs` and no other `ubi.mtd` value.
 
 ## Upgrading an installed Beam WRT
 
@@ -35,14 +35,14 @@ cat /proc/mtd
 cat /proc/cmdline
 ubinfo -a
 for f in mtd_num eraseblock_size ro_mode volumes_count; do echo "$f $(cat /sys/class/ubi/ubi0/$f)"; done
-for d in /sys/class/ubi/ubi0_[0-9]*; do echo "$(cat $d/name) $(cat $d/type) corrupted=$(cat $d/corrupted) upd_marker=$(cat $d/upd_marker)"; done
+for d in /sys/class/ubi/ubi0_[0-9]*; do echo "$(basename "$d") $(cat $d/name) $(cat $d/type) corrupted=$(cat $d/corrupted) upd_marker=$(cat $d/upd_marker)"; done
 ```
 
-The kernel command line must contain `ubi.mtd=rootfs`. `ubi0` must be the MTD device of `rootfs`, with logical eraseblock size `126976`, `ro_mode` `0`, and exactly three healthy dynamic volumes in the order `kernel`, `rootfs`, `rootfs_data`, each with `corrupted` `0` and `upd_marker` `0`. If the check fails, stop and do not use `-F`.
+The kernel command line must contain `ubi.mtd=rootfs` and no other `ubi.mtd` value: `ubi.mtd=rootfs` together with `ubi.mtd=rootfs_1` is a conflict, stop. `ubi0` must be the MTD device of `rootfs`, with logical eraseblock size `126976`, `ro_mode` `0`, and exactly three healthy dynamic volumes with the required IDs: `kernel` on `ubi0_0`, `rootfs` on `ubi0_1`, `rootfs_data` on `ubi0_2`, each with `corrupted` `0` and `upd_marker` `0`. If the check fails, stop and do not use `-F`.
 
 **A single slot has no automatic rollback.** The upgrade formats the single `rootfs` and restores the settings archive. Files that are not in that archive are removed and are not restored automatically. Back up those files separately. An MTD backup keeps a raw copy, but sysupgrade does not restore those files from it. Save the settings archive and the MTD backup to a computer first. `factory.ubi` and `install-from-stock.sh` are only for the factory dual 40 MiB slots and the Xiaomi U-Boot.
 
-**Bridge offload before upgrading.** Bridge offload is the UCI option `be7000.ppe.bridge_offload`, copied into `/etc/modules.conf` at boot by the PPE init script, so editing that file alone is undone at the next boot. With the option on, a port that joins a bridge while the driver is still registering its notifiers reaches an unpublished bridge state and panics the boot; patch [0925](../patches/0925-net-qcom-ppe-publish-bridge-before-notifiers.patch) publishes that state first. Record the current value first with `uci -q get be7000.ppe.bridge_offload`. The option survives the upgrade, so disable it before upgrading no matter which build is running: run `/usr/libexec/be7000-ppe bridge off` and reboot before the upgrade. Turn bridge offload back on only if the recorded value was `1` and the new image carries patch 0925, for example from its patch series or release note; then run `/usr/libexec/be7000-ppe bridge on` and reboot again once the new image has booted. Otherwise leave it off. On a single slot there is no fallback if the new kernel fails to boot with the option on.
+**Bridge offload before upgrading.** Bridge offload is the UCI option `be7000.ppe.bridge_offload`, copied into `/etc/modules.conf` at boot by the PPE init script, so editing that file alone is undone at the next boot. With the option on, a port that joins a bridge while the driver is still registering its notifiers reaches an unpublished bridge state and panics the boot; patch [0925](../patches/0925-net-qcom-ppe-publish-bridge-before-notifiers.patch) publishes that state first. Record the current value first with `uci -q get be7000.ppe.bridge_offload`. The option survives the upgrade, so disable it before upgrading no matter which build is running: run `/usr/libexec/be7000-ppe bridge off` and reboot before the upgrade. Turn bridge offload back on only if the recorded value was `1` and the new image carries patch 0925, for example from its patch series or release note; then run `/usr/libexec/be7000-ppe bridge on` and reboot again once the new image has booted. Otherwise leave it off. An image built from `scripts/linux738/build.sh` does not carry the patch. On a single slot there is no fallback if the new kernel fails to boot with the option on.
 
 **Stop if you have no verified recovery method.** A backup is not a way back: an interrupted upgrade can leave the only slot unbootable. The Xiaomi dual-slot fallback does not apply here, and this repository does not ship a recovery image for the replacement U-Boot recovery page. Before upgrading, have a verified image and a recovery procedure that you have already checked. If you have none, do not start the upgrade.
 
