@@ -1,0 +1,11 @@
+{
+  "package": "nginx-ssl",
+  "state": "ready",
+  "dependencies": [
+    "libpcre2",
+    "libstdcpp6",
+    "nginx-ssl-util"
+  ],
+  "size": 3651836,
+  "kernel": null
+}
