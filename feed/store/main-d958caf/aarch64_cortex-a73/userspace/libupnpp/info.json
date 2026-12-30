@@ -1,0 +1,12 @@
+{
+  "package": "libupnpp",
+  "state": "ready",
+  "dependencies": [
+    "libexpat",
+    "libmicrohttpd-no-ssl",
+    "libnpupnp",
+    "libstdcpp6"
+  ],
+  "size": 3519273,
+  "kernel": null
+}
