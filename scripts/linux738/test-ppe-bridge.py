@@ -111,6 +111,20 @@ error = setup.find("err_wq:")
 assert error > switchdev_nb, "no error path after the last notifier"
 assert "ppe_dev->bridge = NULL;" in setup[error:], (
     "a failed registration leaves a stale bridge pointer")
+# The bridge replays a port join through the switchdev blocks as soon as it
+# picks them up, so every callback has to be in place before the first
+# registration, not after it.
+netdev_cb = setup.find("pb->netdev_nb.notifier_call =")
+switchdev_cb = setup.find("pb->switchdev_nb.notifier_call =")
+blocking_cb = setup.find("pb->switchdev_blocking_nb.notifier_call =")
+assert netdev_cb >= 0, "the netdev callback is never assigned"
+assert switchdev_cb >= 0, "the switchdev callback is never assigned"
+assert blocking_cb >= 0, "the blocking callback is never assigned"
+assert netdev_cb < netdev_nb, "the netdev callback is assigned after its registration"
+assert switchdev_cb < netdev_nb, (
+    "the switchdev callback is assigned after the first registration")
+assert blocking_cb < netdev_nb, (
+    "the blocking callback is assigned after the first registration")
 
 # 0933: netifd enslaves ports before notifiers exist, setup replays the
 # joins of ports already under a bridge.
