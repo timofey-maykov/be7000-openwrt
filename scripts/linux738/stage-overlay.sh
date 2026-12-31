@@ -35,6 +35,7 @@ for path in www/luci-static/resources/view/status/include/05_be7000.js lib/funct
     usr/libexec/be7000-addons usr/libexec/be7000-ppe usr/share/rpcd/ucode/be7000-ppe \
     www/luci-static/resources/view/be7000-addons/addons.js www/luci-static/resources/view/be7000-ppe/offload.js \
     etc/init.d/beam-store-sync etc/init.d/bigoverlay lib/functions/be7000-factory-reset-guard.sh \
+    etc/init.d/be7000-ppe lib/functions/be7000-ppe-module.sh \
     lib/preinit/79_be7000_extroot_seed lib/preinit/79_be7000_stale_modules usr/sbin/be7000-extroot usr/sbin/be7000-docker \
     www/luci-static/resources/view/be7000-docker/stacks.js \
     www/luci-static/resources/view/be7000-slots/slots.js \
