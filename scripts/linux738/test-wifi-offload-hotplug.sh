@@ -27,7 +27,7 @@ cat >/tmp/wifioffload/nft <<'NFT'
 #!/bin/sh
 echo nft >>/tmp/wifioffload/calls
 [ -s /tmp/wifioffload/devices ] || exit 0
-printf '\t\tflowtable ft {\n\t\t\tdevices = { %s }\n\t\t}\n' "$(cat /tmp/wifioffload/devices)"
+printf '\t\tflowtable ft {\n\t\t\tdevices = { %s };\n\t\t}\n' "$(cat /tmp/wifioffload/devices)"
 NFT
 cat >/tmp/wifioffload/fw4 <<'FW4'
 #!/bin/sh
@@ -37,9 +37,9 @@ if [ "$1 $2" = "-q reload" ]; then
 fi
 [ "$1" = print ] || exit 0
 if [ -s /tmp/wifioffload/ruleset ]; then
-	printf '\t\tflowtable ft {\n\t\t\tdevices = { %s }\n\t\t}\n' "$(cat /tmp/wifioffload/ruleset)"
+	printf '\t\tflowtable ft {\n\t\t\tdevices = { %s };\n\t\t}\n' "$(cat /tmp/wifioffload/ruleset)"
 elif [ -s /tmp/wifioffload/devices ]; then
-	printf '\t\tflowtable ft {\n\t\t\tdevices = { %s }\n\t\t}\n' "$(cat /tmp/wifioffload/devices)"
+	printf '\t\tflowtable ft {\n\t\t\tdevices = { %s };\n\t\t}\n' "$(cat /tmp/wifioffload/devices)"
 fi
 FW4
 cat >/tmp/wifioffload/uci <<'UCI'
@@ -84,6 +84,15 @@ echo '"lan1", "phy0-ap0"' >/tmp/wifioffload/ruleset
 run add wlan phy0-ap0.sta1
 test "$(reloads)" = 0 || fail "reloaded for a station port"
 echo 'PASS station port event does not reload'
+
+# A device whose name carries .sta belongs to a station port, but an
+# administrator can also name an interface that way. The rendered ruleset
+# decides: when it lists the exact name, that is the one to match.
+echo '"lan1", "lan2"' >/tmp/wifioffload/devices
+echo '"lan1", "home.station"' >/tmp/wifioffload/ruleset
+run add wlan home.station
+test "$(reloads)" = 1 || fail "expected one reload for the exact station name, got $(reloads)"
+echo 'PASS exact interface name listed in the ruleset reloads once'
 
 # A wifi VLAN raises its own event with the .N suffix in the name. When the
 # ruleset lists the base AP, that is the name to match.

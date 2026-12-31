@@ -152,7 +152,7 @@ check_world() { # $1 = abi, $2 = label
 		echo "FAIL $label: installed check passed on a foreign-ABI kernel record"
 		return 1
 	}
-	grep -qF 'beam-fixes: command not found' "$root/$label-fx-inst/err" && {
+	grep -qE 'beam-fixes: .*not found' "$root/$label-fx-inst/err" && {
 		echo "FAIL $label: the foreign-ABI check ran past the ABI guard"
 		return 1
 	}
@@ -164,7 +164,7 @@ check_world() { # $1 = abi, $2 = label
 		echo "FAIL $label: installed check passed on a matching ABI"
 		return 1
 	}
-	grep -qF 'beam-fixes: command not found' "$root/$label-fx-ok/err" || {
+	grep -qE 'beam-fixes: .*not found' "$root/$label-fx-ok/err" || {
 		echo "FAIL $label: the matching-ABI control never reached beam-fixes"
 		return 1
 	}

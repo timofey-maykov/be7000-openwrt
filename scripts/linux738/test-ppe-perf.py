@@ -44,6 +44,8 @@ assert "list_for_each_entry_safe(flow, tmp, &entry->flows, block_node)" in put, 
     "block release does not walk the block flow list")
 assert "rhashtable_remove_fast(&ft->flows, &flow->node, ppe_ft_params)" in put, (
     "block release leaves the flow in the hash")
+assert "ppe_ft_block_flow_destroy(ft, flow)" in put, (
+    "block release drops the flow from the hash without destroying it")
 destroy = body(ft_c, "static int ppe_ft_flow_destroy(")
 assert "list_del(&flow->block_node)" in destroy, (
     "flow destroy does not unlink the block node, drain would leave it")
@@ -59,7 +61,7 @@ assert "INIT_LIST_HEAD(&ft->blocks)" in ft_c, "flowtable block list is not set u
 
 # 0927: stop and recheck of a full TX ring order against the completion
 # that wakes the queue; no wake is gated on the carrier.
-complete = body(tx_c, "edma_tx_complete(")
+complete = body(tx_c, "u32 edma_tx_complete(")
 assert "netif_carrier_ok" not in complete, (
     "queue wake still gated on the carrier, a link flap leaves it stopped")
 xmit = body(port_c, "edma_port_xmit(")

@@ -218,7 +218,7 @@
 +   node.textContent=t('Жду восстановления связи с роутером, затем проверю активный профиль…','Waiting for the connection to the router to recover, then checking the active profile…','正在等待与路由器的连接恢复，然后检查当前配置…');
 @@ -50 +52 @@
 -   else node.textContent='Не удалось проверить профиль. '+(e?.message || 'Проверьте доступ к LuCI.');
-+   else node.textContent=t('Не удалось проверить профиль. ','Failed to check the profile. ')+(e?.message || t('Проверьте доступ к LuCI.','Check LuCI access.','请检查 LuCI 访问。'));
++   else node.textContent=t('Не удалось проверить профиль. ','Failed to check the profile. ','无法检查配置。')+(e?.message || t('Проверьте доступ к LuCI.','Check LuCI access.','请检查 LuCI 访问。'));
 @@ -54 +56 @@
 -   else ui.addNotification(null,E('p',{},e?.message || 'Не удалось переключить профиль'));
 +   else ui.addNotification(null,E('p',{},e?.message || t('Не удалось переключить профиль','Failed to switch the profile','切换配置失败')));
@@ -256,7 +256,7 @@
 -     returning:'Возвращаю профиль Beam WRT…',
 -     rollingback:'Идёт автоматический возврат на Beam WRT…',
 -     error:'Не удалось восстановить радио, повторите возврат или перезагрузите роутер'
-+     starting:t('Включаю Xiaomi, дождитесь восстановления сети','Enabling the previous profile, wait for the network to recover','正在启用之前的配置，请等待网络恢复'),
++     starting:t('Включаю прежний профиль, дождитесь восстановления сети','Enabling the previous profile, wait for the network to recover','正在启用之前的配置，请等待网络恢复'),
 +     returning:t('Возвращаю профиль Beam WRT…','Switching back to the Beam WRT profile…','正在切回 Beam WRT 配置…'),
 +     rollingback:t('Идёт автоматический возврат на Beam WRT…','Automatic switch back to Beam WRT in progress…','正在自动切回 Beam WRT…'),
 +     error:t('Не удалось восстановить радио, повторите возврат или перезагрузите роутер','Failed to restore the radio, retry the switch back or reboot the router','恢复射频失败，请重试切回或重启路由器')
@@ -298,7 +298,7 @@
 -        E('p',{},'Роутер перезагрузится. Интернет, оба диапазона Wi-Fi и Hybrid Failover временно отключатся.'),
 -        E('p',{},action === 'try' ? 'После запуска точки войдите в LuCI и подтвердите профиль Xiaomi в течение 5 минут. Иначе роутер перезагрузится снова и вернёт Beam WRT.' : 'После загрузки будет активен профиль Beam WRT для 2,4 ГГц.'),
 +        E('p',{},t('Роутер перезагрузится. Интернет, оба диапазона Wi-Fi и Hybrid Failover временно отключатся.','The router will reboot. Internet, both Wi-Fi bands and Hybrid Failover will go down temporarily.','路由器将重启。互联网、两个 Wi-Fi 频段和 Hybrid Failover 会临时中断。')),
-+        E('p',{},action === 'try' ? t('После запуска точки войдите в LuCI и подтвердите профиль Xiaomi в течение 5 минут. Иначе роутер перезагрузится снова и вернёт Beam WRT.','After the access point starts, log in to LuCI and save the previous profile within 5 minutes. Otherwise the router reboots again and switches back to Beam WRT.','接入点启动后，请在 5 分钟内登录 LuCI 并保存之前的配置。否则路由器将再次重启并切回 Beam WRT。') : t('После загрузки будет активен профиль Beam WRT для 2,4 ГГц.','After the reboot the Beam WRT profile will be active for 2.4 GHz.','重启后 2.4 GHz 将使用 Beam WRT 配置。')),
++        E('p',{},action === 'try' ? t('После запуска точки войдите в LuCI и сохраните прежний профиль в течение 5 минут. Иначе роутер перезагрузится снова и вернёт Beam WRT.','After the access point starts, log in to LuCI and save the previous profile within 5 minutes. Otherwise the router reboots again and switches back to Beam WRT.','接入点启动后，请在 5 分钟内登录 LuCI 并保存之前的配置。否则路由器将再次重启并切回 Beam WRT。') : t('После загрузки будет активен профиль Beam WRT для 2,4 ГГц.','After the reboot the Beam WRT profile will be active for 2.4 GHz.','重启后 2.4 GHz 将使用 Beam WRT 配置。')),
 @@ -177,2 +188,2 @@
 -         E('button',{type:'button','class':'btn',click:function(){ui.hideModal();}},'Отмена'),
 -         E('button',{type:'button','class':'btn cbi-button-apply',click:function(){ui.hideModal();update24(action);}},'Перезагрузить')

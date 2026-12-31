@@ -21,7 +21,7 @@ in_list() {
 	/^[^\n]*devices = / {
 		line = $0
 		sub(/^.*devices = /, "", line)
-		gsub(/[{"}]/, "", line)
+		gsub(/[{"};]/, "", line)
 		n = split(line, devs, /,[ ]*/)
 		for (i = 1; i <= n; i++) {
 			gsub(/^[ \t]+|[ \t]+$/, "", devs[i])
@@ -48,7 +48,9 @@ base=${INTERFACE%.sta*}
 # every zone renders into neither and is left alone until a real change.
 vlan=${base%.*}
 target=
-if in_ruleset "$base"; then
+if in_ruleset "$INTERFACE"; then
+	target=$INTERFACE
+elif in_ruleset "$base"; then
 	target=$base
 elif in_ruleset "$vlan"; then
 	target=$vlan

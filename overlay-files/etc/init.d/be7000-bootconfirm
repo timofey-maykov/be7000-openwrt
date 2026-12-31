@@ -89,9 +89,9 @@ firewall_sanity() {
 		echo 'Firewall autostart is off, the next boot is unfiltered. See /etc/banner.' >/dev/console 2>/dev/null
 		return 0
 	fi
-	logger -t bootconfirm "firewall not up: WAN unfiltered, Wi-Fi offload inactive; not changing anything"
+	logger -t bootconfirm "firewall not up: WAN unfiltered, routed Wi-Fi offload inactive; not changing anything"
 	banner_warn \
-		'Firewall is off. The WAN is unfiltered and Wi-Fi offload does nothing.' \
+		'Firewall is off. The WAN is unfiltered and routed Wi-Fi offload does nothing.' \
 		'Restore: /etc/init.d/firewall enable && /etc/init.d/firewall start' \
 		'Then: /usr/libexec/be7000-ppe nat on'
 	echo 'Firewall is off, WAN unfiltered. See /etc/banner.' >/dev/console 2>/dev/null

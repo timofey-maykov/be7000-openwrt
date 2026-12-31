@@ -37,10 +37,13 @@ done
 cp -a "$b/." "$q/." root/
 for x in beam-bdf beam-quick; do chroot root /etc/init.d/"$x" enable; done
 sed -i 's/VERSION=1.6.8/VERSION='"$VERSION"'/g' root/usr/libexec/beam-bdf{,24}
-sed -i "s/1[.]6[.]8/$VERSION/g" root/www/luci-static/resources/view/beam-bdf/profile.js
+# The translation patch matches the 1.6.9 profile text, so settle the version
+# it expects first and write the real one after it.
+sed -i "s/1[.]6[.]8/1.6.9/g" root/www/luci-static/resources/view/beam-bdf/profile.js
 # The translation carrier in bdf-default.patch only runs on the 1.6.11
 # finish path, so apply its profile.js section to the lab image as well.
 patch --batch --fuzz=0 -p1 -d root < "$here/bdf-translate-169.patch"
+sed -i "s/1[.]6[.]9/$VERSION/g" root/www/luci-static/resources/view/beam-bdf/profile.js
 # The profile, store and rescue use the same RPC/ACL set as the signed manager.
 cp -a "$m/usr/share/beam-fixes/new/." root/
 cp -a "$m/usr/sbin/beam-"* root/usr/sbin/

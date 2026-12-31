@@ -54,8 +54,9 @@ ppe sync
 cmp /etc/modules.conf /tmp/saved
 # The S09 script runs before /etc/init.d/boot loads /etc/modules.d, so the
 # restore of a stale extroot module belongs here: a copy that crashes the
-# kernel at that load must be replaced before it. The 1.6.7 sample base has
-# neither the helper nor the S09 call, so require them where they ship.
+# kernel at that load must be replaced before it. A base published before the
+# helper existed ships neither it nor the S09 call, so run the checks where
+# the pair ships and fail on a base that ships only one of them.
 release_version=$(sed -n 's/^VERSION=//p' /etc/be7000-release 2>/dev/null || echo none)
 if [ -r /lib/functions/be7000-ppe-module.sh ]; then
 	module_release=$(ls /lib/modules)
@@ -84,10 +85,10 @@ if [ -r /lib/functions/be7000-ppe-module.sh ]; then
 	test "$(grep -n 'ppe_module_restore be7000-ppe ||' /etc/init.d/be7000-ppe | head -1 | cut -d: -f1)" -lt \
 	     "$(grep -n '/usr/libexec/be7000-ppe sync' /etc/init.d/be7000-ppe | head -1 | cut -d: -f1)"
 else
-	test "$release_version" = 1.6.7 || {
-		echo "no ppe module restore helper on $release_version" >&2
+	grep -Fq 'ppe_module_restore' /etc/init.d/be7000-ppe && {
+		echo "the ppe module restore call without the helper on $release_version" >&2
 		exit 1
-	}
-	echo 'SKIP module restore checks on the 1.6.7 sample base'
+	} || true
+	echo "SKIP module restore checks: this $release_version base has no helper"
 fi
 echo 'PASS BQL default, explicit override, pending, cancel, bridge and boot sync'

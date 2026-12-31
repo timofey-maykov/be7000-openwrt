@@ -189,7 +189,7 @@ still holds must deliver for that flow.
  	unsigned long event;
  	unsigned char addr[ETH_ALEN];
  	u16 vid;
-@@ -197,8 +236,284 @@
+@@ -197,8 +236,291 @@
  	struct edma_port_priv *port_priv = netdev_priv(dev);
  
  	return port_priv->ppe_port->port_id;
@@ -224,12 +224,16 @@ still holds must deliver for that flow.
 +}
 +
 +/* Whether any VSI is currently backing a bridge, so the bridge is one
-+ * this driver offloads.
++ * this driver offloads. A VLAN-aware bridge backs each VLAN with a VSI of
++ * its own and takes no virtual port for its Wi-Fi ports.
 + */
 +static bool ppe_bridge_is_offloaded(struct ppe_bridge *pb,
 +				    struct net_device *br)
 +{
 +	int i;
++
++	if (br_vlan_enabled(br))
++		return false;
 +
 +	for (i = 0; i < ARRAY_SIZE(pb->vsis); i++)
 +		if (pb->vsis[i].br == br)
@@ -437,6 +441,9 @@ still holds must deliver for that flow.
 +{
 +	struct net_device *lower;
 +	struct list_head *iter;
++
++	if (br_vlan_enabled(br))
++		return;
 +
 +	netdev_for_each_lower_dev(br, lower, iter) {
 +		if (edma_port_dev_check(lower))

@@ -93,7 +93,7 @@ December 27, 2026, BE7000. The full matrix: bridge versus routed topology, `flow
 
 Rig. A wired box at 192.168.1.2 runs iperf3. It sends through the BE7000 to a relay on a Mac over 5 GHz, channel 36, 80 MHz, EHT, 2SS, HE-MCS11, PHY 1200.9 Mbit/s. The relay is the proxy's native iperf3 relay listening on port 5300, an iperf3 data forwarder, not a SOCKS5 listener; the socks5 proxy on port 1080 is only the SSH management path. 10 parallel streams, 45 second windows, both directions. Bridged: the AP sits in lan, the Wi-Fi side stays in 192.168.1.0/24. Routed: the AP sits in wlan, 192.168.77.0/24, no NAT on the test path. The same rig ran every cell.
 
-Method. Each cell is 3 pairs, off then on, back to back, so radio drift cancels. Observed noise 3 to 5 percent. The toggle is runtime only, `uci` `flow_offloading_hw` plus a `fw4` reload, inside one firmware session, no reboot. Medians over the 3 pairs. Never means over reruns: a window with a visible failure was rerun, not averaged in. CPU is busy cores, user+system+irq+softirq summed over 4 cores, from `/proc/stat` deltas at HZ=100. Masquerade stayed on so Wi-Fi clients kept internet.
+Method. Each cell is 3 pairs, off then on back to back, which keeps the interval between the two states short. The order is the same in every pair, so a steady drift in radio conditions biases all pairs the same way and the pairing does not remove it. Observed noise 3 to 5 percent. The toggle is runtime only, `uci` `flow_offloading_hw` plus a `fw4` reload, inside one firmware session, no reboot. Medians over the 3 pairs. Never means over reruns: a window with a visible failure was rerun, not averaged in. CPU is busy cores, user+system+irq+softirq summed over 4 cores, from `/proc/stat` deltas at HZ=100. Masquerade stayed on so Wi-Fi clients kept internet.
 
 Firmware. Branch image 15e311f8 (1.6.10 r20260929-d958caf plus the Wi-Fi offload patch series) and official 1.6.10 e82ad9bc. sysupgrade kept settings in both directions, both images sha256-verified before flash.
 
@@ -104,7 +104,7 @@ Firmware. Branch image 15e311f8 (1.6.10 r20260929-d958caf plus the Wi-Fi offload
 | 1.6.10, bridged | 804 | 800 | 684 | 747 | 0.60/0.56 | 0.47/0.43 |
 | 1.6.10, routed | 707 | 586 | 622 | 356 | 0.95/0.40 | 0.69/0.15 |
 
-Throughput in Mbit/s, receiver side, medians, per `flow_offloading_hw` state. CPU in median busy cores, off/on. The `(s)` upload columns are superseded and unvalidated: the run predates the relay guards and the `relay_cpu` sample, so the relay was never checked against the rate it carried.
+Throughput in Mbit/s, receiver side, medians, per `flow_offloading_hw` state. CPU in median busy cores, off/on. Both directions of this matrix went through the same relay, which was never checked against the rate it carried: the run predates the relay guards and the `relay_cpu` sample, so a limit on the relay can hide a difference in either direction.
 
 Findings.
 
@@ -112,7 +112,7 @@ On the branch the download medians move 1 to 2 percent between the `flow_offload
 
 The offload engages. Mid-test on routed, conntrack entries for the 192.168.1.2 to 192.168.77.186:5300 flows carry the `[HW_OFFLOAD]` tag, PPE per-flow counters tick at iperf volume, for example `192.168.1.2:40880 -> 192.168.77.186:5300 packets:176064 bytes:158578586`, and PPE port counters show about 4x fewer punt-to-CPU packets with hw on, from a labeled session-console capture.
 
-On official 1.6.10 the download drops when hw is on. Routed DL median 586 Mbit/s against 707 with hw off, busy cores down to 0.40 to 0.56. Bridged collapses intermittently: one pair fell to 447/145 Mbit/s, console probes oscillated 753 -> 347 and recovered to 774/821/763 only with hw off. How the reported upload drop, 356 Mbit/s, relates to the toggle stays open, because those columns come from the unvalidated relay path.
+On official 1.6.10 the download drops when hw is on. Routed DL median 586 Mbit/s against 707 with hw off, busy cores down from 0.95 to 0.40. Bridged collapses intermittently: one pair fell to 447/145 Mbit/s, console probes oscillated 753 -> 347 and recovered to 774/821/763 only with hw off. How the reported upload drop, 356 Mbit/s, relates to the toggle stays open, because those columns come from the unvalidated relay path.
 
 The download drop is measured, from the result files. The cause attribution comes from code inspection, not from the captures: 1.6.10 lists `phy1-ap0` in the hw flowtable but its kernel lacks the 0925-0928 reliability fixes and the 0931-0934 bridge-to-wifi-VP delivery series, plus the `.sta*` device prefix, so hw-bound flows hit an incomplete path.
 

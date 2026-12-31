@@ -431,6 +431,17 @@ assert br_c.count("dev_put(sw->netdev);") == 2, (
     "the release of the netdev is not split between the release helper "
     "and the unregister park")
 
+# A VLAN-aware bridge backs each VLAN with a VSI of its own, so the bridge
+# looks offloaded while its Wi-Fi ports must keep no virtual port.
+offloaded = body(br_c, "static bool ppe_bridge_is_offloaded(")
+assert "if (br_vlan_enabled(br))" in offloaded, (
+    "a VLAN-aware bridge is taken for an offloaded one")
+assert offloaded.index("br_vlan_enabled(br)") < offloaded.index("pb->vsis[i].br == br"), (
+    "the VLAN check runs after the VSI scan already matched")
+add_ports = body(br_c, "static void ppe_bridge_sw_ports_add(")
+assert "if (br_vlan_enabled(br))" in add_ports, (
+    "the Wi-Fi ports of a VLAN-aware bridge still take virtual ports")
+
 print("PASS PPE bridge: software ports RCU protected, bridge state published "
       "before notifiers, joins replayed at setup, failed flush parked with "
       "single release on retry or teardown")

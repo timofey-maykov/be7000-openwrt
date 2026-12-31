@@ -47,4 +47,4 @@ What it cannot do: the sample is a whole-process `%cpu` taken around the leg, no
 
 ## Not covered yet
 
-Interleaved off/on/off ordering, routed software versus hardware flowtable comparison, reconnect repetition, uncapped versus shaped runs, TCP retransmit accounting, qdisc drops and backlog, per-core IRQ and softirq mapping, TX ring occupancy, skb and GSO segmentation, `dev_queue_xmit` tracing and GRO control are not implemented. Each one has a TODO marker where it belongs in the scripts above.
+Interleaved off/on/off ordering, reconnect repetition, uncapped versus shaped runs, TCP retransmit accounting, qdisc drops and backlog, per-core IRQ and softirq mapping, TX ring occupancy, skb and GSO segmentation, `dev_queue_xmit` tracing and GRO control are not implemented. Each one has a TODO marker where it belongs in the scripts above.
