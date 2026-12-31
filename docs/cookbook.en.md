@@ -190,7 +190,7 @@ uci commit firewall
 /etc/init.d/firewall reload
 ```
 
-While the stream runs, check that the access points are in the flowtable.
+While the stream runs, check that the access points are in the flowtable. This step and the offload marker below apply to the software and hardware modes only: with flow offloading disabled the resolver returns no devices and there is no flowtable to look at.
 
 ```
 nft list flowtable inet fw4 ft

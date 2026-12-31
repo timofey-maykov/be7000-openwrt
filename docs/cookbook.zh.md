@@ -190,7 +190,7 @@ uci commit firewall
 /etc/init.d/firewall reload
 ```
 
-流量进行时，确认接入点在 flowtable 里。
+流量进行时，确认接入点在 flowtable 里。这一步和下面的 offload 标记只适用于软件模式和硬件模式：关闭 flow offloading 时解析器不返回任何设备，也就没有 flowtable 可看。
 
 ```
 nft list flowtable inet fw4 ft
