@@ -175,7 +175,7 @@ printf '%s\n' "$restore_call" | tr -d '\n\t ' | grep -Fq -- 'ppe_bridge_stp_stat
 guard_start=$(printf '%s\n' "$replay" | grep -nF -- 'if (!READ_ONCE(pb->ports[i].bridge))' | head -1 | cut -d: -f1)
 [ -n "$guard_start" ] || fail "the join replay no longer guards a port an event already offloaded"
 guard_end=$(printf '%s\n' "$replay" | tail -n +"$guard_start" |
-	grep -n -- '^\t\t}$' | head -1 | cut -d: -f1)
+	awk '/^\t\t}$/ { print NR; exit }')
 [ -n "$guard_end" ] || fail "the already-offloaded guard is never closed"
 guard_end=$((guard_end + guard_start - 1))
 join_line=$(printf '%s\n' "$replay" | grep -n -- 'ppe_bridge_port_join(pb, port_dev, br, NULL)' | head -1 | cut -d: -f1)
@@ -186,6 +186,34 @@ restore_line=$(printf '%s\n' "$replay" | grep -n -- 'ppe_bridge_stp_state_set(pb
 	fail "the join replay skips the spanning tree restore for an already offloaded port"
 [ "$restore_line" -gt "$join_line" ] ||
 	fail "the spanning tree restore runs before the join"
+
+# The join reports the default port flags, and the bridge keeps the flags it
+# already holds and reports only a change, so a port configured with flood
+# off before the notifiers went in would flood unknown unicast in hardware.
+# The replay has to apply the flags the bridge holds, before the spanning
+# tree state, whose flood update reads them.
+after_join=$(printf '%s\n' "$replay" | tail -n +"$join_line")
+printf '%s\n' "$after_join" | grep -qF -- 'flags.mask = PPE_BRIDGE_SUPPORTED_FLAGS;' ||
+	fail "the join replay does not use the supported port flags"
+for flag in BR_LEARNING BR_FLOOD BR_MCAST_FLOOD BR_BCAST_FLOOD; do
+	printf '%s\n' "$after_join" | grep -qF -- "br_port_flag_is_set(port_dev, $flag)" ||
+		fail "the join replay does not read $flag from the bridge"
+done
+printf '%s\n' "$after_join" | grep -qF -- 'ppe_bridge_flags_set(pb, port_dev, flags);' ||
+	fail "the join replay does not restore the port flags"
+flags_line=$(printf '%s\n' "$replay" | grep -nF -- 'ppe_bridge_flags_set(pb, port_dev, flags);' |
+	head -1 | cut -d: -f1)
+[ "$flags_line" -lt "$restore_line" ] ||
+	fail "the port flags are restored after the spanning tree state reads them"
+# A join without a free VSI leaves the port a software bridge port and
+# records no state, so the replay must not hand the spanning tree state to
+# a port that never offloaded.
+ports_guard=$(printf '%s\n' "$after_join" | awk '
+	/if \(!READ_ONCE\(pb->ports\[i\]\.bridge\)\)/ { inside = 1; next }
+	inside && /continue;/ { print "guarded"; exit }
+')
+[ -n "$ports_guard" ] ||
+	fail "the join replay restores the state of a port that never offloaded"
 
 line_of_file() {
 	grep -n -- "$1" "$file" | head -1 | cut -d: -f1

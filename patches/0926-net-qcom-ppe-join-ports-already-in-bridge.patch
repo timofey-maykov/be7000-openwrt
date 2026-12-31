@@ -17,12 +17,17 @@ with bridge_offload=1.
 Walk the PPE ports once the notifiers are registered and join the ones
 which are already under a bridge. The walk is bounded by the hardware
 port count which sizes the netdev array, and it skips the join for a port
-a join event already offloaded. Every bridged port the walk visits takes
-the spanning tree state the bridge already holds for it: the join starts
-from the fresh port state, which excludes the port from TX flood
-replication, and a port joined in the gap before the blocking notifier
-went in lost its queued state update. No state change is reported again
-for either.
+a join event already offloaded.
+
+Every bridged port the walk visits takes the port flags and the spanning
+tree state the bridge already holds for it. The join starts from the
+fresh port state, which excludes the port from TX flood replication and
+reports the default port flags, while the bridge keeps both of them and
+reports only a change. A port configured with flood off before the
+notifiers went in would otherwise flood unknown unicast in hardware, and
+no state change is reported again for a port that reached forwarding
+before the notifier existed or for a port joined in the gap before the
+blocking notifier went in, whose queued update reached no handler.
 
 Signed-off-by: Timofey Maykov <itnitro@gmail.com>
 ---
@@ -36,7 +41,7 @@ Signed-off-by: Timofey Maykov <itnitro@gmail.com>
  #include "edma_port.h"
  #include "ppe.h"
  #include "ppe_bridge.h"
-@@ -1732,6 +1733,62 @@
+@@ -1732,6 +1733,82 @@
  }
  
  /**
@@ -52,6 +57,7 @@ Signed-off-by: Timofey Maykov <itnitro@gmail.com>
 +static void ppe_bridge_replay_joins(struct ppe_bridge *pb)
 +{
 +	struct edma_hw_info *hw_info = edma_ctx->hw_info;
++	struct switchdev_brport_flags flags;
 +	struct net_device *br, *port_dev;
 +	int i;
 +
@@ -78,16 +84,35 @@ Signed-off-by: Timofey Maykov <itnitro@gmail.com>
 +
 +			if (ppe_bridge_port_join(pb, port_dev, br, NULL))
 +				continue;
++
++			/* A join without a free VSI leaves the port a
++			 * software bridge port and records no state, so
++			 * there is nothing to restore for it.
++			 */
++			if (!READ_ONCE(pb->ports[i].bridge))
++				continue;
 +		}
 +
 +		/* The join starts from the fresh port state, which keeps the
-+		 * port out of TX flood replication, and no state change is
-+		 * reported again for a port that reached forwarding before
-+		 * the notifier existed. Restore what the bridge holds, for
-+		 * the ports joined here and for a port a join event handled
-+		 * in the gap before the blocking notifier went in, whose
-+		 * queued state update reached no handler.
++		 * port out of TX flood replication and reports the default
++		 * port flags, while the bridge keeps the flags and the
++		 * spanning tree state it already holds and only reports a
++		 * change of either. Restore both, for the ports joined here
++		 * and for a port a join event handled in the gap before the
++		 * blocking notifier went in, whose queued update reached no
++		 * handler.
 +		 */
++		flags.mask = PPE_BRIDGE_SUPPORTED_FLAGS;
++		flags.val = 0;
++		if (br_port_flag_is_set(port_dev, BR_LEARNING))
++			flags.val |= BR_LEARNING;
++		if (br_port_flag_is_set(port_dev, BR_FLOOD))
++			flags.val |= BR_FLOOD;
++		if (br_port_flag_is_set(port_dev, BR_MCAST_FLOOD))
++			flags.val |= BR_MCAST_FLOOD;
++		if (br_port_flag_is_set(port_dev, BR_BCAST_FLOOD))
++			flags.val |= BR_BCAST_FLOOD;
++		ppe_bridge_flags_set(pb, port_dev, flags);
 +		ppe_bridge_stp_state_set(pb, port_dev,
 +					 br_port_get_stp_state(port_dev));
 +	}
@@ -99,7 +124,7 @@ Signed-off-by: Timofey Maykov <itnitro@gmail.com>
   * ppe_bridge_setup - Set up the bridge offload of the PPE ports
   * @ppe_dev: PPE device
   *
-@@ -1805,6 +1862,8 @@
+@@ -1805,6 +1882,8 @@
  	if (ret)
  		goto err_switchdev_nb;
  
