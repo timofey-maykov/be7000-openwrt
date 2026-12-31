@@ -84,7 +84,7 @@ run_leg() { # label, iperf3 args
   if [ "$rc" -eq 0 ]; then
     echo "===== $label-$STATE done $(date -u +%FT%TZ)"
   else
-    echo "===== $label INVALID: traffic run failed (exit $rc), snapshots above are idle"
+    echo "===== $label-$STATE INVALID: traffic run failed (exit $rc), snapshots above are idle"
     echo "--- client output for $label:"
     tail -5 "$dir"
     echo "ERROR: capture $label is invalid, traffic run failed" >&2
@@ -105,8 +105,8 @@ trap cleanup EXIT
 if ! {
 echo "===== IN-FLIGHT CAPTURE $(date -u +%FT%TZ) state=$STATE firmware: $(RT 'cat /etc/banner' 2>/dev/null | grep -m1 'Beam WRT')"
 echo "--- flowtable: $(RT "nft list ruleset | grep -B1 -A5 'flowtable ft'" 2>/dev/null | tr '\n' ' ')"
-run_leg "DL-on" ""      # client -> relay, wifi TX side
-run_leg "UL-on" "-R"    # relay -> client, wifi RX side
+run_leg "DL" ""      # client -> relay, wifi TX side
+run_leg "UL" "-R"    # relay -> client, wifi RX side
 if ! inflight "idle-post"; then
   echo "ERROR: idle-post router read failed" >&2
   exit 1
