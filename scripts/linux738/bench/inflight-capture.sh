@@ -30,8 +30,8 @@ done
 check_relay_ip initial
 OUT=${OUT:-inflight-capture-results.txt}
 
-# Read the effective offload state so a capture is never labelled on when
-# the flowtable has no hardware devices or is absent entirely.
+# Read the effective offload state so the labels name what was measured:
+# a software-only or absent flowtable must not produce an on-state capture.
 detect_state() {
   local ft
   ft=$(RT "nft list flowtable inet fw4 ft" 2>/dev/null)

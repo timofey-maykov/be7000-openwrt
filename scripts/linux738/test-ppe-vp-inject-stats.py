@@ -38,9 +38,8 @@ for stat, why in (
 assert "PPE_VP_TX_FAILED, 1);" not in inject, (
     "the inject path counts the submit failure that edma_tx_vp_submit already counts")
 
-# The room check runs under the transmit queue lock, where the ring state cannot
-# change: evaluating it twice would call the same function for the same verdict
-# and could only drift apart if the ring moved between the two calls.
+# The room check runs under the transmit queue lock, so a second call cannot
+# see new ring state: reuse the verdict for the counter choice.
 room_checks = inject.count("edma_tx_vp_has_room(")
 assert room_checks <= 1, (
     f"the room check runs {room_checks} times in edma_tx_vp_inject, expected one")
