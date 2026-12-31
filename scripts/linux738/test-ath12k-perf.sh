@@ -88,9 +88,13 @@ if m:
         # before the he_oper.params guard opens, so an AP whose mac80211
         # leaves he_oper.params empty still gets its BA buffer size set.
         if ba.end() < gate.start():
-            ok = ("WMI_BA_MODE_BUFFER_SIZE_1024" in block
-                  and "info->eht_support ?" in block)
-            detail = "BA command outside the gate but 1024 on EHT missing"
+            # EHT is the one that needs the big buffer, so the two arms
+            # are checked by name: a reversed conditional would fit EHT
+            # into 256 and pass a check that only looks for the tokens.
+            ok = re.search(
+                r"info->eht_support\s*\?\s*WMI_BA_MODE_BUFFER_SIZE_1024\s*:\s*"
+                r"WMI_BA_MODE_BUFFER_SIZE_256\b", block) is not None
+            detail = "BA command outside the gate but the EHT arm does not pick 1024"
         else:
             ok = False
             detail = "BA command nested inside the he_oper.params guard"
@@ -118,10 +122,16 @@ ok = False
 detail = "ath12k_mac_start not found"
 if m:
     body = m.group(1)
-    ok = ("supports_cong_ctrl_max_msdus" in body
-          and "WMI_PDEV_PARAM_SET_CONG_CTRL_MAX_MSDUS" in body
-          and "ATH12K_NUM_POOL_TX_DESC(ab)" in body)
-    detail = "mac_start has no cong ctrl max MSDU call"
+    # The command needs the positive guard: an inverted flag would skip
+    # QCN9274 and run the command on the chips that do not support it.
+    guarded = re.search(
+        r"if \(ab->hw_params->supports_cong_ctrl_max_msdus\) \{"
+        r"(.*?)\n\t\}", body, re.S)
+    ok = (guarded is not None
+          and "if (!ab->hw_params->supports_cong_ctrl_max_msdus)" not in body
+          and "WMI_PDEV_PARAM_SET_CONG_CTRL_MAX_MSDUS" in guarded.group(1)
+          and "ATH12K_NUM_POOL_TX_DESC(ab)" in guarded.group(1))
+    detail = "mac_start has no cong ctrl max MSDU call inside the positive guard"
 check("mac_start sets CONG_CTRL_MAX_MSDUS from ATH12K_NUM_POOL_TX_DESC", ok, detail)
 
 table = hw_c[hw_c.index("ath12k_wifi7_hw_params[] = {"):]

@@ -96,6 +96,8 @@ assert "PPE_MC_MTU_CTRL_TBL_MTU, mtu_size" in maxframe, (
     "MTU egress field does not use the sized limit")
 assert "PPE_MRU_MTU_CTRL_SET_MRU(mru_mtu_val, maxframe_size)" in maxframe, (
     "MRU must stay at the unmodified size")
+assert "PPE_MRU_MTU_CTRL_SET_MTU(mru_mtu_val, mtu_size)" in maxframe, (
+    "unicast MTU egress field does not use the sized limit")
 
 print("PASS PPE perf: flow block flush on release, TX queue wake, "
       "VLAN tag preserved with egress room")

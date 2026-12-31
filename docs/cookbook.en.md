@@ -210,7 +210,7 @@ cat /sys/kernel/debug/ppe/flow_rows
 
 If that line is missing, or its counters stay the same, the PPE is not taking the flow. Repeat the same check after a radio restart and after a client reconnects over MLO. Traffic of a VPN set up on the router itself is not offloaded, so check with the VPN switched off. If you use policy routing or select queues by marks, check that such connections still go where they should.
 
-The counters in `/sys/kernel/debug/ppe/reason_counters` count the packets the PPE passed to the CPU or dropped, by reason, so they stay still on a stream the PPE forwards. They help when packets go missing.
+The counters in `/sys/kernel/debug/ppe/reason_counters` count the packets the PPE passed to the CPU or dropped, by reason. They are global, not per stream, so other traffic on the router changes them too, and a couple of the unlabelled rows count forwarded frames rather than drops. Read them as a hint when packets go missing, not as proof that a given stream was untouched.
 
 ## Updating
 

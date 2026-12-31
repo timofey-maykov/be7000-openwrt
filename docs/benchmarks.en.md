@@ -97,24 +97,24 @@ Method. Each cell is 3 pairs, off then on, back to back, so radio drift cancels.
 
 Firmware. Branch image 15e311f8 (1.6.10 r20260929-d958caf plus the Wi-Fi offload patch series) and official 1.6.10 e82ad9bc. sysupgrade kept settings in both directions, both images sha256-verified before flash.
 
-| Firmware, topology | DL off | DL on | UL off | UL on | CPU DL off/on | CPU UL off/on |
+| Firmware, topology | DL off | DL on | UL off (s) | UL on (s) | CPU DL off/on | CPU UL off/on |
 |---|---:|---:|---:|---:|---|---|
 | branch, bridged | 780 | 774 | 483 | 707 | 0.60/0.62 | 0.27/0.46 |
 | branch, routed | 773 | 783 | 695 | 630 | 0.61/0.58 | 0.39/0.45 |
 | 1.6.10, bridged | 804 | 800 | 684 | 747 | 0.60/0.56 | 0.47/0.43 |
 | 1.6.10, routed | 707 | 586 | 622 | 356 | 0.95/0.40 | 0.69/0.15 |
 
-Throughput in Mbit/s, receiver side, medians, per `flow_offloading_hw` state. CPU in median busy cores, off/on.
+Throughput in Mbit/s, receiver side, medians, per `flow_offloading_hw` state. CPU in median busy cores, off/on. The `(s)` upload columns are superseded and unvalidated: the run predates the relay guards and the `relay_cpu` sample, so the relay was never checked against the rate it carried.
 
 Findings.
 
-On the branch the download medians move 1 to 2 percent between the `flow_offloading_hw` states, inside the noise. The upload medians differ more than the noise: 483 versus 707 Mbit/s bridged and 695 versus 630 Mbit/s routed, the pairs disagree on direction, and this matrix alone does not show whether the `flow_offloading_hw` toggle or the radio caused it.
+On the branch the download medians move 1 to 2 percent between the `flow_offloading_hw` states, inside the noise. The upload medians differ more than the noise: 483 versus 707 Mbit/s bridged and 695 versus 630 Mbit/s routed, the pairs disagree on direction, the relay path behind them is unvalidated, and this matrix alone does not show whether the `flow_offloading_hw` toggle or the radio caused it.
 
 The offload engages. Mid-test on routed, conntrack entries for the 192.168.1.2 to 192.168.77.186:5300 flows carry the `[HW_OFFLOAD]` tag, PPE per-flow counters tick at iperf volume, for example `192.168.1.2:40880 -> 192.168.77.186:5300 packets:176064 bytes:158578586`, and PPE port counters show about 4x fewer punt-to-CPU packets with hw on, from a labeled session-console capture.
 
-On official 1.6.10 hw on is a hazard. Routed UL median 356 Mbit/s, minus 43 percent against its own off state, all 3 pairs lower, with busy cores down to 0.12 to 0.18. Throughput collapse plus idle CPU is a wedge signature, not efficiency. Bridged collapses intermittently: one pair fell to 447/145 Mbit/s, console probes oscillated 753 -> 347 and recovered to 774/821/763 only with hw off.
+On official 1.6.10 the download drops when hw is on. Routed DL median 586 Mbit/s against 707 with hw off, busy cores down to 0.40 to 0.56. Bridged collapses intermittently: one pair fell to 447/145 Mbit/s, console probes oscillated 753 -> 347 and recovered to 774/821/763 only with hw off. How the reported upload drop, 356 Mbit/s, relates to the toggle stays open, because those columns come from the unvalidated relay path.
 
-The regression is measured, from the result files. The cause attribution comes from code inspection, not from the captures: 1.6.10 lists `phy1-ap0` in the hw flowtable but its kernel lacks the 0925-0928 reliability fixes and the 0931-0934 bridge-to-wifi-VP delivery series, plus the `.sta*` device prefix, so hw-bound flows hit an incomplete path.
+The download drop is measured, from the result files. The cause attribution comes from code inspection, not from the captures: 1.6.10 lists `phy1-ap0` in the hw flowtable but its kernel lacks the 0925-0928 reliability fixes and the 0931-0934 bridge-to-wifi-VP delivery series, plus the `.sta*` device prefix, so hw-bound flows hit an incomplete path.
 
 Config verdict. The unreleased 1.6.9-rc1 branch image of this PR sets `flow_offloading=1`, `flow_offloading_hw=1`, `bridge_offload=N` on a clean install, and bridge offload stays opt-in; no released image carries this default. This is the current configuration, not a recommendation. See the next section.
 

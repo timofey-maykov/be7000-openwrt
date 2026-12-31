@@ -75,7 +75,8 @@ def branch_of(source, condition):
 
 def uncommented(text):
     """Drop C comments so a branch is judged by its code alone."""
-    return re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r"//[^\n]*", "", text)
 
 
 br_c = (ppe / "ppe_bridge.c").read_text()
@@ -270,6 +271,17 @@ assert "if (pb->shutdown)" in retry, "the flush retry ignores the shutdown flag"
 assert "if (!sw->pending_flush)" in retry, "the flush retry walks non parked entries"
 assert retry.count("ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true)") == 1, (
     "the retry flushes more than once per round")
+# A failed flush keeps the entry parked: the guard skips the entry rather
+# than inverting, so neither gate clear nor release runs on a failure.
+retry_code = uncommented(retry)
+assert "if (!ppe_fdb_port_flush(" not in retry_code, (
+    "the retry releases an entry whose flush failed")
+retry_fail = branch_of(retry_code, "if (ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true))").strip()
+assert retry_fail == "continue;", (
+    f"a failed retry flush does not skip the entry: {retry_fail!r}")
+assert retry_code.find("if (ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true))") < retry_code.find(
+    "ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);"), (
+    "the retry opens the gate before its flush succeeded")
 assert "ppe_bridge_sw_port_release(pb, sw);" in retry, (
     "a successful retry releases the entry through no single release")
 assert retry.count("ppe_bridge_sw_port_release(pb, sw);") == 1, (
@@ -368,7 +380,7 @@ assert retry.count("ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);") == 2, (
     "the retry clears the gate on a path other than the rejoin and the release")
 vp_c = (ppe / "ppe_vp.c").read_text()
 assert "bool deliver_blocked;" in vp_c, "the virtual port slot has no delivery gate"
-dev_fn = body(vp_c, "struct net_device *ppe_vp_dev(")
+dev_fn = uncommented(body(vp_c, "struct net_device *ppe_vp_dev("))
 assert "smp_load_acquire(&vpt->slots[i].deliver_blocked)" in dev_fn, (
     "the delivery lookup ignores the gate of a blocked slot")
 assert dev_fn.find("deliver_blocked") < dev_fn.find("rcu_dereference(vpt->slots[i].dev)"), (
@@ -378,9 +390,11 @@ assert dev_fn.find("deliver_blocked") < dev_fn.find("rcu_dereference(vpt->slots[
 # parked slot while every ordering assertion above still held. The branch
 # is brace balanced, so a nested condition cannot pass as an unconditional
 # refusal, and its code alone is judged, not its comments.
-blocked = branch_of(uncommented(dev_fn), "if (smp_load_acquire(&vpt->slots[i].deliver_blocked))")
-assert blocked.strip() == "return NULL;", (
-    f"the blocked branch of the delivery lookup is not an unconditional return NULL: {blocked.strip()!r}")
+blocked = branch_of(dev_fn, "if (smp_load_acquire(&vpt->slots[i].deliver_blocked))").strip()
+if blocked.startswith("{") and blocked.endswith("}"):
+    blocked = blocked[1:-1].strip()
+assert blocked == "return NULL;", (
+    f"the blocked branch of the delivery lookup is not an unconditional return NULL: {blocked!r}")
 block_fn = body(vp_c, "void ppe_vp_deliver_block(")
 assert "smp_store_release(&vpt->slots[i].deliver_blocked, blocked);" in block_fn, (
     "the gate is not published with release semantics")

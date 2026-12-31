@@ -37,30 +37,45 @@ inflight() { # label
 
 run_leg() { # label, iperf3 args
   local label=$1 args=$2 rc dir=$OUT.tmp.$$
+  LEG_DIR=$dir
   R2 "iperf3 -c $RELAY_IP -p $RELAY_PORT -P $STREAMS -t $DUR $args" >"$dir" 2>&1 &
   local id=$!
+  LEG_PID=$id
   sleep $((DUR / 3))
   inflight "$label"
-  if wait "$id"; then
+  wait "$id"
+  rc=$?
+  LEG_PID=
+  if [ "$rc" -eq 0 ]; then
     echo "===== $label done $(date -u +%FT%TZ)"
-    rm -f "$dir"
   else
-    rc=$?
     echo "===== $label INVALID: traffic run failed (exit $rc), snapshots above are idle"
     echo "--- client output for $label:"
     tail -5 "$dir"
-    rm -f "$dir"
     echo "ERROR: capture $label is invalid, traffic run failed" >&2
     exit 1
   fi
+  rm -f "$dir"
+  LEG_DIR=
 }
 
-{
+# The traffic job and its temporary file are external state: release both
+# on any exit, including a signal during the sampling wait.
+cleanup() {
+  [ -n "${LEG_PID:-}" ] && kill "$LEG_PID" 2>/dev/null && wait "$LEG_PID" 2>/dev/null
+  [ -n "${LEG_DIR:-}" ] && rm -f "$LEG_DIR"
+}
+trap cleanup EXIT
+
+if ! {
 echo "===== IN-FLIGHT CAPTURE $(date -u +%FT%TZ) firmware: $(RT 'cat /etc/banner' 2>/dev/null | grep -m1 'Beam WRT')"
 echo "--- hw offload on, flowtable flag: $(RT "nft list ruleset | grep -B1 -A5 'flowtable ft'" 2>/dev/null | tr '\n' ' ')"
 run_leg "DL-on" ""      # client -> relay, wifi TX side
 run_leg "UL-on" "-R"    # relay -> client, wifi RX side
 inflight "idle-post"
 echo "===== complete $(date -u +%FT%TZ)"
-} >> "$OUT" 2>&1
+} >> "$OUT" 2>&1; then
+  echo "ERROR: capture block failed, no usable output in $OUT" >&2
+  exit 1
+fi
 echo "in-flight capture done -> $OUT"

@@ -39,6 +39,7 @@ openssl rsa -in private-key.pem -pubout -out public-key.pem
 cd ..
 release=v1.6.5
 digest=de6de69c805d3e014594eb31d1139cb4f7fdaa560aba7b561fdc560cdc766a5e
+asset=openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin
 if [[ -n ${BEAM_KERNEL:-} ]]; then
     registry=repo/scripts/package-request/kernels.json
     release=$(jq -er --arg k "$BEAM_KERNEL" '.[$k].release' "$registry")

@@ -59,7 +59,9 @@ switch_state() { # 0|1: use the shipped setter (creates the uci section),
 }
 
 sample() {
-  RT "date +%s; iw dev phy1-ap0 station dump 2>/dev/null | grep -E '^(Station|.*tx bitrate)'; grep '^cpu' /proc/stat | tail -4; grep NET_RX /proc/softirqs; cat /sys/kernel/debug/ppe/l2_forward | head -5" 2>/dev/null
+  # analyze-busy-cores.py reads the CPU rows immediately after the timestamp
+  # and drops the sample otherwise, so the station dump runs before it.
+  RT "iw dev phy1-ap0 station dump 2>/dev/null | grep -E '^(Station|.*tx bitrate)'; date +%s; grep '^cpu' /proc/stat | tail -4; grep NET_RX /proc/softirqs; cat /sys/kernel/debug/ppe/l2_forward | head -5" 2>/dev/null
   echo "client_loadavg: $(R2 "cut -d' ' -f1-3 /proc/loadavg" 2>/dev/null)"
   relay_cpu
 }

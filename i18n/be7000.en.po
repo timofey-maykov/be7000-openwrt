@@ -458,8 +458,8 @@ msgstr "active"
 msgid "нужна перезагрузка"
 msgstr "reboot needed"
 
-msgid "Трафик между проводными LAN-портами коммутирует PPE, не задействуя процессор. Клиентов Wi-Fi мост тоже ведёт через PPE, но процессор это не экономит, а скорость в замерах вышла в 1,2–2 раза ниже."
-msgstr "Traffic between the wired LAN ports is switched by the PPE without the CPU. The bridge also carries Wi-Fi clients through the PPE, but this does not save CPU, and in the measurements it ran 1.2 to 2 times slower."
+msgid "Трафик между проводными LAN-портами коммутирует PPE, не задействуя процессор. Клиентов Wi-Fi мост ведёт через PPE только в сборках с патчами 0931–0934, и разгрузка моста по умолчанию выключена. В замерах скорость приёма вышла той же, а экономия процессора небольшая, около 1,5 процентных пунктов."
+msgstr "Traffic between the wired LAN ports is switched by the PPE without the CPU. The bridge carries Wi-Fi clients through the PPE only in builds with patches 0931 to 0934, and bridge offload is off by default. In the measurements the download rate came out the same, with a small CPU saving of about 1.5 points."
 
 msgid "Изменение применится после перезагрузки роутера."
 msgstr "The change applies after the router reboots."
