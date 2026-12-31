@@ -27,7 +27,7 @@ class Pin(unittest.TestCase):
 
 class CandidateProfile(unittest.TestCase):
     def test_registry_candidate_entry(self):
-        entry = kmods.PROFILES.get('7.3.10~9adfaa743973794b4bbc6d70c77c9602-r1')
+        entry = kmods.PROFILES.get('7.3.10~bfd84ca62663d1fcd650c94478170a4f-r1')
         self.assertIsNotNone(entry)
         self.assertEqual(entry['recipe'], 'candidate169')
         self.assertEqual(entry['pins'], kmods.PROFILES['7.3.10~57e9df598282deb3ba311cb1ec2638b1-r1']['pins'])

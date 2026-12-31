@@ -32,9 +32,9 @@
       "Module.symvers": "779c7712cba7f5b787576c3b5024febfc2ec5dc11b160b8339263d5021fa122d"
     }
   },
-  "7.3.10~9adfaa743973794b4bbc6d70c77c9602-r1": {
+  "7.3.10~bfd84ca62663d1fcd650c94478170a4f-r1": {
     "release": "v1.6.9",
-    "image": "f6ab9f671d5c2b82f53f53fbbff77ba0897af511d531f2d1e327c8bee351b9fe",
+    "image": "e3ef5deef99ebdc31dd64c50b9dcfd663df3e4ad035972aa769683685f4361d9",
     "asset": "openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade-candidate169.bin",
     "recipe": "candidate169",
     "pins": {
