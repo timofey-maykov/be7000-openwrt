@@ -38,6 +38,15 @@ for stat, why in (
 assert "PPE_VP_TX_FAILED, 1);" not in inject, (
     "the inject path counts the submit failure that edma_tx_vp_submit already counts")
 
+# The room check runs under the transmit queue lock, where the ring state cannot
+# change: evaluating it twice would call the same function for the same verdict
+# and could only drift apart if the ring moved between the two calls.
+room_checks = inject.count("edma_tx_vp_has_room(")
+assert room_checks <= 1, (
+    f"the room check runs {room_checks} times in edma_tx_vp_inject, expected one")
+assert "no_room" in inject or room_checks == 0, (
+    "the room verdict is not reused for the counter choice")
+
 assert "PPE_VP_TX_QUEUE_BUSY" in vp_h and "PPE_VP_TX_NO_MEM" in vp_h, (
     "the new counters are missing from enum ppe_vp_stat")
 
