@@ -4042,3 +4042,67 @@ build and verify-candidate need the rc169b LAB fixtures on the owner
 runner, and the merge and flash decision stays with the owner. The
 kernel facing validation recorded above still covers the exact code
 state: the three commits after 88304322 touch only this file.
+
+## The module restore shadows with a bind mount, and apk releases it, 2026-12-31
+
+The restore this branch adds for a stale extroot `qcom-ppe.ko` first wrote the
+ROM bytes over the merged path. The owner rejected that shape: a copy writes
+through to the shared upper layer, so a slot rolled back to an image without
+the restore would then load the copy at its own module load, and the image
+would have damaged the storage it shares with the other slot. The image now
+wins through a bind mount of `/rom$p` over `$p`, which shadows the stale file
+and leaves shared storage untouched. Being a mount, it is gone at reboot, so
+S09 places it on every boot and be7000-romsync retries at START=13.
+
+The cost is that apk renames the module when it upgrades the package that
+ships it, and a rename onto a bind mount fails with EBUSY. The owner chose a
+teardown before package operations over the alternatives: an apk commit hook
+at `/etc/apk/commit_hooks.d/be7000-ppe-module` calls `ppe_module_release` on
+`pre-commit` and `ppe_module_restore` on `post-commit`.
+
+Measured, not assumed. apk-tools 3.0.5 is on the image and in the build
+chroot; `src/commit.c` of `alpinelinux/apk-tools` tag `v3.0.5` maps argv to
+`pre-commit` and `post-commit`, and a failing pre-commit aborts the
+transaction. A container reproduction of a module upgrade failed with
+`failed to commit lib/modules/7.3.10/qcom-ppe.ko: Resource busy` while the
+bind was up, and succeeded with the hook installed, leaving the path shadowed
+again afterwards. Removing the hook from the same fixture brings the EBUSY
+back, so the hook is both necessary and sufficient. The one harness trap: apk
+resets PATH for the hook to `/usr/sbin:/usr/bin:/sbin:/bin`, so a fake `uname`
+has to sit in one of those directories, ahead of the busybox link, or the hook
+resolves the host kernel version instead of the image one.
+
+A reader that still holds the module open blocks a plain unmount, which was
+seen on the router when two stray `sleep` readers held the file and `umount`
+returned EBUSY. `ppe_module_release` therefore tries `umount` and falls back to
+`umount -l`; the lazy unmount detaches the mount at once, and the rename that
+follows succeeds while the reader keeps its old inode. A release that still
+fails only logs: aborting every package operation on the router over a shadowed
+module is worse than the one visible error in the module package upgrade.
+
+The same EBUSY means a whiteout, the user deleting the merged module, cannot be
+made while the bind is up. It is made with the package that owns the file or
+after a release, and the helper keeps treating a missing merged file as the
+user's choice.
+
+Staging: the existing `be7000-netifd-proto` hook reached the image through the
+wholesale `cp -a ../repo/overlay-files/. files/` in `build.yml`, not through any
+script. The candidate flow installs files one at a time, so the new hook is
+listed beside the helper in `scripts/linux738/stage-overlay.sh` and installed
+explicitly in `scripts/rc5/maintenance-1610.sh`, the 1.6.9-base route. Both
+places keep the helper and the hook together, which is what the tests assert.
+
+Tests. The review sandbox drops CAP_SYS_ADMIN, so a bind mount cannot be made
+there, and both chroots fake `mount` and `umount` and point the helper at a
+fake mount table through `BE7000_PPE_PROC_MOUNTS`, the same override pattern
+`be7000-extroot` and `firstboot` already use. `test-bql.sh` covers the bind, a
+second restore leaving one mount, release restoring the stale file, the lazy
+retry, the whiteout, the hook's own `pre-commit` and `post-commit` arguments,
+and that a release failure logs instead of aborting. `test-romsync.sh` covers
+the START=13 retry the same way. Both were run here against a squashfs built
+from the flashed image with the new files installed, and both reject a helper
+that copies instead of binding, and a hook that aborts the transaction. A real
+bind was also exercised in a privileged container chroot with `/proc` mounted:
+the merged path reads the ROM bytes while bound, the stale bytes after a
+release, and a rename over the path succeeds after a lazy release with an open
+handle.

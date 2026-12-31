@@ -65,17 +65,80 @@ if [ -r /lib/functions/be7000-ppe-module.sh ]; then
 	mkdir -p "/rom/lib/modules/$module_release"
 	printf 'image module\n' >"/rom/lib/modules/$module_release/qcom-ppe.ko"
 	printf 'old abi\n' >"/lib/modules/$module_release/qcom-ppe.ko"
-	logger() { printf '%s\n' "$2" >/tmp/ppe-log; }
+	logger() { printf '%s\n' "$2" "${3:-}" >/tmp/ppe-log; }
+	# The image wins through a bind mount, which needs CAP_SYS_ADMIN that the
+	# review sandbox drops, so the helper talks to a fake mount table here and
+	# the two commands only record what they were asked to do. The real bind
+	# was measured on the router: it shadows the stale copy, umount brings it
+	# back and a plain unmount fails with EBUSY while a reader holds the file.
+	mounts=/tmp/ppe-mounts
+	: >"$mounts"
+	# shellcheck disable=SC2034  # read by the helper through BE7000_PPE_PROC_MOUNTS
+	BE7000_PPE_PROC_MOUNTS=$mounts
+	mount() { printf '%s %s bind\n' "$3" "$4" >>"$mounts"; }
+	umount() {
+		for a in "$@"; do last=$a; done
+		awk -v p="$last" '$2 != p' "$mounts" >"$mounts.new"
+		mv "$mounts.new" "$mounts"
+	}
 	. /lib/functions/be7000-ppe-module.sh
 	ppe_module_restore be7000-ppe
-	cmp "/rom/lib/modules/$module_release/qcom-ppe.ko" "/lib/modules/$module_release/qcom-ppe.ko"
+	grep -Fxq "/rom/lib/modules/$module_release/qcom-ppe.ko /lib/modules/$module_release/qcom-ppe.ko bind" "$mounts"
 	grep -Fx be7000-ppe /tmp/ppe-log
 	rm -f /tmp/ppe-log
-	# A whiteout, the user deleting the merged module, still stays deleted.
+	# Already bound: a second restore leaves the single mount alone.
+	ppe_module_restore be7000-ppe
+	test "$(awk 'END { print NR }' "$mounts")" = 1
+	# apk renames the file when it upgrades the package that ships it, and the
+	# rename fails while the bind is up, so the mount comes off before the
+	# transaction and goes back on after it.
+	ppe_module_release apk
+	test ! -s "$mounts"
+	ppe_module_restore apk
+	test "$(awk 'END { print NR }' "$mounts")" = 1
+	ppe_module_release apk
+	test ! -s "$mounts"
+	# A reader holding the module open blocks a plain unmount. The lazy retry
+	# still detaches the mount, so the transaction can rename the file.
+	umount() {
+		for a in "$@"; do last=$a; done
+		[ "$1" = -l ] || return 1
+		printf 'lazy %s\n' "$last" >>/tmp/ppe-lazy
+		awk -v p="$last" '$2 != p' "$mounts" >"$mounts.new"
+		mv "$mounts.new" "$mounts"
+	}
+	ppe_module_restore be7000-ppe
+	ppe_module_release apk
+	test ! -s "$mounts"
+	grep -Fxq "lazy /lib/modules/$module_release/qcom-ppe.ko" /tmp/ppe-lazy
+	rm -f /tmp/ppe-lazy
+	# The whiteout is the user deleting the merged module, which a real bind
+	# would refuse with EBUSY, so it starts from the released path.
 	rm "/lib/modules/$module_release/qcom-ppe.ko"
 	ppe_module_restore
 	test ! -e "/lib/modules/$module_release/qcom-ppe.ko"
+	# The commit hook itself carries the argument apk passes and runs the pair.
+	# It is sourced in a subshell so its exit reaches only that subshell, and it
+	# inherits the fakes defined here.
+	hook() (
+		set -- "$1"
+		. /etc/apk/commit_hooks.d/be7000-ppe-module
+	)
 	cp /tmp/ppe-bundled.ko "/lib/modules/$module_release/qcom-ppe.ko"
+	hook post-commit
+	test "$(awk 'END { print NR }' "$mounts")" = 1
+	hook pre-commit
+	test ! -s "$mounts"
+	# A pre-commit that cannot free the path must log and let the transaction
+	# go on, not abort every other package on the router with it.
+	ppe_module_restore apk
+	test "$(awk 'END { print NR }' "$mounts")" = 1
+	umount() { return 1; }
+	rm -f /tmp/ppe-log
+	hook pre-commit
+	grep -Fq "could not release the qcom-ppe bind mount" /tmp/ppe-log
+	rm -f /tmp/ppe-log
+	unset -f umount
 	rm -f /tmp/ppe-bundled.ko
 	rm -rf /rom/lib
 	# The S09 entry point restores before it syncs the module options, so the

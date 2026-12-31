@@ -73,19 +73,33 @@ grep '^luci-theme-first>' "$WORLD" >/tmp/pin
 sed -i '/^P:luci-theme-incompatible$/,/^$/s/^D:.*/D:missing-luci-runtime/' "$DB/installed"
 cp /tmp/updater-r8 /usr/sbin/be7000-update
 # An old-ABI extroot copy shadows the bundled qcom-ppe module. The image
-# copy in /rom must win over any bytes the overlay still carries.
+# copy in /rom wins through a bind mount, which needs CAP_SYS_ADMIN a
+# restricted runner may drop, so the mount table and the two commands are
+# faked here. The real bind was measured on the router.
 uname() { echo "$module_release"; }
+mounts=/tmp/ppe-mounts
+: >"$mounts"
+BE7000_PPE_PROC_MOUNTS=$mounts
+mount() { printf '%s %s bind\n' "$3" "$4" >>"$mounts"; }
+umount() {
+	for a in "$@"; do last=$a; done
+	awk -v p="$last" '$2 != p' "$mounts" >"$mounts.new"
+	mv "$mounts.new" "$mounts"
+}
 mkdir -p "/rom/lib/modules/$module_release"
 cp "/lib/modules/$module_release/qcom-ppe.ko" "/rom/lib/modules/$module_release/"
 echo old-abi >"/lib/modules/$module_release/qcom-ppe.ko"
 # A previous ROM sync may have reset the package DB but left the stale CLI.
 reconcile
 cmp /usr/sbin/be7000-update /rom/usr/sbin/be7000-update
-cmp "/lib/modules/$module_release/qcom-ppe.ko" "/rom/lib/modules/$module_release/qcom-ppe.ko"
+grep -Fxq "/rom/lib/modules/$module_release/qcom-ppe.ko /lib/modules/$module_release/qcom-ppe.ko bind" "$mounts"
 # The user removed the module from the merged tree: a whiteout stays out.
+# Deleting it needs the path free, so the mount is released first.
+umount "/lib/modules/$module_release/qcom-ppe.ko"
 rm "/lib/modules/$module_release/qcom-ppe.ko"
 reconcile
 test ! -e "/lib/modules/$module_release/qcom-ppe.ko"
+test ! -s "$mounts"
 echo '# custom' >> /usr/sbin/be7000-update
 sed -i '/^P:luci-app-be7000-update$/,+1s/^V:.*/V:1.0-r8/' "$DB/installed"
 refresh_updater

@@ -77,7 +77,7 @@ mksquashfs root root.squashfs -noappend -comp xz -b 262144 -no-xattrs -all-root 
     done
     test "$(chroot "$tmp/check" /usr/sbin/beam-profile status)" = off
     test "$(chroot "$tmp/check" /usr/sbin/beam-installs status)" = disabled
-    for f in lib/upgrade/platform.sh lib/functions/be7000-layout.sh lib/functions/be7000-ppe-module.sh etc/init.d/be7000-ppe usr/sbin/{fw_printsys,fw_setsys,be7000-update} usr/libexec/{be7000-backup-space,beam-store,be7000-addons}; do
+    for f in lib/upgrade/platform.sh lib/functions/be7000-layout.sh lib/functions/be7000-ppe-module.sh etc/init.d/be7000-ppe etc/apk/commit_hooks.d/be7000-ppe-module usr/sbin/{fw_printsys,fw_setsys,be7000-update} usr/libexec/{be7000-backup-space,beam-store,be7000-addons}; do
         chroot "$tmp/check" /bin/sh -n "/$f"
     done
     for f in usr/sbin/be7000-spacedata usr/sbin/setup-mnt-data.sh usr/sbin/reclaim-overlay-space.sh; do

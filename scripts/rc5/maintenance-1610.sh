@@ -51,10 +51,12 @@ for f in usr/sbin/be7000-5g-split usr/libexec/beam-store etc/init.d/beam-store-i
     install -m755 "$overlay/$f" "$f"
 done
 # The 1.6.9 image this candidate is built from carries the module restore only
-# in be7000-romsync, after the module load it guards. Ship the S09 helper and
-# the shared restore it and romsync both call.
+# in be7000-romsync, after the module load it guards. Ship the S09 helper, the
+# shared restore it and romsync both call, and the apk hook that frees the path
+# for a package transaction.
 install -m755 "$overlay/etc/init.d/be7000-ppe" etc/init.d/be7000-ppe
 install -m755 "$overlay/lib/functions/be7000-ppe-module.sh" lib/functions/be7000-ppe-module.sh
+install -m755 "$overlay/etc/apk/commit_hooks.d/be7000-ppe-module" etc/apk/commit_hooks.d/be7000-ppe-module
 for f in usr/share/rpcd/ucode/beam-store usr/share/rpcd/acl.d/luci-app-beam-store.json www/luci-static/resources/view/beam-store.js;do
     install -m644 "$overlay/$f" "$f"
 done
