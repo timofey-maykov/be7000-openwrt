@@ -98,7 +98,12 @@ setoff() { # on|off: checked uci set + fw4 reload, verify the ruleset
 }
 
 sample() { # pre|post around each leg
-  RT "date +%s; grep '^cpu' /proc/stat | tail -4; grep NET_RX /proc/softirqs" 2>/dev/null
+  local cpu
+  cpu=$(RT "date +%s; grep '^cpu' /proc/stat | tail -4; grep NET_RX /proc/softirqs" 2>/dev/null) ||
+    die "router sample failed: no CPU counters, so this leg has no busy-core reading"
+  printf '%s\n' "$cpu" | grep -q '^cpu0 ' ||
+    die "router sample carried no CPU counters, so this leg has no busy-core reading"
+  printf '%s\n' "$cpu"
   echo "client_loadavg: $(R2 "cut -d' ' -f1-3 /proc/loadavg" 2>/dev/null)"
   if [ "$COUNTERS" = 1 ]; then
     echo "ct_offload: $(RT "grep -c OFFLOAD /proc/net/nf_conntrack" 2>/dev/null)"

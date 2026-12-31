@@ -63,7 +63,15 @@ switch_state() { # 0|1: use the shipped setter (creates the uci section),
 sample() {
   # analyze-busy-cores.py reads the CPU rows immediately after the timestamp
   # and drops the sample otherwise, so the station dump runs before it.
-  RT "iw dev phy1-ap0 station dump 2>/dev/null | grep -E '^(Station|.*tx bitrate)'; date +%s; grep '^cpu' /proc/stat | tail -4; grep NET_RX /proc/softirqs; cat /sys/kernel/debug/ppe/l2_forward | head -5" 2>/dev/null
+  local cpu
+  cpu=$(RT "iw dev phy1-ap0 station dump 2>/dev/null | grep -E '^(Station|.*tx bitrate)'; date +%s; grep '^cpu' /proc/stat | tail -4; grep NET_RX /proc/softirqs; cat /sys/kernel/debug/ppe/l2_forward | head -5" 2>/dev/null) ||
+    die "router sample failed: no CPU counters, so this leg has no busy-core reading"
+  # A successful ssh that came back without counters is the same loss: the
+  # analyzer would drop the sample and the window would silently lose its
+  # busy-core number, so abort instead of measuring an empty phase.
+  printf '%s\n' "$cpu" | grep -q '^cpu0 ' ||
+    die "router sample carried no CPU counters, so this leg has no busy-core reading"
+  printf '%s\n' "$cpu"
   echo "client_loadavg: $(R2 "cut -d' ' -f1-3 /proc/loadavg" 2>/dev/null)"
   relay_cpu
 }
