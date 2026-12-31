@@ -111,7 +111,16 @@ run_leg() { # label, iperf3 args, expected streams (default STREAMS)
   # result rows only: a [SUM] or per-stream [ N] line with a duration, a
   # byte or bit rate and the direction word at the end. The words sender
   # and receiver alone, in a banner or an error line, do not count.
-  rows=$(printf '%s\n' "$out" | grep -cE '^\[ *[0-9]+\].* sec .*[bB]ytes.* receiver *$')
+  # Count only rows that moved data: a stream that ends with 0.00 Bytes is
+  # a dead stream and must not fill the expected count.
+  rows=$(printf '%s\n' "$out" | awk '
+    /^\[ *[0-9]+\].* sec .*[bB]ytes.* receiver *$/ {
+      v = 0
+      for (i = 1; i < NF; i++)
+        if ($i ~ /^[KMGT]?[bB]ytes$/) v = $(i - 1)
+      if (v + 0 > 0) n++
+    }
+    END { print n + 0 }')
   sum=$(printf '%s\n' "$out" | grep '^\[SUM\].* sec .*[bB]ytes.* receiver *$' | tail -1)
   srow=$(printf '%s\n' "$out" | grep -E '^\[(SUM| *[0-9]+)\].* sec .*[bB]ytes.* sender *$' | tail -1)
   rrow=$(printf '%s\n' "$out" | grep -E '^\[(SUM| *[0-9]+)\].* sec .*[bB]ytes.* receiver *$' | tail -1)

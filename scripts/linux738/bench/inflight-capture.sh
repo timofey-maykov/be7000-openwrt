@@ -25,14 +25,42 @@ for arg in "$@"; do
 done
 
 [ -n "$RELAY_IP" ] || RELAY_IP=$(find_relay) || die "no relay reachable, set RELAY_IP"
+# The relay must be a third host: a client or relay address on the router
+# completes iperf3 without crossing the forwarding path under test.
+check_relay_ip initial
 OUT=${OUT:-inflight-capture-results.txt}
 
-inflight() { # label
-  echo "=== inflight $1 $(date -u +%FT%TZ)"
-  echo "=== flows"; RT "head -20 /sys/kernel/debug/ppe/flows" 2>/dev/null
-  echo "=== vp_uplink"; RT "cat /sys/kernel/debug/ppe/vp_uplink" 2>/dev/null
-  echo "=== ct_offload"; RT "grep OFFLOAD /proc/net/nf_conntrack | head -6" 2>/dev/null
-  echo "=== softirq"; RT "grep NET_RX /proc/softirqs" 2>/dev/null
+# Read the effective offload state so a capture is never labelled on when
+# the flowtable has no hardware devices or is absent entirely.
+detect_state() {
+  local ft
+  ft=$(RT "nft list flowtable inet fw4 ft" 2>/dev/null)
+  if [ -z "$ft" ]; then
+    echo "none"
+  elif printf '%s\n' "$ft" | grep -q 'flags offload'; then
+    echo "hardware"
+  elif printf '%s\n' "$ft" | grep -q 'devices = '; then
+    echo "software"
+  else
+    echo "none"
+  fi
+}
+STATE=$(detect_state)
+
+inflight() { # label; returns 1 when a required router read failed
+  local fail=0
+  echo "=== inflight $1 state=$STATE $(date -u +%FT%TZ)"
+  echo "=== flows"
+  RT "head -20 /sys/kernel/debug/ppe/flows" 2>/dev/null || fail=1
+  echo "=== vp_uplink"
+  RT "cat /sys/kernel/debug/ppe/vp_uplink" 2>/dev/null || fail=1
+  # An empty OFFLOAD match is not a failed read: grep exits 1 when the
+  # marker is absent, so read the file and count here instead.
+  echo "=== ct_offload"
+  RT "cat /proc/net/nf_conntrack" 2>/dev/null | grep OFFLOAD | head -6 || fail=1
+  echo "=== softirq"
+  RT "grep NET_RX /proc/softirqs" 2>/dev/null || fail=1
+  return "$fail"
 }
 
 run_leg() { # label, iperf3 args
@@ -42,12 +70,19 @@ run_leg() { # label, iperf3 args
   local id=$!
   LEG_PID=$id
   sleep $((DUR / 3))
-  inflight "$label"
+  if ! inflight "$label"; then
+    kill "$id" 2>/dev/null
+    wait "$id" 2>/dev/null
+    LEG_PID=
+    echo "===== $label INVALID: router read failed during the leg"
+    echo "ERROR: capture $label is invalid, router evidence missing" >&2
+    exit 1
+  fi
   wait "$id"
   rc=$?
   LEG_PID=
   if [ "$rc" -eq 0 ]; then
-    echo "===== $label done $(date -u +%FT%TZ)"
+    echo "===== $label-$STATE done $(date -u +%FT%TZ)"
   else
     echo "===== $label INVALID: traffic run failed (exit $rc), snapshots above are idle"
     echo "--- client output for $label:"
@@ -68,11 +103,14 @@ cleanup() {
 trap cleanup EXIT
 
 if ! {
-echo "===== IN-FLIGHT CAPTURE $(date -u +%FT%TZ) firmware: $(RT 'cat /etc/banner' 2>/dev/null | grep -m1 'Beam WRT')"
-echo "--- hw offload on, flowtable flag: $(RT "nft list ruleset | grep -B1 -A5 'flowtable ft'" 2>/dev/null | tr '\n' ' ')"
+echo "===== IN-FLIGHT CAPTURE $(date -u +%FT%TZ) state=$STATE firmware: $(RT 'cat /etc/banner' 2>/dev/null | grep -m1 'Beam WRT')"
+echo "--- flowtable: $(RT "nft list ruleset | grep -B1 -A5 'flowtable ft'" 2>/dev/null | tr '\n' ' ')"
 run_leg "DL-on" ""      # client -> relay, wifi TX side
 run_leg "UL-on" "-R"    # relay -> client, wifi RX side
-inflight "idle-post"
+if ! inflight "idle-post"; then
+  echo "ERROR: idle-post router read failed" >&2
+  exit 1
+fi
 echo "===== complete $(date -u +%FT%TZ)"
 } >> "$OUT" 2>&1; then
   echo "ERROR: capture block failed, no usable output in $OUT" >&2

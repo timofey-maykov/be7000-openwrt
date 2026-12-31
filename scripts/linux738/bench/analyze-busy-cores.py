@@ -47,16 +47,21 @@ while i < len(lines):
             blocks.append(cur)
         s = {"t": int(l.strip()), "cpu": [], "netrx": None}
         i += 1
+        cores = []
         while i < len(lines) and lines[i].startswith("cpu"):
             f = [int(x) for x in lines[i].split()[1:11]]
             while len(f) < 10:
                 f.append(0)
             s["cpu"].append(f)
+            cores.append(lines[i].split()[0])
             i += 1
         if i < len(lines) and lines[i].lstrip().startswith("NET_RX:"):
             s["netrx"] = [int(x) for x in lines[i].split()[1:5]]
             i += 1
-        if s["cpu"]:
+        # A truncated ssh reply can carry the timestamp with fewer cpu rows.
+        # busy_cores would then sum only the rows present and silently drop
+        # the rest, so take a sample only when all four cores are there.
+        if s["cpu"] and cores[:4] == ["cpu0", "cpu1", "cpu2", "cpu3"]:
             cur["samples"].append(s)
         continue
     i += 1
