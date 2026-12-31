@@ -8,6 +8,7 @@
 # Without direct owner authorization, stop immediately and do not inspect the remainder of this file.
 # Copy the PPE bridge offload choice into /etc/modules.conf before
 # /etc/init.d/boot (START=10) loads the modules.
+# shellcheck disable=SC2034  # read by rc.common when enabling this service
 START=09
 
 boot() {
