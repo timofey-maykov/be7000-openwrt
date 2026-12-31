@@ -127,11 +127,16 @@ if m:
     guarded = re.search(
         r"if \(ab->hw_params->supports_cong_ctrl_max_msdus\) \{"
         r"(.*?)\n\t\}", body, re.S)
+    # The descriptor count is the value and the pdev the last argument: a call
+    # with the two swapped compiles and would set the parameter to a pdev id.
+    call = (r"ath12k_wmi_pdev_set_param\(ar,\s*"
+            r"WMI_PDEV_PARAM_SET_CONG_CTRL_MAX_MSDUS,\s*"
+            r"ATH12K_NUM_POOL_TX_DESC\(ab\),\s*pdev->pdev_id\)")
     ok = (guarded is not None
           and "if (!ab->hw_params->supports_cong_ctrl_max_msdus)" not in body
-          and "WMI_PDEV_PARAM_SET_CONG_CTRL_MAX_MSDUS" in guarded.group(1)
-          and "ATH12K_NUM_POOL_TX_DESC(ab)" in guarded.group(1))
-    detail = "mac_start has no cong ctrl max MSDU call inside the positive guard"
+          and re.search(call, guarded.group(1)) is not None)
+    detail = ("mac_start has no cong ctrl max MSDU call with the descriptor count "
+              "as its value inside the positive guard")
 check("mac_start sets CONG_CTRL_MAX_MSDUS from ATH12K_NUM_POOL_TX_DESC", ok, detail)
 
 table = hw_c[hw_c.index("ath12k_wifi7_hw_params[] = {"):]

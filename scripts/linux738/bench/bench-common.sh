@@ -33,6 +33,16 @@ STREAMS=${STREAMS:-10}
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
+# A non-numeric or zero count would run no pair and still report success, so
+# check before a matrix changes any router state.
+require_count() {
+  local name=$1 value=$2
+  case "$value" in
+    ''|*[!0-9]*) die "$name must be a positive integer, got '$value'" ;;
+  esac
+  [ "$value" -ge 1 ] || die "$name must be at least 1, got $value"
+}
+
 rssh() {
   if [ -n "$SOCKS_PROXY" ]; then
     ssh -o ProxyCommand="nc -X 5 -x $SOCKS_PROXY %h %p" -o ConnectTimeout=10 "$@"

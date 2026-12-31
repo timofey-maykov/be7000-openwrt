@@ -40,6 +40,8 @@ done
 
 [ -n "$RELAY_IP" ] || RELAY_IP=$(find_relay) || die "no relay reachable, set RELAY_IP"
 check_relay_ip initial
+require_count PAIRS "$PAIRS"
+require_count DUR "$DUR"
 OUT=${OUT:-fw4-hw-matrix-results.txt}
 
 uci_get() { # stdout = value, rc 2 = option confirmed absent, rc 1 = read failure
