@@ -73,9 +73,10 @@ test ! -e "/lib/modules/$module_release/qcom-ppe.ko"
 cp /tmp/ppe-bundled.ko "/lib/modules/$module_release/qcom-ppe.ko"
 rm -f /tmp/ppe-bundled.ko
 rm -rf /rom/lib
-# The S09 entry point restores before it syncs the module options.
+# The S09 entry point restores before it syncs the module options, so the
+# restore is called from boot and that call comes first.
 grep -Fq '[ -r /lib/functions/be7000-ppe-module.sh ]' /etc/init.d/be7000-ppe
-grep -Fq ppe_module_restore /etc/init.d/be7000-ppe
-test "$(grep -n ppe_module_restore /etc/init.d/be7000-ppe | head -1 | cut -d: -f1)" -lt \
+grep -Fq 'ppe_module_restore ||' /etc/init.d/be7000-ppe
+test "$(grep -n 'ppe_module_restore ||' /etc/init.d/be7000-ppe | head -1 | cut -d: -f1)" -lt \
      "$(grep -n '/usr/libexec/be7000-ppe sync' /etc/init.d/be7000-ppe | head -1 | cut -d: -f1)"
 echo 'PASS BQL default, explicit override, pending, cancel, bridge and boot sync'
