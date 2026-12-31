@@ -158,17 +158,34 @@ printf '%s\n' "$replay" | grep -q -- 'br_port_get_stp_state(port_dev)' ||
 	fail "the join replay does not read the state the bridge holds"
 printf '%s\n' "$replay" | grep -q -- 'ppe_bridge_stp_state_set(pb, port_dev,' ||
 	fail "the join replay does not restore the spanning tree state"
-# A port an earlier event already offloaded must be skipped, not joined
-# twice: the guard has to actually skip, so the statement it guards is a
-# continue. A bare guard with the skip removed still matches a token
-# search for the condition.
-guard=$(printf '%s\n' "$replay" | awk '
-	/if \(READ_ONCE\(pb->ports\[i\]\.bridge\)\)/ { inside = 1; print; next }
-	inside && /^[[:space:]]*$/ { next }
-	inside { print; exit }
+# The setter has to receive the value the getter returned, and the restore
+# has to run after the join: reading the state and then passing a fixed one,
+# or restoring before the join, would leave the port in the fresh state the
+# join writes.
+restore_call=$(printf '%s\n' "$replay" | awk '
+	/ppe_bridge_stp_state_set\(pb, port_dev,/ { inside = 1 }
+	inside { buf = buf $0 } inside && /;/ { print buf; exit }
 ')
-printf '%s\n' "$guard" | grep -q -- 'continue;' ||
+printf '%s\n' "$restore_call" | tr -d '\n\t ' | grep -Fq -- 'ppe_bridge_stp_state_set(pb,port_dev,br_port_get_stp_state(port_dev));' ||
+	fail "the spanning tree restore does not pass the state the bridge holds"
+# A port an earlier event already offloaded must not be joined twice, and
+# the spanning tree restore must not be skipped for it either: a join that
+# ran in the gap before the blocking notifier went in lost its queued
+# state update, so the restore covers every bridged port the walk visits.
+guard_start=$(printf '%s\n' "$replay" | grep -nF -- 'if (!READ_ONCE(pb->ports[i].bridge))' | head -1 | cut -d: -f1)
+[ -n "$guard_start" ] || fail "the join replay no longer guards a port an event already offloaded"
+guard_end=$(printf '%s\n' "$replay" | tail -n +"$guard_start" |
+	grep -n -- '^\t\t}$' | head -1 | cut -d: -f1)
+[ -n "$guard_end" ] || fail "the already-offloaded guard is never closed"
+guard_end=$((guard_end + guard_start - 1))
+join_line=$(printf '%s\n' "$replay" | grep -n -- 'ppe_bridge_port_join(pb, port_dev, br, NULL)' | head -1 | cut -d: -f1)
+[ "$join_line" -gt "$guard_start" ] && [ "$join_line" -lt "$guard_end" ] ||
 	fail "the join replay rejoins a port an event already offloaded"
+restore_line=$(printf '%s\n' "$replay" | grep -n -- 'ppe_bridge_stp_state_set(pb, port_dev,' | head -1 | cut -d: -f1)
+[ "$restore_line" -gt "$guard_end" ] ||
+	fail "the join replay skips the spanning tree restore for an already offloaded port"
+[ "$restore_line" -gt "$join_line" ] ||
+	fail "the spanning tree restore runs before the join"
 
 line_of_file() {
 	grep -n -- "$1" "$file" | head -1 | cut -d: -f1
