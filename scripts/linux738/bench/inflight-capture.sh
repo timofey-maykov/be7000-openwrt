@@ -64,18 +64,68 @@ inflight() { # label; returns 1 when a required router read failed
 }
 
 run_leg() { # label, iperf3 args
-  local label=$1 args=$2 rc dir=$OUT.tmp.$$
+  local label=$1 args=$2 rc dir=$OUT.tmp.$$ waited=0
   LEG_DIR=$dir
-  R2 "iperf3 -c $RELAY_IP -p $RELAY_PORT -P $STREAMS -t $DUR $args" >"$dir" 2>&1 &
+  # -i 1 makes iperf3 write an interval line per second, so the script can see
+  # when bytes actually flow. Without it the whole report arrives at the end
+  # and a slow connection setup would leave the snapshot over idle traffic.
+  R2 "iperf3 -c $RELAY_IP -p $RELAY_PORT -P $STREAMS -t $DUR -i 1 $args" >"$dir" 2>&1 &
   local id=$!
   LEG_PID=$id
+  # Wait for the first interval line carrying a transfer, bounded by the leg
+  # length: a leg that never moves bytes has no in-flight state to capture.
+  while [ "$waited" -lt "$DUR" ]; do
+    grep -qE '^\[ *[0-9]+\].* sec .*[bB]ytes' "$dir" 2>/dev/null && break
+    kill -0 "$id" 2>/dev/null || break
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if ! grep -qE '^\[ *[0-9]+\].* sec .*[bB]ytes' "$dir" 2>/dev/null; then
+    wait "$id" 2>/dev/null
+    LEG_PID=
+    echo "===== $label INVALID: no traffic observed within ${DUR}s"
+    echo "--- client output for $label:"
+    tail -5 "$dir"
+    echo "ERROR: capture $label is invalid, traffic never started" >&2
+    exit 1
+  fi
+  # Time the snapshot from the moment bytes flow, not from the ssh launch.
   sleep $((DUR / 3))
+  # A leg that already finished would make every counter below an idle read.
+  if ! kill -0 "$id" 2>/dev/null; then
+    wait "$id" 2>/dev/null
+    LEG_PID=
+    echo "===== $label INVALID: traffic had ended before the snapshot"
+    echo "ERROR: capture $label is invalid, no traffic during capture" >&2
+    exit 1
+  fi
+  local before after
+  before=$(grep -cE '^\[ *[0-9]+\].* sec .*[bB]ytes' "$dir" 2>/dev/null || true)
   if ! inflight "$label"; then
     kill "$id" 2>/dev/null
     wait "$id" 2>/dev/null
     LEG_PID=
     echo "===== $label INVALID: router read failed during the leg"
     echo "ERROR: capture $label is invalid, router evidence missing" >&2
+    exit 1
+  fi
+  # Traffic has to keep moving across the snapshot, or the counters above are
+  # idle state that happens to sit between two bursts. The router reads take
+  # a variable time, so allow a few seconds for the next interval line before
+  # calling the leg invalid.
+  local grace=3
+  while [ "$grace" -gt 0 ]; do
+    after=$(grep -cE '^\[ *[0-9]+\].* sec .*[bB]ytes' "$dir" 2>/dev/null || true)
+    [ "$after" -gt "$before" ] && break
+    sleep 1
+    grace=$((grace - 1))
+  done
+  if [ "$after" -le "$before" ]; then
+    kill "$id" 2>/dev/null
+    wait "$id" 2>/dev/null
+    LEG_PID=
+    echo "===== $label INVALID: no interval line during the snapshot"
+    echo "ERROR: capture $label is invalid, traffic stopped during capture" >&2
     exit 1
   fi
   wait "$id"
