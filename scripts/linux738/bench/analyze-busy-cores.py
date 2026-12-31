@@ -88,8 +88,11 @@ for b in blocks:
     for wname, a, z in (("DL", pre, mid), ("UL", mid, post)):
         dt = z["t"] - a["t"]
         netrx = ""
-        if a["netrx"] and z["netrx"]:
-            netrx = str(sum(z["netrx"][c] - a["netrx"][c] for c in range(min(4, len(a["netrx"]), len(z["netrx"])))))
+        # A truncated reply can carry all four cpu rows and only some NET_RX
+        # counters. Summing whatever arrived would report one core's delta as
+        # the whole window, so require four at both ends or leave it blank.
+        if a["netrx"] and z["netrx"] and len(a["netrx"]) >= 4 and len(z["netrx"]) >= 4:
+            netrx = str(sum(z["netrx"][c] - a["netrx"][c] for c in range(4)))
         print(f"{b['pair']:>4} {b['state']:>5} {wname:>3} {dt:>5} {busy_cores(a, z):>10.3f} {netrx:>9}")
 
 # throughput: every accepted receiver line ([SUM] or single-stream), in
