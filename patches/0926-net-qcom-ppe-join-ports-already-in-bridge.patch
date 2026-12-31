@@ -17,7 +17,11 @@ with bridge_offload=1.
 Walk the PPE ports once the notifiers are registered and join the ones
 which are already under a bridge. The walk is bounded by the hardware
 port count which sizes the netdev array, and it skips the join for a port
-a join event already offloaded.
+a join event already offloaded. An isolated port is declined the same
+way and for the same reason: it forwards to nothing but the CPU, which
+the hardware bridge has no setting for, so the bridge keeps it in
+software. The join declines softly instead of failing, because an error
+rolls the enslavement back.
 
 Every bridged port the walk visits takes the port flags and the spanning
 tree state the bridge already holds for it. The join starts from the
@@ -27,7 +31,10 @@ reports only a change. A port configured with flood off before the
 notifiers went in would otherwise flood unknown unicast in hardware, and
 no state change is reported again for a port that reached forwarding
 before the notifier existed or for a port joined in the gap before the
-blocking notifier went in, whose queued update reached no handler.
+blocking notifier went in, whose queued update reached no handler. A
+failed flag restore is reported and the spanning tree state is left
+fresh, which drops the port from TX flood replication rather than
+flooding it where the bridge excludes it.
 
 Signed-off-by: Timofey Maykov <itnitro@gmail.com>
 ---
@@ -41,10 +48,33 @@ Signed-off-by: Timofey Maykov <itnitro@gmail.com>
  #include "edma_port.h"
  #include "ppe.h"
  #include "ppe_bridge.h"
-@@ -1732,6 +1733,82 @@
- }
+@@ -832,6 +833,19 @@
+ 	int port = ppe_bridge_port_id(dev);
+ 	int vsi = -1, ret;
  
- /**
++	/* An isolated port forwards to nothing but the CPU, which the
++	 * hardware bridge has no setting for. Offloading it would put the
++	 * port in the hardware domain without the isolation, so it stays a
++	 * software bridge port, the same way a bridge without a free VSI
++	 * does. Failing the join would take the port out of the bridge,
++	 * since an error rolls the enslavement back.
++	 */
++	if (br_port_flag_is_set(dev, BR_ISOLATED)) {
++		NL_SET_ERR_MSG_MOD(extack,
++			   "An isolated port is not offloaded");
++		return 0;
++	}
++
+ 	if (!vlan_aware) {
+ 		/* Failure to back the bridge with a VSI is not an
+ 		 * error, the bridge stays a software bridge for all
+@@ -1729,6 +1743,92 @@
+ 	}
+ 
+ 	return NOTIFY_DONE;
++}
++
++/**
 + * ppe_bridge_replay_joins - Offload the PPE ports already in a bridge
 + * @pb: Global PPE bridge offload state
 + *
@@ -112,19 +142,26 @@ Signed-off-by: Timofey Maykov <itnitro@gmail.com>
 +			flags.val |= BR_MCAST_FLOOD;
 +		if (br_port_flag_is_set(port_dev, BR_BCAST_FLOOD))
 +			flags.val |= BR_BCAST_FLOOD;
-+		ppe_bridge_flags_set(pb, port_dev, flags);
++		/* A port whose flags did not reach the hardware keeps the
++		 * fresh forwarding state, which leaves it out of TX flood
++		 * replication: better to send a flooded frame to the CPU
++		 * than to the port the bridge keeps it from.
++		 */
++		if (ppe_bridge_flags_set(pb, port_dev, flags)) {
++			dev_err(pb->ppe_dev->dev,
++				"failed to restore the port flags of %s\n",
++				port_dev->name);
++			continue;
++		}
 +		ppe_bridge_stp_state_set(pb, port_dev,
 +					 br_port_get_stp_state(port_dev));
 +	}
 +
 +	rtnl_unlock();
-+}
-+
-+/**
-  * ppe_bridge_setup - Set up the bridge offload of the PPE ports
-  * @ppe_dev: PPE device
-  *
-@@ -1805,6 +1882,8 @@
+ }
+ 
+ /**
+@@ -1805,6 +1905,8 @@
  	if (ret)
  		goto err_switchdev_nb;
  

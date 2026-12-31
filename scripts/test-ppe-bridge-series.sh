@@ -199,9 +199,20 @@ for flag in BR_LEARNING BR_FLOOD BR_MCAST_FLOOD BR_BCAST_FLOOD; do
 	printf '%s\n' "$after_join" | grep -qF -- "br_port_flag_is_set(port_dev, $flag)" ||
 		fail "the join replay does not read $flag from the bridge"
 done
-printf '%s\n' "$after_join" | grep -qF -- 'ppe_bridge_flags_set(pb, port_dev, flags);' ||
+printf '%s\n' "$after_join" | grep -qF -- 'if (ppe_bridge_flags_set(pb, port_dev, flags))' ||
 	fail "the join replay does not restore the port flags"
-flags_line=$(printf '%s\n' "$replay" | grep -nF -- 'ppe_bridge_flags_set(pb, port_dev, flags);' |
+# A failed flag restore must be reported and must not restore the spanning
+# tree state: the fresh forwarding state keeps the port out of TX flood
+# replication, which is safer than flooding where the bridge excludes it.
+printf '%s\n' "$after_join" | grep -qF -- 'dev_err(pb->ppe_dev->dev,' ||
+	fail "the join replay ignores a failed flag restore"
+flags_fail=$(printf '%s\n' "$after_join" | awk '
+	/if \(ppe_bridge_flags_set\(pb, port_dev, flags\)\)/ { inside = 1; next }
+	inside && /continue;/ { print "guarded"; exit }
+')
+[ -n "$flags_fail" ] ||
+	fail "the join replay restores the spanning tree state after a failed flag restore"
+flags_line=$(printf '%s\n' "$replay" | grep -nF -- 'if (ppe_bridge_flags_set(pb, port_dev, flags))' |
 	head -1 | cut -d: -f1)
 [ "$flags_line" -lt "$restore_line" ] ||
 	fail "the port flags are restored after the spanning tree state reads them"
@@ -234,6 +245,31 @@ printf '%s\n' "$setter" | grep -qF -- 'pb->ports[port].forwarding = stp_state ==
 	fail "the spanning tree setter does not record the forwarding state"
 printf '%s\n' "$setter" | grep -qF -- 'ppe_bridge_tx_flood_update(pb, pb->ports[port].vsi);' ||
 	fail "the spanning tree setter does not refresh the flood bitmaps"
+
+# An isolated port forwards to nothing but the CPU, which the hardware
+# bridge has no setting for. Offloading it would put it in the hardware
+# domain without the isolation, so the join declines it and the bridge
+# keeps the port in software. It has to decline softly the way the missing
+# VSI does: an error from this notifier rolls the enslavement back and
+# would take the port out of the bridge entirely.
+isolated=$(awk '/^static int ppe_bridge_port_join\(/ { inside = 1 } inside { print } inside && /^}$/ { exit }' "$file")
+[ -n "$isolated" ] || fail "ppe_bridge_port_join is missing from $ppe"
+printf '%s\n' "$isolated" | grep -qF -- 'if (br_port_flag_is_set(dev, BR_ISOLATED)) {' ||
+	fail "the join offloads an isolated port"
+isolated_decline=$(printf '%s\n' "$isolated" | awk '
+	/if \(br_port_flag_is_set\(dev, BR_ISOLATED\)\)/ { inside = 1; next }
+	inside && /return/ { print; exit }
+')
+printf '%s\n' "$isolated_decline" | grep -qF -- 'return 0;' ||
+	fail "the join fails on an isolated port and takes it out of the bridge"
+# The refusal has to come before the first state the offload writes, or the
+# port is in the VSI already by the time it is rejected.
+isolated_line=$(printf '%s\n' "$isolated" | grep -nF -- 'if (br_port_flag_is_set(dev, BR_ISOLATED)) {' |
+	head -1 | cut -d: -f1)
+vsi_line=$(printf '%s\n' "$isolated" | grep -nF -- 'vsi = ppe_bridge_vsi_get(pb, br, 0);' |
+	head -1 | cut -d: -f1)
+[ "$isolated_line" -lt "$vsi_line" ] ||
+	fail "the join rejects an isolated port after it takes a VSI"
 
 line_of_file() {
 	grep -n -- "$1" "$file" | head -1 | cut -d: -f1
