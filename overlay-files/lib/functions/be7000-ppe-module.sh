@@ -28,5 +28,5 @@ ppe_module_restore() {
 	t=$(mktemp "$p.XXXXXX") || return 1
 	cp -p "/rom$p" "$t" && cmp -s "/rom$p" "$t" && mv -f "$t" "$p" ||
 		{ rm -f "$t"; return 1; }
-	logger -t be7000-romsync "restored the bundled qcom-ppe module from the image"
+	logger -t "${1:-be7000-romsync}" "restored the bundled qcom-ppe module from the image"
 }
