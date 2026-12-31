@@ -123,14 +123,106 @@ assert "if (ppe_bridge_port_join(pb, port_dev, br, NULL))" in replay, (
     "the join replay does not join the port")
 assert "ppe_bridge_sw_ports_add(pb, br);" in replay, (
     "the join replay never adds the Wi-Fi ports of the bridge")
-assert "hw_info->max_ports" in replay, (
-    "the join replay walks past the netdev array")
-assert "if (READ_ONCE(pb->ports[i].bridge))" in replay, (
-    "the join replay rejoins a port an event already offloaded")
+assert "for (i = 1; i <= hw_info->max_ports; i++)" in replay, (
+    "the join replay does not walk the hardware port count exactly")
+assert "edma_ctx->netdev_arr[i - 1]" in replay, (
+    "the join replay reads no port net device")
 assert "ppe_bridge_replay_joins(pb);" in setup, (
     "the setup never replays the joins")
 assert setup.find("ppe_bridge_replay_joins(pb);") > switchdev_nb, (
     "the join replay runs before the notifiers are registered")
+
+# The join starts from the fresh port state, which excludes the port from TX
+# flood replication, and no state change is reported again for a port which
+# reached forwarding before the notifiers. The replay has to restore the
+# state the bridge already holds.
+assert "br_port_get_stp_state(port_dev)" in replay, (
+    "the join replay does not read the state the bridge holds")
+assert "ppe_bridge_stp_state_set(pb, port_dev," in replay, (
+    "the join replay does not restore the spanning tree state")
+# The setter has to receive the value the getter returned, and the restore
+# has to run after the join.
+restore_call = re.search(
+    r"ppe_bridge_stp_state_set\(pb, port_dev,[^;]*;", replay)
+assert restore_call, "the spanning tree restore passes the bridge state"
+assert "".join(restore_call.group(0).split()) == (
+    "ppe_bridge_stp_state_set(pb,port_dev,br_port_get_stp_state(port_dev));"), (
+    "the spanning tree restore does not pass the state the bridge holds")
+# A port an earlier event already offloaded must not be joined twice, and
+# the spanning tree restore must not be skipped for it either: a join that
+# ran in the gap before the blocking notifier went in lost its queued state
+# update, so the restore covers every bridged port the walk visits.
+guard = body(replay, "if (!READ_ONCE(pb->ports[i].bridge)) {")
+assert "ppe_bridge_port_join(pb, port_dev, br, NULL)" in guard, (
+    "the join replay rejoins a port an event already offloaded")
+assert "ppe_bridge_stp_state_set(" not in guard, (
+    "the join replay skips the spanning tree restore for an already offloaded port")
+assert replay.find("ppe_bridge_port_join(pb, port_dev, br, NULL)") < (
+    replay.find("ppe_bridge_stp_state_set(pb, port_dev,")), (
+    "the spanning tree restore runs before the join")
+# A join without a free VSI leaves the port a software bridge port and
+# records no state, so the replay must not hand the spanning tree state to
+# a port that never offloaded.
+assert guard.count("if (!READ_ONCE(pb->ports[i].bridge))\n\t\t\t\tcontinue;") == 1, (
+    "the join replay restores the state of a port that never offloaded")
+
+# The join reports the default port flags, and the bridge keeps the flags it
+# already holds and reports only a change, so a port configured with flood
+# off before the notifiers went in would flood unknown unicast in hardware.
+# The replay has to apply the flags the bridge holds, before the spanning
+# tree state, whose flood update reads them.
+assert "flags.mask = PPE_BRIDGE_SUPPORTED_FLAGS;" in replay, (
+    "the join replay does not use the supported port flags")
+for flag in ("BR_LEARNING", "BR_FLOOD", "BR_MCAST_FLOOD", "BR_BCAST_FLOOD"):
+    assert f"br_port_flag_is_set(port_dev, {flag})" in replay, (
+        f"the join replay does not read {flag} from the bridge")
+assert "if (ppe_bridge_flags_set(pb, port_dev, flags))" in replay, (
+    "the join replay does not restore the port flags")
+# A failed flag restore must be reported and must not restore the spanning
+# tree state: the fresh forwarding state keeps the port out of TX flood
+# replication, which is safer than flooding where the bridge excludes it.
+assert "dev_err(pb->ppe_dev->dev," in replay, (
+    "the join replay ignores a failed flag restore")
+flags_fail = body(replay, "if (ppe_bridge_flags_set(pb, port_dev, flags))")
+assert "continue;" in flags_fail, (
+    "the join replay restores the spanning tree state after a failed flag restore")
+assert "ppe_bridge_stp_state_set(" not in flags_fail, (
+    "the join replay restores the spanning tree state after a failed flag restore")
+assert replay.find("if (ppe_bridge_flags_set(pb, port_dev, flags))") < (
+    replay.find("ppe_bridge_stp_state_set(pb, port_dev,")), (
+    "the port flags are restored after the spanning tree state reads them")
+
+# The walk has no early exit, so a port joined before the notifiers and a
+# port joined in the gap both get their state back, and the restore ends in
+# the spanning tree setter, which recomputes the flood bitmaps with the
+# restored forwarding state.
+walk = replay[replay.find("for (i = 1;"):]
+for line in walk.splitlines()[1:]:
+    assert line not in ("\t\tcontinue;", "\t\tbreak;", "\t\treturn;"), (
+        "the join replay leaves the walk before it reaches every port")
+setter = body(br_c, "static int ppe_bridge_stp_state_set(")
+assert "pb->ports[port].forwarding = stp_state == PPE_STP_STATE_FORWARDING;" in setter, (
+    "the spanning tree setter does not record the forwarding state")
+assert "ppe_bridge_tx_flood_update(pb, pb->ports[port].vsi);" in setter, (
+    "the spanning tree setter does not refresh the flood bitmaps")
+
+# An isolated port forwards to nothing but the CPU, which the hardware
+# bridge has no setting for. Offloading it would put it in the hardware
+# domain without the isolation, so the join declines it and the bridge
+# keeps the port in software. It has to decline softly the way the missing
+# VSI does: an error from this notifier rolls the enslavement back and
+# would take the port out of the bridge entirely.
+join = body(br_c, "static int ppe_bridge_port_join(")
+assert "if (br_port_flag_is_set(dev, BR_ISOLATED)) {" in join, (
+    "the join offloads an isolated port")
+isolated = body(join, "if (br_port_flag_is_set(dev, BR_ISOLATED)) {")
+assert "return 0;" in isolated, (
+    "the join fails instead of declining an isolated port")
+assert "return 0;" in isolated and "-EOPNOTSUPP" not in isolated, (
+    "an error from the join rolls the enslavement back")
+assert join.find("if (br_port_flag_is_set(dev, BR_ISOLATED)) {") < (
+    join.find("vsi = ppe_bridge_vsi_get(pb, br, 0);")), (
+    "the isolated port is declined after a VSI was taken")
 
 # A failed FDB flush must not recycle the virtual port: the entry is
 # parked, the flush is retried, and a successful retry or the teardown
