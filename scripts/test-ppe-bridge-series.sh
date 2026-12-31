@@ -215,6 +215,26 @@ ports_guard=$(printf '%s\n' "$after_join" | awk '
 [ -n "$ports_guard" ] ||
 	fail "the join replay restores the state of a port that never offloaded"
 
+# CodeRabbit asked for a broadcast regression with two ports that were already
+# forwarding. Delivery needs the router, so what is checked here is the part
+# that decides it. Two forwarding ports only both receive a software-origin
+# broadcast when the restore reaches every port of the walk and when it ends
+# in the flood bitmap write, which the flood update of the spanning tree
+# setter performs:
+#  - the walk has no early exit, so a port joined before the notifiers and a
+#    port joined in the gap both get their state back;
+#  - the restore is the spanning tree setter, the only path that recomputes
+#    the bitmap with the restored forwarding state.
+walk_exit=$(printf '%s\n' "$replay" | awk '/^\tfor \(/ { inside = 1 } inside && /^\t\t(continue|break|return);$/ { print "exit"; exit }')
+[ -z "$walk_exit" ] ||
+	fail "the join replay leaves the walk before it reaches every port"
+setter=$(awk '/^static int ppe_bridge_stp_state_set\(/ { inside = 1 } inside { print } inside && /^}$/ { exit }' "$file")
+[ -n "$setter" ] || fail "ppe_bridge_stp_state_set is missing from $ppe"
+printf '%s\n' "$setter" | grep -qF -- 'pb->ports[port].forwarding = stp_state == PPE_STP_STATE_FORWARDING;' ||
+	fail "the spanning tree setter does not record the forwarding state"
+printf '%s\n' "$setter" | grep -qF -- 'ppe_bridge_tx_flood_update(pb, pb->ports[port].vsi);' ||
+	fail "the spanning tree setter does not refresh the flood bitmaps"
+
 line_of_file() {
 	grep -n -- "$1" "$file" | head -1 | cut -d: -f1
 }
