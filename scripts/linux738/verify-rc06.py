@@ -26,11 +26,13 @@ if 'CONFIG_XFRM=y' in opts and kernel.name == 'linux-7.3.10':
     assert hashlib.md5(identity).hexdigest() == 'd1612314de91e93cef8bb13dae47aa1b'
 else:
     # Pristine, 0927 (EDMA queue races in edma_tx.c), 0930 (counts virtual port
-    # inject failures), and the 0930 revision leaving submit failure to the
-    # submit path. All keep the published config options, feed stays valid.
+    # inject failures), the 0930 revision leaving submit failure to the submit
+    # path, and the revision evaluating the room check once under the queue
+    # lock. All keep the published config options, feed stays valid.
     assert hashlib.md5(identity).hexdigest() in {
         '633d07812d0a02b6c9911f82074f5e29', 'd15397fb08c78dda5174fbee39f9af7e',
-        '25ab7fa5c510a0f1dae6cd6bdd8a2e61', '0c703e4177ea5f7b5572abffa8af7796'}
+        '25ab7fa5c510a0f1dae6cd6bdd8a2e61', '0c703e4177ea5f7b5572abffa8af7796',
+        'b9e15e718086ac31437a5ab9e5fb1107'}
 symbols = {}
 for line in (kernel / 'System.map').read_text().splitlines():
     addr, _, name, *_ = line.split()
