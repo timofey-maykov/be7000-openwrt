@@ -105,6 +105,7 @@ test "$(update_layout)" = single-overlay
 # in patches 0932 and 0933 and verified on the single-slot unit.
 mkdir -p /tmp/.uci /tmp/run /tmp/lock
 [ -f /etc/config/be7000 ] || : > /etc/config/be7000
+uci set be7000.ppe=ppe
 uci set be7000.ppe.bridge_offload=1
 uci commit be7000
 test "$(update_layout)" = single-overlay
