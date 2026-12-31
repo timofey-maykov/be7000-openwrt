@@ -13,13 +13,32 @@ case "$ACTION" in add|move) ;; *) exit 0 ;; esac
 [ "$DEVTYPE" = wlan ] || exit 0
 [ "$(uci -q get firewall.@defaults[0].flow_offloading)" = 1 ] || exit 0
 
+# A device matches when the list names it, or names a trailing-* prefix that
+# covers it: the resolver keeps "phy*" for the APs of a radio and drops the
+# names it covers, so the exact name is absent from the rendered list.
+in_list() {
+	awk -v d="$1" '
+	/^[^\n]*devices = / {
+		line = $0
+		sub(/^.*devices = /, "", line)
+		gsub(/[{"}]/, "", line)
+		n = split(line, devs, /,[ ]*/)
+		for (i = 1; i <= n; i++) {
+			gsub(/^[ \t]+|[ \t]+$/, "", devs[i])
+			if (devs[i] == d) found = 1
+			if (substr(devs[i], length(devs[i])) == "*" &&
+			    index(d, substr(devs[i], 1, length(devs[i]) - 1)) == 1) found = 1
+		}
+	}
+	END { exit !found }'
+}
+
 in_flowtable() {
-	nft list flowtable inet fw4 ft 2>/dev/null | grep -F 'devices = ' |
-		grep -qF "\"$1\""
+	nft list flowtable inet fw4 ft 2>/dev/null | in_list "$1"
 }
 
 in_ruleset() {
-	fw4 print 2>/dev/null | grep -F 'devices = ' | grep -qF "\"$1\""
+	fw4 print 2>/dev/null | in_list "$1"
 }
 
 base=${INTERFACE%.sta*}

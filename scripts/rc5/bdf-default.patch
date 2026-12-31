@@ -245,8 +245,11 @@
 -     mlo:'MLO. '+dual+'Для одного радио выбран Beam WRT.',
 -     split_saved:'Два радио. '+dual+'Для одного радио сохранён Xiaomi.',
 -     mlo_saved:'MLO. '+dual+'Для одного радио сохранён Xiaomi.',
-+     split_saved:t('Два радио. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.','Two radios. '+dual+'The previous Beam WRT profile is saved for the single radio.','双射频。'+dual+'单射频已保存 Beam WRT 原有配置。'),
-+     mlo_saved:t('MLO. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.','MLO. '+dual+'The previous Beam WRT profile is saved for the single radio.','MLO。'+dual+'单射频已保存 Beam WRT 原有配置。'),
++     busy:t('Меняется режим 5 ГГц. Дождитесь завершения переключения.','The 5 GHz mode is being changed. Wait for the switch to finish.','正在切换 5 GHz 模式，请等待切换完成。'),
++     split:t('Два радио. '+dual+'Для одного радио выбран Beam WRT.','Two radios. '+dual+'Beam WRT is selected for the single radio.','双射频。'+dual+'单射频已选择 Beam WRT。'),
++     mlo:t('MLO. '+dual+'Для одного радио выбран Beam WRT.','MLO. '+dual+'Beam WRT is selected for the single radio.','MLO。'+dual+'单射频已选择 Beam WRT。'),
++     split_saved:t('Два радио. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.','Two radios. '+dual+'The previous Beam WRT profile is saved for the single radio.','双射频。'+dual+'单射频已保存之前的 Beam WRT 配置。'),
++     mlo_saved:t('MLO. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.','MLO. '+dual+'The previous Beam WRT profile is saved for the single radio.','MLO。'+dual+'单射频已保存之前的 Beam WRT 配置。'),
       unsupported:'Переключение недоступно. Нужна Beam WRT 1.6.12 на BE7000 с одним активным интерфейсом 5 ГГц, фиксированным каналом и штатными файлами радио. Проверьте, что изменения Wi-Fi применены.',
 @@ -100,4 +102,4 @@
 -     starting:'Включаю Xiaomi, дождитесь восстановления сети',

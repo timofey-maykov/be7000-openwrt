@@ -48,7 +48,15 @@ diff --git a/drivers/net/ethernet/qualcomm/ppe/ppe_vp.c b/drivers/net/ethernet/q
 diff --git a/drivers/net/ethernet/qualcomm/ppe/edma_tx.c b/drivers/net/ethernet/qualcomm/ppe/edma_tx.c
 --- a/drivers/net/ethernet/qualcomm/ppe/edma_tx.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/edma_tx.c
-@@ -734,6 +734,8 @@
+@@ -693,6 +693,7 @@
+ 	enum edma_tx_status ret;
+ 	u32 skbq;
+ 	int i, cpu;
++	bool no_room;
+ 
+ 	/* Carry the inject on any running physical port: its ring reaches the
+ 	 * PPE and its Tx-completion NAPI is active to reap the frame. The port
+@@ -734,6 +735,8 @@
  	txq = netdev_get_tx_queue(dev, skbq);
  
  	if (edma_tx_bql && netif_xmit_frozen_or_stopped(txq)) {
@@ -57,7 +65,7 @@ diff --git a/drivers/net/ethernet/qualcomm/ppe/edma_tx.c b/drivers/net/ethernet/
  		rcu_read_unlock();
  		return -EBUSY;
  	}
-@@ -751,6 +753,8 @@
+@@ -751,6 +754,8 @@
  		if (edma_tx_bql) {
  			input = skb_clone(skb, GFP_ATOMIC);
  			if (!input) {
@@ -66,11 +74,16 @@ diff --git a/drivers/net/ethernet/qualcomm/ppe/edma_tx.c b/drivers/net/ethernet/
  				rcu_read_unlock();
  				return -ENOMEM;
  			}
-@@ -777,8 +781,14 @@
+@@ -774,9 +779,16 @@
+ 	 * still owns the original skb and can use software forwarding.
+ 	 */
+ 	__netif_tx_lock(txq, cpu);
++	no_room = segs && !edma_tx_vp_has_room(txdesc_ring, segs);
  	if (edma_tx_bql &&
  	    (!netif_running(dev) || netif_xmit_frozen_or_stopped(txq) ||
- 	     (segs && !edma_tx_vp_has_room(txdesc_ring, segs)))) {
-+		if (segs && !edma_tx_vp_has_room(txdesc_ring, segs))
+-	     (segs && !edma_tx_vp_has_room(txdesc_ring, segs)))) {
++	     no_room)) {
++		if (no_room)
 +			ppe_vp_count(edma_ctx->ppe_dev, vp_id,
 +				     PPE_VP_TX_NO_DESC, 1);
 +		else
@@ -79,5 +92,3 @@ diff --git a/drivers/net/ethernet/qualcomm/ppe/edma_tx.c b/drivers/net/ethernet/
  		__netif_tx_unlock(txq);
  		rcu_read_unlock();
  		kfree_skb_list(segs);
- 		return -EBUSY;
- 	}

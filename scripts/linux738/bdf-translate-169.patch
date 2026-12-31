@@ -58,7 +58,7 @@
    function readFailure(node,e) {
     if(disconnected(e)) waiting(node);
 -   else node.textContent='Не удалось проверить профиль. '+(e?.message || 'Проверьте доступ к LuCI.');
-+   else node.textContent=t('Не удалось проверить профиль. ','Failed to check the profile. ')+(e?.message || t('Проверьте доступ к LuCI.','Check LuCI access.','请检查 LuCI 访问。'));
++   else node.textContent=t('Не удалось проверить профиль. ','Failed to check the profile. ','无法检查配置。')+(e?.message || t('Проверьте доступ к LuCI.','Check LuCI access.','请检查 LuCI 访问。'));
    }
    function actionFailure(node,e) {
     if(disconnected(e)) waiting(node);
@@ -95,7 +95,7 @@
     return run(op).catch(function(e){actionFailure(status,e);})
      .finally(function(){busy=false; return refresh();});
    }
-@@ -89,26 +91,27 @@
+@@ -89,26 +91,28 @@
     return run('status').then(function(line) {
      if (id!==generation5 || rebooting) return;
      var fields=line.split(' '), s=fields[0], sec=Math.max(0,Number(fields[1]));
@@ -107,7 +107,7 @@
 -     mlo:'MLO. '+dual+'Для одного радио выбран Beam WRT.',
 -     split_saved:'Два радио. '+dual+'Для одного радио сохранён Xiaomi.',
 -     mlo_saved:'MLO. '+dual+'Для одного радио сохранён Xiaomi.',
--     unsupported:'Переключение недоступно. Нужна Beam WRT 1.6.9 на BE7000 с одним активным интерфейсом 5 ГГц, фиксированным каналом и штатными файлами радио. Проверьте, что изменения Wi-Fi применены.',
+      unsupported:'Переключение недоступно. Нужна Beam WRT 1.6.9 на BE7000 с одним активным интерфейсом 5 ГГц, фиксированным каналом и штатными файлами радио. Проверьте, что изменения Wi-Fi применены.',
 -     starting:'Включаю Xiaomi, дождитесь восстановления сети',
 -     returning:'Возвращаю профиль Beam WRT…',
 -     rollingback:'Идёт автоматический возврат на Beam WRT…',

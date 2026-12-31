@@ -143,13 +143,31 @@ check_world() { # $1 = abi, $2 = label
 	fi
 
 	# A matching ROM with a foreign-ABI installed kernel record must fail
-	# the installed check before any package work runs.
+	# the installed check, and it must fail on that guard: the next check
+	# reads beam-fixes, which the fixture does not supply, so a rejection
+	# for that reason would pass this test with the guard removed.
 	fixture "$root/$label-fx-inst" "$abi" "$other"
 	subst "$img/usr/share/beam-169/legacy-fixes.sh" "$root/$label-fx-inst" >"$root/$label-fx-inst/legacy-fixes.sh"
-	if sh "$root/$label-fx-inst/legacy-fixes.sh"; then
+	sh "$root/$label-fx-inst/legacy-fixes.sh" 2>"$root/$label-fx-inst/err" && {
 		echo "FAIL $label: installed check passed on a foreign-ABI kernel record"
 		return 1
-	fi
+	}
+	grep -qF 'beam-fixes: command not found' "$root/$label-fx-inst/err" && {
+		echo "FAIL $label: the foreign-ABI check ran past the ABI guard"
+		return 1
+	}
+	# Control: the same fixture with the matching ABI does reach beam-fixes,
+	# so the guard is what stopped the foreign world.
+	fixture "$root/$label-fx-ok" "$abi" "$abi"
+	subst "$img/usr/share/beam-169/legacy-fixes.sh" "$root/$label-fx-ok" >"$root/$label-fx-ok/legacy-fixes.sh"
+	sh "$root/$label-fx-ok/legacy-fixes.sh" 2>"$root/$label-fx-ok/err" && {
+		echo "FAIL $label: installed check passed on a matching ABI"
+		return 1
+	}
+	grep -qF 'beam-fixes: command not found' "$root/$label-fx-ok/err" || {
+		echo "FAIL $label: the matching-ABI control never reached beam-fixes"
+		return 1
+	}
 	echo "PASS $label world"
 }
 
