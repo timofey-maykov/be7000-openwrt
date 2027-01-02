@@ -176,144 +176,59 @@
  }
 --- a/www/luci-static/resources/view/beam-bdf/profile.js
 +++ b/www/luci-static/resources/view/beam-bdf/profile.js
-@@ -11,0 +12,2 @@
-+  var lang = document.documentElement.lang.split('-')[0];
-+  var t = function(ru,en,zh){ return lang==='zh' ? zh : lang==='en' ? en : ru; };
-@@ -13,3 +15,3 @@
+@@ -11,14 +11,14 @@
+  render: function() {
+   var labels = {
 -   try:'Включить профиль Xiaomi',
 -   confirm:'Подтвердить профиль Xiaomi',
--   return:'Вернуть профиль Beam WRT'
-+   try:t('Попробовать прежний профиль','Try the previous profile','试用之前的配置'),
-+   confirm:t('Сохранить прежний профиль','Save the previous profile','保存之前的配置'),
-+   return:t('Вернуть профиль Beam WRT','Switch back to the Beam WRT profile','切回 Beam WRT 配置')
-@@ -18 +20 @@
++   try:'Попробовать прежний профиль',
++   confirm:'Сохранить прежний профиль',
+    return:'Вернуть профиль Beam WRT'
+   };
+   function common(state, sec, reboot) {
 -   var saved = 'Активен профиль Xiaomi, выбор сохранён';
-+   var saved = t('Активен прежний профиль Beam WRT, выбор сохранён','The previous Beam WRT profile is active, the choice is saved','之前的 Beam WRT 配置已生效，选择已保存');
-@@ -20,5 +22,5 @@
++   var saved = 'Активен прежний профиль Beam WRT, выбор сохранён';
+    return ({
 -    beam:'Активен профиль Beam WRT',
 -    saved:saved, xiaomi:saved,
 -    trial:'Активен пробный профиль Xiaomi, до '+(reboot?'перезагрузки и ':'')+'возврата на Beam WRT осталось '+sec+' с',
--    reverted:'Сработал автооткат, восстановлен профиль Beam WRT',
--    booting:'Проверяю запуск сети после загрузки…'
-+    beam:t('Активен Beam WRT с данными Xiaomi','Beam WRT is active with Xiaomi board data','Beam WRT 正在使用小米板级数据'),
++    beam:'Активен Beam WRT с данными Xiaomi',
 +    saved:saved, legacy:saved,
-+    trial:t('Активен прежний профиль в пробном режиме, до '+(reboot?'перезагрузки и ':'')+'возврата на Beam WRT осталось '+sec+' с','The previous profile is active in trial mode, '+sec+' s left before '+(reboot?'reboot and ':'')+'switching back to Beam WRT','之前的配置处于试用模式，距离'+(reboot?'重启并':'')+'切回 Beam WRT 还有 '+sec+' 秒'),
-+    reverted:t('Сработал автооткат, восстановлен профиль Beam WRT','Automatic rollback completed, the Beam WRT profile is restored','自动回滚已触发，Beam WRT 配置已恢复'),
-+    booting:t('Проверяю запуск сети после загрузки…','Checking network startup after reboot…','正在检查重启后的网络启动…')
-@@ -29 +31 @@
--    E('h3',{},band+' · '+(reboot?'с перезагрузкой роутера':'без перезагрузки роутера')),
-+    E('h3',{},band+' · '+(reboot?t('с перезагрузкой роутера','with router reboot','需重启路由器'):t('без перезагрузки роутера','without router reboot','无需重启路由器'))),
-@@ -32,3 +34,3 @@
--    E('p',{},reboot?'При смене профиля роутер перезагрузится. Интернет, Wi-Fi и Hybrid Failover временно отключатся. Настройки сети сохранятся.':'При смене профиля перезапустится только радио 5 ГГц. Драйвер, страна и настройки сети останутся прежними.'),
--    E('p',{},'После запуска сети проверьте подключение устройств и нажмите «'+labels.confirm+'» в течение 5 минут.'),
--    E('p',{},'Если сеть не запустится за 200 секунд или вы не подтвердите выбор, роутер вернёт профиль Beam WRT'+(reboot?' и снова перезагрузится.':'.'))
-+    E('p',{},reboot?t('При смене профиля роутер перезагрузится. Интернет, Wi-Fi и Hybrid Failover временно отключатся. Настройки сети сохранятся.','Switching the profile reboots the router. Internet, Wi-Fi and Hybrid Failover go down temporarily. Network settings are kept.','切换配置会重启路由器。互联网、Wi-Fi 和 Hybrid Failover 会临时中断。网络设置会保留。'):t('При смене профиля перезапустится только радио 5 ГГц. Драйвер, страна и настройки сети останутся прежними.','Switching the profile restarts only the 5 GHz radio. The driver, country and network settings stay unchanged.','切换配置只会重启 5 GHz 射频。驱动、国家和网络设置保持不变。')),
-+    E('p',{},t('После запуска сети проверьте подключение устройств и нажмите «'+labels.confirm+'» в течение 5 минут.','After the network starts, check that devices are connected and press "'+labels.confirm+'" within 5 minutes.','网络启动后请检查设备连接，并在 5 分钟内点击“'+labels.confirm+'”。')),
-+    E('p',{},t('Если сеть не запустится за 200 секунд или вы не подтвердите выбор, роутер вернёт профиль Beam WRT'+(reboot?' и снова перезагрузится.':'.'),'If the network does not start within 200 seconds or you do not confirm the choice, the router switches back to the Beam WRT profile'+(reboot?' and reboots again':'.'),'如果网络在 200 秒内未启动或您未确认选择，路由器将切回 Beam WRT 配置'+(reboot?'并再次重启。':'。')))
-@@ -37 +39 @@
--  var status = E('p', { 'role':'status' }, 'Проверяю профиль…');
-+  var status = E('p', { 'role':'status' }, t('Проверяю профиль…','Checking the profile…','正在检查配置…'));
-@@ -46 +48 @@
--   node.textContent='Жду восстановления связи с роутером, затем проверю активный профиль…';
-+   node.textContent=t('Жду восстановления связи с роутером, затем проверю активный профиль…','Waiting for the connection to the router to recover, then checking the active profile…','正在等待与路由器的连接恢复，然后检查当前配置…');
-@@ -50 +52 @@
--   else node.textContent='Не удалось проверить профиль. '+(e?.message || 'Проверьте доступ к LuCI.');
-+   else node.textContent=t('Не удалось проверить профиль. ','Failed to check the profile. ','无法检查配置。')+(e?.message || t('Проверьте доступ к LuCI.','Check LuCI access.','请检查 LuCI 访问。'));
-@@ -54 +56 @@
--   else ui.addNotification(null,E('p',{},e?.message || 'Не удалось переключить профиль'));
-+   else ui.addNotification(null,E('p',{},e?.message || t('Не удалось переключить профиль','Failed to switch the profile','切换配置失败')));
-@@ -58 +60 @@
--    if (r.code !== 0) throw new Error('Операция недоступна, проверьте состояние Wi-Fi');
-+    if (r.code !== 0) throw new Error(t('Операция недоступна, проверьте состояние Wi-Fi','Operation unavailable, check the Wi-Fi state','操作不可用，请检查 Wi-Fi 状态'));
-@@ -66 +68 @@
--     E('p',{},'Устройства на 5 ГГц временно отключатся.'),
-+     E('p',{},t('Устройства на 5 ГГц временно отключатся.','5 GHz devices will be disconnected temporarily.','5 GHz 设备会临时断开连接。')),
-@@ -68,2 +70,2 @@
--      E('button',{type:'button','class':'btn',click:function(){ui.hideModal();}},'Отмена'),
--      E('button',{type:'button','class':'btn cbi-button-apply',click:function(){ui.hideModal();change(op,true);}},'Переключить')
-+      E('button',{type:'button','class':'btn',click:function(){ui.hideModal();}},t('Отмена','Cancel','取消')),
-+      E('button',{type:'button','class':'btn cbi-button-apply',click:function(){ui.hideModal();change(op,true);}},t('Переключить','Switch','切换'))
-@@ -78 +80 @@
--   status.textContent='Проверяю результат операции…';
-+   status.textContent=t('Проверяю результат операции…','Checking the result of the operation…','正在检查操作结果…');
-@@ -92 +94 @@
--    var dual = 'Уже используется заводской BDF Xiaomi 0x1008. ';
-+    var dual = t('Уже используется заводской BDF Xiaomi 0x1008. ','The factory Xiaomi BDF 0x1008 is already in use. ','已在使用小米出厂 BDF 0x1008。 ');
-@@ -94,5 +96,5 @@
--     busy:'Меняется режим 5 ГГц. Дождитесь завершения переключения.',
--     split:'Два радио. '+dual+'Для одного радио выбран Beam WRT.',
--     mlo:'MLO. '+dual+'Для одного радио выбран Beam WRT.',
++    trial:'Активен прежний профиль в пробном режиме, до '+(reboot?'перезагрузки и ':'')+'возврата на Beam WRT осталось '+sec+' с',
+     reverted:'Сработал автооткат, восстановлен профиль Beam WRT',
+     booting:'Проверяю запуск сети после загрузки…'
+@@ -95,8 +95,8 @@
+      split:'Два радио. '+dual+'Для одного радио выбран Beam WRT.',
+      mlo:'MLO. '+dual+'Для одного радио выбран Beam WRT.',
 -     split_saved:'Два радио. '+dual+'Для одного радио сохранён Xiaomi.',
 -     mlo_saved:'MLO. '+dual+'Для одного радио сохранён Xiaomi.',
-+     busy:t('Меняется режим 5 ГГц. Дождитесь завершения переключения.','The 5 GHz mode is being changed. Wait for the switch to finish.','正在切换 5 GHz 模式，请等待切换完成。'),
-+     split:t('Два радио. '+dual+'Для одного радио выбран Beam WRT.','Two radios. '+dual+'Beam WRT is selected for the single radio.','双射频。'+dual+'单射频已选择 Beam WRT。'),
-+     mlo:t('MLO. '+dual+'Для одного радио выбран Beam WRT.','MLO. '+dual+'Beam WRT is selected for the single radio.','MLO。'+dual+'单射频已选择 Beam WRT。'),
-+     split_saved:t('Два радио. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.','Two radios. '+dual+'The previous Beam WRT profile is saved for the single radio.','双射频。'+dual+'单射频已保存之前的 Beam WRT 配置。'),
-+     mlo_saved:t('MLO. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.','MLO. '+dual+'The previous Beam WRT profile is saved for the single radio.','MLO。'+dual+'单射频已保存之前的 Beam WRT 配置。'),
++     split_saved:'Два радио. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.',
++     mlo_saved:'MLO. '+dual+'Для одного радио сохранён прежний профиль Beam WRT.',
       unsupported:'Переключение недоступно. Нужна Beam WRT 1.6.12 на BE7000 с одним активным интерфейсом 5 ГГц, фиксированным каналом и штатными файлами радио. Проверьте, что изменения Wi-Fi применены.',
-@@ -100,4 +102,4 @@
 -     starting:'Включаю Xiaomi, дождитесь восстановления сети',
--     returning:'Возвращаю профиль Beam WRT…',
--     rollingback:'Идёт автоматический возврат на Beam WRT…',
--     error:'Не удалось восстановить радио, повторите возврат или перезагрузите роутер'
-+     starting:t('Включаю прежний профиль, дождитесь восстановления сети','Enabling the previous profile, wait for the network to recover','正在启用之前的配置，请等待网络恢复'),
-+     returning:t('Возвращаю профиль Beam WRT…','Switching back to the Beam WRT profile…','正在切回 Beam WRT 配置…'),
-+     rollingback:t('Идёт автоматический возврат на Beam WRT…','Automatic switch back to Beam WRT in progress…','正在自动切回 Beam WRT…'),
-+     error:t('Не удалось восстановить радио, повторите возврат или перезагрузите роутер','Failed to restore the radio, retry the switch back or reboot the router','恢复射频失败，请重试切回或重启路由器')
-@@ -105 +107,3 @@
--    status.textContent=common(s,sec,false) || messages[s] || 'Состояние неизвестно';
-+    var v5=(messages.unsupported.match(/Beam WRT ([0-9][0-9.]*)/)||[])[1];
-+    messages.unsupported=t(messages.unsupported,'Switching is unavailable. Beam WRT '+v5+' on a BE7000 needs one active 5 GHz interface, a fixed channel and the stock radio files. Check that the Wi-Fi changes are applied.','切换不可用。需要 BE7000 上的 Beam WRT '+v5+'，且只有一个活动的 5 GHz 接口、固定信道和原厂射频文件。请确认 Wi-Fi 更改已应用。');
-+    status.textContent=common(s,sec,false) || messages[s] || t('Состояние неизвестно','Unknown state','状态未知');
-@@ -111,2 +115,2 @@
--    if (s==='split_saved'||s==='mlo_saved') buttons.push(button('return','Сбросить выбор для одного радио',false));
++     starting:'Включаю прежний профиль, дождитесь восстановления сети',
+      returning:'Возвращаю профиль Beam WRT…',
+      rollingback:'Идёт автоматический возврат на Beam WRT…',
+@@ -110,5 +110,5 @@
+     if (s==='trial') buttons.push(button('confirm',labels.confirm,true));
+     if (s==='split_saved'||s==='mlo_saved') buttons.push(button('return','Сбросить выбор для одного радио',false));
 -    if (s==='trial'||s==='xiaomi'||s==='error') buttons.push(button('return',labels.return,false));
-+    if (s==='split_saved'||s==='mlo_saved') buttons.push(button('return',t('Сбросить выбор для одного радио','Reset the choice for the single radio','重置单射频的选择'),false));
 +    if (s==='trial'||s==='legacy'||s==='error') buttons.push(button('return',labels.return,false));
-@@ -121 +125 @@
--  var note = E('p', {role:'status'}, 'Проверяю профиль…');
-+  var note = E('p', {role:'status'}, t('Проверяю профиль…','Checking the profile…','正在检查配置…'));
-@@ -128,3 +132,3 @@
--   ui.showModal('Роутер перезагружается', [
--    E('p',{'class':'spinning'},'Жду восстановления связи…'),
--    E('p',{},'Подключитесь к сети роутера. Если потребуется, снова войдите в LuCI и откройте Сеть → Профили Wi-Fi.')
-+   ui.showModal(t('Роутер перезагружается','The router is rebooting','路由器正在重启'), [
-+    E('p',{'class':'spinning'},t('Жду восстановления связи…','Waiting for the connection to recover…','正在等待连接恢复…')),
-+    E('p',{},t('Подключитесь к сети роутера. Если потребуется, снова войдите в LuCI и откройте Сеть → Профили Wi-Fi.','Reconnect to the router network. If needed, log in to LuCI again and open Network → Wi-Fi Profiles.','请重新连接路由器网络。如有需要，请重新登录 LuCI 并打开 网络 → Wi-Fi 配置。'))
-@@ -151 +155 @@
--    note.textContent='Проверяю результат операции…';
-+    note.textContent=t('Проверяю результат операции…','Checking the result of the operation…','正在检查操作结果…');
-@@ -155 +159 @@
--    if (r.code !== 0) throw new Error('Операция недоступна. Проверьте Wi-Fi и примените ожидающие изменения.');
-+    if (r.code !== 0) throw new Error(t('Операция недоступна. Проверьте Wi-Fi и примените ожидающие изменения.','Operation unavailable. Check Wi-Fi and apply the pending changes.','操作不可用。请检查 Wi-Fi 并应用待处理的更改。'));
-@@ -164,0 +169,7 @@
-+    if (state==='busy') note.textContent=t('Дождитесь окончания переключения другого радио','Wait for the other radio to finish switching','请等待另一个射频完成切换');
-+    else if (state==='error') note.textContent=t('Не удалось перезагрузить роутер. Верните профиль Beam WRT.','Failed to reboot the router. Switch back to the Beam WRT profile.','重启路由器失败。请切回 Beam WRT 配置。');
-+    else if (state==='unsupported') {
-+     var v24=(note.textContent.match(/Beam WRT ([0-9][0-9.]*)/)||[])[1];
-+     note.textContent=t(note.textContent,'Beam WRT '+v24+' needs one active 2.4 GHz access point and no unsaved changes','需要 Beam WRT '+v24+'，且只有一个活动的 2.4 GHz 接入点，没有未保存的更改');
-+    }
-+    else if (note.textContent==='Состояние неизвестно') note.textContent=t('Состояние неизвестно','Unknown state','状态未知');
-@@ -174,2 +185,2 @@
--        E('p',{},'Роутер перезагрузится. Интернет, оба диапазона Wi-Fi и Hybrid Failover временно отключатся.'),
+     actions.replaceChildren.apply(actions,buttons);
+    }).catch(function(e){
+@@ -173,5 +173,5 @@
+        ui.showModal(target+'?', [
+         E('p',{},'Роутер перезагрузится. Интернет, оба диапазона Wi-Fi и Hybrid Failover временно отключатся.'),
 -        E('p',{},action === 'try' ? 'После запуска точки войдите в LuCI и подтвердите профиль Xiaomi в течение 5 минут. Иначе роутер перезагрузится снова и вернёт Beam WRT.' : 'После загрузки будет активен профиль Beam WRT для 2,4 ГГц.'),
-+        E('p',{},t('Роутер перезагрузится. Интернет, оба диапазона Wi-Fi и Hybrid Failover временно отключатся.','The router will reboot. Internet, both Wi-Fi bands and Hybrid Failover will go down temporarily.','路由器将重启。互联网、两个 Wi-Fi 频段和 Hybrid Failover 会临时中断。')),
-+        E('p',{},action === 'try' ? t('После запуска точки войдите в LuCI и сохраните прежний профиль в течение 5 минут. Иначе роутер перезагрузится снова и вернёт Beam WRT.','After the access point starts, log in to LuCI and save the previous profile within 5 minutes. Otherwise the router reboots again and switches back to Beam WRT.','接入点启动后，请在 5 分钟内登录 LuCI 并保存之前的配置。否则路由器将再次重启并切回 Beam WRT。') : t('После загрузки будет активен профиль Beam WRT для 2,4 ГГц.','After the reboot the Beam WRT profile will be active for 2.4 GHz.','重启后 2.4 GHz 将使用 Beam WRT 配置。')),
-@@ -177,2 +188,2 @@
--         E('button',{type:'button','class':'btn',click:function(){ui.hideModal();}},'Отмена'),
--         E('button',{type:'button','class':'btn cbi-button-apply',click:function(){ui.hideModal();update24(action);}},'Перезагрузить')
-+         E('button',{type:'button','class':'btn',click:function(){ui.hideModal();}},t('Отмена','Cancel','取消')),
-+         E('button',{type:'button','class':'btn cbi-button-apply',click:function(){ui.hideModal();update24(action);}},t('Перезагрузить','Reboot','重启'))
-@@ -207,4 +218,5 @@
--   E('h2',{},'Профили Wi-Fi'),
--   section('5 ГГц',false,status,actions,'Профиль меняет данные платы (BDF) только в режиме одного радио. В режиме двух радио и MLO автоматически используются данные Xiaomi.'),
--   section('2,4 ГГц',true,note,controls,'Для переключения нужна одна активная точка доступа 2,4 ГГц. Перед переключением примените или отмените изменения Wi-Fi.'),
--   E('p',{},'Перед обновлением или удалением пакета и перед обновлением прошивки верните профиль Beam WRT на обоих диапазонах.')
-+   E('h2',{},t('Профили Wi-Fi','Wi-Fi Profiles','Wi-Fi 配置')),
-+   E('p',{},t('С версии 1.6.11 Beam WRT использует данные платы Xiaomi на обоих диапазонах. Драйверы не меняются. Если связь ухудшилась, можно попробовать прежний профиль отдельно для каждого диапазона.','Since version 1.6.11 Beam WRT uses the Xiaomi board data on both bands. The drivers do not change. If the link quality got worse, you can try the previous profile for each band separately.','自 1.6.11 版本起，Beam WRT 在两个频段上使用小米板级数据。驱动不变。如果信号变差，可以按频段分别试用之前的配置。')),
-+   section(t('5 ГГц','5 GHz','5 GHz'),false,status,actions,t('Профиль меняет данные платы (BDF) только в режиме одного радио. В режиме двух радио и MLO автоматически используются данные Xiaomi.','The profile changes the board data (BDF) only in single-radio mode. In dual-radio and MLO mode the Xiaomi data is used automatically.','配置只在单射频模式下更改板级数据 (BDF)。在双射频和 MLO 模式下自动使用小米数据。')),
-+   section(t('2,4 ГГц','2.4 GHz','2.4 GHz'),true,note,controls,t('Для переключения нужна одна активная точка доступа 2,4 ГГц. Перед переключением примените или отмените изменения Wi-Fi.','Switching needs one active 2.4 GHz access point. Before switching, apply or cancel the Wi-Fi changes.','切换需要一个活动的 2.4 GHz 接入点。切换前请先应用或取消 Wi-Fi 更改。')),
-+   E('p',{},t('Перед обновлением или удалением пакета и перед обновлением прошивки верните профиль Beam WRT на обоих диапазонах.','Before updating or removing the package and before a firmware update, switch both bands back to the Beam WRT profile.','在更新或删除该软件包以及升级固件之前，请将两个频段都切回 Beam WRT 配置。'))
++        E('p',{},action === 'try' ? 'После запуска точки войдите в LuCI и сохраните прежний профиль в течение 5 минут. Иначе роутер перезагрузится снова и вернёт Beam WRT.' : 'После загрузки будет активен профиль Beam WRT для 2,4 ГГц.'),
+         E('div',{'class':'right'},[
+          E('button',{type:'button','class':'btn',click:function(){ui.hideModal();}},'Отмена'),
+@@ -206,4 +206,5 @@
+   return E('div',{},[
+    E('h2',{},'Профили Wi-Fi'),
++   E('p',{},'С версии 1.6.11 Beam WRT использует данные платы Xiaomi на обоих диапазонах. Драйверы не меняются. Если связь ухудшилась, можно попробовать прежний профиль отдельно для каждого диапазона.'),
+    section('5 ГГц',false,status,actions,'Профиль меняет данные платы (BDF) только в режиме одного радио. В режиме двух радио и MLO автоматически используются данные Xiaomi.'),
+    section('2,4 ГГц',true,note,controls,'Для переключения нужна одна активная точка доступа 2,4 ГГц. Перед переключением примените или отмените изменения Wi-Fi.'),
 --- a/etc/init.d/beam-169
 +++ b/etc/init.d/beam-169
 @@ -12,7 +12,14 @@
