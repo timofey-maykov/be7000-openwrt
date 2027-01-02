@@ -1,0 +1,10 @@
+{
+  "package": "parted",
+  "state": "ready",
+  "dependencies": [
+    "libparted",
+    "libreadline8"
+  ],
+  "size": 880144,
+  "kernel": null
+}
