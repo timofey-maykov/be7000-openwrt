@@ -1,8 +1,14 @@
 #!/bin/bash
 # Isolated container with pinned SDK at /work and the four GTK source inputs in /out.
 set -euo pipefail
-export STAGING_DIR=$(echo /work/owrt/staging_dir/target-*)
-export PATH=$(echo /work/owrt/staging_dir/toolchain-*)/bin:/work/owrt/staging_dir/host/bin:$PATH
+targets=(/work/owrt/staging_dir/target-*)
+toolchains=(/work/owrt/staging_dir/toolchain-*)
+if (( ${#targets[@]} != 1 || ${#toolchains[@]} != 1 )) || [[ ! -d ${targets[0]} || ! -d ${toolchains[0]}/bin ]]; then
+ echo "Expected exactly one SDK target and toolchain" >&2
+ exit 1
+fi
+export STAGING_DIR="${targets[0]}"
+export PATH="${toolchains[0]}/bin:/work/owrt/staging_dir/host/bin:$PATH"
 export CCACHE_DISABLE=1
 cd /work/owrt/build_dir/target-*/hostapd-wpad-full-mbedtls/hostapd-2*/hostapd
 cp hostapd_multi.a /tmp/hostapd_multi.a
