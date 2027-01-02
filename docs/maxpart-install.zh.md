@@ -24,7 +24,7 @@
 
 配置保存在这个唯一 `rootfs` 里的 UBI 卷 `rootfs_data`。不需要单独的 MTD `overlay` 分区。`bigoverlay` 在这种布局上不会迁移 `/overlay`。
 
-请确认正在运行的是替换 U-Boot。`0:APPSBL` 的前 530724 字节必须与 `openwrt-ipq9574_xiaomi_be7000-u-boot.mbn` 一致，MD5 为 `6300d5899ffbb515805758fedf4c71ca`。内核命令行必须包含 `ubi.mtd=rootfs`，且不能有其他 `ubi.mtd` 值。
+请确认正在运行的是替换 U-Boot。`0:APPSBL` 的前 530724 字节必须与 `openwrt-ipq9574_xiaomi_be7000-u-boot.mbn` 一致，MD5 为 `6300d5899ffbb515805758fedf4c71ca`。内核命令行必须包含 `ubi.mtd=rootfs`。`ubi.mtd=overlay` 是允许的，它由 device tree 追加，升级程序会忽略它。任何其他 `ubi.mtd` 值（包括 `ubi.mtd=rootfs_1`）都应停止。
 
 ## 升级已安装的 Beam WRT
 
@@ -38,7 +38,7 @@ for f in mtd_num eraseblock_size ro_mode volumes_count; do echo "$f $(cat /sys/c
 for d in /sys/class/ubi/ubi0_[0-9]*; do echo "$(basename "$d") $(cat $d/name) $(cat $d/type) corrupted=$(cat $d/corrupted) upd_marker=$(cat $d/upd_marker)"; done
 ```
 
-内核命令行必须包含 `ubi.mtd=rootfs`，且不能有其他 `ubi.mtd` 值：`ubi.mtd=rootfs` 和 `ubi.mtd=rootfs_1` 同时出现就是冲突，请停止。`ubi0` 必须是 `rootfs` 对应的 MTD 设备，逻辑擦除块大小为 `126976`、`ro_mode` 为 `0`，并且正好有三个正常的动态卷，号码必须符合要求：`kernel` 在 `ubi0_0`，`rootfs` 在 `ubi0_1`，`rootfs_data` 在 `ubi0_2`，每个卷的 `corrupted` 和 `upd_marker` 都为 `0`。检查失败时请停止，不要使用 `-F`。
+内核命令行必须包含 `ubi.mtd=rootfs`；`ubi.mtd=overlay` 是允许的。`ubi.mtd=rootfs` 和 `ubi.mtd=rootfs_1` 同时出现就是冲突，请停止。任何其他 `ubi.mtd` 值都应停止。`ubi0` 必须是 `rootfs` 对应的 MTD 设备，逻辑擦除块大小为 `126976`、`ro_mode` 为 `0`，并且正好有三个正常的动态卷，号码必须符合要求：`kernel` 在 `ubi0_0`，`rootfs` 在 `ubi0_1`，`rootfs_data` 在 `ubi0_2`，每个卷的 `corrupted` 和 `upd_marker` 都为 `0`。检查失败时请停止，不要使用 `-F`。
 
 **单槽没有自动回退。** 升级会格式化唯一的 `rootfs`，并只恢复配置归档。不在该归档中的文件会被删除，也不会自动恢复。请另行备份这些文件。MTD 备份保留的是原始副本，sysupgrade 不会从中恢复这些文件。请先把配置归档和 MTD 备份保存到电脑。`factory.ubi` 和 `install-from-stock.sh` 只适用于原厂两个 40 MiB 槽和小米 U-Boot。
 

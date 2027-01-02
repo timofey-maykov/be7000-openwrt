@@ -24,7 +24,7 @@ The firmware then reports the layout as `single`. A table that looks close to th
 
 Settings live in the UBI volume `rootfs_data` inside that single `rootfs`. No MTD `overlay` partition is required. `bigoverlay` does not move `/overlay` on this layout.
 
-Confirm that the running bootloader is the replacement U-Boot. The first 530724 bytes of `0:APPSBL` must match `openwrt-ipq9574_xiaomi_be7000-u-boot.mbn` with MD5 `6300d5899ffbb515805758fedf4c71ca`. The kernel command line must contain `ubi.mtd=rootfs` and no other `ubi.mtd` value.
+Confirm that the running bootloader is the replacement U-Boot. The first 530724 bytes of `0:APPSBL` must match `openwrt-ipq9574_xiaomi_be7000-u-boot.mbn` with MD5 `6300d5899ffbb515805758fedf4c71ca`. The kernel command line must contain `ubi.mtd=rootfs`. `ubi.mtd=overlay` is allowed, since the device tree appends it and the updater ignores it. Any other `ubi.mtd` value, including `ubi.mtd=rootfs_1`, is a stop.
 
 ## Upgrading an installed Beam WRT
 
@@ -38,7 +38,7 @@ for f in mtd_num eraseblock_size ro_mode volumes_count; do echo "$f $(cat /sys/c
 for d in /sys/class/ubi/ubi0_[0-9]*; do echo "$(basename "$d") $(cat $d/name) $(cat $d/type) corrupted=$(cat $d/corrupted) upd_marker=$(cat $d/upd_marker)"; done
 ```
 
-The kernel command line must contain `ubi.mtd=rootfs` and no other `ubi.mtd` value: `ubi.mtd=rootfs` together with `ubi.mtd=rootfs_1` is a conflict, stop. `ubi0` must be the MTD device of `rootfs`, with logical eraseblock size `126976`, `ro_mode` `0`, and exactly three healthy dynamic volumes with the required IDs: `kernel` on `ubi0_0`, `rootfs` on `ubi0_1`, `rootfs_data` on `ubi0_2`, each with `corrupted` `0` and `upd_marker` `0`. If the check fails, stop and do not use `-F`.
+The kernel command line must contain `ubi.mtd=rootfs`; `ubi.mtd=overlay` is allowed. `ubi.mtd=rootfs` together with `ubi.mtd=rootfs_1` is a conflict, stop. Any other `ubi.mtd` value is a stop. `ubi0` must be the MTD device of `rootfs`, with logical eraseblock size `126976`, `ro_mode` `0`, and exactly three healthy dynamic volumes with the required IDs: `kernel` on `ubi0_0`, `rootfs` on `ubi0_1`, `rootfs_data` on `ubi0_2`, each with `corrupted` `0` and `upd_marker` `0`. If the check fails, stop and do not use `-F`.
 
 **A single slot has no automatic rollback.** The upgrade formats the single `rootfs` and restores the settings archive. Files that are not in that archive are removed and are not restored automatically. Back up those files separately. An MTD backup keeps a raw copy, but sysupgrade does not restore those files from it. Save the settings archive and the MTD backup to a computer first. `factory.ubi` and `install-from-stock.sh` are only for the factory dual 40 MiB slots and the Xiaomi U-Boot.
 
