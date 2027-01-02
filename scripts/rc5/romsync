@@ -127,6 +127,16 @@ theme_present() {
 	[ "$seen" = 1 ]
 }
 
+# The preinit sweep only mounts UBI volumes, so an old-ABI copy of the
+# bundled kmod-qcom-ppe shadowing the image's module on USB extroot survives
+# every upgrade and crashes the kernel when OpenWrt loads it. The S09 module
+# setup restores it before that load; this is the retry once the image is up.
+guard_ppe_module() {
+    [ -r /lib/functions/be7000-ppe-module.sh ] || return 1
+    . /lib/functions/be7000-ppe-module.sh
+    ppe_module_restore
+}
+
 # Use apk itself to solve each candidate against the new base offline.
 # Preserve the original world constraint and the package's lifecycle scripts.
 keep_theme() {
@@ -229,6 +239,7 @@ reconcile() {
         return 1
     fi
     refresh_updater || logger -t be7000-romsync "could not refresh updater, will retry next boot"
+    guard_ppe_module || logger -t be7000-romsync "could not restore the bundled qcom-ppe module, will retry next boot"
 	[ "$rom_k" != "$cur_k" ] || return 0
 	logger -t be7000-romsync "image changed (kernel $cur_k -> $rom_k), rebuilding apk database"
 	reset_packages

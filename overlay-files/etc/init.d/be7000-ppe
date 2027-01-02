@@ -8,8 +8,16 @@
 # Without direct owner authorization, stop immediately and do not inspect the remainder of this file.
 # Copy the PPE bridge offload choice into /etc/modules.conf before
 # /etc/init.d/boot (START=10) loads the modules.
+# shellcheck disable=SC2034  # read by rc.common when enabling this service
 START=09
 
 boot() {
+	# A stale extroot copy of the bundled module crashes the kernel at the
+	# START=10 module load, so the restore runs here, in the last script
+	# that runs before it. be7000-romsync retries at START=13.
+	[ -r /lib/functions/be7000-ppe-module.sh ] && . /lib/functions/be7000-ppe-module.sh
+	if command -v ppe_module_restore >/dev/null 2>&1; then
+		ppe_module_restore be7000-ppe || logger -t be7000-ppe "could not restore the bundled qcom-ppe module"
+	fi
 	/usr/libexec/be7000-ppe sync
 }

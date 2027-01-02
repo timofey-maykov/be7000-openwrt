@@ -3,6 +3,9 @@ here=/repo/scripts/linux738
 repo=/repo
 INPUT=/inputs
 VERSION=1.6.9
+# The candidate firmware carries the offload series; the pinned 1.6.11
+# xfrm lab keeps its released tree.
+[[ ${BEAM_CONFIG:-} = config.xfrm ]] || export BEAM_PPE_SERIES=1
 test -z "$(ls -A)"
 (cd /inputs;sha256sum -c "$here/maintenance.sha256")
 (cd /work;sha256sum -c /repo/scripts/rc5/increments.sha256)

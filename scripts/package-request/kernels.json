@@ -31,5 +31,17 @@
       "include/config/auto.conf": "468c6dc3c575302c16975f45176422f30f715641180eea6442b2b421c36e479c",
       "Module.symvers": "779c7712cba7f5b787576c3b5024febfc2ec5dc11b160b8339263d5021fa122d"
     }
+  },
+  "7.3.10~bfd84ca62663d1fcd650c94478170a4f-r1": {
+    "release": "v1.6.9",
+    "image": "e3ef5deef99ebdc31dd64c50b9dcfd663df3e4ad035972aa769683685f4361d9",
+    "asset": "openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade-candidate169.bin",
+    "recipe": "candidate169",
+    "pins": {
+      ".config": "7f527b520f77a9c370fcde65a182da8c3b76729a960023139c0551081b95a3de",
+      "include/generated/autoconf.h": "bab572f3d5f8ca588198f5f56380899634ae30b5857aae8e11dd672d145c958b",
+      "include/config/auto.conf": "a58d771d79045949c5fee991ef6cb6cdb5009b76ee12bbb10aefc6b386c6d465",
+      "Module.symvers": "2ae8054bbe28b673faae84805d70855404615e222e6fad2b72494fb8b12e82e4"
+    }
   }
 }

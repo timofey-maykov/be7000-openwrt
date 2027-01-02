@@ -101,11 +101,22 @@ test "$(update_layout)" = single
 echo 'mtd22: 05000000 00020000 "rootfs"
 mtd23: 01c00000 00020000 "overlay"' >/proc/mtd
 test "$(update_layout)" = single-overlay
+# bridge_offload=1 must not block a single-slot upgrade: the boot panic is fixed
+# in patches 0932 and 0933 and verified on the single-slot unit.
+mkdir -p /tmp/.uci /tmp/run /tmp/lock
+[ -f /etc/config/be7000 ] || : > /etc/config/be7000
+uci set be7000.ppe=ppe
+uci set be7000.ppe.bridge_offload=1
+uci commit be7000
+test "$(update_layout)" = single-overlay
 platform_check_image /tmp/test.bin
+uci delete be7000.ppe.bridge_offload
+uci commit be7000
 echo 'mtd17: 00080000 00020000 "0:appsblenv"
 mtd22: 02800000 00020000 "rootfs"
 mtd23: 02800000 00020000 "rootfs_1"' >/proc/mtd
 test "$(update_layout)" = stock
 BE7000_TARGET_SLOT=1 be7000_upgrade_target
+# shellcheck disable=SC2154  # set by be7000_upgrade_target
 test "$target_part" = rootfs_1
 echo 'QWRT 111 MiB, QWRT 80+28 and stock layout checks passed'

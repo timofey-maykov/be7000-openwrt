@@ -19,8 +19,10 @@ curl -fsSL --retry 3 "$url/beam-wrt-v1.6.5-linux7.3.8-source.tar.zst" -o src.tar
 echo 'ddd4e26b8d248f139ac2582626898f4d5543c032d0a2b265ee251243676133e3  src.tar.zst' | sha256sum -c -
 tar --zstd -xf src.tar.zst src/linux-7.3.8
 ;;
-slim169|slim1611)
+slim169|slim1611|candidate169)
     if [[ "$recipe" == slim1611 ]]; then export BEAM_CONFIG=config.xfrm; fi
+    # Only the candidate profile rebuilds the tree with the offload series.
+    if [[ "$recipe" == candidate169 ]]; then export BEAM_PPE_SERIES=1; fi
     # Hosted runners ship optional tools absent from the release build.
     export RUSTC=/nonexistent/rustc BINDGEN=/nonexistent/bindgen PAHOLE=/nonexistent/pahole
     printf '%s\n' "RUSTC=$RUSTC" "BINDGEN=$BINDGEN" "PAHOLE=$PAHOLE" >>"$GITHUB_ENV"
@@ -29,12 +31,16 @@ slim169|slim1611)
     repo="$PWD/repo"
     here="$repo/scripts/linux738"
     INPUT="$PWD/inputs"
+    # shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
     increments="$INPUT"
+    # shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
     logs="$INPUT"
+    # shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
     VERSION=1.6.9
+    # shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
     K="$PWD/src/linux-7.3.10"
+    # shellcheck disable=SC2034  # read by the sourced kernel-prepare.sh
     bp="$PWD/src/ath-backports"
-    kernel_jobs=$(nproc)
     mkdir "$INPUT"
     (
         cd "$INPUT"

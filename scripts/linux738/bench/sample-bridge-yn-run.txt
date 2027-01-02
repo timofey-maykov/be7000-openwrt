@@ -1,0 +1,47 @@
+# Trimmed sample: first pair of a bridge Y/N run from the PR 149 lab,
+# relay IP kept (RFC 1918), nothing else changed. Full numbers:
+# scripts/linux738/OFFLOAD-NOTES.md and docs/benchmarks.en.md.
+=== BRIDGE Y/N REPRO 2026-12-27T22:10:17Z ===
+--- start state: bridge_offload=Y modules.conf: options qcom-ppe bridge_offload=1 tx_bql=1
+--- relay: 192.168.1.198
+===== PHASE Y (bridge_offload=1, current) =====
+### pair 1 state=Y @ 2026-12-27T22:10:19Z relay=192.168.1.198
+1798409420
+cpu0 171 0 275 95713 63 0 565 0 0 0
+cpu1 186 0 515 94857 141 0 1080 0 0 0
+cpu2 179 0 601 94777 217 0 1011 0 0 0
+cpu3 221 0 308 95854 69 0 333 0 0 0
+      NET_RX:     146645    1592115     369427      74974
+11
+L2 RX/RX_DROP:             3232456/0(vsi=0000)
+--- DL (.2 -> relay, 10 streams):
+[SUM]   0.00-45.01  sec  3.49 GBytes   666 Mbits/sec  10842             sender
+[SUM]   0.00-45.03  sec  3.46 GBytes   660 Mbits/sec                  receiver
+1798409466
+cpu0 171 0 278 99905 63 0 989 0 0 0
+cpu1 190 0 515 98832 141 0 1720 0 0 0
+cpu2 180 0 605 98753 217 0 1648 0 0 0
+cpu3 225 0 311 100114 69 0 685 0 0 0
+      NET_RX:     202096    1683194     461134     139053
+13
+L2 RX/RX_DROP:             5843235/0(vsi=0000)
+--- UL (relay -> .2, 10 streams):
+--- reason pre-UL:
+cpu code:162 read:0 packets:520 bytes:552709 name:L3 no-route action
+drop code:0 port:0 index:256 read:0 packets:2342882 bytes:810511935 name:unlabelled
+drop code:0 port:2 index:258 read:0 packets:5843198 bytes:8349091652 name:unlabelled
+drop code:0 port:3 index:259 read:0 packets:169 bytes:18097 name:unlabelled
+[SUM]   0.00-45.01  sec   511 MBytes  95.3 Mbits/sec    0             sender
+[SUM]   0.00-45.00  sec   458 MBytes  85.4 Mbits/sec                  receiver
+--- reason post-UL:
+cpu code:162 read:0 packets:520 bytes:552709 name:L3 no-route action
+drop code:0 port:0 index:256 read:0 packets:2708915 bytes:1343534180 name:unlabelled
+drop code:0 port:2 index:258 read:0 packets:6003116 bytes:8361109972 name:unlabelled
+drop code:0 port:3 index:259 read:0 packets:171 bytes:18265 name:unlabelled
+1798409512
+cpu0 172 0 278 104499 63 0 1028 0 0 0
+cpu1 194 0 518 103331 141 0 1846 0 0 0
+cpu2 181 0 606 103334 217 0 1698 0 0 0
+cpu3 237 0 316 104706 69 0 709 0 0 0
+      NET_RX:     281872    1925256     569665     234195
+13
