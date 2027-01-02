@@ -4106,3 +4106,47 @@ bind was also exercised in a privileged container chroot with `/proc` mounted:
 the merged path reads the ROM bytes while bound, the stale bytes after a
 release, and a rename over the path succeeds after a lazy release with an open
 handle.
+
+## The replayed ports keep no multicast router state, and the fix is a kernel export, 2027-01-02
+
+0933 restores the port flags and the spanning tree state of a port the replay
+joins, but not the multicast router state. `ppe_bridge_port_join()` starts the
+port with `mrouter` false, and the bridge only reports a change of that state,
+so a port that was already a multicast router before the notifiers registered
+keeps its group entries without the router bit. Found by review on 0926 and
+carried to 0933, and still open.
+
+The driver cannot read the state it would have to restore. The kernel exports
+six multicast symbols and none of them reports the router state of the port
+that is asked about. `br_multicast_enabled()` and `br_multicast_router()` read
+the bridge context through `netdev_priv()`, so they describe the bridge. The
+other four take a bridge port and describe what that port can reach,
+`br_multicast_list_adjacent()` and `br_multicast_has_router_adjacent()` among
+them, and both of those skip the port they are given, the latter while walking
+the very router list the driver needs. A port keeps its own state in
+`net_bridge_mcast_port`, which no exported function returns, and
+`br_port_get_stp_state()` has no router counterpart. The bridge does not replay
+the attribute either: `br_port_mc_router_state_change()` is called only from the
+router list add and delete paths, and `br_switchdev_port_replay()` replays
+VLANs, MDB entries and FDB entries only. Checked on the 7.3.8 source of the
+pinned tarball and on the 7.3.10 tree, where `br_multicast.c` and
+`include/linux/if_bridge.h` are byte-identical.
+
+A new `net/bridge` export would cover it, and this tree does patch generic
+kernel networking already: hacks 767 to 769 touch `include/net/flow_offload.h`,
+`net/netfilter/nf_flow_table_offload.c` and the IPv6 tunnel code. What blocks
+it is the release identity. On 7.3.10, when `CONFIG_XFRM=y`, `verify-rc06.py`
+hashes `Module.symvers` into the kernel identity it asserts against the fixed
+md5 `d1612314de91e93cef8bb13dae47aa1b`, and the built-in bridge exports do land
+there, `br_port_get_stp_state` and `br_multicast_router` among them. Adding a
+symbol changes that digest, so the patch would have to move the pin that guards
+the published module feed, which is a release decision and not a review round
+change. The 7.3.8 route does not hash `Module.symvers`, so the blocker is on the
+7.3.10 route where this patch series lives.
+
+The effect of the gap is bounded. `ppe_bridge_mdb_hw_update()` always sets the
+CPU port bit in a group entry, so the group still reaches the software bridge,
+whose multicast flood walks the router port list as well. The router therefore
+still receives the group, through the CPU instead of the forwarding engine, and
+the cost is throughput on that path rather than a group that never arrives.
+Not measured.
