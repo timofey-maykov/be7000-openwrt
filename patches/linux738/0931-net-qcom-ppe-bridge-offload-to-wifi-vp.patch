@@ -34,6 +34,16 @@ longer part of. ppe_vp_dev() returns NULL for a blocked slot, and the
 delivery path drops the frame. A flush that succeeds clears the gate
 again: the entries it was holding back are gone, and a slot a routed flow
 still holds must deliver for that flow.
+
+The station entries also follow the spanning tree state of the member: the
+software bridge delivers to a port only while it forwards, so the hardware
+may not hand it a frame while the member is held out of forwarding either.
+A wireless member is no PPE port, so the port walk of the blocking notifier
+never reaches it; the driver follows SWITCHDEV_ATTR_ID_PORT_STP_STATE for
+its software ports directly and reads the state the bridge already holds
+when a member joins. That gate is separate from the flush one above: a
+member moving back to forwarding must not release a slot whose flush still
+failed.
 ---
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe.c
@@ -189,7 +199,7 @@ still holds must deliver for that flow.
  	unsigned long event;
  	unsigned char addr[ETH_ALEN];
  	u16 vid;
-@@ -197,8 +236,291 @@
+@@ -197,8 +236,300 @@
  	struct edma_port_priv *port_priv = netdev_priv(dev);
  
  	return port_priv->ppe_port->port_id;
@@ -269,6 +279,9 @@ still holds must deliver for that flow.
 +			    !ppe_fdb_port_flush(pb->ppe_dev, sw->vp, true)) {
 +				WRITE_ONCE(sw->pending_flush, false);
 +				ppe_vp_deliver_block(pb->ppe_dev, sw->vp, false);
++				ppe_vp_stp_gate(pb->ppe_dev, sw->vp,
++						br_port_get_stp_state(dev) !=
++						BR_STATE_FORWARDING);
 +			}
 +			return 0;
 +		}
@@ -290,6 +303,12 @@ still holds must deliver for that flow.
 +	 */
 +	dev_hold(dev);
 +	list_add_tail_rcu(&sw->list, &pb->sw_ports);
++	/* The bridge may already hold the member out of forwarding, and no
++	 * state change is reported again for it, so the gate follows the
++	 * state the bridge holds from the start.
++	 */
++	ppe_vp_stp_gate(pb->ppe_dev, vp,
++			br_port_get_stp_state(dev) != BR_STATE_FORWARDING);
 +
 +	return 0;
 +}
@@ -481,7 +500,7 @@ still holds must deliver for that flow.
  /* Find the VSI backing (bridge, VID), negative when there is none. */
  static int ppe_bridge_vsi_find(struct ppe_bridge *pb, struct net_device *br,
  			       u16 vid)
-@@ -1478,23 +1793,55 @@
+@@ -1478,23 +1809,55 @@
  	struct netdev_notifier_changeupper_info *info;
  	int ret = 0;
  
@@ -543,7 +562,7 @@ still holds must deliver for that flow.
  		break;
  	}
  
-@@ -1532,6 +1879,26 @@
+@@ -1532,6 +1895,26 @@
  	ether_addr_copy(entry.addr, fdb_work->addr);
  	entry.vsi = vsi;
  	entry.port = fdb_work->host_addr ? 0 : port;
@@ -570,7 +589,7 @@ still holds must deliver for that flow.
  	entry.is_static = true;
  
  	if (fdb_work->event == SWITCHDEV_FDB_ADD_TO_DEVICE) {
-@@ -1559,6 +1926,8 @@
+@@ -1559,6 +1942,8 @@
  out:
  	rtnl_unlock();
  	dev_put(fdb_work->dev);
@@ -579,7 +598,7 @@ still holds must deliver for that flow.
  	kfree(fdb_work);
  }
  
-@@ -1583,6 +1952,7 @@
+@@ -1583,6 +1968,7 @@
  	struct ppe_bridge *pb = port_priv->ppe_port->ppe_dev->bridge;
  	struct ppe_bridge_fdb_work *fdb_work;
  	bool host_addr;
@@ -587,7 +606,7 @@ still holds must deliver for that flow.
  
  	if (!bridge_offload)
  		return 0;
-@@ -1593,12 +1963,21 @@
+@@ -1593,12 +1979,21 @@
  	if (fdb_info->locked)
  		return 0;
  
@@ -613,7 +632,7 @@ still holds must deliver for that flow.
  
  	fdb_work = kzalloc(sizeof(*fdb_work), GFP_ATOMIC);
  	if (!fdb_work)
-@@ -1607,6 +1986,7 @@
+@@ -1607,6 +2002,7 @@
  	INIT_WORK(&fdb_work->work, ppe_bridge_fdb_work_fn);
  	fdb_work->pb = pb;
  	fdb_work->dev = dev;
@@ -621,7 +640,7 @@ still holds must deliver for that flow.
  	fdb_work->event = event;
  	ether_addr_copy(fdb_work->addr, fdb_info->addr);
  	fdb_work->vid = fdb_info->vid;
-@@ -1615,6 +1995,8 @@
+@@ -1615,6 +2011,8 @@
  				     event == SWITCHDEV_FDB_ADD_TO_DEVICE;
  
  	dev_hold(dev);
@@ -630,7 +649,67 @@ still holds must deliver for that flow.
  	queue_work(pb->fdb_wq, &fdb_work->work);
  
  	return 0;
-@@ -1768,7 +2150,9 @@
+@@ -1704,9 +2102,50 @@
+ 	}
+ }
+ 
++/* A wireless port of a bridge is a software port, so a blocking event
++ * reaches this driver with that member on the other side and no PPE port
++ * of its own: the port walk below matches PPE ports only and skips it.
++ * The spanning tree state is the attribute the driver has to follow
++ * there, its station entries keep pointing at the virtual port whatever
++ * the state of the member is.
++ */
++static bool ppe_bridge_sw_port_attr(struct ppe_bridge *pb,
++				    struct switchdev_notifier_port_attr_info
++				    *attr_info)
++{
++	const struct switchdev_attr *attr = attr_info->attr;
++	struct net_device *dev = switchdev_notifier_info_to_dev(&attr_info->info);
++	struct ppe_bridge_sw_port *sw;
++	bool found = false;
++
++	if (attr->id != SWITCHDEV_ATTR_ID_PORT_STP_STATE)
++		return false;
++
++	/* The list is written under RTNL, which the blocking notifier runs
++	 * under, and walked here the same way the atomic handlers walk it.
++	 */
++	rcu_read_lock();
++	list_for_each_entry_rcu(sw, &pb->sw_ports, list)
++		if (READ_ONCE(sw->netdev) == dev) {
++			ppe_vp_stp_gate(pb->ppe_dev, sw->vp,
++					attr->u.stp_state !=
++					BR_STATE_FORWARDING);
++			found = true;
++			break;
++		}
++	rcu_read_unlock();
++
++	if (found)
++		attr_info->handled = true;
++
++	return found;
++}
++
+ static int ppe_bridge_switchdev_blocking_event(struct notifier_block *nb,
+ 					       unsigned long event, void *ptr)
+ {
++	struct ppe_bridge *pb = container_of(nb, struct ppe_bridge,
++					     switchdev_blocking_nb);
+ 	struct net_device *dev = switchdev_notifier_info_to_dev(ptr);
+ 	int ret;
+ 
+@@ -1722,6 +2161,8 @@
+ 						    ppe_bridge_obj_del);
+ 		return notifier_from_errno(ret);
+ 	case SWITCHDEV_PORT_ATTR_SET:
++		if (ppe_bridge_sw_port_attr(pb, ptr))
++			return NOTIFY_DONE;
+ 		ret = switchdev_handle_port_attr_set(dev, ptr,
+ 						     edma_port_dev_check,
+ 						     ppe_bridge_attr_set);
+@@ -1768,7 +2209,9 @@
  
  	hash_init(pb->fdb_ht);
  	hash_init(pb->mdb_ht);
@@ -640,7 +719,7 @@ still holds must deliver for that flow.
  
  	pb->fdb_wq = alloc_ordered_workqueue("ppe_bridge_fdb", 0);
  	if (!pb->fdb_wq) {
-@@ -1832,13 +2216,15 @@
+@@ -1832,13 +2275,15 @@
  	unregister_switchdev_notifier(&pb->switchdev_nb);
  	unregister_netdevice_notifier(&pb->netdev_nb);
  
@@ -658,7 +737,7 @@ still holds must deliver for that flow.
  	destroy_workqueue(pb->fdb_wq);
  
  	hash_for_each_safe(pb->fdb_ht, bkt, tmp, fdb, node) {
-@@ -1846,6 +2232,8 @@
+@@ -1846,6 +2291,8 @@
  		kfree(fdb);
  	}
  
@@ -669,15 +748,16 @@ still holds must deliver for that flow.
  	if (ppe_mac_trap_clear(ppe_dev, 0))
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe_vp.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe_vp.c
-@@ -70,6 +70,7 @@
+@@ -70,6 +70,8 @@
  	bool hook_registered;
  	bool poisoned;
  	bool miss_disabled;
 +	bool deliver_blocked;
++	bool stp_gated;
  };
  
  struct ppe_vp {
-@@ -335,6 +336,22 @@
+@@ -335,6 +337,22 @@
  	if (!ret)
  		slot->hook_registered = true;
  	return ret;
@@ -700,7 +780,7 @@ still holds must deliver for that flow.
  }
  
  /* The RCU ingress callback does not take the slot mutex. */
-@@ -368,20 +385,16 @@
+@@ -368,20 +386,16 @@
  }
  
  /**
@@ -727,7 +807,7 @@ still holds must deliver for that flow.
  {
  	struct ppe_vp *vp = ppe_dev->vp;
  	int free = -1, i, ret;
-@@ -400,11 +413,26 @@
+@@ -400,11 +414,26 @@
  			/* Keep rules from differently ordered flowtables
  			 * from sharing the same virtual source port.
  			 */
@@ -755,11 +835,12 @@ still holds must deliver for that flow.
  			vp->slots[i].refcnt++;
  			mutex_unlock(&vp->lock);
  			return PPE_VP_PORT_BASE + i;
-@@ -429,10 +457,15 @@
+@@ -429,10 +458,16 @@
  	/* Publish the mapping before its optional ingress hook goes live. */
  	vp->slots[free].refcnt = 1;
  	WRITE_ONCE(vp->slots[free].miss_disabled, false);
 +	WRITE_ONCE(vp->slots[free].deliver_blocked, false);
++	WRITE_ONCE(vp->slots[free].stp_gated, false);
  	rcu_assign_pointer(vp->slots[free].dev, dev);
  
 -	ret = ppe_vp_hook_register(&vp->slots[free], dev,
@@ -773,7 +854,7 @@ still holds must deliver for that flow.
  	if (ret) {
  		/* Uplink interception is optional. Keep the independently useful
  		 * destination VP alive when the software hook is unavailable.
-@@ -451,6 +484,44 @@
+@@ -451,6 +486,44 @@
  }
  
  /**
@@ -818,7 +899,7 @@ still holds must deliver for that flow.
   * ppe_vp_put - Release a virtual port
   * @ppe_dev: PPE device
   * @vp: PPE port id returned by ppe_vp_get()
-@@ -671,9 +742,41 @@
+@@ -671,9 +744,76 @@
  	if (!vpt || i < 0 || i >= PPE_VP_SLOTS)
  		return NULL;
  
@@ -827,6 +908,13 @@ still holds must deliver for that flow.
 +	 * hardware forwards here would reach the wrong segment.
 +	 */
 +	if (smp_load_acquire(&vpt->slots[i].deliver_blocked))
++		return NULL;
++
++	/* A member the bridge holds out of forwarding takes no frame either:
++	 * its station entries still point at the virtual port, but the
++	 * software bridge delivers to a port only while it forwards.
++	 */
++	if (smp_load_acquire(&vpt->slots[i].stp_gated))
 +		return NULL;
 +
  	return rcu_dereference(vpt->slots[i].dev);
@@ -857,18 +945,47 @@ still holds must deliver for that flow.
 +	smp_store_release(&vpt->slots[i].deliver_blocked, blocked);
 +}
 +
++/**
++ * ppe_vp_stp_gate - Follow the bridge spanning tree state of a virtual port
++ * @ppe_dev: PPE device
++ * @vp: PPE port id of a virtual port
++ * @blocked: the bridge member is not forwarding, so it takes no frame
++ *
++ * A wireless port of an offloaded bridge is reached through a virtual port
++ * and the station entries of the bridge point at it whatever the spanning
++ * tree state of the member is. The software bridge delivers to a port only
++ * while it forwards, so the hardware may not hand it a frame either. The
++ * gate is separate from the one a parked virtual port raises: the flush
++ * retry owns that one, and a member moving back to forwarding must not
++ * release a slot whose flush still failed.
++ */
++void ppe_vp_stp_gate(struct ppe_device *ppe_dev, int vp, bool blocked)
++{
++	struct ppe_vp *vpt = ppe_dev->vp;
++	int i = vp - PPE_VP_PORT_BASE;
++
++	if (!vpt || i < 0 || i >= PPE_VP_SLOTS)
++		return;
++
++	/* Pairs with the acquire load in ppe_vp_dev(), which reads the gate
++	 * before it hands the bound device out.
++	 */
++	smp_store_release(&vpt->slots[i].stp_gated, blocked);
++}
++
  static int ppe_vp_netdev_event(struct notifier_block *nb, unsigned long event,
  			       void *ptr)
  {
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe_vp.h
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe_vp.h
-@@ -80,7 +80,9 @@
+@@ -80,7 +80,10 @@
  
  int ppe_vp_get(struct ppe_device *ppe_dev, struct net_device *dev,
  	       int priority);
 +int ppe_vp_get_dst(struct ppe_device *ppe_dev, struct net_device *dev);
  void ppe_vp_put(struct ppe_device *ppe_dev, int vp);
 +void ppe_vp_deliver_block(struct ppe_device *ppe_dev, int vp, bool blocked);
++void ppe_vp_stp_gate(struct ppe_device *ppe_dev, int vp, bool blocked);
  struct net_device *ppe_vp_dev(struct ppe_device *ppe_dev, int vp);
  void ppe_vp_uplink_show(struct ppe_device *ppe_dev, struct seq_file *seq);
  void ppe_vp_count(struct ppe_device *ppe_dev, int vp, enum ppe_vp_stat stat,

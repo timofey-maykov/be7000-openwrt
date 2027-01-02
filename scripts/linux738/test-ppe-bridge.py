@@ -418,6 +418,78 @@ alloc = body(vp_c, "static int ppe_vp_get_common(")
 assert "WRITE_ONCE(vp->slots[free].deliver_blocked, false);" in alloc, (
     "a freshly allocated slot inherits the gate of its previous owner")
 
+# 0931: a wireless member the bridge holds out of forwarding takes no
+# frame either. The station entries keep pointing at its virtual port, and
+# the delivery lookup has to refuse the slot, or the hardware hands frames
+# to a member the software bridge would have dropped. The gate is a second
+# flag, not the flush one: a member moving back to forwarding must not
+# release a slot whose flush still failed.
+assert "bool stp_gated;" in vp_c, "the virtual port slot has no spanning tree gate"
+assert "bool deliver_blocked;\n\tbool stp_gated;\n};" in vp_c, (
+    "the spanning tree gate is not a flag of the virtual port slot")
+assert "smp_load_acquire(&vpt->slots[i].stp_gated)" in dev_fn, (
+    "the delivery lookup ignores the spanning tree gate of a member")
+assert dev_fn.find("stp_gated") < dev_fn.find("rcu_dereference(vpt->slots[i].dev)"), (
+    "the delivery lookup reads the bound device before the spanning tree gate")
+gated = branch_of(dev_fn, "if (smp_load_acquire(&vpt->slots[i].stp_gated))").strip()
+if gated.startswith("{") and gated.endswith("}"):
+    gated = gated[1:-1].strip()
+assert gated == "return NULL;", (
+    f"the spanning tree branch of the delivery lookup is not an unconditional "
+    f"return NULL: {gated!r}")
+stp_fn = body(vp_c, "void ppe_vp_stp_gate(")
+assert "smp_store_release(&vpt->slots[i].stp_gated, blocked);" in stp_fn, (
+    "the spanning tree gate is not published with release semantics")
+assert "i < 0 || i >= PPE_VP_SLOTS" in stp_fn, (
+    "the spanning tree gate indexes the slot table without bounds")
+assert stp_fn.find("i < 0 || i >= PPE_VP_SLOTS") < stp_fn.find("smp_store_release"), (
+    "the spanning tree gate writes the slot before its bounds check")
+assert "WRITE_ONCE(vp->slots[free].stp_gated, false);" in alloc, (
+    "a freshly allocated slot inherits the spanning tree gate of its "
+    "previous owner")
+assert "void ppe_vp_stp_gate(struct ppe_device *ppe_dev, int vp, bool blocked);" in (
+    ppe / "ppe_vp.h").read_text(), "the spanning tree gate has no prototype"
+
+# A wireless member is a software port, so the port walk of the blocking
+# notifier never reaches it: the driver follows the attribute on its own
+# software ports, and takes the state the bridge already holds on a join
+# that reports no change.
+assert br_c.count("ppe_vp_stp_gate(") == 3, (
+    "the spanning tree gate is not called exactly from the attribute, the "
+    "join and the rejoin")
+sw_attr = body(br_c, "static bool ppe_bridge_sw_port_attr(")
+assert "SWITCHDEV_ATTR_ID_PORT_STP_STATE" in sw_attr, (
+    "the software port handler does not filter on the spanning tree attribute")
+assert "attr->u.stp_state !=" in sw_attr, (
+    "the software port handler does not read the state the attribute carries")
+assert "BR_STATE_FORWARDING" in sw_attr, (
+    "the software port handler blocks a state other than forwarding")
+assert "list_for_each_entry_rcu(sw, &pb->sw_ports, list)" in sw_attr, (
+    "the software port handler walks the list without RCU")
+assert "attr_info->handled = true;" in sw_attr, (
+    "a software port attribute is left unhandled, so the bridge treats it as "
+    "unsupported")
+assert sw_attr.find("rcu_read_lock()") < sw_attr.find("list_for_each_entry_rcu"), (
+    "the software port list is walked outside its RCU read section")
+assert sw_attr.find("rcu_read_unlock()") > sw_attr.find("list_for_each_entry_rcu"), (
+    "the software port list is walked outside its RCU read section")
+assert "return false;" in sw_attr.split("SWITCHDEV_ATTR_ID_PORT_STP_STATE")[1], (
+    "the software port handler claims an attribute it does not follow")
+blocking = body(br_c, "static int ppe_bridge_switchdev_blocking_event(")
+assert "if (ppe_bridge_sw_port_attr(pb, ptr))" in blocking, (
+    "the blocking notifier does not consult the software ports")
+assert blocking.find("ppe_bridge_sw_port_attr(pb, ptr)") < blocking.find(
+    "switchdev_handle_port_attr_set(dev, ptr,"), (
+    "the software ports are consulted after the PPE port walk already ran")
+assert "struct ppe_bridge *pb = container_of(nb, struct ppe_bridge," in blocking, (
+    "the blocking notifier does not reach the bridge from its notifier block")
+stp_join = body(br_c, "static int ppe_bridge_sw_port_add(")
+assert "br_port_get_stp_state(dev) != BR_STATE_FORWARDING" in stp_join, (
+    "a joining member keeps no gate from the state the bridge already holds")
+assert stp_join.find("list_add_tail_rcu(&sw->list, &pb->sw_ports);") < stp_join.rfind(
+    "ppe_vp_stp_gate("), (
+    "a joining member is gated before it is on the list")
+
 # The teardown cancels the retry and releases every parked entry once,
 # no double put survives it.
 destroy = body(br_c, "void ppe_bridge_destroy(")
