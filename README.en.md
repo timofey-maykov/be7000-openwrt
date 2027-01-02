@@ -13,9 +13,9 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center">
   <a href="https://beamwrt.cc/"><strong>Beam WRT website</strong></a> ·
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.12"><strong>Download firmware</strong></a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.13"><strong>Download firmware</strong></a> ·
   <a href="#beam-installer">Beam&nbsp;Installer</a> ·
-  <a href="docs/release-notes/v1.6.12.md#english">Release notes</a> ·
+  <a href="docs/release-notes/v1.6.13.md#english">Release notes</a> ·
   <a href="docs/themes.en.md">LuCI themes</a> ·
   <a href="#choose-the-right-file">Install</a> ·
   <a href="#documentation">Documentation</a>
@@ -23,21 +23,15 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><a href="README.md">Русский</a> · <strong>English</strong> · <a href="README.zh.md">中文</a></p>
 
-## 1.6.12 Slim
+## 1.6.13 Slim
 
-This 1.6.12 rebuild updates the Chinese and English LuCI translations for Wi-Fi profiles on both bands, the single-slot notice, menu entries and the Docker name field. Storage errors now show a short explanation with expandable diagnostic details.
+Fixed USB migration for settings and packages. Beam WRT now recognizes two names for the same partition. If the selected ext4 partition shares its UUID with another partition, migration stops before formatting.
 
-On first setup the router selects 160 MHz for 5 GHz when the radio and available channels support it. Upgrading keeps your existing width, including 80 MHz.
+If the new UUID is slow to appear, the router retries the read without formatting again. It checks the UUID once more before switching. If the check fails, the internal boot configuration stays unchanged.
 
-If a USB drive still holds an old system script, such as the one for 5 GHz Wi-Fi, the router checks it against known versions. On a match it runs the copy in the new firmware. Locally edited scripts stay in place.
+To move settings and packages to a new USB drive, open System → Storage in LuCI. Back up important files to your computer first. The selected partition will be formatted. Assigning an empty partition to /overlay in Mount Points does not copy settings. After reboot, the router may look as though it has been reset.
 
-We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
-
-Use the regular apk command. It looks for A73 packages first, then checks A53 and Generic if a package is missing. Kernel modules still require an exact ABI match.
-
-We fixed factory reset with USB extroot. A reset removes settings and installed packages. Files outside the system directories on the USB drive are preserved. Back up important data before resetting.
-
-The firmware reports OpenWrt 25.12.6 to applications. Check /etc/be7000-release for the Beam WRT version. The image includes Linux 7.3.10, ath12k r12 and PPE r7.
+If the USB drive already holds settings you need, do not start a new migration. Back up your configuration and check which device currently provides /overlay. Updating does not merge settings from USB and internal storage.
 
 On 1.6.11 without extroot, update Zapret Manager r11 to r14 before flashing. Otherwise the manager may be missing from the restore list. If you already upgraded and the manager is missing, reinstall zapret-manager-beam from the store.
 
@@ -53,13 +47,13 @@ On 1.6.10 with a QWRT 80 + 28 MiB layout and a KF partition, open Fixes in LuCI 
 
 </details>
 
-> Upgrade from 1.6.2 or 1.6.3 to 1.6.12. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
+> Upgrade from 1.6.2 or 1.6.3 to 1.6.13. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
 
 **Ethernet BQL is on by default.** It limits the bytes queued for transmission and can reduce latency under load. Open **Network → Hardware offload → Ethernet queue (BQL)** in LuCI to see the current state and change the setting for the next boot. You can undo a pending change before rebooting. Hardware NAT and LAN bridging have separate controls.
 
 ## LuCI themes
 
-Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
+Nimbus is the default LuCI theme in 1.6.13 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 
 | [Arrakis](docs/themes.en.md#arrakis) · From the store | [Nimbus](docs/themes.en.md#nimbus) · Default |
 | :---: | :---: |
@@ -105,7 +99,7 @@ If you changed the partition layout or use [QWRT](docs/qwrt-install.md), this in
 
 ## Choose the right file
 
-Select **1.6.12 Slim** in [Releases](https://github.com/timofey-maykov/be7000-openwrt/releases) and choose the file for your layout. Back up settings and USB data separately.
+Select **1.6.13 Slim** in [Releases](https://github.com/timofey-maykov/be7000-openwrt/releases) and choose the file for your layout. Back up settings and USB data separately.
 
 | Current firmware | What to use |
 | --- | --- |
@@ -118,7 +112,7 @@ One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB and the 111 MiB Bea
 <details>
 <summary>How to verify the image</summary>
 
-For 1.6.8, 1.6.9, 1.6.10 and 1.6.11 use the file below. Keep extroot attached. After boot check the backing device for `/overlay` and package restoration.
+For 1.6.8, 1.6.9, 1.6.10, 1.6.11 and 1.6.12 use the file below. Keep extroot attached. After boot check the backing device for `/overlay` and package restoration.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
@@ -147,11 +141,7 @@ The signed target feed for Linux 7.3.10 contains 196 APK files. Check the full A
 <details>
 <summary>What has been tested</summary>
 
-We used sysupgrade to update a physical Xiaomi BE7000 with USB extroot from an earlier 1.6.12 Slim build to the release image. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 33 configuration files and the versions of all 286 installed packages were preserved.
-
-Virtual routers upgraded from 1.6.8, 1.6.9, 1.6.10 and 1.6.11 with and without USB extroot. All eight combinations passed the first boot and two more reboots.
-
-We also tested upgrades from 1.6.10 with Beam WRT slot storage and on the QWRT 80 + 28 MiB layout with KF. On QWRT, LuCI accepted the image and the test rig simulated the flash write.
+On a virtual router with a single 80 MiB slot, we moved settings to the first of three USB partitions. We verified PPPoE, Wi-Fi, the admin password file and test files after two reboots. We also tested upgrading from 1.6.12 with and without extroot.
 
 **Earlier releases**
 

@@ -20,9 +20,8 @@ echo '18f5f74eaa95e6e0297652700af30b2447d2ab2a6c018e3eb2eef953b8ae85fe  /legacy.
 # digest to its own release metadata and reject any other download.
 case "$(sha256sum /base.bin)" in
     '37752e94f03e04f61f05444de3e091fede7972ab015aa56e028e7d3a67f50c8b  /base.bin') release=1.6.11 ;;
-    # The first 1.6.12 stays live until checks on the localized build pass.
-    '86be54ccdb678ba154c95731904fa50900043ff449fa04bacb47494d60b1febd  /base.bin') release=1.6.12 ;;
     'b7a0e71a7fcedae0d0326fc7c190d9a2bee0dbe1e268bc1e60b0a33e3adefde4  /base.bin') release=1.6.12 ;;
+    'ab0881fd87c9bbd4c7bb266019a82f0555a68109fb8972eb8b82e706ef28565a  /base.bin') release=1.6.13 ;;
     *) echo 'Unexpected release checksum' >&2; exit 1 ;;
 esac
 tar -xOf /legacy.bin sysupgrade-xiaomi_be7000/root > legacy.sq

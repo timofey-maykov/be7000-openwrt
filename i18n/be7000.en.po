@@ -1878,8 +1878,8 @@ msgstr "Beam WRT is selected for single-radio mode."
 msgid "Для одного радио сохранён прежний профиль Beam WRT."
 msgstr "The previous Beam WRT profile is saved for single-radio mode."
 
-msgid "Переключение недоступно. Нужна Beam WRT 1.6.12 на BE7000 с одним активным интерфейсом 5 ГГц, фиксированным каналом и штатными файлами радио. Проверьте, что изменения Wi-Fi применены."
-msgstr "Switching is unavailable. Use Beam WRT 1.6.12 on a BE7000 with one active 5 GHz interface, a fixed channel and the original radio files. Apply any pending Wi-Fi changes."
+msgid "Переключение недоступно. Нужна Beam WRT 1.6.13 на BE7000 с одним активным интерфейсом 5 ГГц, фиксированным каналом и штатными файлами радио. Проверьте, что изменения Wi-Fi применены."
+msgstr "Switching is unavailable. Use Beam WRT 1.6.13 on a BE7000 with one active 5 GHz interface, a fixed channel and the original radio files. Apply any pending Wi-Fi changes."
 
 msgid "Включаю прежний профиль, дождитесь восстановления сети"
 msgstr "Activating the previous profile. Wait for the network to reconnect."
@@ -1917,8 +1917,8 @@ msgstr "Wait for the other radio to finish switching"
 msgid "Не удалось перезагрузить роутер. Верните профиль Beam WRT."
 msgstr "Could not restart the router. Restore the Beam WRT profile."
 
-msgid "Нужна Beam WRT 1.6.12 с одной активной точкой 2,4 ГГц и без несохранённых изменений"
-msgstr "Requires Beam WRT 1.6.12, one active 2.4 GHz access point and no unsaved changes."
+msgid "Нужна Beam WRT 1.6.13 с одной активной точкой 2,4 ГГц и без несохранённых изменений"
+msgstr "Requires Beam WRT 1.6.13, one active 2.4 GHz access point and no unsaved changes."
 
 msgid "Роутер перезагрузится. Интернет, оба диапазона Wi-Fi и Hybrid Failover временно отключатся."
 msgstr "The router will restart. Internet, both Wi-Fi bands and Hybrid Failover will be briefly unavailable."

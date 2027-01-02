@@ -11,8 +11,8 @@ python3 - <<'PY'
 import json
 v=json.load(open('meta1610'))
 assert v['version']['version']=='1.6.10'
-v['version']['version']='1.6.12'
-json.dump(v,open('meta1612','w'))
+v['version']['version']='1.6.13'
+json.dump(v,open('meta1613','w'))
 PY
 bash /repo/scripts/rc5/nimbus
 cd root || exit 1
@@ -78,6 +78,8 @@ if [[ -d /previous/support/feed ]];then
 fi
 install -m644 /repo/scripts/rc5/storage/81_beam_scripts root/lib/preinit/
 python3 /repo/scripts/rc5/luci/install.py root
+python3 /repo/scripts/rc5/release-1613.py root
+sh /repo/scripts/rc5/test-openwrt root
 python3 /repo/scripts/rc5/storage/rom-scripts.py root
 # Reject a stale driver even if its kernel ABI and signature are valid.
 chroot root /usr/bin/apk list -I kmod-qcom-ppe | grep -F 'kmod-qcom-ppe-7.3.10-r7 '
@@ -87,13 +89,13 @@ test ! -e root/etc/init.d/beam-r12 && test ! -e root/usr/share/beam-r12 || exit 
 chroot root /usr/bin/apk --no-network --repositories-file /dev/null add --simulate --no-scripts
 mksquashfs root "$dir/root" -noappend -comp xz -b 262144 -no-xattrs -all-root -no-progress -processors 4
 tar --sort=name --owner=0 --group=0 --numeric-owner -cf sys.bin "$dir"
-fwtool -I meta1612 sys.bin
+fwtool -I meta1613 sys.bin
 fwtool -i check.meta sys.bin
-cmp meta1612 check.meta
+cmp meta1613 check.meta
 for name in root kernel;do tar -xOf sys.bin "$dir/$name" |cmp - "$dir/$name";done
 test "$(stat -c%s sys.bin)" -lt $((32116*1024))
-image=beam-1.6.12-slim-lab.bin
-if [ "${BEAM_RC_SIGNED:-0}" = 1 ];then image=beam-1.6.12-slim-rc${BEAM_RC_NUMBER:-1}.bin;fi
+image=beam-1.6.13-slim-lab.bin
+if [ "${BEAM_RC_SIGNED:-0}" = 1 ];then image=beam-1.6.13-slim-rc${BEAM_RC_NUMBER:-1}.bin;fi
 cp sys.bin "/result/$image"
 cp -r root/etc/apk /result/
 cp root/etc/be7000-release /result/

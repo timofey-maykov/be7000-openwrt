@@ -32,6 +32,33 @@ $line"
 reject er_find "$id"
 fixture="/dev/ubi0: UUID=\"$id\" TYPE=\"ext4\""
 reject er_find "$id"
+# The lab has no physical USB nodes. Substitute only the two kernel number
+# probes and exercise the actual block-info parser and ambiguity policy.
+(
+	mkdir "$lab/sda1"
+	echo '8:1' >"$lab/sda1/dev"
+	sed "s|/sys/class/block/|$lab/|g" /lib/functions/be7000-extroot-check.sh >"$lab/check"
+	. "$lab/check"
+	er_devno() {
+		case "$1" in
+			/dev/sda1) echo '8:1' ;;
+			/dev/vda1) echo "$alias_number" ;;
+			*) return 1 ;;
+		esac
+	}
+	fixture="/dev/vda1: UUID=\"$id\" TYPE=\"ext4\"
+$line"
+	alias_number=8:1
+	[ "$(er_find "$id")" = /dev/sda1 ]
+	alias_number=8:2
+	reject er_find "$id"
+	fixture="$line
+/dev/sdb1: UUID=\"$id\" TYPE=\"ext4\""
+	reject er_find "$id"
+	fixture="/dev/sda1: PARTUUID=\"$id\" TYPE=\"ext4\""
+	reject er_find "$id"
+	echo 'PASS extroot aliases, different devices and PARTUUID'
+)
 fixture=$line
 er_idle() { [ "$busy" = 0 ]; }
 busy=0 result=0 log=''

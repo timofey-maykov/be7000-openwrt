@@ -2,9 +2,9 @@
 
 # LuCI themes
 
-**1.6.12 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.13 Slim** · [Beam Home on your phone](beam-home.en.md)
 
-Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
+Nimbus is the default LuCI theme in 1.6.13 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 
 Choose the start page independently of the theme. Under **System → System → Language and Style**, set **Start page** to **Overview** or **Beam Home** and click **Save & Apply**. To select **Vantage**, install it in Add-ons first.
 
@@ -80,7 +80,7 @@ Installing Arrakis keeps your current theme active. If the old styles remain aft
 
 Switch back to the built-in Nimbus theme before removing an optional theme.
 
-If LuCI stops opening in 1.6.12 Slim, restore Nimbus over SSH after checking for pending LuCI changes with `uci changes luci`.
+If LuCI stops opening in 1.6.13 Slim, restore Nimbus over SSH after checking for pending LuCI changes with `uci changes luci`.
 
 ```sh
 test -f /www/luci-static/nimbus/cascade.css && uci set luci.main.mediaurlbase=/luci-static/nimbus && uci commit luci

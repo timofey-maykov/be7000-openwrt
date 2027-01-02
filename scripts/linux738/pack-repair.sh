@@ -12,9 +12,9 @@ set -eu
 : "${KEYS:?}" "${RESCUE_KEY:?}"
 [ "$#" = 3 ] || exit 2
 release=$1 rules=$2 dest=$3
-case "$release" in 1.6.8|1.6.12|1.6.11|1.6.10|1.6.9|1.6.9-rc[123]) ;; *) exit 2;; esac
+case "$release" in 1.6.8|1.6.13|1.6.12|1.6.11|1.6.10|1.6.9|1.6.9-rc[123]) ;; *) exit 2;; esac
 case "$release" in
-    1.6.11|1.6.12) abi=d1612314de91e93cef8bb13dae47aa1b ;;
+    1.6.11|1.6.12|1.6.13) abi=d1612314de91e93cef8bb13dae47aa1b ;;
     1.6.9|1.6.10) abi=57e9df598282deb3ba311cb1ec2638b1 ;;
     *) abi=633d07812d0a02b6c9911f82074f5e29 ;;
 esac
@@ -56,9 +56,9 @@ if [ -n "${LEGACY:-}" ];then
         cp "$LEGACY/$hash.sh" "$work/feed/"
     done
 fi
-if [ "$release" = 1.6.9 ] || [ "$release" = 1.6.10 ] || [ "$release" = 1.6.11 ] || [ "$release" = 1.6.12 ]; then
+if [ "$release" = 1.6.9 ] || [ "$release" = 1.6.10 ] || [ "$release" = 1.6.11 ] || [ "$release" = 1.6.12 ] || [ "$release" = 1.6.13 ]; then
     theme=Arrakis css=arrakis
-    if [ "$release" = 1.6.12 ]; then theme=Nimbus css=nimbus; fi
+    if [ "$release" = 1.6.12 ] || [ "$release" = 1.6.13 ]; then theme=Nimbus css=nimbus; fi
     script=$work/dashboard.sh
     sed -e "s/VERSION=1[.]6[.]9 /VERSION=$release /" \
         -e "s/KERNEL=57e9df598282deb3ba311cb1ec2638b1 /KERNEL=$abi /" \

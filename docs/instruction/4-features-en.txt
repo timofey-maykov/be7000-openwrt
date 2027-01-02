@@ -21,7 +21,7 @@ We fixed factory reset with USB extroot. A reset removes settings and installed 
 
 For a first IPsec installation, search for strongswan-default. The verified set contains 43 userspace packages and 10 kernel modules. Back up any existing IPsec settings and review the plan. A conflict stops installation.
 
-Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
+Nimbus is the default LuCI theme in 1.6.13 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 
 Packages
 
@@ -110,11 +110,7 @@ Kernel modules for transparent proxying.
 
 What has been tested
 
-We used sysupgrade to update a physical Xiaomi BE7000 with USB extroot from an earlier 1.6.12 Slim build to the release image. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 33 configuration files and the versions of all 286 installed packages were preserved.
-
-Virtual routers upgraded from 1.6.8, 1.6.9, 1.6.10 and 1.6.11 with and without USB extroot. All eight combinations passed the first boot and two more reboots.
-
-We also tested upgrades from 1.6.10 with Beam WRT slot storage and on the QWRT 80 + 28 MiB layout with KF. On QWRT, LuCI accepted the image and the test rig simulated the flash write.
+On a virtual router with a single 80 MiB slot, we moved settings to the first of three USB partitions. We verified PPPoE, Wi-Fi, the admin password file and test files after two reboots. We also tested upgrading from 1.6.12 with and without extroot.
 
 Measurements from earlier releases
 

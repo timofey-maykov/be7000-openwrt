@@ -27,7 +27,8 @@ install -m644 "$here"/{79_zz_beam_storage,83_beam_storage_lan} "$r/lib/preinit/"
 install -m755 "$here/beam-theme-db" "$r/usr/libexec/"
 install -m755 "$here/init" "$r/etc/init.d/beam-storage"
 for x in S01 K01;do ln -s ../init.d/beam-storage "$r/etc/rc.d/${x}beam-storage";done
-for f in sbin/firstboot lib/preinit/78_be7000_factory_reset;do
+for f in sbin/firstboot lib/preinit/78_be7000_factory_reset \
+         lib/functions/be7000-extroot-check.sh usr/sbin/be7000-extroot;do
  install -m755 "$here/../../../overlay-files/$f" "$r/$f"
 done
 sed -i 's/beam-guard-slot/beam-storage-slot/g;s/bg_slot_replay/bs_slot_replay/g;s/Beam Guard/Beam storage/g' "$r/lib/functions/be7000-extroot-check.sh"

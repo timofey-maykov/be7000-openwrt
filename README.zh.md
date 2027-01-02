@@ -13,9 +13,9 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center">
   <a href="https://beamwrt.cc/"><strong>Beam WRT 官网</strong></a> ·
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.12"><strong>下载固件</strong></a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.13"><strong>下载固件</strong></a> ·
   <a href="#beam-installer">Beam&nbsp;Installer</a> ·
-  <a href="docs/release-notes/v1.6.12.md#中文">更新内容</a> ·
+  <a href="docs/release-notes/v1.6.13.md#中文">更新内容</a> ·
   <a href="docs/themes.zh.md">LuCI 主题</a> ·
   <a href="#该下载哪个文件">安装</a> ·
   <a href="#文档">文档</a>
@@ -23,21 +23,15 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><a href="README.md">Русский</a> · <a href="README.en.md">English</a> · <strong>中文</strong></p>
 
-## 1.6.12 Slim
+## 1.6.13 Slim
 
-本次重新构建的 1.6.12 完善了 LuCI 的中文和英文翻译，涵盖两个频段的 Wi-Fi 配置方案、单固件槽位提示、菜单和 Docker 名称输入提示。连接存储设备失败时会显示简要说明，展开即可查看诊断详情。
+修复了将配置和软件包迁移到 USB 存储设备时的问题。现在可以识别同一分区的两个设备名。如果选中的 ext4 分区与其他分区的 UUID 相同，系统会在格式化前停止迁移。
 
-首次设置时，如果无线模块和当地可用信道支持，5 GHz 频段会默认使用 160 MHz 频宽。升级会保留原有设置，包括手动选择的 80 MHz。
+如果格式化后暂时读不到新的 UUID，路由器会重试读取，无需再次格式化。切换前还会重新核对 UUID，检查失败时会保留内置存储中的原有启动配置。
 
-如果 USB 存储设备中还留有旧版系统脚本（例如 5 GHz Wi-Fi 配置脚本），路由器会核对其内容。确认与已知旧版本一致后，路由器会运行新固件中的脚本。用户自行修改的脚本会保留。
+要把配置和软件包迁移到新的 U 盘，请在 LuCI 中打开“系统 → 存储”。请先将重要文件备份到电脑，所选分区会被格式化。在“挂载点”中手动将空分区挂载到 /overlay 不会复制原配置，重启后可能看起来像恢复了出厂设置。
 
-已移除 Beam Guard。商店会立即安装软件包，安装后不再自动回滚，请提前备份设置。
-
-直接使用 apk 即可。优先查找 A73 软件包，未找到时依次查找 A53 和 Generic。内核模块仍须与内核 ABI 完全匹配。
-
-修复了使用 USB extroot 时恢复出厂设置的问题。重置会清除设置和安装的软件包，保留 USB 存储设备系统目录以外的文件。重置前请备份重要数据。
-
-应用程序识别到的系统为 OpenWrt 25.12.6。Beam WRT 版本见 /etc/be7000-release。镜像包含 Linux 7.3.10、ath12k r12 和 PPE r7。
+如果 U 盘中已有需要保留的配置，请勿重新发起迁移。先备份配置，确认当前的 /overlay 来自哪个设备。升级不会自动合并 U 盘和内置存储中的两份配置。
 
 在未启用 extroot 的 1.6.11 上，如果安装了 Zapret Manager r11，请先升级到 r14，否则管理器可能不会列入恢复清单。如果升级后找不到管理器，请在商店重新安装 zapret-manager-beam。
 
@@ -53,13 +47,13 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 </details>
 
-> 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.12。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
+> 如果你正在使用 1.6.2 或 1.6.3，请升级到 1.6.13。这两个版本因 PPE 内存泄漏已下架。关闭 BQL 也无法避免该问题。
 
 **以太网 BQL 默认开启。** 它限制发送队列中的字节数，有助于降低网络繁忙时的延迟。在 LuCI 的 **网络 → 硬件加速 → 以太网队列 (BQL)** 中可以查看当前状态和下次启动时的设置，重启前可撤销更改。无需更改硬件 NAT 或 LAN 桥接设置。
 
 ## LuCI 主题
 
-1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
+1.6.13 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
 
 | [Arrakis](docs/themes.zh.md#arrakis) · 从商店安装 | [Nimbus](docs/themes.zh.md#nimbus) · 默认主题 |
 | :---: | :---: |
@@ -105,7 +99,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 ## 该下载哪个文件
 
-在[发布页](https://github.com/timofey-maykov/be7000-openwrt/releases)选择 **1.6.12 Slim**，按分区布局选择文件。请分别备份配置和 USB 数据。
+在[发布页](https://github.com/timofey-maykov/be7000-openwrt/releases)选择 **1.6.13 Slim**，按分区布局选择文件。请分别备份配置和 USB 数据。
 
 | 当前固件 | 操作 |
 | --- | --- |
@@ -118,7 +112,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <details>
 <summary>如何验证固件</summary>
 
-从 1.6.8、1.6.9、1.6.10 或 1.6.11 升级时请使用以下文件。保持 extroot 连接，启动后检查 `/overlay` 的挂载来源和软件包恢复情况。
+从 1.6.8、1.6.9、1.6.10、1.6.11 或 1.6.12 升级时请使用以下文件。保持 extroot 连接，启动后检查 `/overlay` 的挂载来源和软件包恢复情况。
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
@@ -147,11 +141,7 @@ Linux 7.3.10 的目标软件源包含 196 个已签名的 APK 文件。安装内
 <details>
 <summary>测试过的内容</summary>
 
-在启用了 USB extroot 的小米 BE7000 实机上，我们通过 sysupgrade 从 1.6.12 Slim 的早期构建升级至正式版。首次启动及再次重启后，双频 Wi-Fi、互联网和 Hybrid Failover 均正常工作。33 个配置文件和全部 286 个已安装软件包的版本保持不变。
-
-虚拟路由器分别从 1.6.8、1.6.9、1.6.10 和 1.6.11 升级，启用和未启用 USB extroot 的八种组合均通过首次启动和两次重启测试。
-
-还验证了从 1.6.10 升级的两种布局，包括 Beam WRT 合并槽位及带 KF 分区的 QWRT 80 + 28 MiB。QWRT 通过 LuCI 上传并校验镜像，测试环境模拟了写入闪存的过程。
+在单槽 80 MiB 的虚拟路由器上，我们将配置迁移到 U 盘三个分区中的第一个。重启两次后，核对了 PPPoE、Wi-Fi 配置、管理员密码文件和测试文件。也验证了从 1.6.12 升级的情况，包括启用和未启用 extroot 的两种环境。
 
 **早期版本的结果**
 

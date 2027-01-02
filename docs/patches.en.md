@@ -2,7 +2,7 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
-**1.6.12 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.13 Slim** · [Beam Home on your phone](beam-home.en.md)
 
 Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r7. The kernel includes XFRM. IPsec modules are available separately for the matching kernel ABI. Beam WRT uses Xiaomi board data on both bands and retains per-device calibration. You can try the previous Beam WRT data for each band. The 2.4 GHz trial requires a reboot. If you do not confirm the trial in time, the previous selection is restored.
 

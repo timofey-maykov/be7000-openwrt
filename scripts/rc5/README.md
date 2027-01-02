@@ -1,7 +1,19 @@
 # Beam WRT Slim for Xiaomi BE7000
 
-The current builder targets 1.6.12. For a historical image use the matching
+The current builder targets 1.6.13. For a historical image use the matching
 release checkout and its pins.
+
+## Slim 1.6.13 and USB migration
+
+The storage helpers check the block device identity before migrating the
+overlay, retry stale UUID reads after formatting and verify the UUID again
+before activation. Use the storage page to copy settings to a new drive.
+Assigning an empty partition to `/overlay` by hand does not copy files.
+
+The build retains the pinned 1.6.12 input stage. After installing LuCI and
+the storage scripts, `finish-xfrm` runs `release-1613.py` to update the
+runtime version, recovery copies and their checksums. The APK manifest and
+kernel ABI stay unchanged. The final sysupgrade metadata must say 1.6.13.
 
 ## Slim 1.6.12 and PPE r7
 

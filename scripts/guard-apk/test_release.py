@@ -25,7 +25,7 @@ class Release(unittest.TestCase):
     def test_policy(self):
         for old in ['1.6.8','1.6.9','1.6.10']:
             self.assertFalse(gate.required(old))
-        for new in ['1.6.11','1.6.12','1.7.0','2.0.0']:
+        for new in ['1.6.11','1.6.12','1.6.13','1.7.0','2.0.0']:
             self.assertTrue(gate.required(new))
         for bad in ['',None,'1.6.11-rc','v1.6.11']:
             with self.assertRaises(ValueError):

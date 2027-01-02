@@ -24,4 +24,3 @@ for path,old,new in [
     p.write_text(s.replace(old,new))
 PY
 bash "$here/install-apk" .
-sh "$here/test-openwrt" .

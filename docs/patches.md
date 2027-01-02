@@ -2,9 +2,9 @@
 
 [English](patches.en.md) · [中文](patches.zh.md)
 
-**1.6.12 Slim** · [Beam Home на телефоне](beam-home.md)
+**1.6.13 Slim** · [Beam Home на телефоне](beam-home.md)
 
-В 1.6.12 Slim используем Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 и PPE r7.
+В 1.6.13 Slim используем Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 и PPE r7.
 
 В ядре уже включили XFRM, модули IPsec можно поставить из фида под новый ABI.
 

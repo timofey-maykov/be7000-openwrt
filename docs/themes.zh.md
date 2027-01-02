@@ -2,9 +2,9 @@
 
 # LuCI 主题
 
-**1.6.12 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+**1.6.13 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
 
-1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
+1.6.13 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
 
 起始页和主题可以分别设置。在**系统 → 系统 → 语言和界面**中找到**起始页**，选择**概览**或 **Beam Home**，然后点击**保存并应用**。如需选择 **Vantage**，请先在附加组件中安装它。
 
@@ -80,7 +80,7 @@ apk update && apk add --upgrade luci-theme-arrakis
 
 卸载其他主题前，请先切换到内置的 Nimbus 主题。
 
-如 1.6.12 Slim 的 LuCI 无法打开，请通过 SSH 用 `uci changes luci` 检查未提交的设置，再恢复 Nimbus。
+如 1.6.13 Slim 的 LuCI 无法打开，请通过 SSH 用 `uci changes luci` 检查未提交的设置，再恢复 Nimbus。
 
 ```sh
 test -f /www/luci-static/nimbus/cascade.css && uci set luci.main.mediaurlbase=/luci-static/nimbus && uci commit luci

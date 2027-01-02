@@ -2,13 +2,13 @@
 
 [Русская версия](building.md) · [中文](building.zh.md)
 
-**1.6.12 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.13 Slim** · [Beam Home on your phone](beam-home.en.md)
 
 [Build and verification](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 196 APK
 
 `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1`
 
-For 1.6.12 use signed PPE r7 and wpad r4 packages and verify the list of known scripts on extroot. See the [builder guide](../scripts/rc5/README.md) for inputs and feed checks.
+For 1.6.13 use signed PPE r7 and wpad r4 packages and verify the list of known scripts on extroot. See the [builder guide](../scripts/rc5/README.md) for inputs and feed checks.
 
 ## Building 1.6.11
 

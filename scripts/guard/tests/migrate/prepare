@@ -45,7 +45,7 @@ for gen in old new;do
             *) exit 2;;
         esac
     else
-        grep -Fxq VERSION=1.6.12 "$root/etc/be7000-release"
+        grep -Fxq VERSION=1.6.13 "$root/etc/be7000-release"
         mkdir "$root"/pkgs/{mods,packages,base}
         cp /feed/targets/*/*/d1612314de91e93cef8bb13dae47aa1b/packages/{packages.adb,kmod-dummy-7.3.10-r4.apk} "$root/pkgs/mods/"
         cp /feed/main-d958caf/aarch64_cortex-a73/packages/{packages.adb,htop-3.5.1-r1.apk,tree-2.3.1-r1.apk,wget-ssl-1.25.0-r5.apk} "$root/pkgs/packages/"

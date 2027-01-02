@@ -40,17 +40,45 @@ er_early_nodes() {
 	return 0
 }
 
-er_find() {
-	local info
-	# The timeout watchdog must not keep Beam Guard locked after preinit.
-	info=$(timeout -k 2 6 block info 8>&- 2>/dev/null) || return 2
-	printf '%s\n' "$info" | awk -v uuid="$1" '
-		index(tolower($0), " uuid=\"" tolower(uuid) "\"") {
-			n++
-			if ($1 ~ /^\/dev\/(sd[a-z][0-9]*|mmcblk[0-9]+p[0-9]+):$/ && / TYPE="ext4"/)
-				dev=substr($1,1,length($1)-1)
+# BusyBox in this image has no stat applet. Use the device numbers of the
+# block special file, not its inode or the device holding /dev.
+er_devno() {
+	[ -b "$1" ] && [ ! -L "$1" ] || return 1
+	LC_ALL=C ls -ln "$1" | awk '
+		$1 ~ /^b/ && $5 ~ /^[0-9]+,$/ && $6 ~ /^[0-9]+$/ {
+			sub(/,$/, "", $5); print $5 ":" $6; ok=1
 		}
-		END { if (!n) exit 1; if (n!=1 || !dev) exit 3; print dev }'
+		END { if (!ok) exit 1 }'
+}
+
+er_find() {
+	local info matches dev name number actual
+	# Do not let timeout watchdogs inherit the operation or storage lock.
+	info=$(timeout -k 2 6 block info 7>&- 8>&- 2>/dev/null) || return 2
+	matches=$(printf '%s\n' "$info" | awk -v uuid="$1" '
+		index(tolower($0), " uuid=\"" tolower(uuid) "\"") {
+			if ($1 !~ /^\/dev\/[a-zA-Z0-9_-]+:$/ || !/ TYPE="ext4"/ || seen[$1]++) bad=1
+			path=substr($1,1,length($1)-1)
+			if ($1 ~ /^\/dev\/(sd[a-z][0-9]*|mmcblk[0-9]+p[0-9]+):$/) {
+				if (dev) bad=1
+				dev=path
+			} else aliases=aliases " " path
+			n++
+		}
+		END { if (!n) exit 1; if (bad || !dev) exit 3; print dev aliases }') || return $?
+	# Multiple paths are safe only with one supported name and proof that
+	# every node denotes the same partition. Never pick the first UUID hit.
+	dev=${matches%% *}
+	if [ "$dev" != "$matches" ]; then
+		read -r number <"/sys/class/block/${dev##*/}/dev" || return 3
+		# The awk allowlist above excludes whitespace and glob characters.
+		local IFS=' '
+		for name in $matches; do
+			actual=$(er_devno "$name") || return 3
+			[ "$actual" = "$number" ] || return 3
+		done
+	fi
+	printf '%s\n' "$dev"
 }
 
 er_idle() {
@@ -77,7 +105,7 @@ er_idle() {
 er_check() {
 	local rc=0
 	# Always probe without writes first. Bound the log and runtime.
-	(ulimit -f 128; LC_ALL=C timeout -k 3 60 /usr/sbin/e2fsck -fn "$1" 8>&-) >/tmp/be7000-extroot-check.log 2>&1 || rc=$?
+	(ulimit -f 128; LC_ALL=C timeout -k 3 60 /usr/sbin/e2fsck -fn "$1" 7>&- 8>&-) >/tmp/be7000-extroot-check.log 2>&1 || rc=$?
 	case "$rc" in
 	0) if grep -Eiq 'skipping journal recovery|[?] no$|count wrong|warning:|error|corrupt' /tmp/be7000-extroot-check.log; then
 			er_reason=damaged

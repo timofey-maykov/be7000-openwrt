@@ -96,7 +96,7 @@ write_extroot_config() (
 )
 
 stage_extroot_config() (
-	local dir="$1" uuid="$2" savedir delay
+	local dir="$1" uuid="$2" savedir delay sections section
 	[ -n "$uuid" ] || exit 1
 	case "$uuid" in *[!A-Za-z0-9-]*) return 1 ;; esac
 	ensure_fstab_config "$dir" || exit 1
@@ -105,6 +105,13 @@ stage_extroot_config() (
 	if uci -q -c "$dir" -t "$savedir" get fstab.extroot >/dev/null; then
 		uci -q -c "$dir" -t "$savedir" delete fstab.extroot || exit 1
 	fi
+	# An older manual /overlay entry must not win over the verified copy.
+	# Work only on the staged fstab, keeping other mounts and their options.
+	sections=$(uci -q -c "$dir" -t "$savedir" show fstab) || exit 1
+	for section in $(printf '%s\n' "$sections" | sed -n 's/^fstab\.\([^.=]*\)=mount$/\1/p'); do
+		[ "$(uci -q -c "$dir" -t "$savedir" get "fstab.$section.target")" = /overlay ] || continue
+		uci -q -c "$dir" -t "$savedir" set "fstab.$section.enabled=0" || exit 1
+	done
 	uci -q -c "$dir" -t "$savedir" set fstab.extroot=mount || exit 1
 	uci -q -c "$dir" -t "$savedir" set fstab.extroot.target=/overlay || exit 1
 	uci -q -c "$dir" -t "$savedir" set "fstab.extroot.uuid=$uuid" || exit 1
@@ -341,6 +348,39 @@ activate_extroot() (
 	exit 1
 )
 
+# A missing device, an unreadable scan and an ambiguous UUID need different
+# diagnostics. Keep the same checks for fresh transfers and reconnections.
+extroot_disk() {
+	local disk
+	disk=$(er_find "$1") || case "$?" in
+		1) die "UUID изменился" ;;
+		2) die "Не удалось определить UUID накопителя" ;;
+		*) die "Устройство не найдено или UUID повторяется" ;;
+	esac
+	printf '%s\n' "$disk"
+}
+
+# A freshly formatted partition may not yet have current block metadata.
+# Retry reads only, never mkfs. Ignore PARTUUID and other devices.
+extroot_uuid() {
+	local dev="$1" info uuid attempt
+	for attempt in 1 2 3; do
+		[ "$attempt" = 1 ] || sleep 1
+		info=$(block info "$dev" 2>/dev/null) || continue
+		case "$info" in "$dev: "*' TYPE="ext4"'*) ;; *) continue ;; esac
+		uuid=$(printf '%s\n' "$info" | sed -n 's/.* UUID="\([^"]*\)".*/\1/p')
+		er_uuid "$uuid" || continue
+		if [ -n "${2:-}" ]; then
+			[ "$uuid" = "$2" ] || continue
+		else
+			case "$info" in *" LABEL=\"$LABEL\""*) ;; *) continue ;; esac
+		fi
+		printf '%s\n' "$uuid"
+		return 0
+	done
+	return 1
+}
+
 cmd_use() {
 	local dev="$1" yes="$2" do_reboot="$3" uuid cfg="${BE7000_EXTROOT_CONFIG:-/etc/config}"
 	be7000_factory_reset_pending && die "factory reset is pending; extroot changes are deferred"
@@ -368,6 +408,9 @@ cmd_use() {
 		exit 1
 	fi
 
+	. /lib/functions/be7000-extroot-check.sh
+	# Files deleted at the Unix epoch would have invalid ext4 i_dtime.
+	if [ "$(date +%s)" = 0 ]; then sleep 1; fi
 	command -v mkfs.ext4 >/dev/null || die "mkfs.ext4 is missing"
 	[ ! -L "$cfg/fstab" ] && { [ ! -e "$cfg/fstab" ] || [ -f "$cfg/fstab" ]; } || die "unsafe fstab"
 	[ "$src" = "$(be7000_overlay_path)" ] && [ "$current" = "$(current_overlay_device)" ] || die "overlay changed"
@@ -384,8 +427,7 @@ cmd_use() {
 	mount "$dev" "$MNT" || { rmdir "$MNT"; die "cannot mount $dev"; }
 	trap 'umount "$MNT" && rmdir "$MNT"' EXIT
 
-	uuid="$(block info "$dev" 2>/dev/null | sed -n 's/.*UUID="\([^"]*\)".*/\1/p')"
-	[ -n "$uuid" ] || die "cannot read the UUID of $dev"
+	uuid=$(extroot_uuid "$dev" "${SLOT_UUID:-}") || die "cannot read the UUID of $dev"
 
 	echo "Copying the current overlay from $src"
 	prepare_usb_overlay "$src" "$MNT" "$uuid" || die "USB overlay preparation failed, internal settings unchanged"
@@ -393,6 +435,9 @@ cmd_use() {
 	umount "$MNT" || die "cannot unmount $dev"
 	trap - EXIT
 	rmdir "$MNT"
+	local selected
+	selected=$(extroot_disk "$uuid") || exit 1
+	[ "$selected" = "$dev" ] || die "UUID изменился"
 	activate_extroot "$cfg" "$uuid" "$current" || die "could not activate extroot"
 	echo "Done. The change takes effect on the next boot."
 	if [ "$do_reboot" = 1 ]; then sync; reboot; fi

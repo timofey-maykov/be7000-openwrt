@@ -8,7 +8,7 @@ Open **Services → Beam WRT Package Store**. Search and downloads require inter
 
 **Website builder.** [Build a sysupgrade](https://beamwrt.cc/#build) with your packages. Supported recipes can build missing dependencies and kernel modules require an exact ABI match. The LuCI store can open a JSON package list for the same device and version or save a local network, memory and storage snapshot.
 
-## Compatibility in 1.6.12
+## Compatibility in 1.6.13
 
 A73 has priority. Only verified builds are available for A53 and Generic. The compatibility feed includes `dos2unix`, `xxd`, `pigz`, `jq-full` and its dependency `oniguruma5`. Keep the supplied feeds.
 

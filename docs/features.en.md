@@ -2,7 +2,7 @@
 
 [Русский](features.md) · [中文](features.zh.md)
 
-**1.6.12 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.13 Slim** · [Beam Home on your phone](beam-home.en.md)
 
 The firmware reports OpenWrt 25.12.6 to applications. Check /etc/be7000-release for the Beam WRT version. The image includes Linux 7.3.10, ath12k r12 and PPE r7.
 
@@ -16,7 +16,7 @@ Update Zapret Manager to r14 and upgrade both zapret2 and luci-app-zapret2 to 1.
 
 All 21 Flowseal profiles use domains for QUIC (UDP 443) and IP addresses or subnets for games and voice traffic. Exclusions take priority. After moving from r13 or editing the lists, select the profile again and choose Import and apply.
 
-Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
+Nimbus is the default LuCI theme in 1.6.13 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 
 We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
 
@@ -32,7 +32,7 @@ Beam WRT is OpenWrt for the Xiaomi BE7000 RC06.
 
 ## How Beam WRT differs from other firmware
 
-**Kernel and Wi-Fi.** Beam WRT 1.6.12 uses Linux 7.3.10 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
+**Kernel and Wi-Fi.** Beam WRT 1.6.13 uses Linux 7.3.10 and Wi-Fi backports 7.2. The factory firmware uses Linux 5.4.164.
 
 [Build and verification](../scripts/rc5/README.md)
 
@@ -146,18 +146,14 @@ The full list of changes is in [CHANGELOG.en.md](../CHANGELOG.en.md).
 - Moving settings and packages to a USB disk with one button on System, Storage.
 - Docker with ready-made container sets (AdGuard Home, Home Assistant, Portainer and more) on Services, "Docker: stacks". The firewall for the containers is set up by itself, including the networks of compose stacks, and Docker works together with Hybrid Failover.
 - LEDs: the LED Configuration page has a State (Beam WRT) trigger, any LED can show a process, an address or the result of a command. The amber network LED shows Wi-Fi 2.4 GHz traffic.
-- Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
+- Nimbus is the default LuCI theme in 1.6.13 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 - The interface in Russian, English and Chinese.
 - UPnP, off by default.
 - Kernel modules for transparent proxying.
 
 ## Hardware and lab checks
 
-We used sysupgrade to update a physical Xiaomi BE7000 with USB extroot from an earlier 1.6.12 Slim build to the release image. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 33 configuration files and the versions of all 286 installed packages were preserved.
-
-Virtual routers upgraded from 1.6.8, 1.6.9, 1.6.10 and 1.6.11 with and without USB extroot. All eight combinations passed the first boot and two more reboots.
-
-We also tested upgrades from 1.6.10 with Beam WRT slot storage and on the QWRT 80 + 28 MiB layout with KF. On QWRT, LuCI accepted the image and the test rig simulated the flash write.
+On a virtual router with a single 80 MiB slot, we moved settings to the first of three USB partitions. We verified PPPoE, Wi-Fi, the admin password file and test files after two reboots. We also tested upgrading from 1.6.12 with and without extroot.
 
 Xiaomi settings import was exercised with sample configurations. Run `be7000-stock-import preview` to inspect detected settings without writing them.
 

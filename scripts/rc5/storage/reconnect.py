@@ -40,7 +40,7 @@ resume)
     [ ! -e /tmp/be7000-usb-disabled ] || die "USB disabled"
     . /lib/functions/be7000-extroot-check.sh
     er_uuid "$DEV" || die "invalid UUID"
-    disk=$(er_find "$DEV") || die "Устройство не найдено или UUID повторяется"
+    disk=$(extroot_disk "$DEV") || exit 1
     exec /usr/sbin/be7000-extroot-repair --device "$disk" --expected "$DEV"
     ;;
 repair)'''),
