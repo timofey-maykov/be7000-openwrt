@@ -7,6 +7,7 @@
 
 
 """Rebuild only the in-image ath12k package, keeping the public ABI feed immutable."""
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
@@ -41,6 +42,13 @@ for filename, module in modules.items():
     if payload == (Path('root') / rel / filename).read_bytes():
         raise RuntimeError(f'{filename} unchanged from the installed module')
     checks[filename] = check
+
+# stage169 builds the legacy list from signed packages only, so the r8
+# modules shipped in the image are missing from it. Without their hashes
+# an upgraded RC box keeps loading the overlay r8 copy and r9 never loads.
+legacy = {}
+for filename in modules:
+    legacy[f'{rel}/{filename}'] = sha256((Path('root') / rel / filename).read_bytes()).hexdigest()
 
 # Private staging key, offline transaction only. Neither key reaches the
 # router, the temporary APK is never published in the feed.
@@ -87,3 +95,16 @@ with TemporaryDirectory() as tmp:
         raise RuntimeError('Unexpected changes to installed packages')
     for filename, check in checks.items():
         run('cmp', str(check), str(Path('root') / rel / filename))
+
+# The legacy list maps an overlay path to every known-good hash: append
+# the pre-upgrade r8 bytes so compat169 can rebind them to the ROM copy
+# after r9 lands in the image.
+legacy_path = Path('root/usr/share/beam-169/legacy')
+entries = {}
+for line in legacy_path.read_text().splitlines():
+    name, hashes = line.split()
+    entries[name] = set(hashes.split(','))
+for name, digest in legacy.items():
+    entries.setdefault(name, set()).add(digest)
+legacy_path.write_text(''.join(f'{name} {",".join(sorted(values))}\n'
+                               for name, values in sorted(entries.items())))
