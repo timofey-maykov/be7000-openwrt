@@ -1,0 +1,9 @@
+{
+  "package": "luci-app-adblock-fast",
+  "state": "ready",
+  "dependencies": [
+    "adblock-fast"
+  ],
+  "size": 201175,
+  "kernel": null
+}
