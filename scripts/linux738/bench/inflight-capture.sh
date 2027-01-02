@@ -69,7 +69,10 @@ run_leg() { # label, iperf3 args
   # -i 1 makes iperf3 write an interval line per second, so the script can see
   # when bytes actually flow. Without it the whole report arrives at the end
   # and a slow connection setup would leave the snapshot over idle traffic.
-  R2 "iperf3 -c $RELAY_IP -p $RELAY_PORT -P $STREAMS -t $DUR -i 1 $args" >"$dir" 2>&1 &
+  # --forceflush needs iperf3 3.1.5 or later on CLIENT_HOST: over ssh there is
+  # no tty, so stdout is block buffered and the interval lines below would
+  # otherwise sit in the buffer and mark a healthy leg INVALID.
+  R2 "iperf3 -c $RELAY_IP -p $RELAY_PORT -P $STREAMS -t $DUR -i 1 --forceflush $args" >"$dir" 2>&1 &
   local id=$!
   LEG_PID=$id
   # Wait for the first interval line carrying a transfer, bounded by the leg
