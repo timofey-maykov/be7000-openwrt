@@ -13,6 +13,9 @@ ZO_USER_HL=--hostlist=$ZO_USER_FILE
 ZO_EXCL_HL=--hostlist-exclude=/opt/zapret/ipset/zapret-hosts-user-exclude.txt
 printf 'example.org\n' >"$ZO_USER_FILE"
 ZM_STATE_DIR=$dir
+# The caller supplies the extracted package functions, which consume these paths.
+export ZO_RKN_FLAG ZO_EXCL_HL ZM_STATE_DIR
+# shellcheck source=/dev/null
 . "$1"
 test_one() {
     printf "config main 'global'\n\toption NFQWS_OPT '\n%s\n'\n\toption unchanged 'yes'\n" "$1" >"$CONF"

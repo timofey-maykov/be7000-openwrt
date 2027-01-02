@@ -39,7 +39,7 @@ if [ "$action" = fs-list ]; then
     trap 'rm -f "$view"' EXIT
     if scope >"$view" 2>/dev/null && [ -s "$view" ]; then
         table=$view
-        IFS='|' read -r label tcp udp rest <"$table"
+        IFS='|' read -r _label tcp udp _rest <"$table"
         json_add_string ports "TCP $tcp · UDP $udp"
     else
         json_add_string ports "Проверьте списки доменов и IP в Zapret2"
