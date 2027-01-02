@@ -195,6 +195,26 @@ restore_line=$(printf '%s\n' "$replay" | grep -n -- 'ppe_bridge_stp_state_set(pb
 after_join=$(printf '%s\n' "$replay" | tail -n +"$join_line")
 printf '%s\n' "$after_join" | grep -qF -- 'flags.mask = PPE_BRIDGE_SUPPORTED_FLAGS;' ||
 	fail "the join replay does not use the supported port flags"
+# The flag value has to start from zero and be built only from the four
+# flag reads: seeding it with the supported mask would keep every flag on
+# and ignore a flood the bridge turned off.
+flag_init=$(printf '%s\n' "$after_join" | grep -nF -- 'flags.val = 0;' | head -1 | cut -d: -f1)
+[ -n "$flag_init" ] ||
+	fail "the join replay does not start the flag value from zero"
+mask_line=$(printf '%s\n' "$after_join" | grep -nF -- 'flags.mask = PPE_BRIDGE_SUPPORTED_FLAGS;' |
+	head -1 | cut -d: -f1)
+[ "$mask_line" -lt "$flag_init" ] ||
+	fail "the flag value is reset after it is read"
+flag_reads=$(printf '%s\n' "$after_join" | awk -v init="$flag_init" '
+	NR > init && /^\t\tif \(br_port_flag_is_set\(port_dev, BR_[A-Z_]+\)\)/ { print }')
+[ "$(printf '%s\n' "$flag_reads" | grep -cF -- 'br_port_flag_is_set(port_dev,')" -eq 4 ] ||
+	fail "the flag value is not built from four flag reads"
+flag_first=$(printf '%s\n' "$after_join" | grep -nF -- 'if (br_port_flag_is_set(port_dev, BR_LEARNING))' |
+	head -1 | cut -d: -f1)
+flag_last=$(printf '%s\n' "$after_join" | grep -nF -- 'if (br_port_flag_is_set(port_dev, BR_BCAST_FLOOD))' |
+	head -1 | cut -d: -f1)
+[ "$flag_init" -lt "$flag_first" ] && [ "$flag_last" -lt "$(printf '%s\n' "$after_join" | grep -nF -- 'if (ppe_bridge_flags_set(pb, port_dev, flags))' | head -1 | cut -d: -f1)" ] ||
+	fail "the flag value is not built only from the flag reads"
 for flag in BR_LEARNING BR_FLOOD BR_MCAST_FLOOD BR_BCAST_FLOOD; do
 	printf '%s\n' "$after_join" | grep -qF -- "br_port_flag_is_set(port_dev, $flag)" ||
 		fail "the join replay does not read $flag from the bridge"
@@ -209,6 +229,7 @@ printf '%s\n' "$after_join" | grep -qF -- 'dev_err(pb->ppe_dev->dev,' ||
 flags_fail=$(printf '%s\n' "$after_join" | awk '
 	/if \(ppe_bridge_flags_set\(pb, port_dev, flags\)\)/ { inside = 1; next }
 	inside && /continue;/ { print "guarded"; exit }
+	inside && /^\t\t\t\}/ { exit }
 ')
 [ -n "$flags_fail" ] ||
 	fail "the join replay restores the spanning tree state after a failed flag restore"
@@ -216,12 +237,31 @@ flags_line=$(printf '%s\n' "$replay" | grep -nF -- 'if (ppe_bridge_flags_set(pb,
 	head -1 | cut -d: -f1)
 [ "$flags_line" -lt "$restore_line" ] ||
 	fail "the port flags are restored after the spanning tree state reads them"
+# The spanning tree setter has to sit on the success path of the flag
+# restore, after the flags set and outside the failure branch: a setter
+# moved into the failure branch would skip the ports that restored fine
+# and restore only the ones that failed.
+restore_ctx=$(printf '%s\n' "$after_join" | awk '
+	/if \(ppe_bridge_flags_set\(pb, port_dev, flags\)\)/ { inside = 1 }
+	inside && /continue;/ { seen = 1; next }
+	seen && /^\t\t\}/ { print NR; exit }
+')
+[ -n "$restore_ctx" ] ||
+	fail "the flag restore failure branch is never closed"
+restore_after=$(printf '%s\n' "$after_join" | grep -nF -- 'ppe_bridge_stp_state_set(pb, port_dev,' |
+		head -1 | cut -d: -f1)
+[ -n "$restore_after" ] ||
+	fail "the join replay does not restore the spanning tree state"
+[ "$restore_after" -gt "$restore_ctx" ] ||
+	fail "the spanning tree restore runs inside the flag failure branch"
 # A join without a free VSI leaves the port a software bridge port and
 # records no state, so the replay must not hand the spanning tree state to
-# a port that never offloaded.
+# a port that never offloaded. The guard is scoped to its own block: a
+# missing continue in it has to fail this check, not a later one.
 ports_guard=$(printf '%s\n' "$after_join" | awk '
-	/if \(!READ_ONCE\(pb->ports\[i\]\.bridge\)\)/ { inside = 1; next }
+	/^\t\t\tif \(!READ_ONCE\(pb->ports\[i\]\.bridge\)\)/ { inside = 1; next }
 	inside && /continue;/ { print "guarded"; exit }
+	inside && /^\t\t\}/ { exit }
 ')
 [ -n "$ports_guard" ] ||
 	fail "the join replay restores the state of a port that never offloaded"
