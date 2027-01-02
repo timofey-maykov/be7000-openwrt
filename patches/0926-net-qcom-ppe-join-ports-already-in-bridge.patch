@@ -20,7 +20,10 @@ port count which sizes the netdev array, and it skips the join for a port
 a join event already offloaded. An isolated port is declined the same
 way and for the same reason: it forwards to nothing but the CPU, which
 the hardware bridge has no setting for, so the bridge keeps it in
-software. The join declines softly instead of failing, because an error
+software. A port locked against unknown sources is declined as well:
+its source-MAC check runs in software in br_handle_frame_finish, which
+a hardware-forwarded frame never reaches, so offloading it would drop
+the check. The join declines softly instead of failing, because an error
 rolls the enslavement back.
 
 Every bridged port the walk visits takes the port flags and the spanning
@@ -48,7 +51,7 @@ Signed-off-by: Timofey Maykov <itnitro@gmail.com>
  #include "edma_port.h"
  #include "ppe.h"
  #include "ppe_bridge.h"
-@@ -832,6 +833,19 @@
+@@ -832,6 +833,30 @@
  	int port = ppe_bridge_port_id(dev);
  	int vsi = -1, ret;
  
@@ -62,6 +65,17 @@ Signed-off-by: Timofey Maykov <itnitro@gmail.com>
 +	if (br_port_flag_is_set(dev, BR_ISOLATED)) {
 +		NL_SET_ERR_MSG_MOD(extack,
 +			   "An isolated port is not offloaded");
++		return 0;
++	}
++
++	/* A locked port checks the source MAC of each frame in software in
++	 * br_handle_frame_finish, which a hardware-forwarded frame never
++	 * reaches. Offloading it would drop that check, so it stays a
++	 * software bridge port too, declined softly for the same reason.
++	 */
++	if (br_port_flag_is_set(dev, BR_PORT_LOCKED)) {
++		NL_SET_ERR_MSG_MOD(extack,
++			   "A locked port is not offloaded");
 +		return 0;
 +	}
 +
