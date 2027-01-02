@@ -84,6 +84,7 @@ run_leg() { # label, iperf3 args
     waited=$((waited + 1))
   done
   if ! grep -qE '^\[ *[0-9]+\].* sec .*[bB]ytes' "$dir" 2>/dev/null; then
+    kill "$id" 2>/dev/null
     wait "$id" 2>/dev/null
     LEG_PID=
     echo "===== $label INVALID: no traffic observed within ${DUR}s"
