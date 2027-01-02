@@ -137,6 +137,21 @@ run add wlan phy0-ap0
 test "$(reloads)" = 1 || fail "expected one reload with offloading on, got $(reloads)"
 echo 'PASS offloading on reloads for the missing access point'
 
+# The resolver can also render a trailing-* prefix for a radio. When the
+# live flowtable lacks it, the AP arriving is the divergence to close.
+echo '"lan1", "lan2"' >"$W/devices"
+echo '"lan1", "phy0-*"' >"$W/ruleset"
+run add wlan phy0-ap0
+test "$(reloads)" = 1 || fail "expected one reload for the prefix ruleset, got $(reloads)"
+echo 'PASS ruleset naming only the prefix reloads once'
+
+# Same prefix, already in the live flowtable: nothing to do.
+echo '"lan1", "phy0-*"' >"$W/devices"
+echo '"lan1", "phy0-*"' >"$W/ruleset"
+run add wlan phy0-ap0
+test "$(reloads)" = 0 || fail "reloaded with the prefix already in the flowtable"
+echo 'PASS prefix already in the flowtable is left alone'
+
 # An AP whose network sits outside every zone never renders into the ruleset,
 # so a reload cannot add it: leave it alone and wait for a real change.
 echo '"lan1", "lan2"' >"$W/devices"
