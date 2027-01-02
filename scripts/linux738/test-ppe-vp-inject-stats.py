@@ -58,6 +58,12 @@ for stat in ("PPE_VP_TX_QUEUE_BUSY", "PPE_VP_TX_NO_MEM"):
     assert stat in order, f"{stat} missing from the enum"
     assert order.index(stat) < order.index("PPE_VP_STAT_COUNT"), (
         f"{stat} sits past PPE_VP_STAT_COUNT")
+# The seen sum in ppe_vp_stats_show stops at PPE_VP_INGRESS_INJECT_FAILED,
+# so a transmit counter placed before it folds into the ingress-only sum.
+for stat in ("PPE_VP_TX_QUEUE_BUSY", "PPE_VP_TX_NO_MEM"):
+    assert order.index(stat) > order.index("PPE_VP_INGRESS_INJECT_FAILED"), (
+        f"{stat} sits before PPE_VP_INGRESS_INJECT_FAILED and would be "
+        "counted in the ingress seen sum")
 
 # seen sum covers the ingress reasons only, up to INJECT_FAILED: the new
 # transmit counters must stay outside it.
