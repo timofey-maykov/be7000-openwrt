@@ -219,6 +219,19 @@ for flag in BR_LEARNING BR_FLOOD BR_MCAST_FLOOD BR_BCAST_FLOOD; do
 	printf '%s\n' "$after_join" | grep -qF -- "br_port_flag_is_set(port_dev, $flag)" ||
 		fail "the join replay does not read $flag from the bridge"
 done
+# Each read must apply its own bit before the flags reach the hardware:
+# a swapped assignment keeps the value wrong even with four reads present.
+bad_bits=$(printf '%s\n' "$after_join" | awk -v init="$flag_init" '
+	NR > init && /^\t\tif \(br_port_flag_is_set\(port_dev, BR_[A-Z_]+\)\)/ {
+		flag = $0
+		sub(/^.*br_port_flag_is_set\(port_dev, /, "", flag)
+		sub(/\)\).*$/, "", flag)
+		getline assign
+		if (assign != "\t\t\tflags.val |= " flag ";")
+			print flag
+	}')
+[ -z "$bad_bits" ] ||
+	fail "the join replay does not apply its own bit to the flag value for $(printf '%s\n' "$bad_bits" | paste -sd, -)"
 printf '%s\n' "$after_join" | grep -qF -- 'if (ppe_bridge_flags_set(pb, port_dev, flags))' ||
 	fail "the join replay does not restore the port flags"
 # A failed flag restore must be reported and must not restore the spanning
