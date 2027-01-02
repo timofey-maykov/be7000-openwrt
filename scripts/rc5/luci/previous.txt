@@ -1,0 +1,7 @@
+usr/lib/lua/luci/i18n/be7000.en.lmo b4b5ba63ae82e7fa6c9cf2406212681df861d44204b971d380b1c5a8e0309cab
+usr/lib/lua/luci/i18n/be7000.zh-cn.lmo 9df54f818044696855a8c73e58f5f6eb3fe6dc29706ecf2d4e66f14b3b9ec908
+usr/share/luci/menu.d/luci-app-be7000-crash.json f8d8f4933405f7580bd21f290212980ef1ec8c8d2cc021e2f80effd60d958c5f
+www/luci-static/resources/view/be7000-docker/stacks.js af2a464f658ec89788a9095748d1274873bf57e62800a74285077979d25a8486
+www/luci-static/resources/view/be7000-slots/slots.js f28dafdc8897160cb77859bca8cd8141402f0d32e1d755e074c83a7db1a22d9a
+www/luci-static/resources/view/be7000-storage/storage.js 39de601962b0bb3a71c356202e11237a148e1daa72e6fc9310947912a6e83790
+www/luci-static/resources/view/beam-bdf/profile.js cbdb3afc258485a86b5e8d5852e1485971b5ec52b3d07464bfff48b6f626dc52

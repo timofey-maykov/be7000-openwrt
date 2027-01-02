@@ -101,7 +101,7 @@ function duration(v) {
 	if (s == null)
 		return '—';
 	var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-	return (d ? d + _(' д ') : '') + (d || h ? h + _(' ч ') : '') + m + _(' мин');
+	return (d ? d + ' ' + _('д') + ' ' : '') + (d || h ? h + ' ' + _('ч') + ' ' : '') + m + ' ' + _('мин');
 }
 
 // quality grade 1..4 by thresholds (best first)
@@ -281,13 +281,13 @@ return view.extend({
 			var f = serving.earfcn != null ? earfcn(serving.earfcn) : null;
 			var ci = serving.ci ? parseInt(serving.ci, 16) : NaN;
 			cellInfo = [
-				[ _('Диапазон'), f ? 'B' + f.band + (LTE_NAME[f.band] ? ' (' + LTE_NAME[f.band] + _(' МГц') + ')' : '') : null ],
-				[ _('Частота приёма'), f ? f.mhz.toFixed(1) + _(' МГц') : null ],
+				[ _('Диапазон'), f ? 'B' + f.band + (LTE_NAME[f.band] ? ' (' + LTE_NAME[f.band] + ' ' + _('МГц') + ')' : '') : null ],
+				[ _('Частота приёма'), f ? f.mhz.toFixed(1) + ' ' + _('МГц') : null ],
 				[ 'EARFCN', serving.earfcn ],
-				[ _('Ширина канала'), st.bandwidth ? st.bandwidth + _(' МГц') : null ],
+				[ _('Ширина канала'), st.bandwidth ? st.bandwidth + ' ' + _('МГц') : null ],
 				[ 'PCI', serving.physical_ci ],
 				[ 'TAC', serving.tac ],
-				[ _('ID соты'), serving.ci ? serving.ci + (isNaN(ci) ? '' : _(' (eNB %d, сектор %d)').format(ci >> 8, ci & 255)) : null ],
+				[ _('ID соты'), serving.ci ? serving.ci + (isNaN(ci) ? '' : ' ' + _('(eNB %d, сектор %d)').format(ci >> 8, ci & 255)) : null ],
 				[ _('Оператор соты'), serving.operator_id ],
 				[ 'Timing advance', serving.timing_advance ]
 			];
@@ -364,8 +364,8 @@ return view.extend({
 					E('td', {}, c.primary ? 'PCell' : 'SCell'),
 					E('td', {}, m ? 'B' + m[1] : (f ? 'B' + f.band : val(c.band))),
 					E('td', {}, val(c.earfcn)),
-					E('td', {}, f ? f.mhz.toFixed(1) + _(' МГц') : '—'),
-					E('td', {}, c.bandwidth ? c.bandwidth + _(' МГц') : '—'),
+					E('td', {}, f ? f.mhz.toFixed(1) + ' ' + _('МГц') : '—'),
+					E('td', {}, c.bandwidth ? c.bandwidth + ' ' + _('МГц') : '—'),
 					E('td', {}, val(c.pci)),
 					E('td', {}, c.primary ? _('основная') : (CA_STATE[c.state] || val(c.state)))
 				]);

@@ -174,7 +174,7 @@ return view.extend({
 		var nameInput = E('input', { 'type': 'text', 'value': name || '', 'style': 'width:20em' });
 
 		ui.showModal(isNew ? _('Новый стек') : _('Стек %s').format(name), [
-			isNew ? E('p', {}, [ _('Имя (латиница, цифры, дефис): '), nameInput ]) : E('p', {}, _('Файл docker-compose.yml')),
+			isNew ? E('p', {}, [ _('Имя (латиница, цифры, дефис):'), ' ', nameInput ]) : E('p', {}, _('Файл docker-compose.yml')),
 			ta,
 			E('div', { 'class': 'right' }, [
 				E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Отмена')),

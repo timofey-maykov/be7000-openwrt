@@ -24,14 +24,14 @@ msgstr "GB"
 msgid "ТБ"
 msgstr "TB"
 
-msgid " д "
-msgstr " 天 "
+msgid "д"
+msgstr "天"
 
-msgid " ч "
-msgstr " 小时 "
+msgid "ч"
+msgstr "小时"
 
-msgid " мин"
-msgstr " 分钟"
+msgid "мин"
+msgstr "分钟"
 
 msgid "плохо"
 msgstr "差"
@@ -174,8 +174,8 @@ msgstr "启用调制解调器"
 msgid "Диапазон"
 msgstr "频段"
 
-msgid " МГц"
-msgstr " MHz"
+msgid "МГц"
+msgstr "MHz"
 
 msgid "Частота приёма"
 msgstr "下行频率"
@@ -186,7 +186,7 @@ msgstr "带宽"
 msgid "ID соты"
 msgstr "小区 ID"
 
-msgid " (eNB %d, сектор %d)"
+msgid "(eNB %d, сектор %d)"
 msgstr "（eNB %d，扇区 %d）"
 
 msgid "Оператор соты"
@@ -435,7 +435,7 @@ msgstr "会话会停止 ModemManager。会话期间调制解调器连接中断�
 msgid "Начать сеанс"
 msgstr "开始会话"
 
-msgid " (AT)"
+msgid "(AT)"
 msgstr "（AT）"
 
 msgid "нет портов"

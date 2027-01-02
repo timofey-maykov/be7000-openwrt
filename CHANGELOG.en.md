@@ -4,6 +4,8 @@
 
 **[1.6.12 Slim](docs/release-notes/v1.6.12.md#english)** · 2 January 2027
 
+This 1.6.12 rebuild updates the Chinese and English LuCI translations for Wi-Fi profiles on both bands, the single-slot notice, menu entries and the Docker name field. Storage errors now show a short explanation with expandable diagnostic details.
+
 On first setup the router selects 160 MHz for 5 GHz when the radio and available channels support it. Upgrading keeps your existing width, including 80 MHz.
 
 Fixed manual setup completion in Beam Home, migration of APK records from older kernels and selection of system scripts on extroot. The ZIP builder now includes the instructions for the requested firmware version.

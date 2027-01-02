@@ -12,7 +12,9 @@ HISTORY = HERE / "rom-scripts.sha256"
 # No configs, package database, keys, binaries or user-installed add-ons.
 DIRS = ("etc/init.d", "lib/functions", "usr/sbin", "usr/libexec",
         "usr/libexec/rpcd", "usr/libexec/led-trigger", "usr/share/rpcd/ucode")
-EXTRA = {
+# The two pinned LuCI catalogs are the only binary overlay files in scope.
+CATALOGS = {"usr/lib/lua/luci/i18n/be7000.en.lmo", "usr/lib/lua/luci/i18n/be7000.zh-cn.lmo"}
+EXTRA = CATALOGS | {
     "sbin/sysupgrade", "sbin/firstboot", "sbin/wifi", "lib/upgrade/platform.sh",
     "lib/netifd/wireless/mac80211.sh", "lib/wifi/mac80211.uc",
     "usr/share/hostap/hostapd.uc", "usr/share/ucode/wifi/hostapd.uc",
@@ -33,7 +35,7 @@ def digest(root, name):
     if path.resolve() != path or not path.is_file():
         return None
     data = path.read_bytes()
-    if not data or b"\0" in data:
+    if not data or (b"\0" in data and name not in CATALOGS):
         return None
     return hashlib.sha256(data).hexdigest()
 

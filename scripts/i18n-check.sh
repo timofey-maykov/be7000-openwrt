@@ -58,6 +58,8 @@ def catalog(path):
             key = value
             if key in keys:
                 errors.add(f'{path}:{n}: duplicate key: {key}')
+            if key and re.sub(r'[ \t\n]+', ' ', key.strip()) != key:
+                errors.add(f'{path}:{n}: LuCI normalizes whitespace in key: {key!r}')
             keys.add(key)
             continue
         if key and not value.strip():
@@ -109,7 +111,9 @@ def check(name, base, root, patterns):
 
 
 check('be7000', Path('.'), Path('overlay-files'), (
-    'overlay-files/www/**/*.js', 'awg-feed/*/htdocs/**/*.js',
+    'overlay-files/www/**/*.js', 'scripts/rc5/luci/*.js',
+    'scripts/quick168/root/usr/share/luci/menu.d/*.json',
+    'scripts/bdf-168/root/usr/share/luci/menu.d/*.json', 'awg-feed/*/htdocs/**/*.js',
     'overlay-files/usr/share/luci/menu.d/*.json', 'awg-feed/*/root/usr/share/luci/menu.d/*.json'))
 for base in Path('extra-packages').glob('luci-app-*/i18n'):
     app = base.parent
