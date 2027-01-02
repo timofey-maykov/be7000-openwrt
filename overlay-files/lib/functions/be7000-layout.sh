@@ -141,6 +141,50 @@ be7000_upgrade_layout() {
 		done
 		case "$profile" in qwrt80kf) profile=single-overlay;; *) profile=single;; esac
 		;;
+	single|single-overlay)
+		# This firmware writes kernel, rootfs and rootfs_data as the only ubi0
+		# volumes on these layouts too (platform.sh: CI_ROOTPART=rootfs), so an
+		# extra ubi0 volume would be lost at the format. The 80 MiB QWRT table
+		# with a separate overlay partition is covered by the case above only
+		# after conversion; on this firmware rootfs_data lives on ubi0 in both
+		# states. ro_mode stays checked: the format must be possible.
+		[ "$(be7000_boot_part "$cmd")" = rootfs ] || {
+			echo "BE7000: expected ubi.mtd=rootfs on the kernel command line. Upgrade stopped." >&2
+			return 1
+		}
+		num=$(awk '$4 == "\"rootfs\"" { sub(/^mtd/, "", $1); sub(/:$/, "", $1); print $1 }' "$table") || {
+			echo "BE7000: could not resolve the rootfs MTD number from $table. Upgrade stopped." >&2
+			return 1
+		}
+		[ "$(cat "$sys/ubi0/mtd_num")" = "$num" ] || {
+			echo "BE7000: expected ubi0 to sit on the rootfs MTD device. Check ubinfo -a before upgrading." >&2
+			return 1
+		}
+		[ "$(cat "$sys/ubi0/eraseblock_size")" = 126976 ] || {
+			echo "BE7000: expected 126976-byte eraseblocks on ubi0. Check ubinfo -a before upgrading." >&2
+			return 1
+		}
+		[ "$(cat "$sys/ubi0/ro_mode")" = 0 ] || {
+			echo "BE7000: expected writable ubi0, ro_mode is set. Check ubinfo -a before upgrading." >&2
+			return 1
+		}
+		[ "$(cat "$sys/ubi0/volumes_count")" = 3 ] || {
+			echo "BE7000: expected writable rootfs on ubi0 with exactly three volumes. Check ubinfo -a before upgrading." >&2
+			return 1
+		}
+		id=0
+		for name in kernel rootfs rootfs_data; do
+			dir="$sys/ubi0_$id"
+			[ "$(cat "$dir/name")" = "$name" ] &&
+				[ "$(cat "$dir/type")" = dynamic ] &&
+				[ "$(cat "$dir/corrupted")" = 0 ] &&
+				[ "$(cat "$dir/upd_marker")" = 0 ] || {
+				echo "BE7000: expected healthy dynamic volume $name at ubi0_$id. Upgrade stopped." >&2
+				return 1
+			}
+			id=$((id + 1))
+		done
+		;;
 	esac
 	printf '%s\n' "$profile"
 }

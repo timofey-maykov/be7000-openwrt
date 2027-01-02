@@ -132,6 +132,8 @@ DTS 为 crashstash 预留内存。热重启后可执行 `be7000-last-crash` 读�
 | [0915](../patches/0915-net-qcom-ppe-report-vp-hardware-ingress.patch) | 显示虚拟端口硬件接收计数和读取结果 `counter_read`。 |
 | [0916](../patches/0916-net-qcom-ppe-deliver-foreign-fdb-events.patch) | 客户端从有线切换到 Wi-Fi 时，将网桥 FDB 事件传给 PPE。 |
 | [0921](../patches/0921-clk-qcom-qca8k-keep-mdio-out-of-enable-lock.patch) | 将 QCA8084 的 MDIO 时钟检查移至 `.is_prepared`。 |
+| [0925](../patches/0925-net-qcom-ppe-publish-bridge-before-notifiers.patch) | qcom-ppe：桥接状态在注册 notifier 之前就发布到 PPE 设备，因此提前到达的端口加入事件不会读取空的桥接指针 |
+| [0926](../patches/0926-net-qcom-ppe-join-ports-already-in-bridge.patch) | qcom-ppe：注册 notifier 时已在网桥里的 PPE 端口在设置时接入一次，端口加入事件因此不会丢失 |
 
 ## OpenWrt 源码树的改动
 
