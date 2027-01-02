@@ -271,6 +271,22 @@ vsi_line=$(printf '%s\n' "$isolated" | grep -nF -- 'vsi = ppe_bridge_vsi_get(pb,
 [ "$isolated_line" -lt "$vsi_line" ] ||
 	fail "the join rejects an isolated port after it takes a VSI"
 
+# A locked port checks the source MAC of each frame in software, and a
+# hardware-forwarded frame never reaches that check, so the join declines
+# a locked port the same way and before the VSI is taken.
+printf '%s\n' "$isolated" | grep -qF -- 'if (br_port_flag_is_set(dev, BR_PORT_LOCKED)) {' ||
+	fail "the join offloads a locked port"
+locked_decline=$(printf '%s\n' "$isolated" | awk '
+	/if \(br_port_flag_is_set\(dev, BR_PORT_LOCKED\)\)/ { inside = 1; next }
+	inside && /return/ { print; exit }
+')
+printf '%s\n' "$locked_decline" | grep -qF -- 'return 0;' ||
+	fail "the join fails on a locked port and takes it out of the bridge"
+locked_line=$(printf '%s\n' "$isolated" | grep -nF -- 'if (br_port_flag_is_set(dev, BR_PORT_LOCKED)) {' |
+	head -1 | cut -d: -f1)
+[ "$locked_line" -lt "$vsi_line" ] ||
+	fail "the join rejects a locked port after it takes a VSI"
+
 line_of_file() {
 	grep -n -- "$1" "$file" | head -1 | cut -d: -f1
 }
