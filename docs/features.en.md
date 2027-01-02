@@ -62,7 +62,7 @@ Search by name or description and check availability. If the feed lacks a packag
 - **Add-ons.** Refresh indexes in the background, detect installed Hybrid Failover and roamd and repair missing LuCI panels.
 - **Extroot.** Retry theme, filesystem module and Hybrid Failover DNS recovery after interrupted upgrades.
 
-One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB and the 111 MiB Beam WRT 1.6.5 test build from #10. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only.
+One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB, the 111 MiB Beam WRT 1.6.5 test build from #10, and the ubootmax 108.5 MiB maxpart table. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. For maxpart, confirm one `rootfs` of `06c80000`, the same three volumes, and the replacement U-Boot from `bootloader/maxpart/`. Releases 1.6.8 through 1.6.11 do not enforce the maxpart three-volume check: perform that check by hand on the running system when using any of them. 1.6.12 is the first release that carries it, and the guarded image is the published 1.6.12 asset openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin with sha256 b7a0e71a7fcedae0d0326fc7c190d9a2bee0dbe1e268bc1e60b0a33e3adefde4; on any 1.6.12 build whose digest differs, perform the check by hand on the running system. The firmware image does not contain U-Boot. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only. [maxpart](maxpart-install.en.md)
 
 ## 1.6.5 · BQL
 

@@ -3,4 +3,6 @@
 *.itb
 # vendor board data shipped in the image
 !overlay-files/lib/firmware/**/*.bin
+# maxpart conversion table kept with the replacement U-Boot
+!bootloader/maxpart/*.bin
 .DS_Store
