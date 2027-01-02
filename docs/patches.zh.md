@@ -2,7 +2,7 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
-**1.6.12 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+**1.6.13 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
 
 内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r7。内核已启用 XFRM，IPsec 模块通过匹配内核 ABI 的软件源单独安装。 Beam WRT 在两个频段均使用小米板级数据，保留每台设备的校准值。可以按频段试用旧版 Beam WRT 数据，2.4 GHz 需要重启。未在限时内确认时会恢复试用前的设置。
 

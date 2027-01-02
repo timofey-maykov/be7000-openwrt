@@ -30,6 +30,35 @@ b=22222222-2222-2222-2222-222222222222
 curdev=/dev/ubi1_0
 disk=$a
 raw="$base/raw/upper/etc/config"
+(
+	. /lib/functions/be7000-extroot-check.sh
+	sleep() { :; }
+	block() {
+		test "$*" = 'info /dev/sda1' || return 1
+		if [ ! -e probe ]; then touch probe; return 1; fi
+		if [ ! -e stale ]; then touch stale; label=Beam; else label=$LABEL; fi
+		echo "/dev/sda1: UUID=\"$a\" LABEL=\"$label\" TYPE=\"ext4\" PARTUUID=\"$b\""
+	}
+	[ "$(extroot_uuid /dev/sda1)" = "$a" ]
+	if extroot_uuid /dev/sda1 "$b"; then exit 1; fi
+	block() { return 1; }
+	if extroot_uuid /dev/sda1; then exit 1; fi
+	mkdir competing
+	cat >competing/fstab <<'UCI'
+config mount
+	option target '/overlay'
+	option enabled '1'
+	option device '/dev/sda2'
+config mount 'media'
+	option target '/mnt/media'
+	option enabled '1'
+UCI
+	write_extroot_config "$base/competing" "$a"
+	[ "$(uci -c "$base/competing" get 'fstab.@mount[0].enabled')" = 0 ]
+	[ "$(uci -c "$base/competing" get 'fstab.@mount[0].device')" = /dev/sda2 ]
+	[ "$(uci -c "$base/competing" get fstab.media.enabled)" = 1 ]
+	echo 'PASS transient UUID, stale label and conflicting overlay target'
+)
 write_extroot_config "$raw" "$a"
 cp "$raw/fstab" original
 for mode in missing disabled stale; do

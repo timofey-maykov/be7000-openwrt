@@ -51,7 +51,7 @@ def scripts(root):
 
 
 def merge(root):
-    if "VERSION=1.6.12" not in (root / "etc/be7000-release").read_text().splitlines():
+    if "VERSION=1.6.13" not in (root / "etc/be7000-release").read_text().splitlines():
         raise ValueError("Wrong destination release")
     active = root / "usr/share/beam-bdf/legacy"
     current = scripts(root)

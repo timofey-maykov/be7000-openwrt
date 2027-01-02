@@ -149,7 +149,7 @@ if [ -f /rom/etc/uci-defaults/36-beam-themes ];then
  fi
  echo PASS-Nimbus
 fi
-grep -Fxq VERSION=1.6.12 /etc/be7000-release
+grep -Fxq VERSION=1.6.13 /etc/be7000-release
 if [ -x /apk-abi ];then
  /apk-abi "$1"
 elif [ "$1" = upgrade ] || [ "$1" = again ];then sha256sum -c /tmp/nand/keep;fi

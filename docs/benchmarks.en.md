@@ -2,6 +2,10 @@
 
 [Русский](benchmarks.md) · [中文](benchmarks.zh.md)
 
+## 1.6.13 Slim on a virtual router
+
+On a virtual router with a single 80 MiB slot, we moved settings to the first of three USB partitions. We verified PPPoE, Wi-Fi, the admin password file and test files after two reboots. We also tested upgrading from 1.6.12 with and without extroot.
+
 ## 1.6.12 Slim on a Xiaomi BE7000
 
 We upgraded an earlier 1.6.12 build to the release image with sysupgrade and USB extroot. Both Wi-Fi bands worked at first boot and after reboot. The 5 GHz radio kept channel 36 and 160 MHz width. Settings, packages and the backup slot were unchanged.

@@ -2,7 +2,7 @@
 
 [Beam WRT · My routers](https://beamwrt.cc/en/#routers)
 
-**1.6.12 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.13 Slim** · [Beam Home on your phone](beam-home.en.md)
 
 To use Beam Home remotely, follow the steps below.
 

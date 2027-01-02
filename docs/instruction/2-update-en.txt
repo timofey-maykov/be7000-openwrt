@@ -2,13 +2,13 @@ Updating an installed firmware
 
 One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB and the 111 MiB Beam WRT 1.6.5 test build from #10. For 111 MiB verify BUILD=qwrt111-local-test and exactly three ubi0 volumes in order kernel, rootfs, rootfs_data. Single-slot layouts have no automatic rollback. Factory.ubi is for the stock layout only.
 
-UPDATING TO 1.6.12
+UPDATING TO 1.6.13
 
 On 1.6.11 without extroot, update Zapret Manager r11 to r14 before flashing. Otherwise the manager may be missing from the restore list. If you already upgraded and the manager is missing, reinstall zapret-manager-beam from the store.
 
 On 1.6.10 with a QWRT 80 + 28 MiB layout and a KF partition, open Fixes in LuCI and update beam-layout-guard to r2 first. Do not force the upgrade if validation fails.
 
-Upgrade directly from 1.6.8, 1.6.9, 1.6.10 or 1.6.11. Save settings and the package list to your computer. Back up important USB data separately and leave extroot connected. In LuCI open System → Backup / Flash Firmware, select the file ending in -squashfs-sysupgrade.bin, verify SHA-256 and keep settings enabled. Stop if verification fails.
+Upgrade directly from 1.6.8, 1.6.9, 1.6.10, 1.6.11 or 1.6.12. Save settings and the package list to your computer. Back up important USB data separately and leave extroot connected. In LuCI open System → Backup / Flash Firmware, select the file ending in -squashfs-sysupgrade.bin, verify SHA-256 and keep settings enabled. Stop if verification fails.
 https://github.com/timofey-maykov/be7000-openwrt/releases
 
 Use one sysupgrade.bin. Do not use factory.ubi to upgrade.
@@ -122,3 +122,7 @@ In these versions an update always wrote to slot 1, that is over the factory fir
 Versions 1.2 and 1.2.1
 
 During this update both radios may switch off. If Wi-Fi is gone, turn it on at Network, Wireless. It will not happen again.
+
+To move settings and packages to a new USB drive, open System → Storage in LuCI. Back up important files to your computer first. The selected partition will be formatted. Assigning an empty partition to /overlay in Mount Points does not copy settings. After reboot, the router may look as though it has been reset.
+
+If the USB drive already holds settings you need, do not start a new migration. Back up your configuration and check which device currently provides /overlay. Updating does not merge settings from USB and internal storage.

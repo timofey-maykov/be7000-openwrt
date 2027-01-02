@@ -171,6 +171,13 @@ slot_preflight(){
         return
     fi
     uuid=$(echo "$info" | sed -n 's/.* UUID="\([^"]*\)".*/\1/p')
+    # Never format a clone selected by an ambiguous or stale identification.
+    if [ -n "$uuid" ]; then
+        er_uuid "$uuid" || die "invalid UUID"
+        local selected
+        selected=$(extroot_disk "$uuid") || exit 1
+        [ "$selected" = "$dev" ] || die "UUID изменился"
+    fi
     mkdir "$MNT"
     trap 'umount "$MNT" 2>/dev/null || :; rmdir "$MNT"; be7000_reset_close' EXIT
     mount -t ext4 -o ro,noload,noatime "$dev" "$MNT" || slot_fail inspect
@@ -368,7 +375,6 @@ def main(root):
 \tfi''')
     t = replace(t, '\ter_install "$ER_CONFIG"\n', '\ter_install "$ER_CONFIG"\n\tslot_enable\n')
     # block may also report PARTUUID, which cannot identify a filesystem.
-    s = replace(s, 's/.*UUID=', 's/.* UUID=')
     t = replace(t, 's/.*UUID=', 's/.* UUID=')
     protect_environment(root)
     helper.write_text(LIB)

@@ -2,7 +2,7 @@
 
 [Beam WRT · Мои роутеры](https://beamwrt.cc/#routers)
 
-**1.6.12 Slim** · [Beam Home на телефоне](beam-home.md)
+**1.6.13 Slim** · [Beam Home на телефоне](beam-home.md)
 
 Для подключения из Beam Home настройте удалённый доступ по инструкции ниже.
 

@@ -2,7 +2,7 @@
 
 [Русский](beam-home.md) · [English](beam-home.en.md) · [中文](beam-home.zh.md)
 
-1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
+1.6.13 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
 
 已移除 Beam Guard。商店会立即安装软件包，安装后不再自动回滚，请提前备份设置。
 
@@ -36,4 +36,4 @@
 
 从 1.6.8 至 1.6.11 升级时，请先将设置和软件包列表备份到电脑，保持 USB extroot 连接。在 LuCI 中选择适合当前分区的 sysupgrade.bin，核对 SHA-256，勾选保留设置。若校验失败，请停止升级。
 
-单分区 QWRT 请勿使用 factory.ubi。 [QWRT](qwrt-install.md) · [1.6.12 Slim](release-notes/v1.6.12.md)
+单分区 QWRT 请勿使用 factory.ubi。 [QWRT](qwrt-install.md) · [1.6.13 Slim](release-notes/v1.6.13.md)

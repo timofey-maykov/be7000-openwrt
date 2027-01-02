@@ -1,6 +1,6 @@
-# Installing fixes on 1.6.12 Slim
+# Installing fixes on 1.6.13 Slim
 
-1.6.12 applies fixes without Beam Guard. First back up your settings and package list to a computer.
+1.6.13 applies fixes without Beam Guard. First back up your settings and package list to a computer.
 
 The installer is included. You can check for fixes in LuCI without a website account.
 

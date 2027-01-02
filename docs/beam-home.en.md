@@ -2,7 +2,7 @@
 
 [Русский](beam-home.md) · [English](beam-home.en.md) · [中文](beam-home.zh.md)
 
-Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
+Nimbus is the default LuCI theme in 1.6.13 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 
 We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
 
@@ -36,4 +36,4 @@ After boot check the backing device for `/overlay`, both Wi-Fi bands, internet a
 
 To update from 1.6.8 through 1.6.11 in LuCI, back up your settings and package list to a computer. Keep USB extroot connected. Select the sysupgrade.bin for your layout, check its SHA-256 and keep settings enabled. Stop if validation fails.
 
-Do not use factory.ubi on single-slot QWRT. [QWRT](qwrt-install.md) · [1.6.12 Slim](release-notes/v1.6.12.md)
+Do not use factory.ubi on single-slot QWRT. [QWRT](qwrt-install.md) · [1.6.13 Slim](release-notes/v1.6.13.md)

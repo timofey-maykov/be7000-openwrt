@@ -14,7 +14,7 @@ on:
       - 'scripts/rc5/**'
       - 'scripts/linux738/**'
       - 'docs/release-notes/v1.6.10.md'
-      - 'docs/release-notes/v1.6.12.md'
+      - 'docs/release-notes/v1.6.13.md'
       - 'scripts/review/**'
 permissions:
   contents: read
@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           bash scripts/check-owner-only-policy.sh
           for f in scripts/rc5/*.sh scripts/rc5/{build,kernel,userspace,feed,root,pack}; do bash -n "$f"; done
-          release=1.6.12
+          release=1.6.13
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then release=1.6.9; fi
           echo "Checking release notes for $release"
           for lang in Русский English 中文; do

@@ -2,7 +2,17 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
-## USB extroot · 1.6.12 Slim
+## USB extroot · 1.6.13 Slim
+
+To move settings and packages to a new USB drive, open System → Storage in LuCI. Back up important files to your computer first. The selected partition will be formatted. Assigning an empty partition to /overlay in Mount Points does not copy settings. After reboot, the router may look as though it has been reset.
+
+If the USB drive already holds settings you need, do not start a new migration. Back up your configuration and check which device currently provides /overlay. Updating does not merge settings from USB and internal storage.
+
+Fixed USB migration for settings and packages. Beam WRT now recognizes two names for the same partition. If two different partitions share a UUID, migration stops before formatting.
+
+If the new UUID is slow to appear, the router retries the read without formatting again. It checks the UUID once more before switching. If the check fails, the internal boot configuration stays unchanged.
+
+After a successful transfer, the router disables the old /overlay entry and keeps other mount points. We also fixed immediate reconnection and an ext4 check that could fail if the system clock started at zero.
 
 If LuCI shows only LAN after a reboot and both WAN and Wi-Fi are missing, the router may be in recovery mode. Your settings may still be on the drive. Connect by Ethernet to a LAN port. Avoid resetting the router or formatting the drive until you know what happened.
 
@@ -20,7 +30,7 @@ On a BE7000 with 1.6.12 Slim, USB extroot mounted read-write on first boot and a
 
 On a physical BE7000 running 1.6.11 Slim, USB extroot mounted on first boot and after reboot. On the second boot the router replayed the ext4 journal and completed the check without errors.
 
-**1.6.12 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.13 Slim** · [Beam Home on your phone](beam-home.en.md)
 
 Upgrade directly from 1.6.8, 1.6.9, 1.6.10 or 1.6.11. Save settings and the package list to your computer. Back up important USB data separately and leave extroot connected. In LuCI open **System → Backup / Flash Firmware**, select the file ending in `-squashfs-sysupgrade.bin`, verify SHA-256 and keep settings enabled. Stop if verification fails.
 

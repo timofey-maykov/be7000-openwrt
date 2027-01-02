@@ -2,13 +2,13 @@
 
 [Русский](building.md) · [English](building.en.md)
 
-**1.6.12 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+**1.6.13 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
 
 [构建与验证](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 196 APK
 
 `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1`
 
-构建 1.6.12 需要已签名的 PPE r7 和 wpad r4 软件包。请核对 extroot 上已知旧版脚本的清单。输入文件和软件源校验步骤见[构建指南](../scripts/rc5/README.md)。
+构建 1.6.13 需要已签名的 PPE r7 和 wpad r4 软件包。请核对 extroot 上已知旧版脚本的清单。输入文件和软件源校验步骤见[构建指南](../scripts/rc5/README.md)。
 
 ## 构建 1.6.11
 

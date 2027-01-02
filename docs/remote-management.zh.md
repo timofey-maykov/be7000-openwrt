@@ -2,7 +2,7 @@
 
 [Beam WRT · 我的路由器](https://beamwrt.cc/zh/#routers)
 
-**1.6.12 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+**1.6.13 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
 
 要在外网使用 Beam Home，请按以下说明配置远程访问。
 

@@ -8,7 +8,7 @@ We removed Beam Guard. The store now installs packages immediately. Back up your
 
 We fixed factory reset with USB extroot. A reset removes settings and installed packages. Files outside the system directories on the USB drive are preserved. Back up important data before resetting.
 
-On 1.6.12 you can retrieve a saved crash log after reboot with this command. Use your router address.
+On 1.6.13 you can retrieve a saved crash log after reboot with this command. Use your router address.
 
 ssh root@192.168.1.1 be7000-last-crash > beam-crash.txt
 

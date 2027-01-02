@@ -1,6 +1,6 @@
 # 常用做法
 
-[1.6.12 · 在 LuCI 中搜索和构建软件包](store.zh.md)
+[1.6.13 · 在 LuCI 中搜索和构建软件包](store.zh.md)
 
 [Русский](cookbook.md) · [English](cookbook.en.md)
 
