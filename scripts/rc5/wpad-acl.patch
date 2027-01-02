@@ -1,0 +1,26 @@
+--- a/src/ap/ieee802_11.c
++++ b/src/ap/ieee802_11.c
+@@ -3452,9 +3452,20 @@
+ 	res = hostapd_allowed_address(hapd, addr, msg, len, info, 0);
+ 
+ 	if (res == HOSTAPD_ACL_REJECT) {
+-		wpa_printf(MSG_DEBUG, "Station " MACSTR
+-			   " not allowed to authenticate",
+-			   MAC2STR(addr));
++		/* Surface ACL rejections without enabling verbose WPA logging.
++		 * Limit repeated frames and MAC churn to avoid filling logd. */
++		static struct os_reltime last;
++		static u8 prev[ETH_ALEN];
++		struct os_reltime now;
++
++		if (!os_get_reltime(&now) &&
++		    (!last.sec || os_reltime_expired(&now, &last,
++				os_memcmp(prev, addr, ETH_ALEN) ? 1 : 10))) {
++			last = now;
++			os_memcpy(prev, addr, ETH_ALEN);
++			wpa_printf(MSG_INFO, "%s: AP-STA-ACL-REJECT " MACSTR,
++				   hapd->conf->iface, MAC2STR(addr));
++		}
+ 		return HOSTAPD_ACL_REJECT;
+ 	}
+ 

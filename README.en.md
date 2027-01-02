@@ -13,7 +13,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center">
   <a href="https://beamwrt.cc/"><strong>Beam WRT website</strong></a> ·
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases"><strong>Download firmware</strong></a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.12"><strong>Download firmware</strong></a> ·
   <a href="#beam-installer">Beam&nbsp;Installer</a> ·
   <a href="docs/release-notes/v1.6.12.md#english">Release notes</a> ·
   <a href="docs/themes.en.md">LuCI themes</a> ·
@@ -25,7 +25,9 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 ## 1.6.12 Slim
 
-Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
+On first setup the router selects 160 MHz for 5 GHz when the radio and available channels support it. Upgrading keeps your existing width, including 80 MHz.
+
+If a USB drive still holds an old system script, such as the one for 5 GHz Wi-Fi, the router checks it against known versions. On a match it runs the copy in the new firmware. Locally edited scripts stay in place.
 
 We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
 
@@ -33,7 +35,11 @@ Use the regular apk command. It looks for A73 packages first, then checks A53 an
 
 We fixed factory reset with USB extroot. A reset removes settings and installed packages. Files outside the system directories on the USB drive are preserved. Back up important data before resetting.
 
-The firmware reports OpenWrt 25.12.6 to applications. Check /etc/be7000-release for the Beam WRT version. The image includes Linux 7.3.10, ath12k r12 and PPE r6.
+The firmware reports OpenWrt 25.12.6 to applications. Check /etc/be7000-release for the Beam WRT version. The image includes Linux 7.3.10, ath12k r12 and PPE r7.
+
+On 1.6.11 without extroot, update Zapret Manager r11 to r14 before flashing. Otherwise the manager may be missing from the restore list. If you already upgraded and the manager is missing, reinstall zapret-manager-beam from the store.
+
+On 1.6.10 with a QWRT 80 + 28 MiB layout and a KF partition, open Fixes in LuCI and update beam-layout-guard to r2 first. Do not force the upgrade if validation fails.
 
 [Beam Home](docs/beam-home.en.md) · [Remote router management · SSH / LuCI](docs/remote-management.en.md)
 
@@ -71,6 +77,8 @@ Captured in LuCI 1.6.11 Slim on a virtual BE7000 with sample network data. Selec
 <p align="center"><a href="docs/img/home/en-dashboard.png"><img src="docs/img/home/en-dashboard.png" width="240" alt="Beam Home · Overview"></a> <a href="docs/img/home/en-updates.png"><img src="docs/img/home/en-updates.png" width="240" alt="Beam Home · Fixes"></a></p>
 
 ## Beam Installer
+
+[Beam Installer guide in Russian](scripts/beam-install/README.md)
 
 I made Beam Installer for people switching from the original Xiaomi firmware to Beam WRT on a BE7000 (RC06). It runs on Windows, macOS and Linux.
 
@@ -125,7 +133,7 @@ Check the SHA-256 against `sha256sums.txt`. Do not force a failed check with `-F
 | Storage | USB extroot for settings and packages, Docker installation on disk |
 | Diagnostics | Boot log and [crash reports](docs/crash-reports.md). Uploads are off by default. |
 
-The signed target feed for Linux 7.3.10 contains 192 packages. Check the full ABI before installing kernel modules. `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1` · [Package store](docs/store.en.md)
+The signed target feed for Linux 7.3.10 contains 196 APK files. Check the full ABI before installing kernel modules. `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1` · [Package store](docs/store.en.md)
 
 ## Documentation
 
@@ -137,9 +145,11 @@ The signed target feed for Linux 7.3.10 contains 192 packages. Check the full AB
 <details>
 <summary>What has been tested</summary>
 
-We tested the preceding build with these changes, labelled 1.6.11, on a physical BE7000. Both Wi-Fi bands, USB extroot, internet and Hybrid Failover worked. We did not flash the image labelled 1.6.12 on that device.
+We used sysupgrade to update a physical Xiaomi BE7000 with USB extroot from an earlier 1.6.12 Slim build to the release image. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 33 configuration files and the versions of all 286 installed packages were preserved.
 
-Virtual routers passed the first boot and a reboot after upgrading to 1.6.12 from 1.6.8, 1.6.9, 1.6.10 and 1.6.11, with and without USB extroot.
+Virtual routers upgraded from 1.6.8, 1.6.9, 1.6.10 and 1.6.11 with and without USB extroot. All eight combinations passed the first boot and two more reboots.
+
+We also tested upgrades from 1.6.10 with Beam WRT slot storage and on the QWRT 80 + 28 MiB layout with KF. On QWRT, LuCI accepted the image and the test rig simulated the flash write.
 
 **Earlier releases**
 

@@ -12,6 +12,14 @@ fixtures=$(cd "${BEAM_RC_FIXTURES:?immutable test fixtures}" && pwd -P)
 set -- "$out"/beam-1.6.12-slim-*.bin
 [[ $# == 1 && -s "$1" && ! -L "$1" ]]
 grep -Fxq "$(shasum -a 256 "$1" | cut -d' ' -f1)  ${1##*/}" "$out/sha256sums.txt"
+if [[ "${1##*/}" == beam-1.6.12-slim-rc2.bin ]];then
+ # Never approve a partial kernel fixture as a full release.
+ (cd "$out";shasum -a 256 -c feed.sha256 >/dev/null)
+ (cd "$out";shasum -a 256 -c support-feed.sha256) || {
+  echo 'Missing verified support snapshot for release' >&2
+  exit 1
+ }
+fi
 docker run --rm --pull=never --network none -v "$here/..:/scripts:ro" -v "$1:/image.bin:ro" \
     --entrypoint bash local/beam168-check:1 /scripts/rc5/vm/bdf-test /image.bin
 dest="$out/check"

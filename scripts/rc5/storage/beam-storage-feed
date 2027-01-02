@@ -22,19 +22,39 @@ fi
 # BusyBox prints the resolver address even when the request fails.
 # Respect any local answer, including IPv6 and intentional sinkholes.
 [ "${1:-}" = probe ] || exit 2
-if timeout 6 nslookup "$host" 2>/dev/null | awk '
+local_reply=$(timeout 6 nslookup "$host" 2>/dev/null || :)
+if printf '%s\n' "$local_reply" | awk '
     /^Name:/ {answer=1}
     answer && /^Address/ {found=1}
     END {exit !found}'; then
     exit 0
 fi
+# Explicit local policy answers are not a resolver outage.
+case "$local_reply" in *NXDOMAIN*|*REFUSED*) exit 1;; esac
 
-# Only send the feed hostname. Accept one IPv4 address, never raw DNS text.
-timeout 6 nslookup "$host" 1.1.1.1 2>/dev/null | awk '
-    /^Name:/ {answer=1}
-    answer && /^Address/ && split($NF,a,"[.]")==4 {
-        for (i=1;i<=4;i++) if (a[i] !~ /^[0-9]+$/ || a[i]>255) next
-        if (a[1]==0 || a[1]==127 || a[1]>=224) next
-        print $NF; found=1; exit
-    }
-    END {exit !found}'
+# Only use numeric WAN resolvers (two distinct servers at most). Retain
+# the previous public fallback exclusively for the known service cycle.
+resolvers=/tmp/resolv.conf.d/resolv.conf.auto
+servers=''
+if [ -r "$resolvers" ]; then
+    servers=$(awk '$1=="nameserver" && split($2,a,"[.]")==4 {
+        for (i=1;i<=4;i++) if (a[i] !~ /^[0-9]+$/ || length(a[i])>3 || a[i]>255 || a[i]~/^0[0-9]/) next
+        if (a[1]==0 || a[1]==127 || a[1]>=224 || seen[$2]++) next
+        print $2; if (++n==2) exit
+    }' "$resolvers")
+fi
+[ "${2:-wan}" != local-service ] || servers="$servers 1.1.1.1"
+for server in $servers; do
+    if ip=$(timeout 6 nslookup "$host" "$server" 2>/dev/null | awk '
+        /^Name:/ {answer=1}
+        answer && /^Address/ && split($NF,a,"[.]")==4 {
+            for (i=1;i<=4;i++) if (a[i] !~ /^[0-9]+$/ || length(a[i])>3 || a[i]>255 || a[i]~/^0[0-9]/) next
+            if (a[1]==0 || a[1]==127 || a[1]>=224) next
+            print $NF; found=1; exit
+        }
+        END {exit !found}'); then
+        echo "$ip"
+        exit 0
+    fi
+done
+exit 1

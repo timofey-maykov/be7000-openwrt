@@ -1,0 +1,108 @@
+What the firmware can do
+
+Services → Beam WRT Package Store
+Search by name or description and check availability. If the feed lacks a package, select Build for a supported recipe. GitHub Actions builds dependencies too. Your PC can be off. Kernel modules require an exact ABI match. Review the plan and free space before confirming installation.
+
+Beam WRT 1.6.9 Slim runs Linux 7.3.10 with Wi-Fi backports 7.2. Kernel modules require a feed with the same ABI. After a crash, run be7000-last-crash to check for a saved log.
+
+Packages
+
+Packages install with apk. The generic OpenWrt feeds do not fit here, because the official mirror builds this chipset for a different CPU type. The firmware points to its own feed with more than 600 packages. Among them are nano, htop, tcpdump, modemmanager, USB modem drivers and much more.
+
+
+Wi-Fi
+
+On 5 GHz Wi-Fi 6 and Wi-Fi 7 work, and so does automatic channel selection. If you want a link without pauses, use channel 36 or 149 at 80 MHz. These channels have no radar check. 160 MHz is only possible on channels with a radar check, and the 5 GHz network then goes away for about a minute on every Wi-Fi restart.
+
+With some country codes, RU for example, the radio forbids Wi-Fi 7. Network, Wireless then shows a warning. The button next to it sets US for 5 GHz and Wi-Fi 7 works again.
+
+
+5 GHz modes
+
+The mode is chosen at the top of Network, Wireless. The router does not reboot, the 5 GHz network is down for about half a minute.
+
+One radio. One network for the whole band, up to 160 MHz. The highest speed for a single device.
+
+Two radios, like 5G-1 and 5G-2 in the factory firmware. The lower one runs on channels 36-64 up to 160 MHz, the upper one from 149 up to 80 MHz. Each has its own clients.
+
+MLO. One Wi-Fi 7 network on both radios, a client connection on one link has been tested, simultaneous use of two links by one client has not been verified.
+
+In the two-radio and MLO modes each radio gets half of the antennas. So one device is slower than in one-radio mode.
+
+From the console the mode changes like this.
+
+be7000-5g-split mode
+be7000-5g-split mode split
+be7000-5g-split mode mlo
+be7000-5g-split mode single
+
+
+Settings from stock
+
+On the first boot after installing from stock the firmware takes the Wi-Fi names and passwords, the internet connection and the router address from there. The connection can be PPPoE, DHCP or a static address. Status, Overview shows what was taken, with an undo button.
+
+The factory firmware keeps its settings encrypted. The firmware opens them read-only and from a copy, so everything is in place if you go back to stock. To see what stock has without changing anything, run be7000-stock-import preview.
+
+
+Slots
+
+On the factory layout, System, Slots shows what each slot holds, which one runs and which one boots. You can switch to the other slot there, for example back to the factory firmware. The page explains in full how it works and how to come back later.
+
+
+Hardware offload
+
+The feature is tested and works, and it is off by default. It is turned on at Network, Hardware offload.
+
+Routing and NAT can be done by a separate network engine, the PPE, instead of the main CPU. The bridge between the wired LAN ports can be offloaded as well. The page explains what is offloaded, what it does not mix with (SQM, for example) and how to turn it off from the console if something goes wrong.
+
+
+USB storage
+
+The be7000-extroot command moves settings and packages to a USB disk as a whole and checks everything by itself. In the web interface it is the System, Storage page.
+
+be7000-extroot list
+be7000-extroot use /dev/sda1 --yes
+be7000-extroot status
+be7000-extroot revert --yes
+
+How the space for settings works is described in docs/storage.en.md in the repository.
+
+
+Docker
+
+Docker packages alone exceed the internal space on the BE7000. Set up extroot on a spare USB drive or unused partition and check df -h /overlay. Both LuCI migration and be7000-extroot use format the selected partition. Back up your data first.
+
+Run apk update and be7000-docker setup without --yes to preview the installation. The installer accounts for dependencies and extra space. It looks for a separate mounted Linux partition or uses /overlay/docker on USB extroot. Leave at least 1 GiB for data in addition to package space. --data-root only changes the data directory. Packages still go into /overlay.
+
+be7000-docker status
+be7000-docker setup --yes
+be7000-docker setup --data-root /mnt/usb/docker --yes
+
+Containers, images, networks and volumes are on Services, Dockerman. docker-compose stacks, ready-made sets in one click and cleanup are on Services, "Docker: stacks". Ready-made sets exist for Portainer, AdGuard Home, Uptime Kuma, Vaultwarden, qBittorrent, Nginx Proxy Manager, Home Assistant and Watchtower.
+
+If containers cannot reach the internet or their web interface does not open from the local network, the firewall has to allow forwarding from the docker zone. The be7000-docker setup command does it by itself, and for a Docker installed earlier there is the be7000-docker firewall command and a button on Services, "Docker: stacks". Details are in the "Containers without internet" section of docs/cookbook.en.md. If a container still has no network after that, be7000-docker diag prints everything needed to look into it in one piece.
+
+
+What else is there
+
+Arrakis is the only LuCI theme included. On first launch, Beam Home helps you set the administrator password, configure internet access and set up Wi-Fi or import Xiaomi Wi-Fi settings. You can check for updates at the end of setup.
+
+UPnP on Services, UPnP IGD and PCP, off by default.
+Kernel modules for transparent proxying.
+
+
+What has been tested
+
+The gigabit port does about 940 Mbit/s both ways without errors. Wi-Fi 7 on 5 GHz with a laptop gave 945 Mbit/s. PPPoE was tested on a live line, and so was updating with sysupgrade. The 2.5 Gbit/s ports were tested by another owner, tens of gigabytes went through without errors.
+
+Measurements and how to repeat them on your own router are in docs/benchmarks.en.md in the repository.
+
+System → Beam WRT. LuCI now groups device information, profile linking and installation statistics on one page. Overview links to the project website (https://beamwrt.cc/).
+
+My routers. Select Link to profile and sign in using the new tab. If already signed in, the device appears in your profile (https://beamwrt.cc/#routers) automatically. It reports the model and firmware version. Passwords, MAC address and settings stay local. Keeping settings preserves the link across upgrades. Unlink from LuCI or the website.
+
+Installation statistics. Disabled by default. Opting in sends the model, version and a separate random installation ID once a day. Each installation counts once in 30 days, including after upgrades. Profile linking and crash reports are independent.
+
+Package store. The primary endpoint is now api.beamwrt.cc. The store retries on a backup endpoint if the connection fails and uses the corresponding package index for installation. No manual URL changes are needed.
+
+Extroot and USB. Boot waits longer for connected USB storage and preserves the configured UUID if the drive is late. Known older stock store files on extroot no longer shadow the new image. The startup script checks hashes and preserves files on disk and custom endpoints.

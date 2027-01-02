@@ -21,12 +21,14 @@ for suite in hooks bundles vantage;do
         vantage) mkdir "$dir/input";cp "$2" "$dir/input/vantage.apk";;
     esac
     cp "$1" "$dir/input/guard.bin"
-    docker run --rm --pull=never --network none -v "$repo:/repo:ro" \
-        -v "$dir/input:/input:ro" -v "$dir/lab:/lab" --entrypoint bash \
-        local/beam168-check:1 -ec 'bash /repo/scripts/guard/tests/hooks/prepare "$1"' -- "$suite" >"$dir/prepare.log" 2>&1
+    tests="$repo/scripts/guard/tests"
+    session=$(python3 -B "$tests/vm_disks.py" begin "$dir/lab")
+    bash "$tests/vm-prepare" "$dir/lab" /repo/scripts/guard/tests/hooks/prepare \
+        -e LAB_SUITE="$suite" -v "$repo:/repo:ro" -v "$dir/input:/input:ro" >"$dir/prepare.log" 2>&1
     (cd "$dir/lab"; bash all) >"$dir/result.log" 2>&1
     case "$suite" in hooks) expected=32;; bundles) expected=43;; vantage) expected=20;; esac
     actual=$(grep -c '^PASS-' "$dir/result.log" || :)
     echo "$suite $actual boots"
     [[ "$actual" == "$expected" ]] || exit 1
+    python3 -B "$tests/vm_disks.py" finish "$dir/lab" "$session" packages
 done

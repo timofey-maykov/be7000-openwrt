@@ -4,6 +4,10 @@
 
 ## USB extroot · 1.6.12 Slim
 
+If LuCI shows only LAN after a reboot and both WAN and Wi-Fi are missing, the router may be in recovery mode. Your settings may still be on the drive. Connect by Ethernet to a LAN port. Avoid resetting the router or formatting the drive until you know what happened.
+
+If packages on USB are missing, open System → Storage. Check the previous drive’s label and UUID. If offered, select Reconnect without formatting. Reboot once the check succeeds. Your current administrator password stays in effect.
+
 At boot the system checks the USB drive and its slot association. After a power loss it can replay the ext4 journal on a verified drive and check it again. If the drive is unavailable, keep its contents and check Storage for the reason. Do not format it.
 
 Before writing, the router verifies the UUID and that the directory belongs to the active slot. If only ext4 counter errors remain, it can correct them and run the check again.
@@ -11,6 +15,8 @@ Before writing, the router verifies the UUID and that the directory belongs to t
 Open System → Storage to see the reason. Back up important data before confirming repair. The router checks again, runs `e2fsck -fp` only when needed and verifies the result. Keep power and USB connected. After a successful check, reboot manually. The next boot checks the disk again. If manual repair is needed, make a copy and check the disk on a computer.
 
 `/tmp/be7000-extroot-check.log` · `/tmp/be7000-journal.log` · `/tmp/be7000-counters.log` · `/tmp/be7000-extroot-repair.log`
+
+On a BE7000 with 1.6.12 Slim, USB extroot mounted read-write on first boot and after a reboot. The router used 11 system files from the firmware instead of known older copies on USB. The original copies remained on the drive.
 
 On a physical BE7000 running 1.6.11 Slim, USB extroot mounted on first boot and after reboot. On the second boot the router replayed the ext4 journal and completed the check without errors.
 

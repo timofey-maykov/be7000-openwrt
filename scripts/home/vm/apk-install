@@ -14,7 +14,8 @@ sleep 1
 /etc/init.d/rpcd start
 sleep 1
 snap() { sha256sum /etc/config/* /etc/sysupgrade.conf /usr/sbin/be7000-stock-import | sort; }
-sha256sum /usr/share/ucode/luci/runtime.uc >/runtime.before
+system_js=/www/luci-static/resources/view/system/system.js
+sha256sum /usr/share/ucode/luci/runtime.uc "$system_js" >/runtime.before
 snap >/before
 if [ -e /beam-home-previous.apk ]; then
  apk_local verify /beam-home-previous.apk
@@ -37,6 +38,7 @@ install_check() {
  test -s /www/luci-static/resources/preload/beam-names.js
  test -s /www/beam-home/manifest.json
  test "$(grep -c "^// BEGIN beam-home presentation" /usr/share/ucode/luci/runtime.uc)" = 1
+ test "$(grep -c "^// BEGIN beam-home start page" "$system_js")" = 1
  test -x /usr/libexec/beam-home-enroll
  test -x /usr/libexec/beam-home-lan
  test ! -L /etc/rc.d/S98beam-home-lan

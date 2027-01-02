@@ -3,7 +3,17 @@ What the firmware can do
 Services → Beam WRT Package Store
 Search by name or description and check availability. If the feed lacks a package, select Build for a supported recipe. GitHub Actions builds dependencies too. Your PC can be off. Kernel modules require an exact ABI match. Review the plan and free space before confirming installation.
 
-The firmware reports OpenWrt 25.12.6 to applications. Check /etc/be7000-release for the Beam WRT version. The image includes Linux 7.3.10, ath12k r12 and PPE r6.
+The firmware reports OpenWrt 25.12.6 to applications. Check /etc/be7000-release for the Beam WRT version. The image includes Linux 7.3.10, ath12k r12 and PPE r7.
+
+If a USB drive still holds an old system script, such as the one for 5 GHz Wi-Fi, the router checks it against known versions. On a match it runs the copy in the new firmware. Locally edited scripts stay in place.
+
+At boot, the router checks the selected theme. If an update left Maofan or another theme without its required files or with invalid templates, LuCI falls back to Nimbus.
+
+If packages on USB are missing, open System → Storage. Check the previous drive’s label and UUID. If offered, select Reconnect without formatting. Reboot once the check succeeds. Your current administrator password stays in effect.
+
+Update Zapret Manager to r14 and upgrade both zapret2 and luci-app-zapret2 to 1.0.5.2-r3 together. LuCI warns if the service and interface versions differ.
+
+All 21 Flowseal profiles use domains for QUIC (UDP 443) and IP addresses or subnets for games and voice traffic. Exclusions take priority. After moving from r13 or editing the lists, select the profile again and choose Import and apply.
 
 We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
 
@@ -19,7 +29,9 @@ Use the regular apk command. It looks for A73 packages first, then checks A53 an
 
 Wi-Fi
 
-On 5 GHz Wi-Fi 6 and Wi-Fi 7 work, and so does automatic channel selection. If you want a link without pauses, use channel 36 or 149 at 80 MHz. These channels have no radar check. 160 MHz is only possible on channels with a radar check, and the 5 GHz network then goes away for about a minute on every Wi-Fi restart.
+On first setup the router selects 160 MHz for 5 GHz when the radio and available channels support it. Upgrading keeps your existing width, including 80 MHz.
+
+On DFS channels the 5 GHz network takes longer to appear while the router checks for radar. For a faster start, open Network → Wireless in LuCI and choose 80 MHz on a permitted non-DFS channel.
 
 With some country codes, RU for example, the radio forbids Wi-Fi 7. Network, Wireless then shows a warning. The button next to it sets US for 5 GHz and Wi-Fi 7 works again.
 
@@ -87,14 +99,22 @@ What else is there
 
 Nimbus is the only LuCI theme included. On first launch, Beam Home helps you set the administrator password, configure internet access and set up Wi-Fi or import Xiaomi Wi-Fi settings. You can check for updates at the end of setup.
 
+If another router provides internet access, select Access point. Connect the two LAN ports and enter a free IP address on the main router’s network, the netmask and the gateway. After applying, open the new address and confirm within two minutes.
+
+Choose Separate 2.4 and 5 GHz networks for different names and security modes. For example, use WPA2 for older devices on 2.4 GHz and WPA3 for phones on 5 GHz. A new password applies to both bands.
+
+If you set up the router manually, open Beam Home and select Already set up in LuCI. The wizard keeps your settings. Set an administrator password and replace the factory Wi-Fi password first.
+
 UPnP on Services, UPnP IGD and PCP, off by default.
 Kernel modules for transparent proxying.
 
 What has been tested
 
-We tested the preceding build with these changes, labelled 1.6.11, on a physical BE7000. Both Wi-Fi bands, USB extroot, internet and Hybrid Failover worked. We did not flash the image labelled 1.6.12 on that device.
+We used sysupgrade to update a physical Xiaomi BE7000 with USB extroot from an earlier 1.6.12 Slim build to the release image. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 33 configuration files and the versions of all 286 installed packages were preserved.
 
-Virtual routers passed the first boot and a reboot after upgrading to 1.6.12 from 1.6.8, 1.6.9, 1.6.10 and 1.6.11, with and without USB extroot.
+Virtual routers upgraded from 1.6.8, 1.6.9, 1.6.10 and 1.6.11 with and without USB extroot. All eight combinations passed the first boot and two more reboots.
+
+We also tested upgrades from 1.6.10 with Beam WRT slot storage and on the QWRT 80 + 28 MiB layout with KF. On QWRT, LuCI accepted the image and the test rig simulated the flash write.
 
 Measurements from earlier releases
 

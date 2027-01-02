@@ -8,7 +8,7 @@ bs_import_names() {
         {
             p=$1;sub(/[<>=~@].*/, "", p)
             if(p !~ /^[a-zA-Z0-9][a-zA-Z0-9+_.-]*$/ || builtin[p] || seen[p]++)next
-            if(p ~ /^(kernel|beam-maintenance-[0-9]+|beam-fixes|be7000-addons-fix|be7000-mlo-fix|luci-app-beam-bdf|beam-rescue-dashboard|beam-store-index|beam-layout-guard)$/)next
+            if(p ~ /^(kernel|kmod-crypto-michael-mic|beam-maintenance-[0-9]+|beam-fixes|be7000-addons-fix|be7000-mlo-fix|luci-app-beam-bdf|beam-rescue-dashboard|beam-store-index|beam-layout-guard)$/)next
             print p
         }' "$1" -
 }

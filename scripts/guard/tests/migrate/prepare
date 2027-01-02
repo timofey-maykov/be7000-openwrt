@@ -7,6 +7,17 @@ here=$(cd /repo/scripts/guard/tests/migrate; pwd)
 test -s /input/old.bin && test -s /input/new.bin
 from=${BEAM_MIGRATE_FROM:-1.6.10}
 cp "$here"/{run,all} /lab/
+disk=96M
+root_size=230M
+if [[ -n ${BEAM_TEST_APK:-} ]];then
+    root_size=430M
+    disk=375M
+    if [[ $BEAM_TEST_APK != clean ]];then
+        tar -xOf /input/legacy.bin sysupgrade-xiaomi_be7000/root > legacy.sq
+        unsquashfs -no-progress -d legacy legacy.sq etc/be7000-release etc/apk/world lib/apk/db/installed
+        grep -Fxq VERSION=1.6.8 legacy/etc/be7000-release
+    fi
+fi
 for gen in old new;do
     mkdir "$gen"
     tar -xf "/input/$gen.bin" sysupgrade-xiaomi_be7000/root
@@ -73,16 +84,26 @@ for gen in old new;do
             cat "$here/../fake" >>"$root/lib/functions/beam-guard.sh"
         fi
     fi
+    if [[ -n ${BEAM_TEST_APK:-} ]];then
+        install -m755 "$here/apk-abi" "$root/apk-abi"
+        echo "$BEAM_TEST_APK" >"$root/apk-case"
+        if [[ $gen == new ]];then
+            cp -a /feed "$root/mirror"
+        elif [[ $BEAM_TEST_APK != clean ]];then
+            cp legacy/etc/apk/world "$root/old.world"
+            if [[ $BEAM_TEST_APK != world ]];then cp legacy/lib/apk/db/installed "$root/old.db";fi
+        fi
+    fi
     install -m755 "$here/check" "$root/check"
     install -m755 "$here/guest" "$root/guest"
     hash=$(openssl passwd -6 test-only-not-real)
     sed -i "s|PLACEHOLDER|$hash|" "$root/guest"
-    truncate -s 230M "$gen.fs"
+    truncate -s "$root_size" "$gen.fs"
     mkfs.ext4 -q -F -d "$root" "$gen.fs"
     cp "$gen.fs" "/lab/$gen.img"
 done
 for device in usb nand;do
-    truncate -s 96M "$device.fs"
+    truncate -s "$disk" "$device.fs"
     mkfs.ext4 -q -F "$device.fs"
     cp "$device.fs" "/lab/$device.base"
 done

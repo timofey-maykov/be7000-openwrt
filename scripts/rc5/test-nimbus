@@ -31,6 +31,20 @@ uci set luci.themes.Arrakis=/luci-static/arrakis
 check nimbus
 if uci -q get luci.themes.Arrakis;then exit 1;fi
 test "$(uci get luci.main.lang)" = ru
+themes=/usr/share/ucode/luci/template/themes
+mkdir -p /www/luci-static/maofan "$themes/maofan"
+echo css >/www/luci-static/maofan/cascade.css
+cp "$themes/nimbus/header.ut" "$themes/maofan/"
+broken() {
+    uci set luci.main.mediaurlbase=/luci-static/maofan
+    uci set luci.themes.Maofan=/luci-static/maofan
+    check nimbus
+    if uci -q get luci.themes.Maofan; then exit 1; fi
+}
+broken
+echo '{% if (' >"$themes/maofan/footer.ut"
+broken
+cp -a "$themes/nimbus" "$themes/custom"
 mkdir -p /www/luci-static/custom
 echo ok >/www/luci-static/custom/cascade.css
 uci set luci.main.mediaurlbase=/luci-static/custom

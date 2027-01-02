@@ -2,7 +2,7 @@
 
 [Русская версия](debugging.md) · [中文](debugging.zh.md)
 
-On 1.6.11, start with `be7000-last-crash` after reboot. It prints the saved local crash log when one is available. [Retrieving and uploading crash logs](crash-reports.md)
+On 1.6.12, start with `be7000-last-crash` after reboot. It prints the saved local crash log when one is available. [Retrieving and uploading crash logs](crash-reports.md)
 
 For a package failure, download the log before rebooting. For USB issues check the device backing `/overlay` and the extroot logs. Use a wired LAN connection in recovery mode. Avoid resetting settings or formatting the drive. [USB extroot](storage.en.md)
 

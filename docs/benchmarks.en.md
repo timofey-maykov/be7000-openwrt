@@ -2,6 +2,16 @@
 
 [Русский](benchmarks.md) · [中文](benchmarks.zh.md)
 
+## 1.6.12 Slim on a Xiaomi BE7000
+
+We upgraded an earlier 1.6.12 build to the release image with sysupgrade and USB extroot. Both Wi-Fi bands worked at first boot and after reboot. The 5 GHz radio kept channel 36 and 160 MHz width. Settings, packages and the backup slot were unchanged.
+
+We used four parallel iperf3 streams between a laptop and the router. Each pair measured download to the laptop followed by upload, with a two-second warm-up and ten seconds of traffic per direction.
+
+Immediately after reboot, four pairs measured 940–1413 Mbps down and 397–652 Mbps up. After the laptop switched to 2.4 GHz and back to 5 GHz, three pairs measured 1364–1376 Mbps down and 840–963 Mbps up.
+
+Two separate 45-second uploads averaged 749 and 874 Mbps. The cause of the lowest result remains unknown. These tests measured local network throughput.
+
 ## 1.6.11 Slim on a physical BE7000
 
 **On a physical Xiaomi BE7000** we installed 1.6.11 Slim in slot 0 with USB extroot. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 286 package versions and 33 configuration files were preserved. The router replayed the ext4 journal on the second boot. Beam Guard did not trigger a rollback.

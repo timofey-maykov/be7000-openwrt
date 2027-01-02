@@ -15,6 +15,7 @@ boot() {
     . /rom/lib/functions/beam-storage-upgrade.sh
     /rom/usr/libexec/beam-theme-db || { touch /tmp/beam-storage-import-failed;return 1; }
     bs_import || { touch /tmp/beam-storage-import-failed;return 1; }
+    /bin/sh /rom/etc/uci-defaults/36-beam-themes --boot || logger -t beam-storage "theme check failed"
     /rom/usr/libexec/beam-storage sync-admin || logger -t beam-storage "recovery account unavailable"
 }
 stop() {

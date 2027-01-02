@@ -2,7 +2,15 @@
 
 [Русский](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
-**[1.6.12 Slim](docs/release-notes/v1.6.12.md#中文)**
+**[1.6.12 Slim](docs/release-notes/v1.6.12.md#中文)** · 2027 年 1 月 2 日
+
+首次设置时，如果无线模块和当地可用信道支持，5 GHz 频段会默认使用 160 MHz 频宽。升级会保留原有设置，包括手动选择的 80 MHz。
+
+修复了 Beam Home 手动设置无法完成、旧内核 APK 记录迁移和 extroot 启动时选择系统脚本的问题。ZIP 打包工具会按固件版本选择对应的说明文件。
+
+PPE 升级到 r7，wpad 升级到 r4，roamd 升级到 r5。可在不格式化的情况下重新连接原有的 USB extroot。主题缺少必要文件时，LuCI 会切换到 Nimbus。
+
+Zapret Manager r14 和 Zapret2 r3 只对指定域名和 IP 地址处理 UDP。请同时更新 zapret2 和 luci-app-zapret2。为 roamd 和管理器添加文件清单，以便 sysupgrade 识别已安装的软件包。
 
 1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
 

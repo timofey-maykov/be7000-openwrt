@@ -25,7 +25,7 @@ for path in usr/libexec/beam-home-ui etc/init.d/beam-home-https usr/libexec/beam
   usr/libexec/beam-home-updates usr/libexec/beam-home-guard usr/libexec/rpcd/beam-home; do
   copy "$path" 755
 done
-for path in usr/share/ucode/beam-home-render.inc usr/share/ucode/luci/template/beam-home-shell.ut www/luci-static/beam-home/entry.css lib/upgrade/beam-home-tls.sh usr/share/ucode/beamhome.uc usr/libexec/beam-home.uc usr/share/luci/menu.d/luci-app-beam-home.json \
+for path in usr/share/ucode/beam-home-render.inc usr/share/ucode/beam-start-page.js usr/share/ucode/luci/template/beam-home-shell.ut www/luci-static/beam-home/entry.css lib/upgrade/beam-home-tls.sh usr/share/ucode/beamhome.uc usr/libexec/beam-home.uc usr/share/luci/menu.d/luci-app-beam-home.json \
   usr/share/rpcd/acl.d/luci-app-beam-home.json www/luci-static/resources/preload/beam-names.js www/luci-static/resources/view/beam-devices.js www/luci-static/resources/view/beam-home.js; do
   copy "$path" 644
 done

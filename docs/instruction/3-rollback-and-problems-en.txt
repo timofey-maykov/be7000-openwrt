@@ -1,5 +1,7 @@
 Going back to the factory firmware, and what to do when something goes wrong
 
+If LuCI shows only LAN after a reboot and both WAN and Wi-Fi are missing, the router may be in recovery mode. Your settings may still be on the drive. Connect by Ethernet to a LAN port. Avoid resetting the router or formatting the drive until you know what happened.
+
 The slot-switching steps below apply to the factory dual-slot bootloader. Check that the other slot still contains stock. On single-slot QWRT, use the bootloader recovery page and a known-good image for that layout. https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
 
 We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.

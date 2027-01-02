@@ -45,6 +45,32 @@ def package_metadata(path):
     return fields, scripts
 
 
+def make_package(info, scripts, sign, base, dest, temp):
+    # Our direct mkpkg builds skip OpenWrt's package-ipkg.mk. Include the
+    # package inventory so sysupgrade -k sees these optional overlays.
+    if info['name'] in ('roamd', 'zapret-manager-beam'):
+        root = Path(base)
+        listing = root / 'lib/apk/packages' / (info['name'] + '.list')
+        if not listing.exists():
+            files = sorted('/' + p.relative_to(root).as_posix() for p in root.rglob('*')
+                           if p.is_file() or p.is_symlink())
+            if not files or any('\n' in path for path in files):
+                raise ValueError('Invalid package inventory')
+            listing.parent.mkdir(parents=True, exist_ok=True)
+            with listing.open('x') as out:
+                out.write('\n'.join(files) + '\n')
+    args = ['apk', 'mkpkg', '--sign-key', sign, '--files', base, '--output', dest]
+    for field in ('name', 'version', 'arch', 'origin', 'license', 'maintainer',
+                  'url', 'description', 'provides', 'tags', 'depends'):
+        if info.get(field):
+            args.extend(['--info', field + ':' + info[field]])
+    for slot, body in scripts.items():
+        path = Path(temp) / slot
+        path.write_text(body.replace('7.3.8','7.3.10'))
+        args.extend(['--script', f'{slot}:{path}'])
+    run(*args)
+
+
 def main():
     kernel = Path('src/linux-7.3.10')
     source = json.loads(Path('src/replay/kernel-feed-manifest.json').read_text())
@@ -77,6 +103,11 @@ def main():
             Path('old') / (name + '-' + meta['version'] + '.apk') for name, meta in packages.items()}:
         raise RuntimeError('The template packages differ from the release manifest')
     xfrm = "CONFIG_XFRM=y" in options
+    if xfrm:
+        # Keep the old kernel inputs intact for the store's ABI calculation.
+        modules['qcom-ppe.ko'] = Path('ppe-r7.ko')
+        subprocess.run(['bash', Path(__file__).with_name('ppe-uplink'),
+                        kernel, modules['qcom-ppe.ko']], check=True)
     count = 0
     for name, meta in packages.items():
         old = Path('old') / (name + '-' + meta['version'] + '.apk')
@@ -93,6 +124,8 @@ def main():
         revision = revision.replace('7.3.8', '7.3.10')
         if xfrm:
             revision = re.sub(r'-r(\d+)$', lambda m: '-r'+str(int(m[1])+1), revision)
+            if name == 'kmod-qcom-ppe':
+                revision = '7.3.10-r7'
             if name == 'kmod-iptunnel4':
                 hooks = scripts
         if name == 'kmod-ath12k':
@@ -120,16 +153,7 @@ def main():
             if name == 'kernel':
                 for filename in ('modules.builtin', 'modules.builtin.modinfo'):
                     shutil.copyfile(kernel / filename, lib / filename)
-            args = ['apk', 'mkpkg', '--sign-key', sign, '--files', base, '--output', dest]
-            for field in ('name', 'version', 'arch', 'origin', 'license', 'maintainer',
-                          'url', 'description', 'provides', 'tags', 'depends'):
-                if info.get(field):
-                    args.extend(['--info', field + ':' + info[field]])
-            for slot, body in scripts.items():
-                path = Path(temp) / slot
-                path.write_text(body.replace('7.3.8','7.3.10'))
-                args.extend(['--script', f'{slot}:{path}'])
-            run(*args)
+            make_package(info, scripts, sign, base, dest, temp)
             meta.update(version=info['version'], depends=deps)
     if xfrm:
         import ipsec

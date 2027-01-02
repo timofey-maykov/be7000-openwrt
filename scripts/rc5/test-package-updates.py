@@ -26,7 +26,11 @@ with tempfile.TemporaryDirectory() as temp:
     permissions = json.loads(acl.read_text())
     assert permissions['luci-app-package-manager']['read']['file'].pop(
         '/usr/libexec/package-manager-call list-upgradable') == ['exec']
-    assert permissions == json.loads((src / patcher['ACL']).read_text())
+    # Accept upstream or an already patched image. All other grants must match.
+    baseline = json.loads((src / patcher['ACL']).read_text())
+    previous = baseline['luci-app-package-manager']['read']['file'].pop(
+        '/usr/libexec/package-manager-call list-upgradable', None)
+    assert previous in (None, ['exec']) and permissions == baseline
     world = root / 'world'
     world.write_text('foo\nbar=1-r1\nbaz><Q1test=\nx@repo=3\ny>=1\n')
     query = helper.read_text().split('list-upgradable)')[1].split(';;')[0]

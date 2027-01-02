@@ -4,7 +4,17 @@
 
 **1.6.12 Slim** · [Beam Home on your phone](beam-home.en.md)
 
-The firmware reports OpenWrt 25.12.6 to applications. Check /etc/be7000-release for the Beam WRT version. The image includes Linux 7.3.10, ath12k r12 and PPE r6.
+The firmware reports OpenWrt 25.12.6 to applications. Check /etc/be7000-release for the Beam WRT version. The image includes Linux 7.3.10, ath12k r12 and PPE r7.
+
+If a USB drive still holds an old system script, such as the one for 5 GHz Wi-Fi, the router checks it against known versions. On a match it runs the copy in the new firmware. Locally edited scripts stay in place.
+
+At boot, the router checks the selected theme. If an update left Maofan or another theme without its required files or with invalid templates, LuCI falls back to Nimbus.
+
+If packages on USB are missing, open System → Storage. Check the previous drive’s label and UUID. If offered, select Reconnect without formatting. Reboot once the check succeeds. Your current administrator password stays in effect.
+
+Update Zapret Manager to r14 and upgrade both zapret2 and luci-app-zapret2 to 1.0.5.2-r3 together. LuCI warns if the service and interface versions differ.
+
+All 21 Flowseal profiles use domains for QUIC (UDP 443) and IP addresses or subnets for games and voice traffic. Exclusions take priority. After moving from r13 or editing the lists, select the profile again and choose Import and apply.
 
 Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 
@@ -143,9 +153,11 @@ The full list of changes is in [CHANGELOG.en.md](../CHANGELOG.en.md).
 
 ## Hardware and lab checks
 
-We tested the preceding build with these changes, labelled 1.6.11, on a physical BE7000. Both Wi-Fi bands, USB extroot, internet and Hybrid Failover worked. We did not flash the image labelled 1.6.12 on that device.
+We used sysupgrade to update a physical Xiaomi BE7000 with USB extroot from an earlier 1.6.12 Slim build to the release image. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 33 configuration files and the versions of all 286 installed packages were preserved.
 
-Virtual routers passed the first boot and a reboot after upgrading to 1.6.12 from 1.6.8, 1.6.9, 1.6.10 and 1.6.11, with and without USB extroot.
+Virtual routers upgraded from 1.6.8, 1.6.9, 1.6.10 and 1.6.11 with and without USB extroot. All eight combinations passed the first boot and two more reboots.
+
+We also tested upgrades from 1.6.10 with Beam WRT slot storage and on the QWRT 80 + 28 MiB layout with KF. On QWRT, LuCI accepted the image and the test rig simulated the flash write.
 
 Xiaomi settings import was exercised with sample configurations. Run `be7000-stock-import preview` to inspect detected settings without writing them.
 

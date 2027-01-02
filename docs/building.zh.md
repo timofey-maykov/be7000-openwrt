@@ -2,11 +2,15 @@
 
 [Русский](building.md) · [English](building.en.md)
 
-**1.6.11 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+**1.6.12 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
 
-[构建与验证](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 192 APK
+[构建与验证](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 196 APK
 
 `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1`
+
+构建 1.6.12 需要已签名的 PPE r7 和 wpad r4 软件包。请核对 extroot 上已知旧版脚本的清单。输入文件和软件源校验步骤见[构建指南](../scripts/rc5/README.md)。
+
+## 构建 1.6.11
 
 构建 1.6.11 时请使用 r12 输入集，按 [`rc2-r12-inputs.sha256`](../scripts/rc5/rc2-r12-inputs.sha256) 校验。固件仅内置原生 ath12k r12，索引与模块的 ABI 必须一致。保留内部 RC 路径以便复现。以下章节对应旧版。
 

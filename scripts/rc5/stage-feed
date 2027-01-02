@@ -1,0 +1,66 @@
+#!/bin/bash
+# Local 1.6.12 QA staging. Keep the published tree read-only and never
+# use a production key here. The caller supplies the ephemeral key.
+set -euo pipefail
+here=$(cd "$(dirname "$0")";pwd -P)
+live=$(realpath "$1")
+root=$(realpath "$2")
+ppe=$(realpath "$3")
+out=$4
+updates=$(realpath "$5")
+keys="$root/etc/apk/keys"
+abi=$(sed -n 's/^KERNEL=//p' "$root/etc/be7000-release")
+[[ $abi =~ ^[a-f0-9]{32}$ && -s "$live/main-d958caf/aarch64_cortex-a73/netshift/packages.adb" ]]
+target="targets/qualcommbe/ipq95xx/$abi/packages"
+cmp "$ppe" "$root/usr/share/beam-169/ppe.apk"
+mkdir "$out"
+cd "$out"
+mapfile -t lists < <(sed -n 's|^https://timofey-maykov[.]github[.]io/be7000-openwrt/feed/||p' "$root"/etc/apk/repositories.d/*.list |sort -u)
+[[ ${#lists[@]} -eq 17 ]]
+for index in "${lists[@]}"; do
+    [[ $index =~ ^[a-zA-Z0-9_./-]+/packages.adb$ && $index != *..* && $index != /* ]]
+    dir=${index%/*}
+    mkdir -p "feed/$dir"
+    cp -a "$live/$dir/." "feed/$dir/"
+    (cd "feed/$dir"; apk --keys-dir "$keys" verify packages.adb ./*.apk)
+done
+(
+    cd "feed/$target"
+    sha256sum -c sha256sums.txt >/dev/null
+    test -f kmod-qcom-ppe-7.3.10-r6.apk
+    test ! -e kmod-qcom-ppe-7.3.10-r7.apk
+    rm kmod-qcom-ppe-7.3.10-r6.apk
+    cp "$ppe" kmod-qcom-ppe-7.3.10-r7.apk
+    apk mkndx --keys-dir "$keys" --sign-key "$QA_INDEX_KEY" -o packages.adb ./*.apk
+    apk --keys-dir "$keys" verify packages.adb ./*.apk
+    sha256sum ./*.apk ./packages.adb >sha256sums.txt
+)
+# Restage fresh signed packages without dropping older rollback versions.
+for dir in beam-1.6.0/aarch64_cortex-a73/base main-d958caf/aarch64_cortex-a73/{base,beamextras,zapret2}; do
+    if [ -d "$updates/$dir" ];then
+        (cd "feed/$dir"
+         for file in "$updates/$dir/"*.apk;do
+             test ! -e "$(basename "$file")"
+             apk --keys-dir "$keys" verify "$file"
+             cp "$file" .
+         done
+         apk mkndx --keys-dir "$keys" --sign-key "$QA_INDEX_KEY" -o packages.adb ./*.apk
+         apk --keys-dir "$keys" verify packages.adb ./*.apk
+         sha256sum ./*.apk ./packages.adb >sha256sums.txt
+         if [[ -e index.json ]];then
+             python3 - "$updates/$dir" <<'JSON'
+from pathlib import Path
+import json,sys
+p=Path('index.json')
+data=json.loads(p.read_text())
+for file in Path(sys.argv[1]).glob('*.apk'):
+    name,ver,rev=file.stem.rsplit('-',2)
+    data['packages'][name]=ver+'-'+rev
+p.write_text(json.dumps(data,indent=2,ensure_ascii=False)+'\n')
+JSON
+         fi)
+    fi
+done
+find feed -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >feed.sha256
+sha256sum -c feed.sha256 >/dev/null
+python3 "$here/check-support-feed.py" "$root" "$PWD"

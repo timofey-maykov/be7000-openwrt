@@ -6,6 +6,8 @@
 
 Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 
+Choose the start page independently of the theme. Under **System → System → Language and Style**, set **Start page** to **Overview** or **Beam Home** and click **Save & Apply**. To select **Vantage**, install it in Add-ons first.
+
 Arrakis wraps menu items onto the next line. On a phone, tap **All pages** to see the full list.
 
 Both themes were bundled in 1.6.8. If Nimbus is missing after upgrading to Slim, install it from the feed for your release.
@@ -60,7 +62,7 @@ Screenshots show a virtual router running 1.6.11 Slim with sample network data. 
 
 ## Switch themes
 
-1. Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
+1. To switch from Nimbus to Arrakis, install `luci-theme-arrakis` from the store.
 2. Refresh the page and open **System → System → Language and Style**.
 3. Select **Nimbus** or **Arrakis** and click **Save & Apply**.
 

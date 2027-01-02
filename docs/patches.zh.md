@@ -2,9 +2,9 @@
 
 [Русский](patches.md) · [English](patches.en.md)
 
-**1.6.11 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+**1.6.12 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
 
-内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r6。内核已启用 XFRM，IPsec 模块通过匹配新 ABI 的软件源单独安装。 Beam WRT 在两个频段均使用小米板级数据，保留每台设备的校准值。可以按频段试用旧版 Beam WRT 数据，2.4 GHz 需要重启。未在限时内确认时会恢复试用前的设置。
+内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r7。内核已启用 XFRM，IPsec 模块通过匹配内核 ABI 的软件源单独安装。 Beam WRT 在两个频段均使用小米板级数据，保留每台设备的校准值。可以按频段试用旧版 Beam WRT 数据，2.4 GHz 需要重启。未在限时内确认时会恢复试用前的设置。
 
 r12 保留了切换频段时的队列处理修复。单台路由器的测量结果不能代表经过第二个 Mesh 节点时的吞吐量。 [ath12k r12](benchmarks.zh.md#ath12k-r12)
 
@@ -40,7 +40,7 @@ r12 保留了切换频段时的队列处理修复。单台路由器的测量结�
 
 **以太网 BQL 默认开启。** 它限制发送队列中的字节数，有助于降低网络繁忙时的延迟。在 LuCI 的 **网络 → 硬件加速 → 以太网队列 (BQL)** 中可以查看当前状态和下次启动时的设置，重启前可撤销更改。无需更改硬件 NAT 或 LAN 桥接设置。
 
-[PPE 脚本](../overlay-files/usr/libexec/be7000-ppe) 在加载 1.6.4 驱动前设置 `tx_bql`。构建时会运行 [BQL 测试](../scripts/linux738/test-bql.sh)。[OpenVPN 补丁](../patches/feeds/packages/0003-openvpn-netifd-dco.patch) 用于软件源中的可选软件包。
+[PPE 脚本](../overlay-files/usr/libexec/be7000-ppe) 在加载 PPE r7 驱动前设置 `tx_bql`。构建时会运行 [BQL 测试](../scripts/linux738/test-bql.sh)。[OpenVPN 补丁](../patches/feeds/packages/0003-openvpn-netifd-dco.patch) 用于软件源中的可选软件包。
 
 ## 1.6.4 · PPE
 

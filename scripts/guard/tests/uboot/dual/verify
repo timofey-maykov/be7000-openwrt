@@ -9,6 +9,8 @@ tree=$(cd "$4";pwd -P)
 [[ -f "$1" && -f "$tree/.config" && -f "$tree/drivers/mtd/nand/raw/nandsim.c" ]]
 mkdir "$5"
 out=$(cd "$5";pwd -P)
+disks="$src/vm_disks.py"
+session=$(python3 -B "$disks" begin "$out")
 img=${LAB_TOOLS:-local/beam168-check:1}
 dk=(docker run --rm --pull=never --network none --platform linux/arm64 -v "$src:/tests:ro" -v "$out:/lab" --entrypoint bash)
 "${dk[@]}" -v "$tree:/ws/virt:ro" "$img" /tests/uboot/dual/kernel "${@:6}"
@@ -28,3 +30,4 @@ if [[ ${6:-} == hooks ]];then
  python3 -B "$src/uboot/dual/lab.py" "$1" "$out" triple hooks_triple
  python3 -B "$src/uboot/dual/hooks_audit.py" "$out/triple" triple
 fi
+python3 -B "$disks" finish "$out" "$session" dual

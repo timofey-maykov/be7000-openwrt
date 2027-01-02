@@ -159,7 +159,7 @@
  	}
  
 -	if (link ? link.channel : radioDev.isUp())
-+	if (radioDev.get('band') == '5g' && be7000wifi5g.checkingDFS(uci.get('wireless', radioDev.getName(), 'radio')))
++	if (radioDev.get('band') == '5g' && be7000wifi5g.checkingDFS?.(uci.get('wireless', radioDev.getName(), 'radio')))
 +		node.lastElementChild.appendChild(E('em', 'DFS · CAC'));
 +	else if (link ? link.channel : radioDev.isUp())
  		L.itemlist(node.lastElementChild, [
@@ -197,8 +197,8 @@
 +			const hint = E('div', { 'class': 'cbi-value-description', 'aria-live': 'polite' });
 +			const update = () => {
 +				hint.textContent = elem.querySelector('.band').value == '5g' ?
-+					be7000wifi5g.channelHint(elem.querySelector('.channel').value,
-+						elem.querySelector('.htmode').value, elem.beamUpper) : '';
++					be7000wifi5g.channelHint?.(elem.querySelector('.channel').value,
++						elem.querySelector('.htmode').value, elem.beamUpper) ?? '' : '';
 +				hint.hidden = !hint.textContent;
 +			};
 +			elem.appendChild(hint);
@@ -253,7 +253,7 @@
  
  					o = ss.taboption('general', CBIWifiCountryValue, 'country', _('Country Code'));
 +					if ((uci.get('wireless', radioNet.getWifiDeviceName(), 'path') || '').includes('0002:01:00.0'))
-+						o.description = be7000wifi5g.countryHint();
++						o.description = be7000wifi5g.countryHint?.() ?? '';
  					o.wifiNetwork = radioNet;
  
  					o = ss.taboption('advanced', form.ListValue, 'cell_density', _('Coverage cell density'), _('Configures data rates based on the coverage cell density. Normal configures basic rates to 6, 12, 24 Mbps if legacy 802.11b rates are not used else to 5.5, 11 Mbps. High configures basic rates to 12, 24 Mbps if legacy 802.11b rates are not used else to the 11 Mbps rate. Very High configures 24 Mbps as the basic rate. Supported rates lower than the minimum basic rate are not offered.'));

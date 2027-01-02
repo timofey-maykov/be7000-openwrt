@@ -13,7 +13,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center">
   <a href="https://beamwrt.cc/"><strong>Beam WRT 官网</strong></a> ·
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases"><strong>下载固件</strong></a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.12"><strong>下载固件</strong></a> ·
   <a href="#beam-installer">Beam&nbsp;Installer</a> ·
   <a href="docs/release-notes/v1.6.12.md#中文">更新内容</a> ·
   <a href="docs/themes.zh.md">LuCI 主题</a> ·
@@ -25,7 +25,9 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 ## 1.6.12 Slim
 
-1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
+首次设置时，如果无线模块和当地可用信道支持，5 GHz 频段会默认使用 160 MHz 频宽。升级会保留原有设置，包括手动选择的 80 MHz。
+
+如果 USB 存储设备中还留有旧版系统脚本（例如 5 GHz Wi-Fi 配置脚本），路由器会核对其内容。确认与已知旧版本一致后，路由器会运行新固件中的脚本。用户自行修改的脚本会保留。
 
 已移除 Beam Guard。商店会立即安装软件包，安装后不再自动回滚，请提前备份设置。
 
@@ -33,7 +35,11 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 修复了使用 USB extroot 时恢复出厂设置的问题。重置会清除设置和安装的软件包，保留 USB 存储设备系统目录以外的文件。重置前请备份重要数据。
 
-应用程序识别到的系统为 OpenWrt 25.12.6。Beam WRT 版本见 /etc/be7000-release。镜像包含 Linux 7.3.10、ath12k r12 和 PPE r6。
+应用程序识别到的系统为 OpenWrt 25.12.6。Beam WRT 版本见 /etc/be7000-release。镜像包含 Linux 7.3.10、ath12k r12 和 PPE r7。
+
+在未启用 extroot 的 1.6.11 上，如果安装了 Zapret Manager r11，请先升级到 r14，否则管理器可能不会列入恢复清单。如果升级后找不到管理器，请在商店重新安装 zapret-manager-beam。
+
+如果 1.6.10 使用 QWRT 80 + 28 MiB 分区且有 KF 分区，请先在 LuCI 的“修复”页面将 beam-layout-guard 升级到 r2。镜像校验失败时切勿强制刷写。
 
 [Beam Home](docs/beam-home.zh.md) · [远程管理路由器 · SSH / LuCI](docs/remote-management.zh.md)
 
@@ -71,6 +77,8 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 <p align="center"><a href="docs/img/home/zh-dashboard.png"><img src="docs/img/home/zh-dashboard.png" width="240" alt="Beam Home · 概览"></a> <a href="docs/img/home/zh-updates.png"><img src="docs/img/home/zh-updates.png" width="240" alt="Beam Home · 修复"></a></p>
 
 ## Beam Installer
+
+[Beam Installer 使用指南（俄语）](scripts/beam-install/README.md)
 
 我为仍在使用小米原厂固件、想换成 Beam WRT 的 BE7000 (RC06) 用户做了这个安装程序。它支持 Windows、macOS 和 Linux。
 
@@ -125,7 +133,7 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 | 存储 | USB extroot 保存配置和软件包，可将 Docker 安装到磁盘 |
 | 诊断 | 启动日志与[崩溃报告](docs/crash-reports.md)，默认不上传 |
 
-Linux 7.3.10 的目标软件源包含 192 个签名包。安装内核模块前请核对完整 ABI。 `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1` · [软件包商店](docs/store.zh.md)
+Linux 7.3.10 的目标软件源包含 196 个已签名的 APK 文件。安装内核模块前请核对完整 ABI。 `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1` · [软件包商店](docs/store.zh.md)
 
 ## 文档
 
@@ -137,9 +145,11 @@ Linux 7.3.10 的目标软件源包含 192 个签名包。安装内核模块前�
 <details>
 <summary>测试过的内容</summary>
 
-我们在小米 BE7000 实机上测试了包含这些更改、版本号仍为 1.6.11 的上一构建。双频 Wi-Fi、USB extroot、互联网和 Hybrid Failover 均正常。该设备未刷入标记为 1.6.12 的镜像。
+在启用了 USB extroot 的小米 BE7000 实机上，我们通过 sysupgrade 从 1.6.12 Slim 的早期构建升级至正式版。首次启动及再次重启后，双频 Wi-Fi、互联网和 Hybrid Failover 均正常工作。33 个配置文件和全部 286 个已安装软件包的版本保持不变。
 
-虚拟路由器分别从 1.6.8、1.6.9、1.6.10 和 1.6.11 升级到 1.6.12，启用和未启用 USB extroot 的八种组合均通过首次启动和重启测试。
+虚拟路由器分别从 1.6.8、1.6.9、1.6.10 和 1.6.11 升级，启用和未启用 USB extroot 的八种组合均通过首次启动和两次重启测试。
+
+还验证了从 1.6.10 升级的两种布局，包括 Beam WRT 合并槽位及带 KF 分区的 QWRT 80 + 28 MiB。QWRT 通过 LuCI 上传并校验镜像，测试环境模拟了写入闪存的过程。
 
 **早期版本的结果**
 

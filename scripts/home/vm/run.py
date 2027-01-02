@@ -30,7 +30,10 @@ parser.add_argument('--manager-root', type=Path, help='extracted signed r30 for 
 parser.add_argument('--built-in', action='store_true',
                     help='test Beam Home directly from the compiled image without staging local sources')
 parser.add_argument('--device-names', action='store_true', help='test device names with a configured RAM guest')
+parser.add_argument('--start-page', action='store_true', help='configured LuCI guest with a completed first run')
 args = parser.parse_args()
+if args.start_page and (not args.web or args.apk or args.device_names or args.manager_root or args.clean_wifi or args.xiaomi_wifi):
+    parser.error('--start-page requires --web and a regular firmware root')
 if args.device_names and ((args.apk and not args.web) or args.manager_root or args.xiaomi_wifi or args.clean_wifi):
     parser.error('--device-names requires a standalone configured guest')
 if args.built_in and (args.apk or args.manager_root or args.lan):
@@ -107,11 +110,7 @@ with tempfile.TemporaryDirectory(prefix='beam-home-') as temp:
         if not key.startswith(b'-----BEGIN PUBLIC KEY-----') or b'PRIVATE' in key:
             parser.error('expected public key')
         put('etc/apk/keys/lan-test.pem', key, 0o644)
-    if args.apk:
-        put('beam-home-ram-test', b'beam-home-disposable-v1')
-        put('luci-app-beam-home.apk', args.apk.read_bytes(), 0o600)
-        if args.from_apk:
-            put('beam-home-previous.apk', args.from_apk.read_bytes(), 0o600)
+    if args.apk or args.start_page:
         init = (HERE / 'init').read_bytes().split(b'ubusd &')[0]
         put('init', init + b'exec /sbin/procd -S\n')
         # This procd implements sysinit as a runlevel and expects rcS arguments.
@@ -120,6 +119,11 @@ with tempfile.TemporaryDirectory(prefix='beam-home-') as temp:
                 del files[key]
         put('etc/rc.d/S99check', b'/check', 0o777, stat.S_IFLNK)
         put('etc/inittab', b'::sysinit:/etc/init.d/rcS S boot\n', 0o644)
+    if args.apk:
+        put('beam-home-ram-test', b'beam-home-disposable-v1')
+        put('luci-app-beam-home.apk', args.apk.read_bytes(), 0o600)
+        if args.from_apk:
+            put('beam-home-previous.apk', args.from_apk.read_bytes(), 0o600)
         fixture = (HERE / 'fixture').read_bytes().split(b'# Exercise the real first-boot guards.')[0]
         check = (HERE / 'apk-install').read_bytes()
         check = check.replace(b'snap >/before', fixture + b'\nsnap >/before')
@@ -148,9 +152,9 @@ with tempfile.TemporaryDirectory(prefix='beam-home-') as temp:
                 import shutil
                 shutil.copytree(args.manager_root,root,dirs_exist_ok=True,symlinks=True)
                 shutil.copytree(args.manager_root/'usr/share/beam-fixes/new',root,dirs_exist_ok=True,symlinks=True)
-            runtime = 'usr/share/ucode/luci/runtime.uc'
-            (root / runtime).parent.mkdir(parents=True)
-            (root / runtime).write_bytes(files[runtime][1])
+            for key in ('usr/share/ucode/luci/runtime.uc', 'www/luci-static/resources/view/system/system.js'):
+                (root / key).parent.mkdir(parents=True, exist_ok=True)
+                (root / key).write_bytes(files[key][1])
             (root / 'etc/sysupgrade.conf').write_bytes(files['etc/sysupgrade.conf'][1])
             for _ in range(2):
                 subprocess.run(['bash', str(REPO / 'scripts/linux738/beam-home.sh')], cwd=temp, check=True)
@@ -161,8 +165,25 @@ with tempfile.TemporaryDirectory(prefix='beam-home-') as temp:
                 elif path.is_file():
                     put(key, path.read_bytes(), path.stat().st_mode & 0o777)
         put('beam-home-ram-test', b'beam-home-disposable-v1')
-        put('init', (HERE / 'init').read_bytes())
+        if not args.start_page:
+            put('init', (HERE / 'init').read_bytes())
         fixture = (HERE / 'fixture').read_bytes()
+        if args.start_page:
+            # procd boots only our test script. The normal rc.d links were removed above.
+            fixture = fixture.replace(b'test -x /etc/rc.d/S08beam-home', b'test -x /etc/init.d/beam-home')
+            fixture += b'''
+for lang in /etc/uci-defaults/luci-i18n-base-*; do
+    if [ -f "$lang" ]; then sh "$lang"; fi
+done
+touch /etc/beam-home.done
+if [ -x /sbin/logd ]; then
+    /sbin/logd -S 64 &
+    sleep 1
+    logger -t hostapd 'phy1-ap0: AP-STA-ACL-REJECT 02:00:00:00:00:01'
+    logger -t hostapd 'phy1-ap0: DFS-CAC-START freq=5500 chan=100'
+    logger -t roamd 'BTM request signal=-79'
+fi
+'''
         if args.clean_wifi:
             fixture = fixture.replace(b"echo 'wifi_2g=yes' >/etc/.be7000_stock_imported",b"test ! -e /etc/.be7000_stock_imported")
             fixture = fixture.replace(b"option ssid 'Home'",b"option ssid 'OpenWrt-BE7000'")
@@ -188,6 +209,11 @@ touch /tmp/beam-fixes/success
         port = 18793 if args.xiaomi_wifi else 18783
         network = ['-netdev', f'user,id=lan,restrict=on,hostfwd=tcp:127.0.0.1:{port}-:80',
                    '-device', 'virtio-net-device,netdev=lan']
+    if args.start_page:
+        # Spread concurrent browser requests across loopback sockets in user-mode QEMU.
+        relay = REPO / 'scripts/guard-ui/relay.cjs'
+        netdev = subprocess.check_output(['node', str(relay), '--netdev'], text=True).strip()
+        network = ['-netdev', netdev, '-device', 'virtio-net-device,netdev=n0']
     if args.lan and args.apk:
         setup = (HERE/'lan').read_bytes().split(b'/lan eth0')[0] + (HERE/'lan-package').read_bytes()
         if args.test_tls:

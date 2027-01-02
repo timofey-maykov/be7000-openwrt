@@ -12,6 +12,8 @@ Screenshots show a demo router. Device names and update versions are examples.
 
 Connect to the router and open its local address. Set the administrator password for LuCI and Beam Home. If Xiaomi settings are available, review the network names and connection details before importing. For a fresh setup select your ISP connection type and set a separate Wi-Fi password.
 
+If you configured the router manually, apply the changes and select “Already set up in LuCI” in the Beam Home wizard. On first login, set an administrator password and replace the factory Wi-Fi password.
+
 ![First start](img/home/en-wizard.png)
 
 ## One icon at home and away

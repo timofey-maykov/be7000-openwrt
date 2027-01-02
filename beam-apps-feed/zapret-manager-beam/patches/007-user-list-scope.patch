@@ -1,0 +1,70 @@
+--- a/ZapretManager_LuCI.sh
++++ b/ZapretManager_LuCI.sh
+@@ -1531,6 +1531,10 @@
+ }
+ 
+ zapret_restart() {
++	if [ -f "$ZO_USER_FLAG" ] && ! _zo_user_on; then
++		echo '{"error":"Настройки списка изменились. Проверьте их перед перезапуском."}'
++		exit 1
++	fi
+ 	[ -n "$ZM_NO_RESTART" ] && return 0
+ 	[ -s "$ZC_FILE" ] && _zc_drop
+ 	chmod -R a+rX /opt/zapret/ipset /opt/zapret/files 2>/dev/null
+@@ -5341,25 +5345,9 @@
+ 
+ ZO_USER_FLAG="$ZM_STATE_DIR/zapret_userlist"
+ ZO_USER_FILE="/opt/zapret/ipset/zapret-hosts-user.txt"
+-_zo_user_on() { [ -f "$ZO_USER_FLAG" ] && ! _zo_rkn_on && ! _zo_rkn_fits && _nfq_opt_body | grep -qxF -- "$ZO_USER_HL"; }
+ _zo_user_count() { sed 's/#.*//' "$ZO_USER_FILE" 2>/dev/null | awk 'NF { n++ } END { print n + 0 }'; }
+-_zo_user_patch() {
+-	local k
+-	_zo_rkn_on && return 1
+-	[ -f "$ZO_USER_FLAG" ] && [ -s "$ZO_USER_FLAG" ] && ! _zo_rkn_fits && _nfq_opt_body | grep -qxF -- "$ZO_USER_HL" && return 0
+-	_zo_rkn_fits || return 1
+-	[ -f "$ZO_USER_FILE" ] || : > "$ZO_USER_FILE"
+-	k="$(_nfq_opt_body | awk -v EX="$ZO_EXCL_HL" -v U="$ZO_USER_HL" '$0 == U { n++ } $0 == EX { print n + 1; exit }')"
+-	[ -n "$k" ] || return 1
+-	awk -v EX="$ZO_EXCL_HL" -v U="$ZO_USER_HL" '
+-		/^[[:space:]]*option NFQWS_OPT \047[[:space:]]*$/ { inb = 1; print; next }
+-		inb && /^[[:space:]]*\047[[:space:]]*$/ { inb = 0 }
+-		inb && !done && $0 == EX { print U; done = 1; next }
+-		{ print }' "$CONF" > "$CONF.zo" && mv -f "$CONF.zo" "$CONF"
+-	mkdir -p "$ZM_STATE_DIR"; echo "$k" > "$ZO_USER_FLAG"
+-	! _zo_rkn_fits && _nfq_opt_body | grep -qxF -- "$ZO_USER_HL"
+-}
+-_zo_user_unpatch() {
++. /usr/libexec/beam-list-scope
++_beam_legacy_user_unpatch() {
+ 	local k
+ 	k="$(cat "$ZO_USER_FLAG" 2>/dev/null)"
+ 	case "$k" in ''|*[!0-9]*) return 0 ;; esac
+@@ -5448,11 +5436,8 @@
+ 			esac ;;
+ 		userlist)
+ 			case "$val" in
+-				on)
+-					if [ -f "$ZO_RKN_FLAG" ] || _zo_rkn_on; then rm -f "$ZO_RKN_FLAG"; _zo_rkn_unpatch; rm -f "$ZO_RKN_FILE"; fi
+-					rm -f "$ZO_USER_FLAG"
+-					_zo_user_patch || { echo '{"error":"текущая стратегия не подходит для обхода по своему списку — выберите другую"}'; return 1; } ;;
+-				off) _zo_user_unpatch; rm -f "$ZO_USER_FLAG" ;;
++				on) _zo_user_patch || { echo '{"error":"Проверьте список доменов и профиль. Отключите другие режимы списков перед включением своего."}'; return 1; } ;;
++				off) _zo_user_unpatch || { echo '{"error":"Настройки менялись вручную. Оставил их без изменений."}'; return 1; } ;;
+ 				*) echo '{"error":"неизвестное значение"}'; return 1 ;;
+ 			esac ;;
+ 		wssize)
+@@ -21483,6 +21468,14 @@
+ }
+ if [ "$2" = @stdin ]; then _zm_in; set -- "$1" "${ZM_IN%.}"
+ elif [ "$1" = @stdin ]; then _zm_in; set -- "${ZM_IN%.}"; fi
++if [ -f "$ZO_USER_FLAG" ]; then
++	case "$cmd:$1" in
++		zapret_opt_set:userlist:*) ;;
++		strategy_set_*|youtube_quic_set:*|discord_set_*|game_*|test_action:start|test_action:auto_run|zapret_opt_set:*)
++			echo '{"error":"Перед сменой профиля отключите режим своего списка. Текущие настройки сохранены."}'
++			exit 1 ;;
++	esac
++fi
+ case "$cmd" in
+ 	strategy_set_v|strategy_set_flowseal|strategy_set_youtube|youtube_quic_set|discord_set_dv|discord_set_fake|game_set|game_set_fake|game_toggle_xtreme)
+ 		[ -f "$CONF" ] && { _nochange_guard || exit 1; } ;;

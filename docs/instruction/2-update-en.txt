@@ -4,6 +4,10 @@ One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB and the 111 MiB Bea
 
 UPDATING TO 1.6.12
 
+On 1.6.11 without extroot, update Zapret Manager r11 to r14 before flashing. Otherwise the manager may be missing from the restore list. If you already upgraded and the manager is missing, reinstall zapret-manager-beam from the store.
+
+On 1.6.10 with a QWRT 80 + 28 MiB layout and a KF partition, open Fixes in LuCI and update beam-layout-guard to r2 first. Do not force the upgrade if validation fails.
+
 Upgrade directly from 1.6.8, 1.6.9, 1.6.10 or 1.6.11. Save settings and the package list to your computer. Back up important USB data separately and leave extroot connected. In LuCI open System → Backup / Flash Firmware, select the file ending in -squashfs-sysupgrade.bin, verify SHA-256 and keep settings enabled. Stop if verification fails.
 https://github.com/timofey-maykov/be7000-openwrt/releases
 

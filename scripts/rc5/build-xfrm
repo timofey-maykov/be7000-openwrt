@@ -29,7 +29,7 @@ if [ "${1:-lab}" = prepare ];then
  exit 0
 fi
 ;;
-rc2)
+rc2|rc2-lab)
  # Keep the pinned RC1 FIT and ABI. The separate r12 fixture contains
  # a new signed target index, native ath12k and matching manifest.
  (cd /previous && sha256sum -c /repo/scripts/rc5/rc2-r12-inputs.sha256 && sha256sum -c feed.sha256 >/dev/null)
@@ -42,7 +42,19 @@ rc2)
  (cd feed && sha256sum -c sha256sums.txt)
  test "$(printf '%s\n' feed/kmod-ath12k-*.apk)" = feed/kmod-ath12k-7.3.10.7.2-r12.apk
  apk --keys-dir /build/root/etc/apk/keys verify feed/packages.adb feed/*.apk
- export BEAM_RC_SIGNED=1 BEAM_RC_NUMBER=2
+ if [[ $1 == rc2-lab ]]; then
+  (cd "$K" && sha256sum -c /previous/kernel-pins.sha256)
+  bash /repo/scripts/rc5/ppe-uplink "$K" ppe-r7.ko
+  export SIGN_KEY=/build/rc5.key
+  (umask 077; openssl ecparam -name prime256v1 -genkey -noout -out "$SIGN_KEY")
+  openssl ec -in "$SIGN_KEY" -pubout -out root/etc/apk/keys/rc5.pem
+  cp root/etc/apk/keys/rc5.pem /result/
+ else
+  export BEAM_RC_SIGNED=1
+ fi
+ python3 -B /repo/scripts/rc5/ppe-feed.py "$1"
+ (cd feed && sha256sum ./*.apk packages.adb >sha256sums.txt)
+ export BEAM_RC_NUMBER=2
 ;;
 signed)
  test -s abi
@@ -69,6 +81,7 @@ test ! -e "$dest/packages"
 cp -a feed "$dest/packages"
 cp abi manifest.json /result/
 if [ "${1:-lab}" = lab ];then cp root/etc/apk/keys/rc5.pem /result/;fi
+test "$(printf '%s\n' feed/kmod-qcom-ppe-*.apk)" = feed/kmod-qcom-ppe-7.3.10-r7.apk
 cp -a feed root/tmp/kmods
 echo /tmp/kmods/packages.adb >root/tmp/kmods.list
 mapfile -t installed < <(sed -n 's/^P:\(kmod-.*\)/\1/p' root/lib/apk/db/installed)

@@ -31,6 +31,15 @@ const write = new Function('uci', 'return ({'+page.slice(page.lastIndexOf('write
   const el=render(dev,[net]);
   assert.equal(el.lastElementChild.items[1],name==='low'?'36 (5.180 GHz)':'157 (5.785 GHz)');
  }
+ // An older extroot or browser cache can still serve the pre-DFS panel.
+ const oldPanel={linkFor:mod.linkFor,refreshLinks:mod.refreshLinks,render:mod.render};
+ const statusWith = panel => new Function('be7000wifi5g','uci','E','L','_',code+';return render_radio_status')(panel,uci,E,L,x=>x);
+ const five={getName:()=>'low',getI18n:()=>'5 GHz',get:k=>k==='band'?'5g':36,isUp:()=>true,ubus:()=>({channel:36,frequency:5180})};
+ assert.equal(statusWith(oldPanel)(five,[net]).lastElementChild.items[1],'36 (5.180 GHz)');
+ assert.equal(statusWith({...oldPanel,checkingDFS:()=>true})(five,[net]).lastElementChild.items,undefined);
+ for (const method of ['channelHint','countryHint'])
+  assert(page.includes('be7000wifi5g.'+method+'?.('),method);
+ console.log('PASS LuCI pre-DFS panel, current CAC status and missing optional hints');
  assert.equal(mod.linkFor(0,'ap-mld0').power,25); assert.equal(mod.linkFor(1,'ap-mld0').power,26);
  write.call({useBandOption:true},'high',['EHT80','','']); assert.deepEqual(saved,{});
  write.call({useBandOption:true},'high',['EHT80','5g','157']); assert.deepEqual(saved,{band:'5g',channel:'157',htmode:'EHT80'});

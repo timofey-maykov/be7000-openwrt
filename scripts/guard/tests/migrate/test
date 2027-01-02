@@ -17,17 +17,30 @@ case "$from" in
  1.6.10) inputs+=(kmod-dummy-7.3.10-r3.apk r7.apk);;
  *) echo "Unsupported source version: $from" >&2; exit 2;;
 esac
+case ${BEAM_TEST_APK:-} in
+ "") ;;
+ clean|world|db|reuse)
+    [[ "$from" == 1.6.11 && ${BEAM_TEST_DNS:-0} == 0 ]]
+    if [[ $BEAM_TEST_APK != clean ]];then inputs+=(legacy.bin);fi;;
+ *) exit 2;;
+esac
 for f in "${inputs[@]}";do
  [[ -s "$src/$f" && ! -L "$src/$f" ]]
 done
 mkdir "$3"
 out=$(cd "$3" && pwd -P)
+disks="$repo/scripts/guard/tests/vm_disks.py"
+session=$(python3 -B "$disks" begin "$out")
 (cd "$src";shasum -a 256 "${inputs[@]}") >"$out/inputs.sha256"
-docker run --rm --pull=never --network none --platform linux/arm64 -e BEAM_TEST_DNS="${BEAM_TEST_DNS:-0}" -e BEAM_MIGRATE_FROM="$from" \
- -v "$repo:/repo:ro" -v "$src:/input:ro" -v "$feed:/feed:ro" -v "$out:/lab" \
- --entrypoint bash "${LAB_TOOLS:-local/beam168-check:1}" -ec 'bash /repo/scripts/guard/tests/migrate/prepare'
+bash "$repo/scripts/guard/tests/vm-prepare" "$out" /repo/scripts/guard/tests/migrate/prepare \
+    -e BEAM_TEST_APK="${BEAM_TEST_APK:-}" -e BEAM_TEST_DNS="${BEAM_TEST_DNS:-0}" -e BEAM_MIGRATE_FROM="$from" \
+    -v "$repo:/repo:ro" -v "$src:/input:ro" -v "$feed:/feed:ro"
 if [[ ${BEAM_TEST_DNS:-0} == 1 ]];then
     (cd "$out"; bash run dns old upgrade again; bash run dns-ext old upgrade again)
+elif [[ -n ${BEAM_TEST_APK:-} ]];then
+    actions=(old upgrade again persist)
+    if [[ $BEAM_TEST_APK == reuse ]];then actions=(old again persist);fi
+    (cd "$out"; for layout in plain ext;do bash run "$layout" "${actions[@]}";done)
 elif [[ -f "$out/direct" ]];then
     (cd "$out"
      bash run plain old upgrade again persist
@@ -40,3 +53,4 @@ else
     (cd "$out";bash all)
 fi
 (cd "$src";shasum -a 256 -c "$out/inputs.sha256")
+python3 -B "$disks" finish "$out" "$session" migration

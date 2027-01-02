@@ -1,13 +1,37 @@
 #!/bin/sh
 # Register the built-in theme even if an older UCI default was consumed.
-uci set luci.themes.Nimbus=/luci-static/nimbus
+# Boot also sees restored configurations after uci-defaults has run.
+if [ "${1:-}" = --boot ]; then
+    [ -z "$(uci -q changes luci)" ] || exit 0
+fi
+[ "$(uci -q get luci.themes.Nimbus)" = /luci-static/nimbus ] ||
+    uci set luci.themes.Nimbus=/luci-static/nimbus
 has_style() {
     case "$1" in
         /luci-static/*) ;;
         *) return 1;;
     esac
     case "${1#/luci-static/}" in ''|*[!a-zA-Z0-9_.-]*|.|..) return 1;; esac
-    [ -s "/www$1/cascade.css" ] || [ -s "/www$1/vantage.css" ]
+    local name dir tmp part
+    [ -s "/www$1/cascade.css" ] || [ -s "/www$1/vantage.css" ] || return 1
+    name=${1##*/}
+    [ "$name" != nimbus ] || return 0
+    dir=/usr/share/ucode/luci/template/themes/$name
+    if [ ! -e "$dir/header.ut" ]; then
+        dir=/usr/lib/lua/luci/view/themes/$name
+        [ -s "$dir/header.htm" ] && [ -s "$dir/footer.htm" ]
+        return
+    fi
+    # Compile only. Do not run theme code in a privileged boot process.
+    tmp=$(mktemp /tmp/beam-theme.XXXXXX) || return 1
+    for part in header footer sysauth; do
+        if [ "$part" = sysauth ] && [ ! -e "$dir/$part.ut" ]; then continue; fi
+        if ! [ -s "$dir/$part.ut" ] || ! ucode -T -c -o "$tmp" "$dir/$part.ut" 2>/dev/null; then
+            rm -f "$tmp"
+            return 1
+        fi
+    done
+    rm -f "$tmp"
 }
 for option in Arrakis Bootstrap BootstrapDark BootstrapLight Maofan Volna Vantage; do
     path=$(uci -q get "luci.themes.$option") || continue
@@ -15,4 +39,8 @@ for option in Arrakis Bootstrap BootstrapDark BootstrapLight Maofan Volna Vantag
 done
 current=$(uci -q get luci.main.mediaurlbase || :)
 has_style "$current" || uci set luci.main.mediaurlbase=/luci-static/nimbus
+if [ "${1:-}" = --boot ] && [ -n "$(uci -q changes luci)" ]; then
+    uci commit luci || exit 1
+    rm -f /tmp/luci-indexcache*
+fi
 exit 0

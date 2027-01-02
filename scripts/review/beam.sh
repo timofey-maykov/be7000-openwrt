@@ -20,7 +20,7 @@ echo '18f5f74eaa95e6e0297652700af30b2447d2ab2a6c018e3eb2eef953b8ae85fe  /legacy.
 # digest to its own release metadata and reject any other download.
 case "$(sha256sum /base.bin)" in
     '37752e94f03e04f61f05444de3e091fede7972ab015aa56e028e7d3a67f50c8b  /base.bin') release=1.6.11 ;;
-    'e0f3bd2bf599c4f3b5655af4c3bca3fe1f5bed6a30c198ff1acd0122030264dd  /base.bin') release=1.6.12 ;;
+    '86be54ccdb678ba154c95731904fa50900043ff449fa04bacb47494d60b1febd  /base.bin') release=1.6.12 ;;
     *) echo 'Unexpected release checksum' >&2; exit 1 ;;
 esac
 tar -xOf /legacy.bin sysupgrade-xiaomi_be7000/root > legacy.sq
@@ -43,7 +43,15 @@ for path in etc/init.d/{bigoverlay,beam-store-sync} etc/{beam-store-url,beam-pac
 done
 bash /src/scripts/linux738/stage-extroot.sh root
 # The release already includes this patch. Check every hunk without changing it.
-patch --dry-run --reverse --force --fuzz=0 -d root -p1 < /src/scripts/rc5/wifi-region.patch
+wifi_patch=/src/scripts/rc5/wifi-region.patch
+if [[ $release == 1.6.11 ]]; then
+    # The predecessor still requires the three new panel methods. Check
+    # that exact view and reverse-check the common backend hunks.
+    echo '1a72d94872ae4cd40fffb8f8c8737862b8ed59cbf947da6d5758a59ccdde1c85  root/www/luci-static/resources/view/network/wireless.js' | sha256sum -c -
+    sed '/^--- a\/www\//,$d' "$wifi_patch" > backend.patch
+    wifi_patch=backend.patch
+fi
+patch --dry-run --reverse --force --fuzz=0 -d root -p1 < "$wifi_patch"
 mkdir -p root/tmp
 touch root/dev/null
 simulate() {
@@ -72,7 +80,7 @@ touch root/tmp/beam-image-test
 ln -s / root/overlay-files
 cp /src/scripts/linux738/trial-guard root/tmp/
 for suite in /src/scripts/test-{storage-upgrade,overlay-pivot,extroot-health}.sh \
-    /src/scripts/linux738/test-{extroot-store,wifi5g}.sh; do
+    /src/scripts/linux738/test-{extroot-store,wifi5g,qwrt111}.sh /src/scripts/layout-guard/test-maxpart.sh; do
     echo "Running $suite"
     cp "$suite" root/tmp/
     chroot root /bin/sh "/tmp/${suite##*/}"

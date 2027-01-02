@@ -2,7 +2,15 @@
 
 set -eu
 
-if [ ! -f /etc/be7000-release ] || ! grep -qE "^DISTRIB_(ID|DESCRIPTION)='Beam WRT" /etc/openwrt_release 2>/dev/null; then
+# 1.6.12 identifies as OpenWrt for compatibility. Require the Beam marker,
+# matching version and target on that path. Keep older Beam images working.
+version=$(sed -n 's/^VERSION=//p' /etc/be7000-release 2>/dev/null || :)
+if ! grep -qE "^DISTRIB_(ID|DESCRIPTION)='Beam WRT" /etc/openwrt_release 2>/dev/null; then
+    grep -Fxq "DISTRIB_TARGET='qualcommbe/ipq95xx'" /etc/openwrt_release &&
+        grep -F "DISTRIB_DESCRIPTION='OpenWrt " /etc/openwrt_release |
+        grep -Fq "(Beam WRT $version)'" || version=
+fi
+if [ -z "$version" ]; then
 	echo "This package is only for Beam WRT" >&2
 	exit 1
 fi

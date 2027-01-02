@@ -14,6 +14,16 @@ def patch(path, replacements):
         text = text.replace(old,new)
     f.write_text(text)
 
+# A reused overlay without a sysupgrade archive reaches S12 with its old
+# database. Queue unmatched modules, but do not require them during offline
+# reconciliation. S01 could not update the userspace records on the old ABI.
+patch('etc/init.d/beam-lite', [
+    (' cat "$t/extra" >>"$t$world"',
+     " sed -i '/^kmod-crypto-michael-mic$/d' \"$t/extra\" \"$t$world\""),
+    (' rm -f /tmp/beam-lite.incomplete\n echo "Beam Lite package database reconciled"',
+     ' /rom/usr/libexec/beam-theme-db\n rm -f /tmp/beam-lite.incomplete\n echo "Beam Lite package database reconciled"'),
+])
+
 fix = 'usr/sbin/beam-fixes'
 for name in [fix,'usr/share/beam-rescue/clean/'+fix]:
     patch(name, [

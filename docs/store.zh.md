@@ -12,7 +12,15 @@
 
 优先使用 A73 软件包。A53 和 Generic 仅支持已验证的构建。兼容源提供 `dos2unix`、`xxd`、`pigz`、`jq-full` 及其依赖 `oniguruma5`。请保留固件自带的软件源。
 
-内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r6。内核已启用 XFRM，IPsec 模块通过匹配新 ABI 的软件源单独安装。 `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1`
+内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r7。内核已启用 XFRM，IPsec 模块通过匹配内核 ABI 的软件源单独安装。 `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1`
+
+将 Zapret Manager 升级到 r14，同时将 zapret2 和 luci-app-zapret2 升级到 1.0.5.2-r3。服务与界面版本不一致时，LuCI 会显示警告。
+
+全部 21 个 Flowseal 配置都按域名处理 QUIC（UDP 443），游戏和语音流量则按 IP 地址或网段处理。排除列表优先。从 r13 升级或修改列表后，请重新选择配置并点击“导入并应用”。
+
+在未启用 extroot 的 1.6.11 上，如果安装了 Zapret Manager r11，请先升级到 r14，否则管理器可能不会列入恢复清单。如果升级后找不到管理器，请在商店重新安装 zapret-manager-beam。
+
+本地 DNS 依赖尚未恢复的软件包时，系统可以单独解析软件源的域名，保留家庭网络原有的 DNS 设置。如果服务器仍不可用，系统会保留恢复队列。
 
 首次配置 IPsec 时，在商店搜索 `strongswan-default`。经验证的组合包括 43 个用户空间软件包和 10 个内核模块。已有 IPsec 配置时请先备份并检查安装计划，发生冲突会停止安装。
 

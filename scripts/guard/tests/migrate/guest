@@ -1,5 +1,17 @@
 #!/bin/sh
 set -ex
+if [ "$1" != old ] && [ -f /rom/lib/preinit/81_beam_scripts ]; then
+ (
+    . /rom/lib/functions/preinit.sh
+    boot_hook_init preinit_main
+    . /rom/lib/preinit/81_beam_scripts
+    boot_run_hook preinit_main
+ )
+ for path in /usr/sbin/be7000-5g-split /etc/init.d/beam-169; do
+    cmp "$path" "/rom$path"
+ done
+ echo PASS-ROM-before-services
+fi
 cat /etc/be7000-release
 ubusd &
 sleep 1
@@ -12,7 +24,16 @@ if [ "$1" = old ];then
  echo "config interface 'lan'" > /etc/config/network
  echo " option proto 'static'" >>/etc/config/network
  echo " option ipaddr '192.168.71.1'" >>/etc/config/network
- echo "config wifi-iface 'lab'" >/etc/config/wireless
+ cat >/etc/config/wireless <<'WIFI'
+config wifi-device 'radio1'
+ option type 'mac80211'
+ option path 'platform/pci0002:00/0002:01:00.0'
+ option band '5g'
+ option channel '36'
+ option htmode 'EHT80'
+config wifi-iface 'lab'
+ option device 'radio1'
+WIFI
  echo " option ssid 'BeamLab-Migration'" >>/etc/config/wireless
  echo "config test 'saved'" >/etc/config/beam_demo
  echo " option user 'retained'" >>/etc/config/beam_demo
@@ -71,6 +92,17 @@ if [ "$1" = old ];then
  apk list -I kernel kmod-ath12k kmod-dummy beam-fixes luci-app-beam-bdf beam-store-index beam-rescue-dashboard beam-maintenance-1610
  sha256sum /etc/config/beam_demo /etc/config/wireless /etc/config/network /etc/shadow >/tmp/nand/keep
  if grep -q usb /tmp/volume;then echo survivor >/root/custom-data;fi
+ if [ -x /apk-abi ];then
+    /apk-abi old
+    if grep -qx reuse /apk-case;then exit 0;fi
+ fi
+ # A stock script copied outside the APK database can survive on extroot.
+ for path in /usr/sbin/be7000-5g-split /etc/init.d/beam-169; do
+    [ -f "/rom$path" ] || continue
+    cp -p "/rom$path" /tmp/previous-script
+    cp -p /tmp/previous-script "$path"
+    cmp "/overlay/upper$path" "/rom$path"
+ done
  sysupgrade -k -b /tmp/nand/sysupgrade.tgz
  tar -tzf /tmp/nand/sysupgrade.tgz|grep -E 'world|backup|beam_demo|shadow'
  tar -xOzf /tmp/nand/sysupgrade.tgz etc/backup/installed_packages.txt |grep -E 'dummy|htop|beam-maintenance'
@@ -118,20 +150,35 @@ if [ -f /rom/etc/uci-defaults/36-beam-themes ];then
  echo PASS-Nimbus
 fi
 grep -Fxq VERSION=1.6.12 /etc/be7000-release
-if [ "$1" = upgrade ] || [ "$1" = again ];then sha256sum -c /tmp/nand/keep;fi
+if [ -x /apk-abi ];then
+ /apk-abi "$1"
+elif [ "$1" = upgrade ] || [ "$1" = again ];then sha256sum -c /tmp/nand/keep;fi
 if grep -q usb /tmp/volume;then
  grep -qx survivor /root/custom-data
  uci get fstab.extroot.uuid |grep -Fx 12345678-1111-2222-3333-abcdefabcdef
 fi
 if [ -f /tmp/nand/custom.sha ];then sha256sum -c /tmp/nand/custom.sha;else cmp /usr/sbin/beam-profile /rom/usr/sbin/beam-profile;fi
-for f in usr/libexec/beam-store usr/share/rpcd/ucode/beam-store www/luci-static/resources/view/beam-store.js etc/init.d/beam-store-index \
+for f in usr/sbin/be7000-5g-split usr/libexec/beam-store usr/share/rpcd/ucode/beam-store www/luci-static/resources/view/beam-store.js etc/init.d/beam-store-index \
          usr/sbin/beam-fixes usr/libexec/beam-bdf usr/libexec/beam-bdf24 etc/init.d/beam-lite etc/init.d/be7000-romsync \
-         lib/modules/7.3.10/ath12k.ko lib/modules/7.3.10/ath12k_wifi7.ko;do
+         lib/modules/7.3.10/ath12k.ko lib/modules/7.3.10/ath12k_wifi7.ko lib/modules/7.3.10/qcom-ppe.ko;do
  cmp "/$f" "/rom/$f"
 done
 test ! -e /lib/modules/7.3.8
 if [ -f /etc/be7000-reinstall ];then
  ! grep -Ex 'beam-store-index|beam-fixes|luci-app-beam-bdf|beam-rescue-dashboard' /etc/be7000-reinstall || exit 71
+fi
+# An older extroot can shadow either the binary or its package record.
+ppe=$(awk '$0=="P:kmod-qcom-ppe"{getline; print substr($0,3)}' /rom/lib/apk/db/installed)
+test -n "$ppe"
+apk list -I kmod-qcom-ppe |grep -F "kmod-qcom-ppe-$ppe "
+if [ -f /rom/usr/share/beam-169/wpad.apk ];then
+    cmp /usr/sbin/wpad /rom/usr/sbin/wpad
+    cmp /usr/share/hostap/hostapd.uc /rom/usr/share/hostap/hostapd.uc
+    grep -q 'function mld_release_unused' /usr/share/hostap/hostapd.uc
+    test "$(uci get wireless.radio1.htmode)" = EHT80
+    apk list -I wpad-mbedtls | grep -F '831364bf-r4 '
+    grep '^wpad-mbedtls>' /rom/etc/apk/world | grep -Fxqf - /etc/apk/world
+    echo PASS-wpad-offline
 fi
 apk list -I kernel kmod-ath12k
 apk list -I kmod-ath12k |grep -F 'kmod-ath12k-7.3.10.7.2-r12 '
@@ -144,6 +191,7 @@ test ! -L /etc/rc.d/S02beam-maintenance-recover
 test ! -d /usr/share/beam-maintenance-1610
 ! apk info -e beam-maintenance-1610 || exit 1
 grep -q 'd1612314de91e93cef8bb13dae47aa1b' /etc/apk/repositories.d/customfeeds.list
+if [ -x /apk-abi ];then exit 0;fi
 deny=0
 if grep -qw guarddeny=1 /proc/cmdline;then
  deny=1

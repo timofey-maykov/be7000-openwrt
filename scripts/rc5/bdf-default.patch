@@ -231,20 +231,42 @@
     section('2,4 ГГц',true,note,controls,'Для переключения нужна одна активная точка доступа 2,4 ГГц. Перед переключением примените или отмените изменения Wi-Fi.'),
 --- a/etc/init.d/beam-169
 +++ b/etc/init.d/beam-169
-@@ -14,5 +14,11 @@
-     [ -f /rom/usr/share/beam-169/legacy ] || return 0
+@@ -12,7 +12,14 @@
+ boot() {
+     local f expected actual path failures=0
+-    [ -f /rom/usr/share/beam-169/legacy ] || return 0
++    [ ! -e /tmp/beam-storage-safe ] || return 0
      [ "$(cat /tmp/sysinfo/board_name)" = xiaomi,be7000 ] || return 0
 -    grep -Eq '^VERSION=1[.]6[.](9|10)(-rc[1-9][0-9]*)?$' /rom/etc/be7000-release || return 0
 +    local manifest=/rom/usr/share/beam-169/legacy
 +    if grep -Fxq 'VERSION=1.6.12' /rom/etc/be7000-release; then
-+        # Only superseded BDF controls. Never import the previous slot's files.
++        # Only known, superseded payload. Leave the previous slot intact.
 +        manifest=/rom/usr/share/beam-bdf/legacy
 +    else
 +        grep -Eq '^VERSION=1[.]6[.](9|10)(-rc[1-9][0-9]*)?$' /rom/etc/be7000-release || return 0
 +    fi
++    [ -s "$manifest" ] || return 1
      while read -r f expected; do
          case "$f" in
-@@ -45,5 +51,5 @@
+@@ -20,4 +27,6 @@
+         esac
+         path="/$f"
++        # Standard and slot-specific mounts both expose their upper here.
++        [ ! -d /overlay/upper ] || [ -f "/overlay/upper/$f" ] || continue
+         [ -f "/rom/$f" ] && [ "$(readlink -f "/rom/$f")" = "/rom/$f" ] || {
+             failures=1
+@@ -35,4 +44,10 @@
+             *) echo "preserved local $f" >>/tmp/beam-169.log; continue ;;
+         esac
++        # Leave explicit mounts (including mounted parents) and shared files alone.
++        if ! awk -v p="$path" '$5 != "/" && ($5 == p || index(p, $5 "/") == 1) { exit 1 }' /proc/self/mountinfo; then
++            echo "skip mount $f" >>/tmp/beam-169.log
++            continue
++        fi
++        [ "$(ls -nd "$path" | awk '{print $2}')" = 1 ] || continue
+         if ! mount -o bind "/rom/$f" "$path"; then
+             logger -t beam-169 "Cannot mount $f"
+@@ -45,5 +60,5 @@
              failures=1
          fi
 -    done < /rom/usr/share/beam-169/legacy

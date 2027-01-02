@@ -20,11 +20,23 @@ build() {
 }
 if [[ -n ${BEAM_RC2_INPUT:-} ]];then
  [[ "$BEAM_RC2_INPUT" = /* && -z ${RC_SIGNER_VOLUME:-} ]]
- build rc2 -v "$BEAM_RC2_INPUT:/previous:ro"
- for part in "$BEAM_RC2_INPUT/feed/"*;do
-  [[ ${part##*/} = targets ]] || cp -R "$part" "$out/feed/"
- done
- cp "$BEAM_RC2_INPUT/feed.sha256" "$out/"
+ if [[ -n ${BEAM_PPE_LAB_VOLUME:-} ]]; then
+  [[ $BEAM_PPE_LAB_VOLUME =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]+$ ]]
+  docker volume inspect "$BEAM_PPE_LAB_VOLUME" >/dev/null
+  build rc2-lab -v "$BEAM_RC2_INPUT:/previous:ro" \
+    --mount "type=volume,source=$BEAM_PPE_LAB_VOLUME,target=/build/src/linux-7.3.10,volume-subpath=src/linux-7.3.10,readonly"
+ else
+  build rc2 -v "$BEAM_RC2_INPUT:/previous:ro"
+ fi
+ if [[ ! -d "$BEAM_RC2_INPUT/support/feed" ]];then
+  # Legacy offline kernel fixtures have only the original pinned repositories.
+  for part in "$BEAM_RC2_INPUT/feed/"*;do
+   [[ ${part##*/} = targets ]] || cp -R "$part" "$out/feed/"
+  done
+  # Preserve the original pins for all files outside the rebuilt target feed.
+  grep -v '  feed/targets/' "$BEAM_RC2_INPUT/feed.sha256" >"$out/feed.sha256"
+  (cd "$out"; shasum -a 256 feed/targets/qualcommbe/ipq95xx/*/packages/* >>feed.sha256)
+ fi
  (cd "$out";shasum -a 256 -c feed.sha256 >/dev/null)
 elif [[ -z ${RC_SIGNER_VOLUME:-} ]];then
  build lab

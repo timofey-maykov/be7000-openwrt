@@ -1,0 +1,62 @@
+# The panel's "my list only" flag must cover the entire set of rules.
+# Keep only groups designed for the user's list. A second positive list
+# in a group is a union, so it is unsafe to simply append another selector.
+_beam_scope() {
+    awk -v user="$ZO_USER_HL" -v exclude="$ZO_EXCL_HL" '
+    function flush(  j) {
+        if (scope && !other && filter) {
+            if (saved++) print "--new"
+            for (j=1; j<=n; j++) print line[j]
+        }
+        n=other=scope=filter=0
+    }
+    /^[ \t]*option NFQWS_OPT \047[ \t]*$/ {
+        if (++count!=1) exit 1
+        inside=1; print; next
+    }
+    !inside {print; next}
+    /^[ \t]*\047[ \t]*$/ {flush(); inside=0; print; next}
+    /^--new$/ {flush(); next}
+    /^--filter-(tcp|udp)=/ {filter=1}
+    $0==user || $0==exclude {if (!scope++) line[++n]=user; next}
+    /(^|[ \t])--(hostlist|ipset|new|filter-l3|filter-l7)/ {other=1}
+    {line[++n]=$0}
+    END {if (inside || count!=1 || !saved) exit 1}' "$CONF"
+}
+_beam_list_valid() {
+    [ -f "$ZO_USER_FILE" ] && [ ! -L "$ZO_USER_FILE" ] &&
+    awk '{sub(/#.*/,""); if (!NF) next
+        if (NF!=1 || $1 !~ /^[A-Za-z0-9_*-][A-Za-z0-9_.*-]*[.][A-Za-z][A-Za-z0-9-]*$/) exit 1
+        n++} END {if (!n) exit 1}' "$ZO_USER_FILE"
+}
+_zo_user_on() {
+    [ -s "$ZO_USER_FLAG" ] && _beam_list_valid &&
+        [ "$(cat "$ZO_USER_FLAG")" = "strict $(sha256sum "$CONF" | cut -d' ' -f1)" ]
+}
+_zo_user_patch() (
+    umask 077
+    [ -f "$CONF" ] && [ ! -L "$CONF" ] && [ ! -f "$ZO_RKN_FLAG" ] && _beam_list_valid || exit 1
+    _zo_user_on && exit 0
+    # Keep the original backup if the active profile was edited outside LuCI.
+    [ ! -e "$ZO_USER_FLAG.before" ] && [ ! -L "$ZO_USER_FLAG.before" ] || exit 1
+    [ ! -e "$ZO_USER_FLAG" ] && [ ! -L "$ZO_USER_FLAG" ] || exit 1
+    mkdir -p "$ZM_STATE_DIR" || exit 1
+    temp=$(mktemp "$CONF.scope.XXXXXX") || exit 1
+    trap 'rm -f "$temp" "$temp.before" "$temp.meta"' EXIT
+    cp -p "$CONF" "$temp" && cp -p "$CONF" "$temp.before" || exit 1
+    _beam_scope >"$temp" && cmp -s "$temp.before" "$CONF" || exit 1
+    printf 'strict %s\n' "$(sha256sum "$temp" | cut -d' ' -f1)" >"$temp.meta" || exit 1
+    mv -f "$temp.before" "$ZO_USER_FLAG.before" && mv -f "$temp.meta" "$ZO_USER_FLAG" &&
+        mv -f "$temp" "$CONF"
+)
+_zo_user_unpatch() {
+    [ -s "$ZO_USER_FLAG" ] || return 0
+    case "$(cat "$ZO_USER_FLAG")" in
+        'strict '*)
+            [ "$(cat "$ZO_USER_FLAG")" = "strict $(sha256sum "$CONF" | cut -d' ' -f1)" ] &&
+                [ -f "$ZO_USER_FLAG.before" ] && [ ! -L "$ZO_USER_FLAG.before" ] &&
+                mv -f "$ZO_USER_FLAG.before" "$CONF" || return 1 ;;
+        *) _beam_legacy_user_unpatch || return 1 ;;
+    esac
+    rm -f "$ZO_USER_FLAG"
+}

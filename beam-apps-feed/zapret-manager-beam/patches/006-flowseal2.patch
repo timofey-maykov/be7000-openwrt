@@ -44,7 +44,7 @@
 +   undo.onclick=function(){change('0');};
 +   disable(false);
 +   msg.textContent=note || (s.active ? 'Активна '+s.active+' · ' : '')+'Flowseal · '+s.names.length+' адаптированных стратегий из пакета';
-+   box.append(details,E('details',{},[E('summary',{},['Порты после импорта']),E('p',{style:'overflow-wrap:anywhere'},[s.ports])]),E('p',{'class':'zm-hint'},['Профиль заменит правила и порты, включая игровые диапазоны UDP. Файлы списков сохранятся.']),pick,buttons);
++   box.append(details,E('details',{},[E('summary',{},['Порты после импорта']),E('p',{style:'overflow-wrap:anywhere'},[s.ports])]),E('p',{'class':'zm-hint'},['QUIC (UDP 443) и TCP работают по списку доменов, игры и голосовая связь — по списку IP и подсетей. Исключения имеют приоритет. После изменения списков примените профиль заново.']),pick,buttons);
 +  }).catch(function(e){msg.textContent=e.message||'Не удалось прочитать настройки';});
 + }
 + load();

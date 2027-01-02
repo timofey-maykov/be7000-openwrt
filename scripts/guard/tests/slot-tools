@@ -10,6 +10,8 @@ tar xf /image sysupgrade-xiaomi_be7000/root
 unsquashfs -no-progress -d root sysupgrade-xiaomi_be7000/root >/dev/null
 bash /repo/scripts/rc5/storage/check-root root
 cd root
+grep -Fq 'if [ "$(date +%s)" = 0 ]; then sleep 1; fi' lib/functions/be7000-extroot-check.sh
+grep -Fq 'Подключить без форматирования' www/luci-static/resources/view/be7000-storage/storage.js
 for f in usr/sbin/be7000-extroot{,-repair} lib/functions/beam-slot-tools.sh;do chroot . /bin/sh -n "/$f";done
 cat >>lib/functions/be7000-layout.sh <<'SH'
 be7000_layout(){ echo stock; }
@@ -109,6 +111,12 @@ test ! -e /overlay/.beam-storage/admin
 echo PASS-repair
 # Simulate the private USB being mounted and raw NAND being writable.
 cp "$id" /overlay/.identity
+# The disk/idle probes need a real kernel. Only these are modeled here.
+cat >>/lib/functions/be7000-extroot-check.sh <<'LAB'
+er_find(){ echo /dev/sda; }
+er_same_idle(){ [ "$1" = "$(cat /tmp/uuid)" ]; }
+er_check(){ [ ! -e /tmp/fs-error ]; }
+LAB
 cp "$id" /etc/beam-slot
 printf '\nconfig mount bigoverlay\n option target /overlay\n option enabled 1\n' >>/etc/config/fstab
 cp /etc/config/fstab /overlay/upper/etc/config/
@@ -163,9 +171,49 @@ grep -qx private "$private/upper/etc/config/network"
 grep -qx untouched /disk/upper/etc/config/network
 test ! -e /tmp/format-error
 echo PASS-resume
+# The disk/idle probes need a real kernel. Only these are modeled here.
+cat >>/lib/functions/be7000-extroot-check.sh <<'LAB'
+er_find(){ echo /dev/sda; }
+er_same_idle(){ [ "$1" = "$(cat /tmp/uuid)" ]; }
+er_check(){ [ ! -e /tmp/fs-error ]; }
+LAB
+cp "$id" /etc/beam-slot
+mv "$id" /tmp/lost-marker
+reject "$tool" use /dev/sda --yes
+"$tool" resume "$uuid" --yes
+cmp "$id" /tmp/lost-marker
+rm /etc/beam-slot
+grep -qx private "$private/upper/etc/config/network"
+echo PASS-reconnect-private
 mv /disk /saved
 mkdir /disk
 mv "$id" /tmp/prev
+# A lost NAND binding must never make existing USB data a formatting candidate.
+mkdir -p /disk/upper/etc/config /disk/work
+echo keep-usb >/disk/upper/etc/config/network
+echo user-data >/disk/user-file
+reject "$tool" use /dev/sda --yes
+test ! -e /tmp/format-error
+reject "$tool" resume "$uuid"
+reject "$tool" resume 12345678-1234-1234-1234-123456789012 --yes
+uci -q delete fstab.extroot || :
+uci commit fstab
+reject "$tool" resume "$uuid" --yes
+mkdir -p /disk/upper/etc/dropbear /etc/dropbear
+echo ID-for-test >/etc/dropbear/dropbear_ed25519_host_key
+cp /etc/dropbear/dropbear_ed25519_host_key /disk/upper/etc/dropbear/
+touch /tmp/fs-error
+reject "$tool" resume "$uuid" --yes
+rm /tmp/fs-error
+"$tool" resume "$uuid" --yes
+grep -qx keep-usb /disk/upper/etc/config/network
+grep -qx user-data /disk/user-file
+cmp /etc/shadow /disk/upper/etc/shadow
+test "$(uci get fstab.extroot.uuid)" = "$uuid"
+test ! -e /tmp/format-error
+echo PASS-reconnect-legacy
+mv /disk /old-legacy
+mkdir /disk
 touch /tmp/no-info
 echo 0000 >/tmp/magic
 touch /tmp/expected-format
@@ -180,6 +228,7 @@ mv /disk /saved2
 mkdir /disk
 rm "$id"
 echo 'be7000_layout(){ echo single; }' >>/lib/functions/be7000-layout.sh
+touch /tmp/no-info
 touch /tmp/expected-format
 "$tool" use /dev/sda --yes
 test ! -e /tmp/expected-format

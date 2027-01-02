@@ -142,9 +142,20 @@ done
 python3 "$files/../compile-flowseal.py" > "$root/profiles"
 sh -n "$files/beam-flowseal2"
 awk -F '[|]' '
-NF!=4 || seen[$1]++ || $2!~/^[0-9,-]+$/ || $3!~/^[0-9,-]+$/ {exit 1}
-$4~/--dpi-desync|--lua-init|\/opt\/zapret\// || $4!~/--lua-desync=/ {exit 1}
-{if (split($4,a," --new ")!=6) exit 1}
+NF!=4 || seen[$1]++ || $2!="80,443" || $3 !~ /^443,/ {exit 1}
+$4~/--dpi-desync|--lua-init|\/opt\/zapret\// {exit 1}
+{
+ if (split($4,a," --new ")!=4) exit 1
+ for(i=1;i<=4;i++){
+  if (!index(a[i],"--ipset-exclude=/opt/zapret2/ipset/zapret-ip-user-exclude.txt") || !index(a[i],"--lua-desync=")) exit 1
+  if(i<=2 && (!index(a[i],"--hostlist=/opt/zapret2/ipset/zapret-hosts-user.txt") ||
+              !index(a[i],"--hostlist-exclude=/opt/zapret2/ipset/zapret-hosts-user-exclude.txt"))) exit 1
+  if(i>2 && (!index(a[i],"--ipset=/opt/zapret2/ipset/zapret-ip-user.txt") ||
+             !index(a[i],"--filter-udp=") || !index(a[i],"--ipset-ip="))) exit 1
+ }
+ if(!index(a[4],"--filter-l7=unknown ") || !index(a[3],"--filter-l7=discord,stun")) exit 1
+ if(!index(a[2],"--filter-udp=443 --filter-l7=quic") || !index(a[2],"--payload=quic_initial")) exit 1
+}
 END {if (NR!=21) exit 1}
 ' "$root/profiles"
 sed -n 's/^#//p' "$sf" > "$root/names"

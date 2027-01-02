@@ -1,0 +1,138 @@
+#!/bin/sh
+set -eu
+[ "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 ]
+upgrade=0
+if [ "${1-}" = --wan-upgrade ]; then
+    upgrade=1
+    set -- --wan
+    apk add /mirror/main-*/*/zapret2/zapret2-1.0.5.2-r2.apk /mirror/main-*/*/zapret2/luci-app-zapret2-1.0.5.2-r2.apk >/tmp/z2.log 2>&1 ||
+        { tail -20 /tmp/z2.log;exit 1; }
+else
+    apk add zapret2 luci-app-zapret2 >/tmp/z2.log 2>&1 || { tail -20 /tmp/z2.log;exit 1; }
+    apk list -I zapret2 |grep -F '1.0.5.2-r3 '
+    apk list -I luci-app-zapret2 |grep -F '1.0.5.2-r3 '
+fi
+if [ ! -f /etc/config/zapret2 ];then sh /etc/uci-defaults/zapret2-uci-def-cfg.sh;fi
+f=/usr/share/zapret-manager-beam/beam-flowseal2
+dir=/opt/zapret2/ipset
+list=$dir/zapret-hosts-user.txt
+ips=$dir/zapret-ip-user.txt
+hx=$dir/zapret-hosts-user-exclude.txt
+ix=$dir/zapret-ip-user-exclude.txt
+conf=/etc/config/zapret2
+test ! -f /etc/init.d/zapret
+echo unchanged >/etc/config/zapret
+if [ "${1-}" = --wan ]; then
+    uci set zapret2.config.DAEMON_LOG_ENABLE=1
+    uci set zapret2.config.DAEMON_LOG_FILE=/tmp/active.log
+    uci set zapret2.config.DISABLE_IPV6=0
+    uci commit zapret2
+fi
+cp "$conf" /tmp/before
+rev(){ sha256sum "$conf" |cut -d' ' -f1; }
+fail(){ echo "$1";exit 1; }
+apply(){
+    r=$("$f" "fs-$1:$(rev)") || fail "$1 $r"
+    echo "$r"|grep -q '"ok"' || fail "$1 $r"
+    if echo "$r" | grep -q '"running":1'; then
+        pidof nfqws2 >/dev/null || fail "service down after profile $1"
+        echo "PASS-running-$1"
+    fi
+}
+reject(){
+    r=$("$f" "fs-1:$(rev)")
+    echo "$r"|grep -q error || fail "$r"
+    cmp "$conf" /tmp/before
+}
+"$f" fs-list >/tmp/list
+jsonfilter -i /tmp/list -e '@.names[20]' || fail "$(cat /tmp/list)"
+: >"$ips"
+for v in '' '192.0.2.1' '198.51.100.0/24' '2001:db8::1' 'test..local' 'https://example.org'; do
+    echo "$v" >"$list"
+    reject
+done
+echo google.com >"$list"
+for v in '1.2.3.4/33' '0.0.0.0/0' '::/0' '2001:db8::/129' '2001::bad::2' 'example.org' '198.51.100.2 --new'; do
+    echo "$v" >"$ips"
+    reject
+done
+mv "$ips" /tmp/bad-ip
+ln -s /tmp/bad-ip "$ips"
+reject
+rm "$ips"
+: >"$ips"
+echo PASS-invalid-list-no-change
+apply 1
+test "$(uci get zapret2.config.NFQWS2_PORTS_UDP)" = 443
+if uci get zapret2.config.NFQWS2_OPT | grep -q -- '--ipset='; then fail 'unexpected IP rule'; fi
+apply 0
+cmp "$conf" /tmp/before
+echo PASS-domains-only
+printf '198.51.100.8/30\n2001:db8:42::/124\n' >"$ips"
+echo '198.51.100.9' >>"$ix"
+echo '198.51.100.10' >>"$hx"
+echo 'ignore.example.org' >>"$hx"
+: >"$list"
+apply 1
+test -z "$(uci -q get zapret2.config.NFQWS2_PORTS_TCP || :)"
+test -z "$(uci get zapret2.config.NFQWS2_PORTS_UDP|tr ',' '\n'|grep -x 443 || :)"
+if uci get zapret2.config.NFQWS2_OPT | grep -q -- '--hostlist='; then fail 'unexpected domain rule'; fi
+apply 0
+cmp "$conf" /tmp/before
+echo PASS-IP-only
+echo google.com >"$list"
+echo '2001:db8:42::9' >>"$ix"
+sha256sum "$list" "$hx" "$ips" "$ix" "$dir/zapret-ip-exclude.txt" >/tmp/inputs
+if [ "$upgrade" = 1 ]; then
+    # Upgrade while r14 already owns a working mixed profile.
+    apply 1
+    uci get zapret2.config.NFQWS2_OPT >/tmp/preopt
+    uci get zapret2.config.NFQWS2_PORTS_UDP >/tmp/preports
+    apk list -I zapret2 |grep -F '1.0.5.2-r2 '
+    apk list -I luci-app-zapret2 |grep -F '1.0.5.2-r2 '
+    apk add --upgrade zapret2 luci-app-zapret2 >/tmp/upgrade.log 2>&1 || { tail -15 /tmp/upgrade.log;exit 1; }
+    sleep 2
+    apk list -I zapret2 |grep -F '1.0.5.2-r3 '
+    apk list -I luci-app-zapret2 |grep -F '1.0.5.2-r3 '
+    sha256sum -c /tmp/inputs
+    uci get zapret2.config.NFQWS2_OPT | cmp - /tmp/preopt
+    uci get zapret2.config.NFQWS2_PORTS_UDP | cmp - /tmp/preports
+    nft list table inet zapret2 |grep -F 'ip daddr @beam_udp4'
+    pidof nfqws2 >/dev/null
+    echo PASS-upgrade
+fi
+if [ "${1-}" = --udp ]; then . /test-flowseal2-udp; fi
+if [ "${1-}" = --wan ]; then . /test-flowseal2-wan; fi
+for i in $(seq 1 21);do
+    apply "$i"
+    test "$(uci get zapret2.config.NFQWS2_PORTS_TCP)" = 80,443
+    test "$(uci get zapret2.config.NFQWS2_PORTS_UDP)" = 443,19294-19344,50000-50100,88,1024-2407,2409-4499,4502-19293,19345-49999,50101-65535
+    uci get zapret2.config.NFQWS2_OPT >/tmp/opts
+    grep -q -- "--hostlist=$list " /tmp/opts
+    grep -q -- "--ipset=$ips " /tmp/opts
+    grep -q -- "--ipset-exclude=$ix " /tmp/opts
+    grep -q -- '--ipset-exclude-ip=.*198.51.100.10' /tmp/opts
+    grep -qx unchanged /etc/config/zapret
+    "$f" fs-list >/tmp/list
+    active=$(jsonfilter -i /tmp/list -e '@.active')
+    test -n "$active"
+    test "$active" = "$(jsonfilter -i /tmp/list -e "@.names[$((i-1))]")"
+    if [ "${1-}" = --udp ]; then
+        # Verify the real procd instance before running the selector-only probe.
+        found=0
+        for proc in $(pidof nfqws2); do
+            tr '\000' ' ' <"/proc/$proc/cmdline" >/tmp/argv
+            if grep -Fq -- "$(cat /tmp/opts)" /tmp/argv; then found=1; break; fi
+        done
+        [ "$found" = 1 ] || fail "profile $i not running"
+        echo "PASS-argv-$i"
+        match_profile "$i"
+        if [ "$i" = 1 ]; then live; fi
+    fi
+    if [ "${1-}" = --wan ]; then wan_check "$i"; fi
+    echo "PASS-profile-$i $active"
+done
+apply 0
+cmp "$conf" /tmp/before
+sha256sum -c /tmp/inputs
+echo PASS-21-profiles-isolated-and-undone

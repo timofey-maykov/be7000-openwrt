@@ -28,5 +28,20 @@ for f in etc/init.d/beam-bdf usr/libexec/beam-bdf{,24} www/luci-static/resources
         printf '%s %s\n' "$f" "${hash%% *}" >>"$manifest"
     done
 done
+# Resolve only byte-identical older components before netifd, rpcd and LuCI.
+# Keep the panel together with the view that consumes its DFS state.
+for f in lib/netifd/wireless/mac80211.sh usr/share/{hostap,ucode/wifi}/hostapd.uc \
+    www/luci-static/resources/{be7000-wifi5g/panel,view/network/wireless}.js \
+    usr/sbin/be7000-5g-split usr/share/rpcd/ucode/be7000-wifi5g usr/share/ucode/luci/runtime.uc; do
+    awk -v path="$f" '$1==path {print; found=1} END {exit !found}' usr/share/beam-169/legacy >>"$manifest"
+done
+# Extra revisions from the 1.6.8 and 1.6.11 release images.
+cat >>"$manifest" <<'WIFI'
+www/luci-static/resources/view/network/wireless.js 0633c79c84c66f07425cf0e395854ff54d31f020b85b7fee6874941071e0c71b,1a72d94872ae4cd40fffb8f8c8737862b8ed59cbf947da6d5758a59ccdde1c85
+usr/sbin/be7000-5g-split 1ac1841ad82c0d8aa479c6310c369fbf36049b57d7e9d31ee7575f5ac600085b
+usr/share/rpcd/ucode/be7000-wifi5g 78cbe1bc3edf2c566b6ff693c3b264c51726c7918d61454f3a8f0ba689b84901
+www/luci-static/resources/be7000-wifi5g/panel.js 338feb46cb41a24449e968dfbfec907f0697324cfa1800039fe36af8ac8c8a45
+usr/share/ucode/luci/runtime.uc b15afce07020e2a7ad50718d49a874da30d0582ede7de65e54acaceb6e9d0926,6b43ad77f6faee1926301441f83d824d4018ce5840d27b6cc32849ec760c7c03
+WIFI
 sort -u -o "$manifest" "$manifest"
 patch --batch --fuzz=0 -p1 <"$here/bdf-default.patch"

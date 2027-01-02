@@ -62,9 +62,25 @@ if [ "${BEAM_RC_NUMBER:-1}" = 2 ];then
  grep -Fxq BUILD=linux7.3.10-slim-r12 root/etc/be7000-release
 fi
 python3 /repo/scripts/rc5/luci-package-layout.py root
+# A same-ABI extroot needs the matching signed APK to import r7 offline.
+install -m644 feed/kmod-qcom-ppe-7.3.10-r7.apk root/usr/share/beam-169/ppe.apk
 bash /repo/scripts/rc5/storage/install root
+if [[ -d /previous/support/feed ]];then
+ export WPAD_ACL_APK=/previous/support/feed/main-d958caf/aarch64_cortex-a73/base/wpad-mbedtls-2026.08.07~831364bf-r4.apk
+elif [[ -f /previous/support/wpad-mbedtls.apk ]];then
+ export WPAD_ACL_APK=/previous/support/wpad-mbedtls.apk
+fi
+bash /repo/scripts/rc5/install-support root
+python3 /repo/scripts/rc5/storage/reconnect.py root
 bash /repo/scripts/rc5/openwrt-profile root
+if [[ -d /previous/support/feed ]];then
+ bash /repo/scripts/rc5/import-support-feed root /previous/support /result
+fi
+install -m644 /repo/scripts/rc5/storage/81_beam_scripts root/lib/preinit/
+python3 /repo/scripts/rc5/storage/rom-scripts.py root
 # Reject a stale driver even if its kernel ABI and signature are valid.
+chroot root /usr/bin/apk list -I kmod-qcom-ppe | grep -F 'kmod-qcom-ppe-7.3.10-r7 '
+echo '6486da1c0cb3a01ba07fbaf4bf5a70654353fec36ebdb69af4da8914deacb184  root/lib/modules/7.3.10/qcom-ppe.ko' | sha256sum -c -
 chroot root /usr/bin/apk list -I kmod-ath12k | grep -F 'kmod-ath12k-7.3.10.7.2-r12 '
 test ! -e root/etc/init.d/beam-r12 && test ! -e root/usr/share/beam-r12 || exit 1
 chroot root /usr/bin/apk --no-network --repositories-file /dev/null add --simulate --no-scripts

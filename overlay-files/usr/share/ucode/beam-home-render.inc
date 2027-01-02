@@ -5,12 +5,27 @@
   let first = (target == '/' || target == '/admin/status/overview' || target == '/admin/status/overview/') &&
     !req.getenv('QUERY_STRING') && req.getenv('REQUEST_METHOD') == 'GET' &&
     access('/etc/beam-home.first') && !access('/etc/beam-home.done');
-  // Only a completed first-run wizard changes the default landing page.
-  if (target == '/' && !req.getenv('QUERY_STRING') && req.getenv('REQUEST_METHOD') == 'GET' &&
-      access('/etc/beam-home.done') && require('fs').readfile('/etc/beam-home.done') == 'home')
-    first = true;
   let login = path == 'sysauth' || match(path, /^themes\/[^\/]+\/sysauth$/);
-  if ((home || first) && (login || path == 'view') && this.is_ucode_template('beam-home-shell')) {
+  let landing = login || (this.env.ctx.authuser == 'root' &&
+    (path == 'view' || path == 'admin_status/index'));
+  // Never redirect deep links, form submissions, the setup wizard or API requests.
+  if (!first && (target == '/' || target == '/admin' || target == '/admin/') &&
+      req.getenv('REQUEST_METHOD') == 'GET' && !req.getenv('QUERY_STRING') &&
+      landing) {
+    let start = this.env.config.main.beam_start;
+    if (!start && require('fs').readfile('/etc/beam-home.done') == 'home')
+      start = 'home';
+    let dest = start == 'home' ? 'admin/status/beam-home' :
+               start == 'vantage' ? 'admin/dashboard' : 'admin/status/overview';
+    let page = this.env.dispatcher.lookup(dest);
+    if ((start == 'vantage' && (page?.node?.action?.path != 'vantage/overview' ||
+         !access('/www/luci-static/resources/view/vantage/overview.js'))) ||
+        (start == 'home' && !access('/www/luci-static/resources/view/beam-home.js')))
+      page = this.env.dispatcher.lookup('admin/status/overview');
+    if (page?.node?.satisfied && page.node != this.env.dispatched)
+      return req.redirect(page.url);
+  }
+  if (((home && (login || path == 'view')) || (first && landing)) && this.is_ucode_template('beam-home-shell')) {
     if (first && (login || this.env.ctx.authuser == 'root'))
       return req.redirect(this.env.dispatcher.build_url('admin','status','beam-home'));
     if (home && (login || scope?.view == 'beam-home')) {

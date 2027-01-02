@@ -2,11 +2,15 @@
 
 [English](building.en.md) · [中文](building.zh.md)
 
-**1.6.11 Slim** · [Beam Home на телефоне](beam-home.md)
+**1.6.12 Slim** · [Beam Home на телефоне](beam-home.md)
 
-[Сборка и проверка](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 192 APK
+[Сборка и проверка](../scripts/rc5/README.md) · Linux 7.3.10 · O2 + LZMA · 196 APK
 
 `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1`
+
+Для 1.6.12 нужны подписанные пакеты PPE r7 и wpad r4. Проверьте также список известных копий скриптов для extroot. В [инструкции сборщика](../scripts/rc5/README.md) описаны подготовка входных файлов и проверки фида.
+
+## Сборка 1.6.11
 
 Для сборки 1.6.11 используйте набор входных файлов r12 и сверяйте его с [`rc2-r12-inputs.sha256`](../scripts/rc5/rc2-r12-inputs.sha256).
 
