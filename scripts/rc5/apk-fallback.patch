@@ -1,0 +1,119 @@
+diff -rU0 orig/src/apk_context.h edit/src/apk_context.h
+--- orig/src/apk_context.h
++++ edit/src/apk_context.h
+@@ -87,0 +88,2 @@
++	struct apk_trust *index_trust;
++	const char *fallback_arch;
+diff -rU0 orig/src/apk_database.h edit/src/apk_database.h
+--- orig/src/apk_database.h
++++ edit/src/apk_database.h
+@@ -189,0 +190,2 @@
++	unsigned beam_compat_mask;
++	bool beam_native;
+diff -rU0 orig/src/context.c edit/src/context.c
+--- orig/src/context.c
++++ edit/src/context.c
+@@ -152,0 +153 @@
++	if (ac->index_trust) return ac->index_trust;
+diff -rU0 orig/src/database.c edit/src/database.c
+--- orig/src/database.c
++++ edit/src/database.c
+@@ -1467,0 +1468,28 @@
++// Apply precedence before solving, including dependencies and upgrades.
++static bool beam_native_only(const char *name)
++{
++	return !strcmp(name, "kernel") || !strncmp(name, "kmod-", 5) ||
++		!strcmp(name, "base-files") || !strcmp(name, "busybox") ||
++		!strcmp(name, "libc") || !strcmp(name, "netifd") ||
++		!strcmp(name, "fstools") || !strncmp(name, "procd", 5) ||
++		!strncmp(name, "ubus", 4) || !strcmp(name, "apk") ||
++		!strncmp(name, "apk-", 4);
++}
++
++static bool beam_candidate(struct apk_database *db, struct apk_package *pkg)
++{
++	const char *arch = db->ctx->fallback_arch;
++	if (!pkg->name || !pkg->arch || pkg->name->has_repository_providers) return false;
++	if (!*arch) return true; // Beam's signed compatibility subset
++	if (apk_blob_compare(*pkg->arch, APK_BLOB_STR(arch)) && pkg->arch != db->noarch) return false;
++	struct apk_package *old = apk_pkg_get_installed(pkg->name);
++	if (old && (old->arch == db->arches->item[0] || old->arch == db->noarch)) return false;
++	if (beam_native_only(pkg->name->name)) return false;
++	apk_array_foreach(dep, pkg->depends)
++		if (!strcmp(dep->name->name, "kernel") || !strncmp(dep->name->name, "kmod-", 5))
++			return false;
++	apk_array_foreach(dep, pkg->provides)
++		if (beam_native_only(dep->name->name) || dep->name->has_repository_providers) return false;
++	return true;
++}
++
+@@ -1497,0 +1526,4 @@
++		if (db->ctx->fallback_arch && !beam_candidate(db, &tmpl.pkg)) {
++			apk_pkgtmpl_reset(&tmpl);
++			continue;
++		}
+@@ -1647 +1679 @@
+-		if (repo->is_remote) {
++		if (repo->is_remote && !db->ctx->index_trust) {
+@@ -1676,0 +1709 @@
++	int first = db->num_repos;
+@@ -1683,0 +1717,5 @@
++	if (path && first < db->num_repos) {
++		if (!strcmp(file, "customfeeds.list")) db->beam_native = true;
++		if (!strcmp(file, "beam-compat.list"))
++			for (int i = first; i < db->num_repos; i++) db->beam_compat_mask |= BIT(i);
++	}
+@@ -1686,0 +1725,27 @@
++// OpenWrt signs its indexes. Never add its key to the global Beam trust store.
++static bool beam_open_feed(struct apk_database *db, const char *file, const char *arch)
++{
++	struct apk_ctx *ac = db->ctx;
++	struct apk_trust trust;
++	int first = db->num_repos;
++	struct apk_trust_key *key = apk_trust_load_key(db->root_fd, "usr/share/beam-apk/openwrt-25.12.pem", 0);
++	if (IS_ERR(key)) {
++		apk_warn(&ac->out, "Cannot load OpenWrt index key");
++		return false;
++	}
++	apk_trust_init(&trust);
++	list_add_tail(&key->key_node, &trust.trusted_key_list);
++	ac->index_trust = &trust;
++	ac->fallback_arch = arch;
++	add_repos_from_file(db, db->root_fd, NULL, file);
++	bool ok = db->num_repos == first + 2; // base and packages
++	for (int i = first; i < db->num_repos; i++) {
++		open_repository(db, i);
++		if (!db->repos[i].available || db->repos[i].stale) ok = false;
++	}
++	ac->fallback_arch = NULL;
++	ac->index_trust = NULL;
++	apk_trust_free(&trust);
++	return ok;
++}
++
+@@ -2166 +2231,24 @@
+-	for (i = 0; i < db->num_repos; i++) open_repository(db, i);
++	// Only the default Beam configuration opts in. Isolated transactions
++	// and the curated store must retain their own repository policy.
++	bool beam = !(ac->open_flags & APK_OPENF_NO_SYS_REPOS) &&
++		!ac->repositories_file && !ac->keys_dir && !getenv("BEAM_APK_NATIVE_ONLY") &&
++		db->beam_native &&
++		faccessat(db->root_fd, "usr/share/beam-apk/a53.list", R_OK, 0) == 0;
++	unsigned compat = beam ? db->beam_compat_mask : 0;
++	bool complete = true;
++	for (i = 0; i < db->num_repos; i++) {
++		if (compat & BIT(i)) continue;
++		open_repository(db, i);
++		if (!db->repos[i].available) complete = false;
++	}
++	if (beam) {
++		bool a53 = complete && !db->repositories.stale &&
++			beam_open_feed(db, "usr/share/beam-apk/a53.list", "aarch64_cortex-a53");
++		if (compat) {
++			ac->fallback_arch = "";
++			for (i = 0; i < db->num_repos; i++)
++				if (compat & BIT(i)) open_repository(db, i);
++			ac->fallback_arch = NULL;
++		}
++		if (a53) beam_open_feed(db, "usr/share/beam-apk/generic.list", "aarch64_generic");
++	}

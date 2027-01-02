@@ -3,26 +3,37 @@ What the firmware can do
 Services → Beam WRT Package Store
 Search by name or description and check availability. If the feed lacks a package, select Build for a supported recipe. GitHub Actions builds dependencies too. Your PC can be off. Kernel modules require an exact ABI match. Review the plan and free space before confirming installation.
 
-Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI.
+The firmware reports OpenWrt 25.12.6 to applications. Check /etc/be7000-release for the Beam WRT version. The image includes Linux 7.3.10, ath12k r12 and PPE r7.
 
-Beam Guard checks supported packages and fixes before installation. If an operation is queued, reboot and check System → Beam Guard. You can restore one previous state, including the settings saved in that snapshot. The current administrator password is retained.
-Find the illustrated guide in the repository at docs/beam-guard.en.md
+If a USB drive still holds an old system script, such as the one for 5 GHz Wi-Fi, the router checks it against known versions. On a match it runs the copy in the new firmware. Locally edited scripts stay in place.
+
+At boot, the router checks the selected theme. If an update left Maofan or another theme without its required files or with invalid templates, LuCI falls back to Nimbus.
+
+If packages on USB are missing, open System → Storage. Check the previous drive’s label and UUID. If offered, select Reconnect without formatting. Reboot once the check succeeds. Your current administrator password stays in effect.
+
+Update Zapret Manager to r14 and upgrade both zapret2 and luci-app-zapret2 to 1.0.5.2-r3 together. LuCI warns if the service and interface versions differ.
+
+All 21 Flowseal profiles use domains for QUIC (UDP 443) and IP addresses or subnets for games and voice traffic. Exclusions take priority. After moving from r13 or editing the lists, select the profile again and choose Import and apply.
+
+We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
+
+We fixed factory reset with USB extroot. A reset removes settings and installed packages. Files outside the system directories on the USB drive are preserved. Back up important data before resetting.
 
 For a first IPsec installation, search for strongswan-default. The verified set contains 43 userspace packages and 10 kernel modules. Back up any existing IPsec settings and review the plan. A conflict stops installation.
 
-Slim includes Arrakis. To add Nimbus, install luci-theme-nimbus from the package store and select it under System → System → Language and Style.
+Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 
 Packages
 
-Use the supplied feeds. A73 takes priority. Only verified packages are available for A53 and Generic. Modules must match the full kernel ABI.
-
+Use the regular apk command. It looks for A73 packages first, then checks A53 and Generic if a package is missing. Kernel modules still require an exact ABI match.
 
 Wi-Fi
 
-On 5 GHz Wi-Fi 6 and Wi-Fi 7 work, and so does automatic channel selection. If you want a link without pauses, use channel 36 or 149 at 80 MHz. These channels have no radar check. 160 MHz is only possible on channels with a radar check, and the 5 GHz network then goes away for about a minute on every Wi-Fi restart.
+On first setup the router selects 160 MHz for 5 GHz when the radio and available channels support it. Upgrading keeps your existing width, including 80 MHz.
+
+On DFS channels the 5 GHz network takes longer to appear while the router checks for radar. For a faster start, open Network → Wireless in LuCI and choose 80 MHz on a permitted non-DFS channel.
 
 With some country codes, RU for example, the radio forbids Wi-Fi 7. Network, Wireless then shows a warning. The button next to it sets US for 5 GHz and Wi-Fi 7 works again.
-
 
 5 GHz modes
 
@@ -43,18 +54,15 @@ be7000-5g-split mode split
 be7000-5g-split mode mlo
 be7000-5g-split mode single
 
-
 Settings from stock
 
 On the first boot after installing from stock the firmware takes the Wi-Fi names and passwords, the internet connection and the router address from there. The connection can be PPPoE, DHCP or a static address. Status, Overview shows what was taken, with an undo button.
 
 The factory firmware keeps its settings encrypted. The firmware opens them read-only and from a copy, so everything is in place if you go back to stock. To see what stock has without changing anything, run be7000-stock-import preview.
 
-
 Slots
 
 On the factory layout, System, Slots shows what each slot holds, which one runs and which one boots. You can switch to the other slot there, for example back to the factory firmware. The page explains in full how it works and how to come back later.
-
 
 Hardware offload
 
@@ -62,18 +70,16 @@ The feature is tested and works, and it is off by default. It is turned on at Ne
 
 Routing and NAT can be done by a separate network engine, the PPE, instead of the main CPU. The bridge between the wired LAN ports can be offloaded as well. The page explains what is offloaded, what it does not mix with (SQM, for example) and how to turn it off from the console if something goes wrong.
 
-
 USB storage
 
-The be7000-extroot command moves settings and packages to a USB disk as a whole and checks everything by itself. In the web interface it is the System, Storage page.
+In LuCI, open System → Storage. If the USB drive already contains your settings, choose the option to attach it without formatting. Preparing a new partition erases the data on it.
+
+These commands only list available disks and show the extroot status.
 
 be7000-extroot list
-be7000-extroot use /dev/sda1 --yes
 be7000-extroot status
-be7000-extroot revert --yes
 
 How the space for settings works is described in docs/storage.en.md in the repository.
-
 
 Docker
 
@@ -89,22 +95,26 @@ Containers, images, networks and volumes are on Services, Dockerman. docker-comp
 
 If containers cannot reach the internet or their web interface does not open from the local network, the firewall has to allow forwarding from the docker zone. The be7000-docker setup command does it by itself, and for a Docker installed earlier there is the be7000-docker firewall command and a button on Services, "Docker: stacks". Details are in the "Containers without internet" section of docs/cookbook.en.md. If a container still has no network after that, be7000-docker diag prints everything needed to look into it in one piece.
 
-
 What else is there
 
-Arrakis is the only LuCI theme included. On first launch, Beam Home helps you set the administrator password, configure internet access and set up Wi-Fi or import Xiaomi Wi-Fi settings. You can check for updates at the end of setup.
+Nimbus is the only LuCI theme included. On first launch, Beam Home helps you set the administrator password, configure internet access and set up Wi-Fi or import Xiaomi Wi-Fi settings. You can check for updates at the end of setup.
+
+If another router provides internet access, select Access point. Connect the two LAN ports and enter a free IP address on the main router’s network, the netmask and the gateway. After applying, open the new address and confirm within two minutes.
+
+Choose Separate 2.4 and 5 GHz networks for different names and security modes. For example, use WPA2 for older devices on 2.4 GHz and WPA3 for phones on 5 GHz. A new password applies to both bands.
+
+If you set up the router manually, open Beam Home and select Already set up in LuCI. The wizard keeps your settings. Set an administrator password and replace the factory Wi-Fi password first.
 
 UPnP on Services, UPnP IGD and PCP, off by default.
 Kernel modules for transparent proxying.
 
-
 What has been tested
 
-On a physical Xiaomi BE7000 we installed 1.6.11 Slim in slot 0 with USB extroot. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 286 package versions and 33 configuration files were preserved. The router replayed the ext4 journal on the second boot. Beam Guard did not trigger a rollback.
+We used sysupgrade to update a physical Xiaomi BE7000 with USB extroot from an earlier 1.6.12 Slim build to the release image. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 33 configuration files and the versions of all 286 installed packages were preserved.
 
-We then installed ath12k r12 separately on the same router and verified transitions between 5 and 2.4 GHz in both directions across two boots. Both driver modules matched the release image byte for byte. An earlier build with r12 built in passed sysupgrade -T on the BE7000. After the Beam Guard changes we tested the final image with the same kernel and driver on virtual routers.
+Virtual routers upgraded from 1.6.8, 1.6.9, 1.6.10 and 1.6.11 with and without USB extroot. All eight combinations passed the first boot and two more reboots.
 
-On virtual routers we verified direct upgrades from 1.6.8, 1.6.9 and 1.6.10 with and without extroot. All six cases passed first boot and reboot. The 135 stages included six interrupted USB migrations and a separate upgrade from 1.6.8 without fixes.
+We also tested upgrades from 1.6.10 with Beam WRT slot storage and on the QWRT 80 + 28 MiB layout with KF. On QWRT, LuCI accepted the image and the test rig simulated the flash write.
 
 Measurements from earlier releases
 

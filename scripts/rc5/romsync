@@ -50,28 +50,7 @@ names_of() {
 	sed -e 's/[=<>~].*//' -e '/^$/d' -e '/^kernel$/d' -e '/^base-files$/d' "$1" 2>/dev/null | sort -u
 }
 
-# Hybrid Failover can own dnsmasq's upstream at 127.0.0.42. After sysupgrade
-# its configuration is already present while its package is still waiting to
-# be reinstalled. Give apk a direct resolver until the package is back. Keep
-# the original DHCP configuration on persistent storage so a failed download
-# can be retried on the next boot without leaving DNS broken.
-prepare_reinstall_dns() {
-	[ -s "$DNS_BACKUP" ] && return 0
-	grep -qx 'hybrid-failover-core' "$PENDING" 2>/dev/null || return 0
-	[ -x /usr/sbin/hybrid-failover ] && return 0
-	uci -q get dhcp.@dnsmasq[0].server | grep -q '127\.0\.0\.42' || return 0
-
-	cp -p /etc/config/dhcp "$DNS_BACKUP" || return 0
-	chmod 600 "$DNS_BACKUP"
-	uci set dhcp.@dnsmasq[0].noresolv=1
-	uci -q delete dhcp.@dnsmasq[0].server
-	uci add_list dhcp.@dnsmasq[0].server=8.8.8.8
-	uci add_list dhcp.@dnsmasq[0].server=77.88.8.8
-	uci commit dhcp
-	/etc/init.d/dnsmasq restart >/dev/null 2>&1
-	logger -t be7000-romsync "using direct DNS while Hybrid Failover is being restored"
-}
-
+# Older images could leave a pending backup. Never replace DHCP for new restores.
 restore_reinstall_dns() {
 	[ -s "$DNS_BACKUP" ] || return 0
 	[ -x /usr/sbin/hybrid-failover ] || return 0
@@ -347,7 +326,7 @@ reinstall_pending() {
 	fi
 	(
 		# wait for a route to the outside, give up quietly after ten minutes
-		local i=0 feed_dns=0 downloader=/rom/bin/uclient-fetch
+		local i=0 feed_dns=0 dns_policy=wan downloader=/rom/bin/uclient-fetch
 		while [ $i -lt 60 ]; do
 			ip route show default 2>/dev/null | grep -q default && break
 			sleep 10; i=$((i + 1))
@@ -361,22 +340,23 @@ reinstall_pending() {
 					local fetchdir
 					fetchdir=$(mktemp -d /tmp/beam-fetch.XXXXXX) || exit 1
 					trap 'rm -f "$fetchdir/wget"; rmdir "$fetchdir"' EXIT
-					# NetShift can be the default DNS upstream while still in
-					# the queue. Never replace the user's split DNS configuration.
-					if [ -x /rom/usr/libexec/beam-guard-feed ] && [ -x /rom/usr/bin/curl ] &&
-						grep -Eq '^(netshift|luci-app-netshift)$' "$PENDING" &&
-						grep -Fq "https://$FEED_HOST/feed/" /etc/apk/repositories.d/*.list 2>/dev/null &&
-						[ "$(uci -q get 'dhcp.@dnsmasq[0].noresolv')" = 1 ] &&
-						uci -q get 'dhcp.@dnsmasq[0].server' | grep -Eq '(^| )127[.]0[.]0[.]42( |$)'; then
+					# A queued service may be our DNS upstream. Keep any override
+					# inside this worker, even if the router reboots mid-restore.
+					if [ -x /rom/usr/libexec/beam-storage-feed ] && [ -x /rom/usr/bin/curl ] &&
+						grep -Fq "https://$FEED_HOST/feed/" /etc/apk/repositories.d/*.list 2>/dev/null; then
 						feed_dns=1
-						downloader=/rom/usr/libexec/beam-guard-feed
+						downloader=/rom/usr/libexec/beam-storage-feed
+						if grep -Eq '^(netshift|luci-app-netshift|hybrid-failover-core)$' "$PENDING" &&
+							[ "$(uci -q get 'dhcp.@dnsmasq[0].noresolv')" = 1 ] &&
+							uci -q get 'dhcp.@dnsmasq[0].server' | grep -Eq '(^| )127[.]0[.]0[.]42( |$)'; then
+							dns_policy=local-service
+						fi
 					fi
 					ln -s "$downloader" "$fetchdir/wget" || exit 1
 					export PATH="$fetchdir:$PATH"
 				fi
 				;;
 		esac
-		[ "$feed_dns" = 1 ] || prepare_reinstall_dns
 		# downloads from GitHub Pages occasionally get reset mid-way; a few
 		# tries are cheap, apk skips what is already there
 		local n=0 ok=0 p gone="" left="" retry=""
@@ -385,15 +365,21 @@ reinstall_pending() {
 		# (distfeeds) must not hold the reinstall back forever.
 		while [ $n -lt 5 ]; do
 			n=$((n + 1))
-			if [ "$feed_dns" = 1 ]; then
-				if ! BEAM_FEED_IP=$("$downloader" probe); then
-					echo "Cannot resolve Beam feed, keeping package queue" >/tmp/be7000-apk-update.log
-					logger -t be7000-romsync "Beam feed DNS unavailable (attempt $n)"
-					sleep 20
-					continue
+			unset BEAM_FEED_IP
+			if [ "$feed_dns" = 1 ] && { [ "$dns_policy" = local-service ] || [ -s /tmp/resolv.conf.d/resolv.conf.auto ]; }; then
+				if ! BEAM_FEED_IP=$("$downloader" probe "$dns_policy"); then
+					# Avoid 17 consecutive timeouts. Local hosts entries may
+					# still work without DNS, so keep the native path for them.
+					if ! grep -Eq '(^|[[:space:]])timofey-maykov[.]github[.]io([[:space:]]|$)' /etc/hosts; then
+						echo "Cannot resolve Beam feed, keeping package queue" >/tmp/be7000-apk-update.log
+						logger -t be7000-romsync "Beam feed DNS unavailable (attempt $n)"
+						sleep 20
+						continue
+					fi
+					BEAM_FEED_IP=
 				fi
 				export BEAM_FEED_IP
-				[ -z "$BEAM_FEED_IP" ] || logger -t be7000-romsync "Using temporary DNS for Beam feed only (NetShift pending)"
+				[ -z "$BEAM_FEED_IP" ] || logger -t be7000-romsync "Using temporary DNS for Beam feed only"
 			fi
 			# A silent failure (including a full tmpfs) is not an empty feed.
 			local rc=0

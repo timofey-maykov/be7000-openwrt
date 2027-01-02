@@ -1,5 +1,17 @@
 #!/bin/sh
 set -ex
+if [ "$1" != old ] && [ -f /rom/lib/preinit/81_beam_scripts ]; then
+ (
+    . /rom/lib/functions/preinit.sh
+    boot_hook_init preinit_main
+    . /rom/lib/preinit/81_beam_scripts
+    boot_run_hook preinit_main
+ )
+ for path in /usr/sbin/be7000-5g-split /etc/init.d/beam-169; do
+    cmp "$path" "/rom$path"
+ done
+ echo PASS-ROM-before-services
+fi
 cat /etc/be7000-release
 ubusd &
 sleep 1
@@ -12,7 +24,16 @@ if [ "$1" = old ];then
  echo "config interface 'lan'" > /etc/config/network
  echo " option proto 'static'" >>/etc/config/network
  echo " option ipaddr '192.168.71.1'" >>/etc/config/network
- echo "config wifi-iface 'lab'" >/etc/config/wireless
+ cat >/etc/config/wireless <<'WIFI'
+config wifi-device 'radio1'
+ option type 'mac80211'
+ option path 'platform/pci0002:00/0002:01:00.0'
+ option band '5g'
+ option channel '36'
+ option htmode 'EHT80'
+config wifi-iface 'lab'
+ option device 'radio1'
+WIFI
  echo " option ssid 'BeamLab-Migration'" >>/etc/config/wireless
  echo "config test 'saved'" >/etc/config/beam_demo
  echo " option user 'retained'" >>/etc/config/beam_demo
@@ -54,36 +75,110 @@ if [ "$1" = old ];then
             apk --no-network --repositories-file /dev/null add /fixes/*.apk
             apk info -e beam-store-index beam-rescue-dashboard
         fi;;
+    1.6.11)
+        test -x /usr/sbin/beam-guard
+        if grep -qw fixture=luci-ext /proc/cmdline;then
+            apk --no-network --repositories-file /dev/null add /vantage.apk
+            uci set luci.main.mediaurlbase=/luci-static/vantage
+            uci commit luci
+            touch /tmp/nand/selected-vantage
+        fi
+        touch /tmp/nand/from-guard
+        echo tree=2.3.1-r1 >/etc/beam-guard.deny
+        grep -Fxq /etc/beam-guard.deny /etc/sysupgrade.conf;;
     1.6.10) apk info -e beam-maintenance-1610;;
     *) exit 1;;
  esac
  apk list -I kernel kmod-ath12k kmod-dummy beam-fixes luci-app-beam-bdf beam-store-index beam-rescue-dashboard beam-maintenance-1610
  sha256sum /etc/config/beam_demo /etc/config/wireless /etc/config/network /etc/shadow >/tmp/nand/keep
  if grep -q usb /tmp/volume;then echo survivor >/root/custom-data;fi
+ if [ -x /apk-abi ];then
+    /apk-abi old
+    if grep -qx reuse /apk-case;then exit 0;fi
+ fi
+ # A stock script copied outside the APK database can survive on extroot.
+ for path in /usr/sbin/be7000-5g-split /etc/init.d/beam-169; do
+    [ -f "/rom$path" ] || continue
+    cp -p "/rom$path" /tmp/previous-script
+    cp -p /tmp/previous-script "$path"
+    cmp "/overlay/upper$path" "/rom$path"
+ done
  sysupgrade -k -b /tmp/nand/sysupgrade.tgz
  tar -tzf /tmp/nand/sysupgrade.tgz|grep -E 'world|backup|beam_demo|shadow'
  tar -xOzf /tmp/nand/sysupgrade.tgz etc/backup/installed_packages.txt |grep -E 'dummy|htop|beam-maintenance'
  exit
 fi
-/etc/init.d/beam-guard boot
+direct=0
+if [ -x /usr/libexec/beam-storage ];then
+ direct=1
+ /etc/init.d/beam-storage boot
+ if grep -Fxq /etc/beam-guard.deny /etc/sysupgrade.conf;then exit 1;fi
+ test ! -L /etc/rc.d/S01beam-guard
+ test ! -L /etc/rc.d/K01beam-guard
+else
+ /etc/init.d/beam-guard boot
+fi
 /etc/init.d/beam-169 boot
 /etc/init.d/beam-lite boot
 test ! -e /tmp/beam-lite.incomplete
-grep -Fxq VERSION=1.6.11 /etc/be7000-release
-if [ "$1" = upgrade ] || [ "$1" = again ];then sha256sum -c /tmp/nand/keep;fi
+if [ -f /rom/etc/uci-defaults/36-beam-themes ];then
+ if [ "$1" = upgrade ];then
+    sh /rom/etc/uci-defaults/36-beam-themes
+    uci commit luci
+ fi
+ if [ -f /tmp/nand/selected-vantage ];then
+    apk info -e luci-theme-vantage
+    test -s /www/luci-static/vantage/vantage.css
+    test "$(uci get luci.main.mediaurlbase)" = /luci-static/vantage
+ else
+    test "$(uci get luci.main.mediaurlbase)" = /luci-static/nimbus
+ fi
+ test "$(uci get luci.themes.Nimbus)" = /luci-static/nimbus
+ apk info -e luci-theme-nimbus
+ if apk info -e luci-theme-arrakis;then exit 1;fi
+ grep -Fxq luci-theme-nimbus /etc/apk/world
+ for f in /etc/apk/world /etc/be7000-reinstall;do
+    if [ -f "$f" ] && grep -E '^luci-theme-arrakis' "$f";then echo "stale theme in $f";exit 1;fi
+ done
+ if [ -f /rom/usr/share/beam-apk/a53.list ];then
+    cmp /usr/bin/apk /rom/usr/bin/apk
+    cmp /etc/apk/arch /rom/etc/apk/arch
+    apk list -I apk-mbedtls | grep -F 'apk-mbedtls-3.0.5_p1-r4 '
+    grep -Fxq apk-mbedtls /etc/apk/world
+    echo PASS-apk-manager
+ fi
+ echo PASS-Nimbus
+fi
+grep -Fxq VERSION=1.6.12 /etc/be7000-release
+if [ -x /apk-abi ];then
+ /apk-abi "$1"
+elif [ "$1" = upgrade ] || [ "$1" = again ];then sha256sum -c /tmp/nand/keep;fi
 if grep -q usb /tmp/volume;then
  grep -qx survivor /root/custom-data
  uci get fstab.extroot.uuid |grep -Fx 12345678-1111-2222-3333-abcdefabcdef
 fi
 if [ -f /tmp/nand/custom.sha ];then sha256sum -c /tmp/nand/custom.sha;else cmp /usr/sbin/beam-profile /rom/usr/sbin/beam-profile;fi
-for f in usr/libexec/beam-store usr/share/rpcd/ucode/beam-store www/luci-static/resources/view/beam-store.js etc/init.d/beam-store-index \
+for f in usr/sbin/be7000-5g-split usr/libexec/beam-store usr/share/rpcd/ucode/beam-store www/luci-static/resources/view/beam-store.js etc/init.d/beam-store-index \
          usr/sbin/beam-fixes usr/libexec/beam-bdf usr/libexec/beam-bdf24 etc/init.d/beam-lite etc/init.d/be7000-romsync \
-         lib/modules/7.3.10/ath12k.ko lib/modules/7.3.10/ath12k_wifi7.ko;do
+         lib/modules/7.3.10/ath12k.ko lib/modules/7.3.10/ath12k_wifi7.ko lib/modules/7.3.10/qcom-ppe.ko;do
  cmp "/$f" "/rom/$f"
 done
 test ! -e /lib/modules/7.3.8
 if [ -f /etc/be7000-reinstall ];then
  ! grep -Ex 'beam-store-index|beam-fixes|luci-app-beam-bdf|beam-rescue-dashboard' /etc/be7000-reinstall || exit 71
+fi
+# An older extroot can shadow either the binary or its package record.
+ppe=$(awk '$0=="P:kmod-qcom-ppe"{getline; print substr($0,3)}' /rom/lib/apk/db/installed)
+test -n "$ppe"
+apk list -I kmod-qcom-ppe |grep -F "kmod-qcom-ppe-$ppe "
+if [ -f /rom/usr/share/beam-169/wpad.apk ];then
+    cmp /usr/sbin/wpad /rom/usr/sbin/wpad
+    cmp /usr/share/hostap/hostapd.uc /rom/usr/share/hostap/hostapd.uc
+    grep -q 'function mld_release_unused' /usr/share/hostap/hostapd.uc
+    test "$(uci get wireless.radio1.htmode)" = EHT80
+    apk list -I wpad-mbedtls | grep -F '831364bf-r4 '
+    grep '^wpad-mbedtls>' /rom/etc/apk/world | grep -Fxqf - /etc/apk/world
+    echo PASS-wpad-offline
 fi
 apk list -I kernel kmod-ath12k
 apk list -I kmod-ath12k |grep -F 'kmod-ath12k-7.3.10.7.2-r12 '
@@ -96,13 +191,17 @@ test ! -L /etc/rc.d/S02beam-maintenance-recover
 test ! -d /usr/share/beam-maintenance-1610
 ! apk info -e beam-maintenance-1610 || exit 1
 grep -q 'd1612314de91e93cef8bb13dae47aa1b' /etc/apk/repositories.d/customfeeds.list
+if [ -x /apk-abi ];then exit 0;fi
 deny=0
 if grep -qw guarddeny=1 /proc/cmdline;then
  deny=1
  grep -qx tree=2.3.1-r1 /etc/beam-guard.deny
  grep -qx tree /etc/be7000-reinstall
 fi
-if [ "$1" = upgrade ] || [ "$deny" = 1 ];then
+if [ -f /tmp/nand/from-guard ] && grep -qw ext=1 /proc/cmdline;then
+ test "$(readlink /usr/bin/wget)" != /usr/libexec/wget-ssl || wget --version
+ apk info -e htop kmod-dummy
+elif [ "$1" = upgrade ] || [ "$deny" = 1 ];then
  cat /etc/be7000-reinstall
  if [ "$1" = upgrade ];then
  test ! -e /lib/modules/7.3.10/dummy.ko
@@ -182,6 +281,23 @@ if [ "$1" = again ] && grep -q 'fixture=dns' /proc/cmdline;then
  echo PASS-dns-persisted
  exit 0
 fi
+check_direct() {
+ test ! -e /usr/sbin/beam-guard
+ test ! -e /tmp/nand/.beam-guard
+ apk info -e tree
+ tree --version
+ if grep -q fixture=luci /proc/cmdline && [ -s /pkgs/compat/packages.adb ];then
+    apk info -e dos2unix jq-full oniguruma5 pigz xxd kmod-veth
+    jq --version
+    test -f /lib/modules/7.3.10/veth.ko
+ fi
+ echo PASS-direct
+}
+if [ "$1" = persist ];then
+ sha256sum -c /tmp/nand/keep
+ check_direct
+ exit 0
+fi
 if [ "$1" = again ] || [ "$1" = luci ];then
  mkdir /tmp/feeds
  mv /etc/apk/repositories.d/*.list /tmp/feeds/
@@ -195,7 +311,7 @@ if [ "$1" = again ] || [ "$1" = luci ];then
     fi
     echo "$r"
     test "$(jsonfilter -s "$r" -e @.code)" = 0
-    test "$(jsonfilter -s "$r" -e @.guard_pending)" = true
+    if [ "$direct" = 0 ];then test "$(jsonfilter -s "$r" -e @.guard_pending)" = true;fi
  else
     /usr/libexec/beam-store refresh
     sleep 1
@@ -204,11 +320,17 @@ if [ "$1" = again ] || [ "$1" = luci ];then
     r=$(/usr/libexec/beam-store status tree);echo "$r"
     hash=$(jsonfilter -s "$r" -e @.hash)
     mode=guard-install
-    if grep -qw ext=1 /proc/cmdline;then mode=install;fi
+    if [ "$direct" = 1 ] || grep -qw ext=1 /proc/cmdline;then mode=install;fi
     /usr/libexec/beam-store "$mode" tree "$hash"
     sleep 2
     r=$(/usr/libexec/beam-store status tree)
-    if [ "$(jsonfilter -s "$r" -e @.state)" != guard_pending ];then cat /tmp/beam-store/last.log;exit 1;fi
+    if [ "$direct" = 0 ] && [ "$(jsonfilter -s "$r" -e @.state)" != guard_pending ];then cat /tmp/beam-store/last.log;exit 1;fi
+ fi
+ if [ "$direct" = 1 ];then
+    rm /etc/apk/repositories.d/lab.list
+    mv /tmp/feeds/*.list /etc/apk/repositories.d/
+    check_direct
+    exit 0
  fi
  grep -q '^queued ' /tmp/nand/.beam-guard/current
  if [ "$1" = luci ] && [ -s /pkgs/compat/packages.adb ];then

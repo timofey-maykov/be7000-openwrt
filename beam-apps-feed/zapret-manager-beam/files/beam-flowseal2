@@ -22,23 +22,35 @@ digest() { sha256sum "$conf" | cut -d' ' -f1; }
     fail 'Проверьте установку Zapret2 и наличие конфигурации'
 action=${1:-}
 rev=$(digest)
+scope() { ucode /usr/share/zapret-manager-beam/beam-flowseal2-scope.uc; }
 running() { "$service" status >/dev/null 2>&1; }
 if [ "$action" = fs-list ]; then
     json_init
     json_add_string revision "$rev"
-    json_add_string current "$(uci -q get zapret2.config.NFQWS2_OPT || :)"
-    json_add_string tcp "$(uci -q get zapret2.config.NFQWS2_PORTS_TCP || :)"
-    json_add_string udp "$(uci -q get zapret2.config.NFQWS2_PORTS_UDP || :)"
+    current=$(uci -q get zapret2.config.NFQWS2_OPT || :)
+    cur_tcp=$(uci -q get zapret2.config.NFQWS2_PORTS_TCP || :)
+    cur_udp=$(uci -q get zapret2.config.NFQWS2_PORTS_UDP || :)
+    json_add_string current "$current"
+    json_add_string tcp "$cur_tcp"
+    json_add_string udp "$cur_udp"
     json_add_string mode "$(uci -q get zapret2.config.MODE_FILTER || :)"
     json_add_boolean restore "$([ -s "$save/before" ] && [ "$(cat "$save/after")" = "$rev" ] && echo 1 || echo 0)"
-    IFS="|" read -r _ tcp udp rest <"$table"
-    json_add_string ports "TCP $tcp · UDP $udp"
-    current=$(uci -q get zapret2.config.NFQWS2_OPT || :)
+    view=$(mktemp /tmp/flowseal.XXXXXX)
+    trap 'rm -f "$view"' EXIT
+    if scope >"$view" 2>/dev/null && [ -s "$view" ]; then
+        table=$view
+        IFS='|' read -r _label tcp udp _rest <"$table"
+        json_add_string ports "TCP $tcp · UDP $udp"
+    else
+        json_add_string ports "Проверьте списки доменов и IP в Zapret2"
+    fi
     chosen=
     json_add_array names
-    while IFS='|' read -r title _ _ opt; do
+    while IFS='|' read -r title tcp udp opt; do
         json_add_string '' "$title"
-        if [ "$opt" = "$current" ]; then chosen=$title; fi
+        [ "$tcp" != - ] || tcp=
+        if [ "$table" = "$view" ] && [ "$opt" = "$current" ] &&
+            [ "$tcp" = "$cur_tcp" ] && [ "$udp" = "$cur_udp" ]; then chosen=$title; fi
     done <"$table"
     json_close_array
     json_add_string active "$chosen"
@@ -64,9 +76,13 @@ if [ "$id" = 0 ]; then
     [ -s "$save/before" ] && [ "$(cat "$save/after")" = "$rev" ] || fail 'Нет подходящей копии'
     cp -p "$save/before" "$tmp/zapret2"
 else
-    sed -n "${id}p" "$table" >"$tmp/profile"
+    if ! scope >"$tmp/scoped" 2>"$tmp/error"; then
+        fail "$(head -c 320 "$tmp/error")"
+    fi
+    sed -n "${id}p" "$tmp/scoped" >"$tmp/profile"
     IFS='|' read -r title tcp udp opt <"$tmp/profile" || fail 'Стратегия отсутствует'
-    [ -n "$opt" ] && [ -n "$tcp" ] && [ -n "$udp" ] || fail 'Неполный профиль'
+    [ -n "$opt" ] && [ -n "$udp" ] || fail 'Неполный профиль'
+    [ "$tcp" != - ] || tcp=
     for arg in $opt; do
         case "$arg" in
             --blob=*@/opt/zapret2/files/fake/*)
@@ -85,7 +101,11 @@ else
     stage() { uci -c "$tmp" -t "$tmp/delta" "$@"; }
     mkdir "$tmp/delta"
     stage set "zapret2.config.NFQWS2_OPT=$opt"
-    stage set "zapret2.config.NFQWS2_PORTS_TCP=$tcp"
+    if [ -n "$tcp" ]; then
+        stage set "zapret2.config.NFQWS2_PORTS_TCP=$tcp"
+    else
+        stage -q delete zapret2.config.NFQWS2_PORTS_TCP || :
+    fi
     stage set "zapret2.config.NFQWS2_PORTS_UDP=$udp"
     stage commit zapret2
     [ "$(stage get zapret2.config.NFQWS2_OPT)" = "$opt" ] || fail 'Не удалось записать стратегию'
@@ -97,14 +117,25 @@ restart() {
     sleep 2
     running && pidof nfqws2 >/dev/null
 }
+synced() {
+    [ "$id" != 0 ] || return 0
+    grep -Fqx "NFQWS2_OPT=\"$opt\"" "$base/config" &&
+        grep -Fqx "NFQWS2_PORTS_TCP=\"$tcp\"" "$base/config" &&
+        grep -Fqx "NFQWS2_PORTS_UDP=\"$udp\"" "$base/config"
+}
 mv "$tmp/zapret2" "$conf"
-if ! sh "$base/sync_config.sh" >/dev/null 2>&1 ||
-   { [ "$id" != 0 ] && ! grep -Fqx "NFQWS2_OPT=\"$opt\"" "$base/config"; } || ! restart; then
+if ! sh "$base/sync_config.sh" >/dev/null 2>&1 || ! synced || ! restart; then
     mv "$tmp/before" "$conf"
     mv "$tmp/runtime" "$base/config"
     restart || fail 'Конфигурация возвращена, проверьте запуск службы'
     fail 'Не удалось применить профиль, предыдущие настройки возвращены'
 fi
-mv "$tmp/before" "$save/before"
-digest >"$save/after"
+if [ "$id" = 0 ]; then
+    rm -f "$save/after" "$save/before"
+else
+    if [ ! -s "$save/before" ] || [ "$(cat "$save/after" 2>/dev/null || :)" != "$rev" ]; then
+        mv "$tmp/before" "$save/before"
+    fi
+    digest >"$save/after"
+fi
 printf '{"ok":true,"running":%s}\n' "$was"

@@ -2,9 +2,9 @@
 
 [English](patches.en.md) · [中文](patches.zh.md)
 
-**1.6.11 Slim** · [Beam Home на телефоне](beam-home.md)
+**1.6.12 Slim** · [Beam Home на телефоне](beam-home.md)
 
-В 1.6.11 Slim используем Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 и PPE r6.
+В 1.6.12 Slim используем Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 и PPE r7.
 
 В ядре уже включили XFRM, модули IPsec можно поставить из фида под новый ABI.
 
@@ -70,7 +70,7 @@ Beam WRT 1.6.8 для Xiaomi BE7000 RC06 собран на Linux 7.3.8 с Wi-Fi 
 
 До перезагрузки выбор можно отменить. Настройки аппаратного NAT и моста LAN менять не нужно.
 
-[Служба PPE](../overlay-files/usr/libexec/be7000-ppe) задаёт `tx_bql` до загрузки модуля, сам драйвер остался от 1.6.4. [Проверка BQL](../scripts/linux738/test-bql.sh) запускается при сборке. [Патч OpenVPN](../patches/feeds/packages/0003-openvpn-netifd-dco.patch) относится к пакетам фида.
+[Служба PPE](../overlay-files/usr/libexec/be7000-ppe) задаёт `tx_bql` до загрузки модуля PPE r7. [Проверка BQL](../scripts/linux738/test-bql.sh) запускается при сборке. [Патч OpenVPN](../patches/feeds/packages/0003-openvpn-netifd-dco.patch) относится к пакетам фида.
 
 ## 1.6.4 · PPE
 

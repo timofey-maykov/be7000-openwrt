@@ -2,6 +2,24 @@
 
 [Русская версия](CHANGELOG.md) · [中文](CHANGELOG.zh.md)
 
+**[1.6.12 Slim](docs/release-notes/v1.6.12.md#english)** · 2 January 2027
+
+On first setup the router selects 160 MHz for 5 GHz when the radio and available channels support it. Upgrading keeps your existing width, including 80 MHz.
+
+Fixed manual setup completion in Beam Home, migration of APK records from older kernels and selection of system scripts on extroot. The ZIP builder now includes the instructions for the requested firmware version.
+
+Updated PPE to r7, wpad to r4 and roamd to r5. Existing USB extroot can be reconnected without formatting. LuCI falls back to Nimbus when required theme files are missing.
+
+Zapret Manager r14 and Zapret2 r3 limit UDP processing to selected domains and IP addresses. Upgrade zapret2 and luci-app-zapret2 together. Added file inventories so sysupgrade can detect roamd and the manager.
+
+Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
+
+We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
+
+Use the regular apk command. It looks for A73 packages first, then checks A53 and Generic if a package is missing. Kernel modules still require an exact ABI match.
+
+We fixed factory reset with USB extroot. A reset removes settings and installed packages. Files outside the system directories on the USB drive are preserved. Back up important data before resetting.
+
 **[1.6.11 Slim](docs/release-notes/v1.6.11.md#english)**
 
 We updated 1.6.11 Slim to restore packages when DNS depends on NetShift and to migrate data when Beam WRT slot storage is nearly full.

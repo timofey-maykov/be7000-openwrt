@@ -1,14 +1,16 @@
-# Installing fixes on 1.6.11 Slim
+# Installing fixes on 1.6.12 Slim
+
+1.6.12 applies fixes without Beam Guard. First back up your settings and package list to a computer.
 
 The installer is included. You can check for fixes in LuCI without a website account.
 
 1. Open **System → Beam WRT → Fixes** and select **Check now**.
 2. Read the description, review the contents and confirm your selection. Install signed bundles individually.
-3. If a fix is queued, reboot and check **System → Beam Guard**. Verify both Wi-Fi bands and check for updates again.
+3. Wait for the result. If prompted, reboot after installation finishes. Check both Wi-Fi bands and run the check again.
 
 In [Beam Home](beam-home.en.md) open **More → Updates**. The website uses the last report from your linked router. After upgrading, check the firmware version on your profile.
 
-## Beam Guard
+## Beam Guard · 1.6.11 Slim
 
 [How to install a package, check the result and restore your settings](beam-guard.en.md)
 
@@ -27,6 +29,6 @@ The screenshot shows a confirmed boot. To undo the installation, select the opti
 1. Keep r4 installed. In Fixes select **Repair → Check**. Confirm a direct r4 → r7 plan. Stop if r5 is offered.
 2. If `pinned` is due to the automatic checksum constraint left by broken r4, upload [beam-r4-repair](https://timofey-maykov.github.io/be7000-openwrt/feed/trials/1.6.10/repair-r4/beam-r4-repair-1.6.10-r1.apk) through **System → Software → Upload Package**. For a manual pin or unknown cause, save the log and contact support.
 3. Broken r4 can cause exit code 1. Continue only if you see "Beam r4 repair ready" with no other errors. Before rebooting, repeat **Repair → Check**, verify r4 → r7 and select **Apply**.
-4. After successful recovery, return to Fixes and install `beam-layout-guard` r1. Sign back into LuCI and remove only the temporary package if you installed it.
+4. After successful recovery, return to Fixes and install `beam-layout-guard` r2. Sign back into LuCI and remove only the temporary package if you installed it.
 
 If a check fails, inspect connectivity, the router clock and the system log. Record the error and package version. If rollback fails, save the log before rebooting.

@@ -249,7 +249,10 @@ export function mount(host,api,options={}){
   checkbox('show',t('Показать пароли','Show passwords','显示密码'))+
   (demo?button('sample',t('Заполнить пример','Fill example','填入示例')):'');
  const lan=()=>data.ip||'—';
- const canKeepImport=()=>data.imported&&!data.factory&&data.networks?.length>0;
+ const canFinishManual=()=>data.first&&writable()&&!data.factory&&!data.needsPassword&&!data.pending;
+ const securityOptions=[['psk2','WPA2-Personal'],['sae-mixed','WPA2/WPA3-Personal'],['sae','WPA3-Personal']];
+ const securityName=mode=>securityOptions.find(([k])=>k===mode)?.[1]||mode;
+ const canKeepImport=()=>role!=='ap'&&data.imported&&!data.factory&&data.networks?.length>0;
  const simple=()=>data.networks?.length>0;
  const guestName=()=>data.guest||t('Выключена','Off','已关闭');
  const ssid=()=>data.networks?.find(n=>n.band==='2g')?.ssid||data.networks?.[0]?.ssid||'';
@@ -455,11 +458,12 @@ export function mount(host,api,options={}){
     return hero(data.imported?t('Настройки Xiaomi','Xiaomi settings','小米设置'):t('Настроим роутер','Set up your router','设置路由器'),model())+
      (data.imported?title(t('Что удалось перенести','Imported settings','已导入的设置'),keep?
        t('Можно оставить сеть как есть. Пароли Wi-Fi и данные провайдера сохранятся.','Keep your current Wi-Fi passwords and provider settings.','可以保留当前无线密码和运营商设置。'):
-       t('Проверьте интернет и настройте домашний Wi-Fi.','Check your internet settings and set up home Wi-Fi.','请检查上网设置并配置家庭 Wi-Fi。'))+imported:
+       t('Проверьте интернет и настройте домашний Wi-Fi.','Check your internet settings and set up home Wi-Fi.','请检查上网设置并配置家庭 Wi-Fi。'))+imported+(ap()?'':roles()):
        title(t('Как подключён роутер?','How is your router connected?','路由器如何连接？'))+(ap()?imported:roles()))+
      group(action('begin',keep?t('Оставить настройки Xiaomi','Keep Xiaomi settings','保留小米设置'):labels.next),
        keep?button('customize',t('Изменить параметры сети','Edit network settings','更改网络设置')):'',
-       data.first?'':button('skip',t('Открыть панель','Open dashboard','打开面板')),advanced())+locale();
+       data.first?'':button('skip',t('Открыть панель','Open dashboard','打开面板')),advanced(),
+       canFinishManual()?button('manual-done',t('Уже настроил в LuCI','Already set up in LuCI','已在 LuCI 中完成设置')):'')+locale();
    }
    case 'admin':return (data.first?'':back('start'))+
      title(t('Создайте пароль администратора','Create an administrator password','设置管理员密码'),
@@ -476,12 +480,16 @@ export function mount(host,api,options={}){
      '<div data-for="ap">'+warn(t('Подключение LAN–LAN. Выберите свободный адрес вне диапазона DHCP основного роутера. Подключите кабель после применения.','LAN to LAN. Use a free address outside the main DHCP pool. Connect the cable after applying.','使用 LAN 到 LAN，地址须在主路由 DHCP 池之外。应用后连接网线。'))+'</div>')+
      action('wan-next',wizard&&data.editable?t('К настройке Wi-Fi','Set up Wi-Fi','设置 Wi-Fi'):labels.review);
    case 'wireless':{
+    const security=(band,id,label)=>select(id,label,securityOptions,draft.wifi?.[id]??data.networks.find(n=>n.band===band)?.security);
     const first=draft.wifi?.name??ssid(),second=draft.wifi?.second??data.networks.find(n=>n.band==='5g')?.ssid;
     return back(wizard?'wan':'wifi',wizard?3:0)+title(t('Домашний Wi-Fi','Home Wi-Fi','家庭 Wi-Fi'),t('Одно имя сети не включает MLO.','A single SSID does not enable MLO.','统一名称不会启用 MLO。'))+
      fields((wizard?select('region',t('Страна и время','Region & time','地区和时间'),[['',labels.keep],['RU','Россия · Москва'],['KZ','Казахстан · Алматы'],['CN','中国 · 上海'],['DE','Deutschland · Berlin'],['US','US · New York']],draft.region||''):'')+
       input('ssid',t('Имя сети','Network name','网络名称'),first,'maxlength="32"')+
-      (data.networks.length>1?checkbox('split',t('Отдельное имя для 5 ГГц','Separate name for 5 GHz','单独设置 5 GHz'),draft.wifi?.split??(first!==second))+
-       '<div data-second>'+input('second','Wi-Fi · 5 GHz',second===first?first+' 5G':second,'maxlength="32"')+'</div>':'')+
+      (data.networks.length>1?checkbox('split',t('Разделить сети 2,4 и 5 ГГц','Separate 2.4 and 5 GHz networks','分开设置 2.4 和 5 GHz 无线网络'),draft.wifi?.split??(first!==second))+
+       '<div data-second>'+fields(security('2g','security2',t('Защита · 2,4 ГГц','Security · 2.4 GHz','加密 · 2.4 GHz'))+
+        input('second','Wi-Fi · 5 GHz',second===first?first+' 5G':second,'maxlength="32"')+
+        security('5g','security5',t('Защита · 5 ГГц','Security · 5 GHz','加密 · 5 GHz')))+
+        text(t('Новый пароль будет общим для обеих сетей.','A new password will apply to both networks.','新密码将用于两个网络。'))+'</div>':'')+
       pair(t('Новый пароль Wi-Fi','New Wi-Fi password','新 Wi-Fi 密码')))+
       text((data.factory||data.first&&!data.imported)?t('Замените заводской пароль.','Replace the factory password.','请更换出厂密码。'):t('Оставьте оба поля пустыми, чтобы сохранить пароль.','Leave both fields empty to keep the password.','两个字段留空可保留密码。'))+
       action('review-wifi',labels.review);
@@ -492,7 +500,8 @@ export function mount(host,api,options={}){
       (draft.wan?row('globe',draft.wan.mode==='ap'?labels.ap:draft.wan.mode.toUpperCase(),[draft.wan.ip,draft.wan.vlan?'VLAN '+draft.wan.vlan:''].filter(Boolean).join(' · ')):'')+
       (draft.route?row('shield',client()?.name,routeName({route:draft.route})): '')+
       (draft.region?row('earth',draft.region):'')+
-      (draft.wifi?row('wifi',draft.wifi.name,draft.wifi.split?draft.wifi.second:'2,4 + 5 GHz'):'')+
+      (draft.wifi?(draft.wifi.split?row('wifi',draft.wifi.name,'2.4 GHz · '+securityName(draft.wifi.security2))+
+       row('wifi',draft.wifi.second,'5 GHz · '+securityName(draft.wifi.security5)):row('wifi',draft.wifi.name,'2.4 + 5 GHz')):'')+
       (draft.client?(draft.client.macs||[draft.client.mac]).map(mac=>{const d=data.clients.find(x=>x.mac===mac);return row('monitor-smartphone',d?.name||mac,(d?.ip||mac)+' · '+clientText(draft.client));}).join(''):'')+
      (draft.resolver?row('globe','DNS · WAN',draft.resolver.servers.join(' · ')||presetLabel):'')+
      (draft.guest?row('users',labels.guest,draft.guest.remove?t('Удалить','Remove','删除'):draft.guest.name):'')+
@@ -699,7 +708,10 @@ export function mount(host,api,options={}){
   const mode=root.querySelector('[name=mode]')?.value;
   for(const el of root.querySelectorAll('[data-for]'))el.hidden=!el.dataset.for.split(' ').includes(mode);
   const second=root.querySelector('[data-second]');
-  if(second)second.hidden=!root.querySelector('[name=split]').checked;
+  if(second){
+   second.hidden=!get('split').checked;
+   get('ssid').labels[0].firstChild.textContent=second.hidden?t('Имя сети','Network name','网络名称'):t('Имя сети · 2,4 ГГц','Network name · 2.4 GHz','网络名称 · 2.4 GHz');
+  }
  }
  const get=k=>root.querySelector('[name="'+k+'"]');
  const value=k=>get(k)?.value||'';
@@ -850,11 +862,16 @@ export function mount(host,api,options={}){
    const next=new URL(location.href);next.searchParams.set('demo',options.scene);history.replaceState(null,'',next.href);api.reset(options.scene);report=null;role='main';nodeIndex=0;period='live';draft={};intent={};sample=rate=job=null;samples=[];diagnosis=null;wizard=false;return load();}
   if(k.startsWith('scope-')){scope=k.slice(6);return show('clients');}
   if(k.startsWith('device-')){clientParent=['events','family','vpn','mesh','routines'].includes(page)?page:'clients';selected=data.clients[Number(k.slice(7))].mac;return show('detail');}
+  if(k==='manual-done'){
+   if(page!=='start'||!canFinishManual())throw Error('denied');
+   await api.call('finish');
+   sync(await api.call('status'));draft={};wizard=false;return show('home');
+  }
   if(k==='skip'||k==='home'){draft={};wizard=false;return show('home');}
   if(k==='setup'){role='main';intent={};wizard=true;draft={};origin='home';networkEdit=true;return show(data.first&&data.needsPassword?'admin':'start');}
   if(k==='refresh'){compact=false;draft={};wizard=false;return load(!['prepare','wait','undo','expired'].includes(page));}
   if(k==='begin'||k==='customize'){
-   draft=role==='ap'&&!data.imported&&!ap()?{wan:{mode:'ap'}}:{};
+   draft=role==='ap'&&!ap()?{wan:{mode:'ap'}}:{};
    networkEdit=k==='customize'||!canKeepImport();
    if(data.needsPassword)return show('admin');
    if(networkEdit)return show('wan');return review();
@@ -925,7 +942,9 @@ export function mount(host,api,options={}){
    const key=checkPassword((data.factory||data.first&&!data.imported)||(!split&&data.networks.length>1&&!data.sameKey));
    if(!name.trim()||trimBytes(name)>32||split&&(!second.trim()||trimBytes(second)>32||name===second))throw Error('invalid');
    delete draft.wifi;
-   if(key||data.networks.some(n=>n.ssid!==(n.band==='5g'&&split?second:name)))draft.wifi={name,split,second,key};
+   const security=split?{security2:value('security2'),security5:value('security5')}:{};
+   if(key||data.networks.some(n=>n.ssid!==(n.band==='5g'&&split?second:name)||
+      (split&&n.security!==(n.band==='5g'?security.security5:security.security2))))draft.wifi={name,split,second,key,...security};
    draft.region=value('region');return review();
   }
   if(k==='guest'&&data.needsPassword&&writable())return go('setup');

@@ -1,0 +1,72 @@
+--- a/lib/wifi/mac80211.uc
++++ b/lib/wifi/mac80211.uc
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env ucode
+-import { readfile } from "fs";
++import { readfile, popen } from "fs";
+ import * as uci from 'uci';
+ 
+ const bands_order = [ "60G", "6G", "5G", "2G" ];
+@@ -51,6 +51,21 @@
+ 	}
+ }
+ 
++// Only probe new single-radio configurations. Use the current PHY's
++// channel list and its own regulatory domain, including DFS channels.
++function supports_160(phy, mode, channel) {
++	if (!match(phy, /^phy[0-9]+$/) || !(mode in [ 'EHT', 'HE', 'VHT' ]))
++		return false;
++	let primary = channel == 'auto' ? 0 : int(channel);
++	if (primary == null || primary < 0 || primary > 177)
++		return false;
++	let fd = popen('/usr/sbin/be7000-5g-split default-160 ' + phy + ' ' + mode + ' ' + primary, 'r');
++	if (!fd)
++		return false;
++	let result = trim(fd.read('all') ?? '');
++	return fd.close() == 0 && result == '160';
++}
++
+ for (let phy_name, phy in board.wlan) {
+ 	let info = phy.info;
+ 	if (!info || !length(info.bands))
+@@ -73,24 +88,28 @@
+ 		let rband = radio.bands[band_name];
+ 		let channel = rband.default_channel ?? "auto";
+ 
+-		let width = band.max_width;
+-		if (band_name == "2G")
+-			width = 20;
+-		else if (width > 80)
+-			width = 80;
+-
+-		let htmode = filter(htmode_order, (m) => band[lc(m)])[0];
+-		if (htmode)
+-			htmode += width;
+-		else
+-			htmode = "NOHT";
+-
+ 		if (!phy.path)
+ 			continue;
+ 
+ 		let macaddr = trim(readfile(`/sys/class/ieee80211/${phy_name}/macaddress`));
+ 		if (radio_exists(phy.path, macaddr, phy_name, radio.index))
+ 			continue;
++
++		let htmode = filter(htmode_order, (m) => band[lc(m)])[0];
++		let width = band.max_width;
++		if (band_name == "2G")
++			width = 20;
++		else if (band_name == '5G' && length(radios) == 1 && width >= 160 &&
++		         (rband.max_width ?? width) >= 160 && (!length(band.modes) || (htmode + '160') in band.modes) &&
++		         supports_160(phy_name, htmode, channel))
++			width = 160;
++		else if (width > 80)
++			width = 80;
++
++		if (htmode)
++			htmode += width;
++		else
++			htmode = "NOHT";
+ 
+ 		let id = `phy='${phy_name}'`;
+ 		if (match(phy_name, /^phy[0-9]/))

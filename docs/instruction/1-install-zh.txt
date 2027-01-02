@@ -17,20 +17,22 @@ Windows 10 及更新的系统自带 OpenSSH 就够用，下面的命令可以在
 
 关于设置的存储空间
 
-槽位里的空间很小。所以 Beam WRT 第一次启动时，会把自己的设置和软件包放到原厂固件存放设置的那个分区里，用一个单独的目录。这样可用空间是 19.4 MB，而不是 7.4 MB。原厂设置不会被改动，切回原厂固件后，它会带着自己的设置启动。如果你想保持 7.4 MB，请在第一次启动前把 /etc/config/bigoverlay 里的值改成 0。
+首次启动时，Beam WRT 会在存放原厂设置的分区中创建一个单独的目录，用来存放设置和软件包。剩余空间取决于该分区已有的内容。
 
 
 第 1 步。备份，没有备份不要开始
 
 最重要的分区是 ART 和 bdata。ART 里是 Wi-Fi 校准数据，没有它无线就不能工作。bdata 里是 MAC 地址和序列号。引导程序和两个槽位也要备份。所有文件先保存到路由器的 /tmp 里。
 
-ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@192.168.31.1 "for n in 17 18 19 20 25; do cat /dev/mtd$n > /tmp/mtd$n.bin; done"
+ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@192.168.31.1 "cat /dev/mtd17 > /tmp/mtd17.bin && cat /dev/mtd18 > /tmp/mtd18.bin && cat /dev/mtd19 > /tmp/mtd19.bin && cat /dev/mtd20 > /tmp/mtd20.bin && cat /dev/mtd25 > /tmp/mtd25.bin"
 
 然后把文件一个一个复制到电脑上。
 
 scp -O -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@192.168.31.1:/tmp/mtd20.bin .
 
 mtd17、mtd18、mtd19 和 mtd25 也照这样做。槽位 mtd23 和 mtd24 各有 40 MB。它们也可以用同样的方法保存，但要一次只存一个，否则 /tmp 的内存不够。
+
+安装前，请确认这五个文件都已复制到电脑上，且每个文件的大小都不为零。如果复制出错，请先停止安装。
 
 在 PowerShell 里不要用大于号把 ssh 的输出直接重定向到文件，这样会损坏二进制数据。所以才要先存到 /tmp 再用 scp 复制。
 

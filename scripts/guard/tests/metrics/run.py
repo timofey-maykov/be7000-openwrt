@@ -16,10 +16,11 @@ if not __debug__ or not 1 <= count <= 20:
     raise SystemExit("Use assertions and 1..20 pairs")
 if any(Path('.').iterdir()):
     raise SystemExit("Use an empty output directory")
-subprocess.run(['docker','run','--rm','--network','none','--pull','never','--platform','linux/arm64',
-    '-v', f'{here}:/metrics:ro', '-v', f'{Path.cwd()}:/out',
-    '-v', f'{stock}:/slim.bin:ro', '-v', f'{guard}:/guard.bin:ro',
-    '--entrypoint','bash','local/beam168-check:1','/metrics/prepare'],check=True)
+sys.path.insert(0, str(here.parent))
+import vm_disks
+session = vm_disks.begin(Path.cwd())
+subprocess.run(['bash', here.parent/'vm-prepare', Path.cwd(), '/metrics/prepare',
+    '-v', f'{here}:/metrics:ro', '-v', f'{stock}:/slim.bin:ro', '-v', f'{guard}:/guard.bin:ro'], check=True)
 accel = {('Darwin','arm64'):['hvf','host'],('Linux','aarch64'):['kvm','host']}.get(
     (platform.system(), platform.machine()),['tcg','max'])
 def sha(path):
@@ -70,3 +71,4 @@ for key in ('startup_ms','service_pss','used_growth','resident_growth','idle_ser
         diff=delta(key)
         data['paired_guard_minus_slim'][key]=dict(min=min(diff),median=statistics.median(diff),max=max(diff))
 Path('metrics.json').write_text(json.dumps(data,indent=2)+'\n')
+vm_disks.finish(Path.cwd(), session, 'metrics')

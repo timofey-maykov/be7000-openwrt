@@ -2,9 +2,13 @@
 
 同一个 sysupgrade.bin 可升级原厂双槽、QWRT 80 + 28 MiB 及 #10 中的 111 MiB Beam WRT 1.6.5 测试版。111 MiB 必须确认 BUILD=qwrt111-local-test，ubi0 仅有三个卷，依次为 kernel、rootfs、rootfs_data。单槽无法自动回退。factory.ubi 仅用于原厂分区。
 
-升级到 1.6.11
+升级到 1.6.12
 
-可从 1.6.8、1.6.9 或 1.6.10 直接升级。将配置和软件包列表保存到电脑，另行备份 USB 设备上的重要数据，保持 extroot 连接。在 LuCI 的系统 → 备份与升级中选择以 -squashfs-sysupgrade.bin 结尾的文件，核对 SHA-256 并勾选保留配置。若校验失败请停止操作。
+在未启用 extroot 的 1.6.11 上，如果安装了 Zapret Manager r11，请先升级到 r14，否则管理器可能不会列入恢复清单。如果升级后找不到管理器，请在商店重新安装 zapret-manager-beam。
+
+如果 1.6.10 使用 QWRT 80 + 28 MiB 分区且有 KF 分区，请先在 LuCI 的“修复”页面将 beam-layout-guard 升级到 r2。镜像校验失败时切勿强制刷写。
+
+可从 1.6.8、1.6.9、1.6.10 或 1.6.11 直接升级。将配置和软件包列表保存到电脑，另行备份 USB 设备上的重要数据，保持 extroot 连接。在 LuCI 的系统 → 备份与升级中选择以 -squashfs-sysupgrade.bin 结尾的文件，核对 SHA-256 并勾选保留配置。若校验失败请停止操作。
 https://github.com/timofey-maykov/be7000-openwrt/releases
 
 使用一个 sysupgrade.bin 即可。升级时请勿使用 factory.ubi。
@@ -15,7 +19,7 @@ https://github.com/timofey-maykov/be7000-openwrt/releases
 
 启动时会核对 USB 设备及其与槽位的绑定关系。断电后可在通过验证的磁盘上回放 ext4 日志并重新检查。磁盘不可用时，请保留数据并在存储页面查看原因，切勿格式化。
 
-Beam Guard 保护受支持的软件包安装，无法撤销通过 LuCI 进行的固件升级。
+已移除 Beam Guard。商店会立即安装软件包，安装后不再自动回滚，请提前备份设置。
 
 以下章节供较早版本升级时参考，包括升级到 1.4。
 
@@ -82,7 +86,6 @@ be7000-update apply
 
 槽位 页面在这里帮不上忙。另一个槽位里是原厂固件，不是之前版本的 Beam WRT。
 
-
 常规升级
 
 通过网页界面
@@ -99,7 +102,6 @@ scp -O openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin root@192
 ssh root@192.168.1.1 "sysupgrade -v /tmp/openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin"
 
 升级会写入路由器当前启动的槽位。另一个槽位里的原厂固件不受影响。设置、软件包和已启用的服务都会自动保留下来。
-
 
 如果你的版本低于 1.2.3
 

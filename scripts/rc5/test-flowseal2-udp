@@ -1,0 +1,88 @@
+# Source only in the disposable router with no external interfaces.
+# Cross-compile test-flowseal2-udp.c as /send and run test-flowseal2 --udp.
+# Use the real daemon in an independent queue. Copy the profile selectors
+# only, so packet verdicts are observed without modifying any test datagram.
+[ "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 ]
+[ -x /send ]
+set -eu
+ip route add local 198.51.100.0/24 dev lo
+ip -6 route add local 2001:db8:42::/64 dev lo
+nft add table inet lab
+nft 'add chain inet lab output { type filter hook output priority 0; policy accept; }'
+nft 'add rule inet lab output ip daddr 198.51.100.0/24 meta l4proto udp counter queue num 32321 bypass'
+nft 'add rule inet lab output ip6 daddr 2001:db8:42::/64 meta l4proto udp counter queue num 32321 bypass'
+dir=/opt/zapret2/ipset
+list=$dir/zapret-hosts-user.txt
+ips=$dir/zapret-ip-user.txt
+hx=$dir/zapret-hosts-user-exclude.txt
+ix=$dir/zapret-ip-user-exclude.txt
+files=/opt/zapret2/files/fake
+start_probe(){
+    filters=$(tr ' ' '\n' </tmp/opts |grep -E '^--(filter-|ipset|hostlist|new)' |tr '\n' ' ')
+    /opt/zapret2/nfq2/nfqws2 --qnum=32321 --debug=1 $filters >/tmp/lab 2>&1 &
+    pid=$!
+    /send wait
+    kill -0 "$pid" || { tail -12 /tmp/lab;exit 1; }
+}
+end_probe(){
+    /send wait
+    kill -TERM "$pid"
+    wait "$pid" || :
+}
+samples(){
+    /send 8 23456 -
+    /send 9 23456 -
+    /send 10 23456 -
+    /send 20 23456 -
+    /send v8 23456 -
+    /send 8 50007 "$files/stun.bin"
+    /send 20 50007 "$files/stun.bin"
+    /send 20 443 "$files/quic_initial_www_google_com.bin"
+    /send 8 443 "$files/quic_initial_vk_com.bin"
+    /send 9 443 "$files/quic_initial_www_google_com.bin"
+    /send 8 443 -
+    /send 8 4500 -
+    /send v9 23456 -
+    /send 8 500 -
+    /send 20 443 "$files/quic_initial_vk_com.bin"
+    /send 8 23456 "$files/quic_initial_vk_com.bin"
+}
+check(){
+    actual=$(awk '/desync profile [0-9]+ .*matches/{p=$(NF-2)}/^packet: id=.*pass/{printf "%s",p;p="?"}' /tmp/lab)
+    [ "$1" = "$actual" ] || {
+        echo "wanted=$1 got=$actual"
+        grep -E 'profile search|matches$|pass unmodified' /tmp/lab
+        exit 1
+    }
+}
+match_profile(){
+    start_probe
+    samples
+    end_probe
+    check 4000430200000000
+    echo "PASS-udp-routing-$1 16"
+}
+live(){
+    cp "$hx" /tmp/hxold
+    echo 'www.google.com' >>"$hx"
+    start_probe
+    samples
+    end_probe
+    check 4000430000000000
+    echo PASS-excluded-domain
+    cp /tmp/hxold "$hx"
+    cp "$list" /tmp/listold
+    cp "$ips" /tmp/ipsold
+    start_probe
+    sleep 1
+    : >"$list"
+    : >"$ips"
+    kill -HUP "$pid"
+    /send wait
+    samples
+    end_probe
+    check 0000000000000000
+    echo PASS-live-emptied
+    cp /tmp/listold "$list"
+    cp /tmp/ipsold "$ips"
+}

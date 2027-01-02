@@ -6,10 +6,12 @@ repo=$(cd "$(dirname "$0")"/../../../.. && pwd -P)
 mkdir "$2"
 out=$(cd "$2";pwd -P)
 mkdir "$out/lab"
+disks="$repo/scripts/guard/tests/vm_disks.py"
+session=$(python3 -B "$disks" begin "$out/lab")
 bash "$repo/scripts/guard-apk/fixtures/build.sh" "$out/input"
 cp "$1" "$out/input/guard.bin"
-docker run --rm --pull=never --network none -v "$repo:/repo:ro" \
-    -v "$out/input:/input:ro" -v "$out/lab:/lab" --entrypoint bash \
-    local/beam168-check:1 /repo/scripts/guard/tests/hooks/prepare power
+bash "$repo/scripts/guard/tests/vm-prepare" "$out/lab" /repo/scripts/guard/tests/hooks/prepare \
+    -e LAB_SUITE=power -v "$repo:/repo:ro" -v "$out/input:/input:ro"
 cd "$out/lab"
 python3 -B "$repo/scripts/guard/tests/power/matrix.py" "${@:3}"
+python3 -B "$disks" finish "$out/lab" "$session" power

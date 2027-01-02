@@ -1,0 +1,54 @@
+#!/bin/bash
+# Offline only, on a disposable copy of a staged Slim root.
+set -euo pipefail
+test -f /.dockerenv
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cp -a "$1" "$tmp/root"
+cd "$tmp/root"
+test "$(ls usr/share/ucode/luci/template/themes)" = nimbus
+test "$(sed -n 's/^P:luci-theme-//p' lib/apk/db/installed)" = nimbus
+test "$(grep '^luci-theme-' etc/apk/world)" = luci-theme-nimbus
+test ! -e www/luci-static/arrakis
+test ! -e etc/uci-defaults/35-arrakis
+test ! -e etc/uci-defaults/30_luci-theme-nimbus.apk-new
+test -s www/luci-static/nimbus/cascade.css
+for t in header footer sysauth;do
+ chroot . /usr/bin/ucode -T -c -o /tmp/template "/usr/share/ucode/luci/template/themes/nimbus/$t.ut"
+done
+chroot . /bin/sh -es <<'SH'
+check() {
+    ( . /etc/uci-defaults/36-beam-themes )
+    uci commit luci
+    test "$(uci get luci.main.mediaurlbase)" = "/luci-static/$1"
+    test "$(uci get luci.themes.Nimbus)" = /luci-static/nimbus
+}
+test "$(uci get luci.main.mediaurlbase)" = /luci-static/nimbus
+check nimbus
+uci set luci.main.lang=ru
+uci set luci.main.mediaurlbase=/luci-static/arrakis
+uci set luci.themes.Arrakis=/luci-static/arrakis
+check nimbus
+if uci -q get luci.themes.Arrakis;then exit 1;fi
+test "$(uci get luci.main.lang)" = ru
+themes=/usr/share/ucode/luci/template/themes
+mkdir -p /www/luci-static/maofan "$themes/maofan"
+echo css >/www/luci-static/maofan/cascade.css
+cp "$themes/nimbus/header.ut" "$themes/maofan/"
+broken() {
+    uci set luci.main.mediaurlbase=/luci-static/maofan
+    uci set luci.themes.Maofan=/luci-static/maofan
+    check nimbus
+    if uci -q get luci.themes.Maofan; then exit 1; fi
+}
+broken
+echo '{% if (' >"$themes/maofan/footer.ut"
+broken
+cp -a "$themes/nimbus" "$themes/custom"
+mkdir -p /www/luci-static/custom
+echo ok >/www/luci-static/custom/cascade.css
+uci set luci.main.mediaurlbase=/luci-static/custom
+check custom
+check custom
+echo PASS-Nimbus
+SH

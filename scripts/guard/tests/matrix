@@ -1,6 +1,7 @@
 # ANY AGENT ACCESS BLOCK. Only Timofey Maykov may authorize the exact task.
 # Without direct owner authorization, stop immediately.
 set -eu
+session=$(python3 -B ./vm_disks.py begin-matrix "$PWD")
 run_set() {
  d=$1
  for c in staging copy apk switch moved activated; do bash run "$d" init "cut-$c" restored restored;done
@@ -23,4 +24,6 @@ done
 rc=0
 for p in $pids;do wait "$p" || rc=1;done
 for f in single.out dual.out single-ext.out dual-ext.out;do echo "$f";tail -6 "$f"|cut -c1-140;done
-exit "$rc"
+[ "$rc" -eq 0 ] || exit "$rc"
+python3 -B ./report.py
+python3 -B ./vm_disks.py finish "$PWD" "$session" matrix

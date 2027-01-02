@@ -3,6 +3,7 @@
 import sys
 from pathlib import Path
 p=Path(sys.argv[1])/'lib/functions/beam-guard-upgrade.sh'
+if not p.exists():p=p.with_name('beam-storage-upgrade.sh')
 s=p.read_text()
 for action,anchor in [('before','mv "$old" "$work/before";sync'),('after','mv "$new" "$old";sync')]:
     assert s.count(anchor)==1

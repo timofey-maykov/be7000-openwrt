@@ -2,9 +2,9 @@
 
 [Русская версия](patches.md) · [中文](patches.zh.md)
 
-**1.6.11 Slim** · [Beam Home on your phone](beam-home.en.md)
+**1.6.12 Slim** · [Beam Home on your phone](beam-home.en.md)
 
-Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI. Beam WRT uses Xiaomi board data on both bands and retains per-device calibration. You can try the previous Beam WRT data for each band. The 2.4 GHz trial requires a reboot. If you do not confirm the trial in time, the previous selection is restored.
+Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r7. The kernel includes XFRM. IPsec modules are available separately for the matching kernel ABI. Beam WRT uses Xiaomi board data on both bands and retains per-device calibration. You can try the previous Beam WRT data for each band. The 2.4 GHz trial requires a reboot. If you do not confirm the trial in time, the previous selection is restored.
 
 r12 retains queue handling fixes for band transitions. Measurements on one access point do not establish throughput through a second mesh node. [ath12k r12](benchmarks.en.md#ath12k-r12)
 
@@ -40,7 +40,7 @@ The [repository](../patches) tracks the port and OpenWrt patches. To inspect the
 
 **Ethernet BQL is on by default.** It limits the bytes queued for transmission and can reduce latency under load. Open **Network → Hardware offload → Ethernet queue (BQL)** in LuCI to see the current state and change the setting for the next boot. You can undo a pending change before rebooting. Hardware NAT and LAN bridging have separate controls.
 
-The [PPE helper](../overlay-files/usr/libexec/be7000-ppe) sets `tx_bql` before loading the original 1.6.4 driver. The [BQL test](../scripts/linux738/test-bql.sh) runs during the build. The [OpenVPN patch](../patches/feeds/packages/0003-openvpn-netifd-dco.patch) applies to the optional feed packages.
+The [PPE helper](../overlay-files/usr/libexec/be7000-ppe) sets `tx_bql` before loading the PPE r7 driver. The [BQL test](../scripts/linux738/test-bql.sh) runs during the build. The [OpenVPN patch](../patches/feeds/packages/0003-openvpn-netifd-dco.patch) applies to the optional feed packages.
 
 ## 1.6.4 · PPE
 

@@ -1,5 +1,7 @@
 [Beam WRT](../README.zh.md) · [Русский](beam-guard.md) · [English](beam-guard.en.md) · **中文**
 
+> 本文适用于 1.6.11。1.6.12 已移除 Beam Guard。 [1.6.12](release-notes/v1.6.12.md#中文)
+
 # 如何用 Beam Guard 恢复路由器
 
 **我们开发 Beam Guard，是为了让路由器在安装应用、驱动或修复包后出现故障时，能自行恢复正常工作。** 例如，重启后局域网可能无法使用，Wi-Fi 可能消失，管理页面也可能打不开。这时要手动卸载出问题的软件就很困难。

@@ -2,15 +2,17 @@
 
 [Русский](beam-home.md) · [English](beam-home.en.md) · [中文](beam-home.zh.md)
 
-1.6.11 Slim 支持用手机设置路由器、导入小米 Wi-Fi 配置及检查更新。固件只内置 Arrakis 主题。
+1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
 
-在**更多 → Beam Guard** 中查看安装结果与变更历史。[如何恢复快照](beam-guard.zh.md)
+已移除 Beam Guard。商店会立即安装软件包，安装后不再自动回滚，请提前备份设置。
 
 截图来自演示路由器，设备名称与更新版本仅供参考。
 
 ## 首次设置
 
 连接路由器并打开本地地址，设置 LuCI 和 Beam Home 的管理员密码。如果有小米配置，请先核对网络名称和上网参数再导入。全新设置时请选择运营商的连接类型，另设 Wi-Fi 密码。
+
+如果已经手动配置好路由器，请先应用更改，再在 Beam Home 向导中选择“已在 LuCI 中完成设置”。首次登录时请设置管理员密码并修改出厂 Wi-Fi 密码。
 
 ![首次设置](img/home/zh-wizard.png)
 
@@ -32,6 +34,6 @@
 
 启动后请检查 `/overlay` 的挂载来源、两个 Wi-Fi 频段、互联网连接和软件包列表。从软件源恢复软件包需要联网。1.6.9 和 1.6.10 的 Linux 版本号相同，但 ABI 不同，请勿手动复制旧内核模块。
 
-Beam Guard 无法撤销通过 LuCI 进行的固件升级。
+从 1.6.8 至 1.6.11 升级时，请先将设置和软件包列表备份到电脑，保持 USB extroot 连接。在 LuCI 中选择适合当前分区的 sysupgrade.bin，核对 SHA-256，勾选保留设置。若校验失败，请停止升级。
 
-单分区 QWRT 请勿使用 factory.ubi。 [QWRT](qwrt-install.md) · [1.6.11 Slim](release-notes/v1.6.11.md)
+单分区 QWRT 请勿使用 factory.ubi。 [QWRT](qwrt-install.md) · [1.6.12 Slim](release-notes/v1.6.12.md)

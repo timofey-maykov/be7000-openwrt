@@ -7,8 +7,13 @@ cd "$(mktemp -d)"
 test ! -e /lab/base.img && test ! -e /lab/usb.img
 tar -xf /input/guard.bin sysupgrade-xiaomi_be7000/root
 unsquashfs -no-progress -d root sysupgrade-xiaomi_be7000/root
-test -x root/usr/libexec/beam-guard-clone
 grep -Exq 'VERSION=[0-9]+[.][0-9]+[.][0-9]+' root/etc/be7000-release
+# The release VM still tests native APK transactions after Guard was removed.
+if grep -Fxq 'VERSION=1.6.11' root/etc/be7000-release; then
+    test -x root/usr/libexec/beam-guard-clone
+else
+    test -x root/usr/libexec/beam-storage-clone
+fi
 sed -n 's/^kernel=//p' root/etc/apk/world >/lab/profile
 sed -n 's/^VERSION=//p' root/etc/be7000-release >>/lab/profile
 mkdir root/{feed,plain,ext,next}

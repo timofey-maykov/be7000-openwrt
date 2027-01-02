@@ -1,6 +1,106 @@
 # Beam WRT Slim for Xiaomi BE7000
 
-For 1.6.11 use the [native ath12k r12 procedure](#slim-1611-rc2). The build directory names identify the input sets. The first sections document older releases.
+The current builder targets 1.6.12. For a historical image use the matching
+release checkout and its pins.
+
+## Slim 1.6.12 and PPE r7
+
+The default offline build compiles PPE separately from a copy of the pinned
+kernel sources. This keeps the store recipe for 1.6.11 and the kernel ABI
+unchanged. Only the target package `kmod-qcom-ppe` moves to `7.3.10-r7`.
+The image carries the same APK for offline migration from the stock r6
+record on extroot.
+
+To reuse the signed [r12 input set](#slim-1611-rc2) for a local test, set
+`LAB` as below. Use an existing Docker volume with the prepared
+`src/linux-7.3.10` tree matching `kernel-pins.sha256`.
+
+```sh
+export BEAM_RC2_INPUT=/absolute/path/to/rc2-r12/input
+BEAM_PPE_LAB_VOLUME=prepared-kernel-volume bash scripts/rc5/rc1-build "$out"
+```
+
+This mode mounts the kernel read-only and generates a disposable key.
+Keep the resulting image and index in the lab. A signed RC from the r12
+fixture requires a separately signed `ppe-r7/kmod-qcom-ppe-7.3.10-r7.apk`
+and matching `ppe-r7/packages.adb` beside the original `feed` directory.
+The builder verifies both with the release image keys and checks the final
+driver hash. Preserve the original fixture and its checksum lists.
+
+The driver tests run against the patched C with simulated registers.
+Before rollout, check a direct PPPoE link on tagged VID 848 and an untagged
+link. Verify both LCP and full-size MTU 1492 traffic. Confirm that accelerated
+TCP sessions close in conntrack, then redial and reload the firewall while
+monitoring PPE entries. QEMU cannot validate IPQ9574 packet handling.
+
+### Older scripts on persistent overlays
+
+After mounting the overlay, preinit runs the compatibility check from
+`/rom` before starting services. The manifest matches the path and SHA-256
+of known old copies. A bind mount exposes the new file for this boot.
+The underlying copy stays available to the previous firmware. Local edits,
+links, deleted files and existing mounts are left alone.
+
+Record only extracted, verified ROMs. Never collect hashes from a running
+router or an external overlay. The current list covers 1.6.8 through
+1.6.11, the previous 1.6.12 image and the split helper from commit `02b66df8`.
+To include the next release, run this in `scripts/rc5/storage` and review
+the new entries before using them.
+
+```sh
+python3 rom-scripts.py --record /path/to/verified/root > previous.sha256
+LC_ALL=C sort -u -k2,2 -k1,1 rom-scripts.sha256 previous.sha256 > combined.sha256
+diff -u rom-scripts.sha256 combined.sha256
+```
+
+After review, replace `rom-scripts.sha256` with `combined.sha256`.
+The builder drops matches for the current image. The migration guest
+copies the old 5 GHz helper and the compatibility service onto a real
+overlay and checks both before starting services.
+
+For the isolated regression use `test-extroot-scripts.sh` as `/guest`
+with the migration `check` harness on fresh disks. Use the candidate for
+both root images. Under `/fixtures`, place the 1.6.11 copies of `beam-169`,
+`be7000-extroot`, `be7000-extroot-repair`, `beam-profile`, `beam-bdf`,
+`beam-bdf24` and `beam-home-ui` by basename. Add the older
+`overlay-files/usr/sbin/be7000-5g-split` from `02b66df8`. Run the guest
+phases `old again persist` on both plain and external storage. The same
+test must fail with the previous 1.6.12 image.
+
+### Support packages and full feed checks for 1.6.12
+
+Keep the original RC2 kernel fixture pinned. Its package snapshot predates
+NetShift 0.9.17 and Vantage r3. For a full build put the current signed
+snapshot at `$BEAM_RC2_INPUT/support/{feed,feed.sha256}`. The builder takes
+wpad r4 from that tree and checks its offline copy, PPE r7, all 17 configured
+indices, APK signatures and index contents against the final rootfs. A
+kernel-only fixture still works for offline development. The release check
+for a signed RC2 requires the verified feed checksum from the full build.
+
+For a disposable lab run, start from a checkout of the current Pages feed
+with PPE r6 for this ABI. Use the lab rootfs with both lab public keys,
+PPE r7 and the new signed wpad already installed. Put only the new signed
+APKs in the updates directory under the same relative repository paths as
+the feed. These are roamd r5 in beam-1.6.0/base, wpad r4 in main-d958caf/base,
+Zapret Manager r14 in main-d958caf/beamextras, and both zapret2 and
+luci-app-zapret2 1.0.5.2-r3 in main-d958caf/zapret2. Use the
+aarch64_cortex-a73 directory for each repository. LuCI compares the full
+version including the revision. Upgrade the two packages together.
+
+Direct builds of roamd and zapret-manager-beam must include their package
+inventories under /lib/apk/packages so sysupgrade -k can discover them.
+Check a clean install and an upgrade from the r2 pair on both storage
+layouts. Run the staging commands in the isolated Linux builder with APK 3.
+
+```sh
+QA_INDEX_KEY="$disposable_key" bash scripts/rc5/stage-feed "$live_feed" "$root" \
+    "$root/usr/share/beam-169/ppe.apk" "$new_snapshot" "$updates"
+python3 scripts/rc5/check-support-feed.py "$unpacked_root" "$new_snapshot"
+```
+
+The snapshot covers the active package repositories only. Never mirror it
+over the full Pages tree. No QA key, QA index or QA image belongs in a
+public build. Repeat the checks with release-signed inputs before rollout.
 
 ## 1.6.9 Slim
 

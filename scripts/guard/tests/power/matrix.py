@@ -11,6 +11,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import vm_disks
+
 if not __debug__:
     raise SystemExit('Assertions required')
 kernel = Path(os.environ['BEAM_TEST_KERNEL']).resolve(strict=True)
@@ -89,6 +92,10 @@ def run(layout):
     def start(case,parent,actions,faults=()):
         d=root/case
         d.mkdir()
+        # Keep the shared sources until all their branches have finished.
+        leaf = case not in ('baseline', 'request', 'rollback', 'exhausted')
+        if leaf:
+            session = vm_disks.begin(d)
         for name in ('nand','usb'):
             source=parent/(name+'.img') if parent else Path(name+'.base')
             dest=d/(name+'.img')
@@ -98,13 +105,12 @@ def run(layout):
                 shutil.copyfile(source,dest)
         for i,action in enumerate(actions):
             rows.append(boot(d,layout,action,faults[i] if i < len(faults) else '',i))
+        if leaf:
+            vm_disks.finish(d.resolve(), session, 'trial', owner=Path.cwd())
         return d
     seed=start('baseline',None,['init','seed'])
     if cases == ['race']:
-        trial = start('concurrent', seed, ['race','compete','good','good','rollback','manual','manual'])
-        for d in (seed, trial):
-            for name in ('nand.img','usb.img'):
-                (d/name).unlink()
+        start('concurrent', seed, ['race','compete','good','good','rollback','manual','manual'])
         return rows
     queued=start('request',seed,['queue'])
     manual=start('rollback',queued,['confirm','rollback'])
@@ -122,12 +128,7 @@ def run(layout):
             faults=(case,)
             actions=sequences[case]
             src={'queue':seed,'manual':manual,'restored':exhausted}.get(actions[0],queued)
-        d=start(case,src,actions,faults)
-        for name in ('nand.img','usb.img'):
-            (d/name).unlink()
-    for d in root.iterdir():
-        for name in ('nand.img','usb.img'):
-            (d/name).unlink(missing_ok=True)
+        start(case,src,actions,faults)
     return rows
 
 with ThreadPoolExecutor(max_workers=4) as pool, (out/'boots.csv').open('w') as f:

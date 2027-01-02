@@ -5,6 +5,8 @@ import os,platform,shutil,subprocess,sys,tarfile,threading
 from pathlib import Path
 here=Path(__file__).resolve().parent
 sys.path.insert(0,str(here.parent))
+sys.path.insert(0, str(here.parents[1]))
+import vm_disks
 from run import load
 from env_audit import Env,record,SIZE,SPAN
 from stock import normal,KEYS
@@ -173,6 +175,9 @@ def test(origin,case,ext,out):
     template=base/f'template{origin}'
     work=out/f'{case}-{origin}-{ext}'
     work.mkdir()
+    early = os.environ.get('BEAM_DISCARD_TRIAL_DISKS') == '1'
+    if early:
+        session = vm_disks.begin(work)
     for disk in ('nand.img','usb.img'):
         if sys.platform=='darwin':
             subprocess.run(['cp','-c',template/disk,work/disk],check=True)
@@ -225,10 +230,8 @@ def test(origin,case,ext,out):
         steps=['seed','torn' if case=='torn' else 'envcut']+['broken']*(7*origin)+['back','back']
     for i,step in enumerate(steps):
         flags=launch(work,step,origin,ext,flags,i)
-    if os.environ.get('BEAM_DISCARD_TRIAL_DISKS')=='1':
-        # Discard only clones created by this worker, after its final assertions.
-        for disk in ('nand.img','usb.img','env.img'):
-            (work/disk).unlink()
+    if early:
+        vm_disks.finish(work, session, 'trial', owner=base)
     if case in ('doublecut','torn'):return 'recovered-after-7' if origin else 'recovered-immediately'
     if case in ('journal','journalhang'):return 'isolated-then-back'
     if case=='replay':return 'replayed'

@@ -1,0 +1,75 @@
+#!/bin/bash
+# Install onto the staged 1.6.12 filesystem only, including pinned base builds.
+set -euo pipefail
+here=$(cd "$(dirname "$0")";pwd -P)
+src=$(cd "$here/../../overlay-files";pwd -P)
+cd "$1"
+[[ "$PWD" != / && -s usr/share/beam-bdf/legacy ]]
+grep -qx VERSION=1.6.12 etc/be7000-release
+# Apply the same first-boot policy on a full rebuild and on the pinned base.
+patch --batch --fuzz=0 -p1 <"$here/wifi-width.patch"
+install -m755 "$src/usr/sbin/be7000-5g-split" usr/sbin/be7000-5g-split
+cat >>usr/share/beam-bdf/legacy <<'WIDTH'
+lib/wifi/mac80211.uc f9d7e88e137c3a1702ea63de43a99db6e82cd7b2e22bb9251aeea7f4ea2caf1a
+usr/share/hostap/hostapd.uc 56df2b06e51fd630443958da12cfcd6172094b2557af0137d8b90f32506d9b6e
+WIDTH
+# Update both the pinned APK database entry and the binary.
+if [[ -n ${WPAD_ACL_APK:-} ]]; then
+    echo '7500d5a381834f9f00db65f171819037139e2a60d6287758abe90318ee0e520f  usr/sbin/wpad' | sha256sum -c -
+    [[ ! -e tmp/beam-wpad.apk ]]
+    install -m644 "$WPAD_ACL_APK" tmp/beam-wpad.apk
+    trap 'rm -f tmp/beam-wpad.apk' EXIT
+    chroot . /usr/bin/apk --no-network --repositories-file /dev/null add --no-scripts --upgrade /tmp/beam-wpad.apk
+    mv tmp/beam-wpad.apk usr/share/beam-169/wpad.apk
+    trap - EXIT
+    grep -aq AP-STA-ACL-REJECT usr/sbin/wpad
+    chroot . /usr/bin/apk list -I wpad-mbedtls |grep -F '831364bf-r4 '
+fi
+# Installing wpad also installs its upstream hostapd.uc, losing the 160 MHz
+# DFS check and MLO link handling. Reuse only the hostapd part of each patch.
+hostap=usr/share/hostap/hostapd.uc
+apply_hostap() {
+    awk -v path="a/$hostap" '/^--- / { emit=($2==path) } emit' "$1" |
+        patch --batch --forward --fuzz=0 --no-backup-if-mismatch -p1
+}
+case "$(sha256sum "$hostap" | cut -d' ' -f1)" in
+    56df2b06e51fd630443958da12cfcd6172094b2557af0137d8b90f32506d9b6e)
+        apply_hostap "$here/../linux738/beam-wifi5g.patch"
+        apply_hostap "$here/wifi-region.patch" ;;
+    4bef4acbab3c4aa60786549bd146a4523eb8c44cee7a904d759f8f6812140921)
+        apply_hostap "$here/wifi-region.patch" ;;
+esac
+echo "6f9c369d918744cbd06783c8dc71d318d6ecd559878f1adfe7ff92269cad3b13  $hostap" | sha256sum -c -
+views=www/luci-static/resources/view
+home=(www/luci-static/beam-home/home.js "$views/beam-home.js"
+      usr/libexec/{beam-home-ui,beam-home.uc,rpcd/beam-home}
+      usr/share/rpcd/acl.d/luci-app-beam-home.json usr/share/ucode/beam-home-render.inc)
+# Only known manufacturer versions from an immutable build, never hash a live overlay.
+for f in "${home[@]}" usr/share/ucode/luci/runtime.uc "$views/system/"{system,plugins}.js; do
+    [[ -f $f && ! -L $f ]]
+    sha256sum "$f" | awk '{print $2,$1}' >>usr/share/beam-bdf/legacy
+done
+for f in "${home[@]}" usr/share/ucode/beam-start-page.js \
+    usr/share/luci/menu.d/beam-wifi-log.json "$views/status/beam-wifi-log.js"; do
+    cp -p "$src/$f" "$f"
+done
+sh usr/libexec/beam-home-ui "$PWD"
+grep -q 'beam_start' "$views/system/system.js"
+grep -q 'beam_start' usr/share/ucode/luci/runtime.uc
+python3 - "$views/system/plugins.js" <<'PY'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1])
+s=p.read_text()
+needle="new form.Map(luci_plugins,_('Plugins'))"
+if s.count(needle)!=1:
+    raise SystemExit('unexpected LuCI Plugins page')
+s=s.replace(needle,needle[:-1]+""", (() => {
+ const lang=document.documentElement.lang || 'en';
+ if (/^ru/.test(lang)) return 'Здесь включаются уже установленные расширения интерфейса LuCI. Если виден только общий переключатель, расширений пока нет. Установить приложения и темы можно через магазин.';
+ if (/^zh/.test(lang)) return '在这里启用已安装的 LuCI 界面插件。若只有总开关，则尚未安装插件。应用和主题可在商店安装。';
+ return 'Enable installed LuCI interface plugins here. If only the main switch appears, no plugins are installed. Use the store to install apps and themes.';
+})())""")
+p.write_text(s)
+PY
+LC_ALL=C sort -u -o usr/share/beam-bdf/legacy usr/share/beam-bdf/legacy

@@ -14,13 +14,15 @@ tests=Path(__file__).resolve().parents[1]
 firmware,clone,payload,kernel=[Path(x).resolve(strict=True) for x in sys.argv[1:5]]
 if any(Path('.').iterdir()) or not all(p.is_file() for p in (firmware,clone,payload,kernel)):
     raise SystemExit('Need an empty destination and four regular input files')
+sys.path.insert(0, str(tests))
+import vm_disks
+session = vm_disks.begin(Path.cwd())
 with open('inputs.sha256','x') as hashes:
     for p in (firmware,clone,payload,kernel):
         print(hashlib.sha256(p.read_bytes()).hexdigest(),p.name,file=hashes)
-subprocess.run(['docker','run','--rm','--network','none','--pull','never',
-    '-v',f'{tests}:/tests:ro','-v',f'{firmware}:/input.bin:ro','-v',f'{clone}:/clone:ro',
-    '-v',f'{payload}:/payload.apk:ro','-v',f'{Path.cwd()}:/out',
-    '--entrypoint','bash','local/beam168-check:1','/tests/crash/prepare'],check=True)
+subprocess.run(['bash', tests/'vm-prepare', Path.cwd(), '/tests/crash/prepare',
+    '-v', f'{tests}:/tests:ro', '-v', f'{firmware}:/input.bin:ro',
+    '-v', f'{clone}:/clone:ro', '-v', f'{payload}:/payload.apk:ro'], check=True)
 accel,cpu={('Darwin','arm64'):('hvf','host'),('Linux','aarch64'):('kvm','host')}.get(
     (platform.system(),platform.machine()),('tcg','max'))
 
@@ -92,3 +94,4 @@ with open('cases.csv','x') as f:
             report.writerow([layout,ext,fault,ids[1],len(ids)])
             f.flush()
             print('PASS', d, flush=True)
+vm_disks.finish(Path.cwd(), session, 'crash')

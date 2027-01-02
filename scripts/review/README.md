@@ -17,7 +17,7 @@ or closed PR may have no merge ref. Request a fresh CodeRabbit review with
 | actionlint | Actions workflows, allowing the existing concurrency queue syntax and legacy lint exceptions in run.sh |
 | Semgrep | Local rules for package installation, downloaded scripts, broad cleanup, kernel C and LuCI, excluding test fixtures |
 | Clang | Linux 7.3.10 with the Slim kernel preparation steps and config, actual C modules, ath12k DBR and MHI regression tests |
-| Beam | Latest stable release (currently 1.6.11), including the APK solver, storage, rollback, extroot, Wi-Fi and rejection of the legacy 1.6.8 kernel |
+| Beam | Latest stable release (pinned 1.6.11 and 1.6.12 during rollout), including the APK solver, storage, rollback, extroot, Wi-Fi and rejection of the legacy 1.6.8 kernel |
 
 Beam downloads the latest universal image and verifies its pinned SHA-256,
 release version and module tree. Update these pins in beam.sh when promoting

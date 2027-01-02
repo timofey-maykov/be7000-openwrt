@@ -107,7 +107,14 @@ eq "$(uci get network.wan.proto)" pppoe
 /usr/libexec/beam-home-guard boot
 clean
 echo "PASS boot restore"
-apply '"wan":{"mode":"ap","ip":"192.168.1.23","mask":"255.255.255.0","gateway":"192.168.1.1"}'
+plan preview '"wifi":{"name":"IoT","second":"TV","split":true,"security2":"none","security5":"sae"}' |grep invalid
+plan preview '"wifi":{"name":"IoT","security2":"psk2"}' |grep invalid
+apply '"wan":{"mode":"ap","ip":"192.168.1.23","mask":"255.255.255.0","gateway":"192.168.1.1"},"wifi":{"name":"IoT","second":"TV","split":true,"security2":"sae-mixed","security5":"sae"}'
+eq "$(uci get wireless.main0.ssid)" IoT
+eq "$(uci get wireless.main0.encryption)" sae-mixed
+eq "$(uci get wireless.main1.ssid)" TV
+eq "$(uci get wireless.main1.encryption)" sae
+call finish '{}'|grep busy
 eq "$(uci get dhcp.lan.ignore)" 1
 endjob cancel
 clean
@@ -197,8 +204,11 @@ uci commit wireless
 rev=$(status|value revision)
 plan apply "$wifi"|grep complex
 eq "$(status|value editable)" false
+sha256sum /etc/config/network /etc/config/dhcp /etc/config/wireless >/tmp/manual-setup
 call finish '{}'|grep true
 eq "$(status|value first)" false
+test ! -e /etc/beam-home.first && test -s /etc/beam-home.done
+sha256sum -c /tmp/manual-setup
 apply '"client":{"mac":"02:00:00:00:00:01","mode":"schedule","start":"08:05","end":"10:20"}'
 endjob confirm
 rev=$(status|value revision)

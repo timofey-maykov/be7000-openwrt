@@ -4,6 +4,8 @@
 set -eu
 umask 077
 export LC_ALL=C
+# LuCI uses its own curated and individually signed package catalog.
+export BEAM_APK_NATIVE_ONLY=1
 state() { printf '{"state":"%s"}\n' "$1"; }
 valid() { case "$1" in ''|[!A-Za-z0-9]*|*[!A-Za-z0-9+._-]*) return 1 ;; esac; [ "${#1}" -le 96 ]; }
 if [ "${1:-}" = profile ]; then
@@ -146,6 +148,34 @@ if [ "$1" = search ]; then
 		meta=$(apk --no-network --repositories-file /etc/apk/repositories.d/beam-compat.list query --from repositories --format json --fields name,version,arch,description "$2" 2>/dev/null || :)
 		if [ "$(jsonfilter -s "$meta" -e '@[0].name' 2>/dev/null)" = "$2" ]; then
 			ucode -e 'let p=json(ARGV[0])[0]; print(sprintf("%J",{items:[{name:p.name,version:p.version,title:p.description,category:p.arch,feed:"packages"}],total:1,count:1}));' -- "$meta"
+			exit
+		fi
+	fi
+	# The SDK catalogue omits themes packaged directly in Beam feeds.
+	# Merge only complete first pages, keeping server pagination intact.
+	if [ "$4" = 0 ] && [ "${#2}" -ge 3 ] && { [ -z "$3" ] || [ "$3" = luci ]; }; then
+		themes=$(apk --no-network query --from repositories --format json --fields name,version,description 'luci-theme-*' 2>/dev/null || :)
+		if [ -n "$themes" ];then
+			reply=$(remote "$url/v2/search" -G --data-urlencode "q=$2" --data-urlencode "feed=$3" --data-urlencode "page=$4" || :)
+			ucode -e '
+				let data = length(ARGV[0]) ? json(ARGV[0]) : {items:[],total:0,count:0};
+				let q = lc(ARGV[1]);
+				if (type(data.items) != "array" || data.total != length(data.items)) {
+					print(ARGV[0]); exit(0);
+				}
+				for (let p in json(ARGV[2])) {
+					if (index(p.name,q)<0) continue;
+					let row = filter(data.items, x => x.name == p.name)[0];
+					if (!row) {
+						if (data.total>=15) continue;
+						row = {name:p.name,category:"LuCI",feed:"luci"};
+						push(data.items,row); data.total++; data.count++;
+					}
+					row.title = p.description;
+					row.version = p.version;
+				}
+				if (!length(ARGV[0]) && !data.total) exit(1);
+				print(sprintf("%J",data));' -- "$reply" "$2" "$themes"
 			exit
 		fi
 	fi

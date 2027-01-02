@@ -1,0 +1,77 @@
+#!/bin/sh
+# Only in a disposable LuCI guest with local mirrors of the signed indexes.
+set -eu
+[ "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 ]
+for f in /usr/share/beam-apk/*.list /etc/apk/repositories.d/beam-compat.list /etc/apk/repositories.d/customfeeds.list;do
+    grep -q '^http://127.0.0.1:9186/' "$f"
+done
+[ ! -e /usr/bin/apk-a53 ]
+apk update >/dev/null
+apk list -I apk-mbedtls | grep -F 'apk-mbedtls-3.0.5_p1-r4 '
+# The alternate indexes contain a newer xz-utils. It must never win.
+apk list xz-utils | grep '^xz-utils-5.8.4-r1 aarch64_cortex-a73 '
+if apk list xz-utils | grep -v ' aarch64_cortex-a73 ';then exit 1;fi
+for pkg in pv xxhash dmidecode;do
+    apk search -x "$pkg" | grep "^$pkg-"
+    [ -z "$(apk --repositories-file /dev/null list "$pkg")" ]
+done
+apk add --simulate xz-utils pv xxhash dmidecode
+if apk info -e pv;then exit 1;fi
+apk add xz-utils pv xxhash dmidecode
+apk list -I xz-utils | grep 'aarch64_cortex-a73 .*installed'
+for pkg in pv xxhash libxxhash;do
+    apk list -I "$pkg" | grep 'aarch64_cortex-a53 .*installed'
+done
+apk list -I dmidecode | grep 'aarch64_generic .*installed'
+pv --version | head -1
+printf abc | pv -q | xxhsum | grep '^44bc2cf5ad770999'
+dmidecode --version
+echo PASS-automatic-architectures
+apk update >/dev/null
+apk upgrade --simulate >/tmp/upgrade-plan
+if grep -E ' (xz-utils|libxxhash|xxhash|pv|dmidecode|apk-mbedtls) ' /tmp/upgrade-plan;then exit 1;fi
+apk del pv xxhash dmidecode xz-utils
+for pkg in pv xxhash dmidecode xz-utils libxxhash;do
+    if apk info -e "$pkg";then exit 1;fi
+done
+echo PASS-extra-remove
+# The store's scoped catalog must remain usable without the optional indexes.
+export BEAM_APK_NATIVE_ONLY=1
+[ -z "$(apk list pv)" ]
+apk add dos2unix pigz
+dos2unix -V
+pigz -V
+apk list -I dos2unix | grep 'aarch64_cortex-a53 .*installed'
+apk list -I pigz | grep 'aarch64_generic .*installed'
+apk del dos2unix pigz
+echo PASS-curated
+unset BEAM_APK_NATIVE_ONLY
+# Test the two trust domains, a lost native index and a corrupt download
+# against the disposable HTTP fixture, bypassing all cached results.
+native=/mirror/main-d958caf/aarch64_cortex-a73/base/packages.adb
+alt=/mirror/aarch64_cortex-a53/packages/packages.adb
+if apk verify "$alt";then exit 1;fi
+mv "$native" "$native.save"
+apk --no-cache list pv >/tmp/native-missing
+mv "$native.save" "$native"
+[ ! -s /tmp/native-missing ]
+mv "$alt" "$alt.save"
+cp "$native" "$alt"
+apk --no-cache list pv dmidecode >/tmp/wrong-key 2>/tmp/signature
+cat /tmp/signature
+grep -qi 'UNTRUSTED signature' /tmp/signature
+[ ! -s /tmp/wrong-key ]
+apk --no-cache list xz-utils | grep 'aarch64_cortex-a73 '
+mv "$alt.save" "$alt"
+echo PASS-source-isolation
+set -- /mirror/aarch64_cortex-a53/packages/pv-*.apk
+[ "$#" = 1 ] && [ -f "$1" ]
+mv "$1" "$1.save"
+printf corrupt >"$1"
+if apk --no-cache --cache-predownload add pv;then exit 1;fi
+if apk info -e pv;then exit 1;fi
+mv "$1.save" "$1"
+apk --no-cache add pv
+pv --version |head -1
+apk del pv
+echo PASS-corrupt-retry

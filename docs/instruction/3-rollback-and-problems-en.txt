@@ -1,12 +1,14 @@
 Going back to the factory firmware, and what to do when something goes wrong
 
+If LuCI shows only LAN after a reboot and both WAN and Wi-Fi are missing, the router may be in recovery mode. Your settings may still be on the drive. Connect by Ethernet to a LAN port. Avoid resetting the router or formatting the drive until you know what happened.
+
 The slot-switching steps below apply to the factory dual-slot bootloader. Check that the other slot still contains stock. On single-slot QWRT, use the bootloader recovery page and a known-good image for that layout. https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
 
-Beam Guard checks supported packages and fixes before installation. If an operation is queued, reboot and check System → Beam Guard. You can restore one previous state, including the settings saved in that snapshot. The current administrator password is retained.
+We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
 
-The next queued operation replaces the restore point. Removal, direct APK commands, emergency repairs and sysupgrade are outside this protection.
+We fixed factory reset with USB extroot. A reset removes settings and installed packages. Files outside the system directories on the USB drive are preserved. Back up important data before resetting.
 
-On 1.6.11 you can retrieve a saved crash log after reboot with this command. Use your router address.
+On 1.6.12 you can retrieve a saved crash log after reboot with this command. Use your router address.
 
 ssh root@192.168.1.1 be7000-last-crash > beam-crash.txt
 
@@ -29,8 +31,7 @@ Sometimes the factory firmware comes back with empty settings after the switch. 
 
 nvram set restore_defaults=1 && nvram commit && reboot -f
 
-MIWIFIRepairTool also brings the factory firmware back, nothing is lost with it either.
-
+Restoring the stock firmware with MIWIFIRepairTool can erase settings and data. If you can still access the router, back them up to your computer first.
 
 Coming back from the factory firmware to Beam WRT
 
@@ -44,8 +45,7 @@ reboot
 
 These commands run in the factory firmware, which has nvram. Beam WRT itself has no nvram, there the slot is switched on the System, Slots page.
 
-Without SSH, install Beam WRT again as in 1-install-en.txt. Your Beam WRT settings are kept.
-
+If SSH is unavailable, check the prerequisites in 1-install-en.txt. Reinstalling Beam WRT formats the target slot and erases settings stored there.
 
 If the firmware does not boot
 
@@ -54,7 +54,6 @@ The installer since 1.2.3 hands the slot over the same way a normal Xiaomi updat
 With older versions the bootloader switches the slot only on the seventh power-on in a row. Power off and on, and wait about thirty seconds after each power-on.
 
 Once the firmware has booted successfully, cutting the power does not help, it has already locked its slot. Then use the Slots page or the rollback script.
-
 
 The router booted but does not answer
 
@@ -68,7 +67,6 @@ There is a failsafe mode. While the white LED blinks, press reset several times.
 
 If you compared the partition with the image using mtd verify and the checksums differ, that is normal. ubiformat writes the partition its own way, it never matches the file byte for byte.
 
-
 Boot log in flash
 
 Since 1.2.4 the firmware writes its boot log to flash by itself. The dmesg output goes to the crash_syslog partition (mtd27), and if the kernel crashes, the last 64 KB of its output go to the crash partition (mtd26). Both can be read from the factory firmware. Go back to it and run two commands over SSH or telnet.
@@ -77,7 +75,6 @@ dd if=/dev/mtd27 bs=64k 2>/dev/null | strings > /tmp/bootlog.txt
 dd if=/dev/mtd26 bs=64k 2>/dev/null | strings > /tmp/oops.txt
 
 Send these files. If the first one is empty, the system did not even get through the very start of the boot.
-
 
 Never do this
 

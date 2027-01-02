@@ -2,7 +2,7 @@
 
 [English](debugging.en.md) · [中文](debugging.zh.md)
 
-После перезагрузки запустите `be7000-last-crash`, в 1.6.11 эта команда покажет журнал сбоя, если он сохранился.
+После перезагрузки запустите `be7000-last-crash`, в 1.6.12 эта команда покажет журнал сбоя, если он сохранился.
 
 [Как получить лог и включить отправку](crash-reports.md)
 
@@ -12,7 +12,7 @@
 
 Если роутер загрузился в аварийном режиме, подключитесь кабелем к LAN. Не сбрасывайте настройки и не форматируйте диск.
 
-[USB extroot](storage.md) · [Beam Guard](beam-guard.md)
+[USB extroot](storage.md)
 
 Для проверки ошибки QCA8084 выполните `dmesg | grep -E "Disabling unused clocks|scheduling while atomic"`. Строка `clk: Disabling unused clocks` при загрузке штатная.
 

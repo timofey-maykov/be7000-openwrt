@@ -1,0 +1,28 @@
+#!/bin/bash
+# Only Slim 1.6.12. Use the same signed Nimbus package for ROM and
+# offline reconciliation of the prior 1.6.11 database on extroot.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd -P)
+feed=/pages/feed
+if [ -d /previous/feed ];then feed=/previous/feed;fi
+file="$feed/beam-1.6.0/aarch64_cortex-a73/base/luci-theme-nimbus-0.261212.6-r1.apk"
+echo "f41316bb2429291d025de1c602b39226d33b083be1a8bdab1dcbc6ab51aba183  $file" | sha256sum -c -
+cd root
+install -m644 "$file" usr/share/beam-169/nimbus.apk
+chroot . /usr/bin/apk verify /usr/share/beam-169/nimbus.apk
+apk_offline(){ chroot . /usr/bin/apk --no-network --repositories-file /dev/null --no-scripts "$@"; }
+apk_offline add /usr/share/beam-169/nimbus.apk
+apk_offline del luci-theme-arrakis
+# A local APK path adds a hash pin. Use an ordinary world entry for updates.
+sed -i 's/^luci-theme-nimbus><.*$/luci-theme-nimbus/' etc/apk/world
+cmp "$here/../linux738/30_luci-theme-nimbus" etc/uci-defaults/30_luci-theme-nimbus
+rm -f etc/uci-defaults/30_luci-theme-nimbus.apk-new
+install -m755 "$here/36-beam-themes" etc/uci-defaults/
+chroot . /bin/sh -ec '/bin/sh /etc/uci-defaults/36-beam-themes;uci commit luci'
+# The old 1.6.8 migration branch must also use the new ROM record.
+sed -i -e 's@arrakis/base.css@nimbus/cascade.css@g' \
+    -e 's@arrakis/cascade.css@nimbus/cascade.css@g' \
+    -e 's@luci-theme-nimbus:www/luci-static/nimbus@luci-theme-arrakis:www/luci-static/arrakis@g' \
+    -e 's/echo luci-theme-arrakis /echo luci-theme-nimbus /' \
+    -e 's/|luci-theme-arrakis)/|luci-theme-nimbus)/' etc/init.d/beam-lite
+bash "$here/test-nimbus" .

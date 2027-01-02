@@ -9,6 +9,9 @@ import subprocess
 import sys
 
 here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parent))
+import vm_disks
+
 base = Path.cwd()
 env = dict(os.environ, BEAM_TEST_KERNEL=str(base / 'Image'))
 layouts = ('single', 'dual', 'single-ext', 'dual-ext')
@@ -27,6 +30,9 @@ def run(pair):
     path.mkdir()
     for image in ('base.img','nand.base','usb.base'):
         (path/image).symlink_to((base/image).resolve(strict=True))
+    trial = path/layout
+    trial.mkdir()
+    session = vm_disks.begin(trial)
     actions = ['init',case] + ([case,'restored','restored'] if case in failures else ['good','good'])
     if case == 'planned-retry':
         actions = ['init', 'luci', 'planned', 'wan-drop', 'good', 'good']
@@ -54,8 +60,7 @@ def run(pair):
             if action == 'wan-drop':
                 assert 'PASS-wan-lost' in lines,file
         rows.append((layout,case,i,action,file.relative_to(base)))
-    for image in ('nand.img','usb.img'):
-        (path/layout/image).unlink()
+    vm_disks.finish(trial, session, 'trial', owner=base)
     print('PASS',layout,case,len(rows),flush=True)
     return rows
 

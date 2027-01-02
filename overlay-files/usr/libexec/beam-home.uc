@@ -539,7 +539,18 @@ function setWifi(c,d){
  if(!d.split && length(w.home)>1 && !w.same && !d.key)die('password');
  if(d.key)str(d.key,8,63);
  for(let ap in w.home){
-  let next=d.split && ap.device==w.bands['5g']?.device ? d.second:name;
+  let five=ap.device==w.bands['5g']?.device;
+  let next=d.split && five ? d.second:name;
+  let security=five ? d.security5:d.security2;
+  if(security!=null){
+   need(d.split && index(['psk2','sae-mixed','sae'],security)>=0);
+   if(security!=ap.encryption){
+    need(length(d.key || ap.key)<=63,'password');
+    need(c.set('wireless',ap['.name'],'encryption',security));
+    // Use the corresponding hostapd PMF default when switching WPA modes.
+    c.delete('wireless',ap['.name'],'ieee80211w');
+   }
+  }
   need(c.set('wireless',ap['.name'],'ssid',next));
   if(d.key)need(c.set('wireless',ap['.name'],'key',d.key));
  }
@@ -658,6 +669,11 @@ function plan(d){
  return {ok:true,changed,pending:pending()};
 }
 function run(){
+ if(op=='startPage')return {
+  home:fs.readfile('/etc/beam-home.done')=='home',
+  vantage:!!fs.stat('/www/luci-static/resources/view/vantage/overview.js') &&
+          !!fs.stat('/usr/share/luci/menu.d/zz-luci-app-vantage.json')
+ };
  if(op=='status')return snapshot();
  if(op=='deviceNames')return {names:deviceNames()};
  if(op=='diagnose'){

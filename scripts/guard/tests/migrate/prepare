@@ -7,6 +7,17 @@ here=$(cd /repo/scripts/guard/tests/migrate; pwd)
 test -s /input/old.bin && test -s /input/new.bin
 from=${BEAM_MIGRATE_FROM:-1.6.10}
 cp "$here"/{run,all} /lab/
+disk=96M
+root_size=230M
+if [[ -n ${BEAM_TEST_APK:-} ]];then
+    root_size=430M
+    disk=375M
+    if [[ $BEAM_TEST_APK != clean ]];then
+        tar -xOf /input/legacy.bin sysupgrade-xiaomi_be7000/root > legacy.sq
+        unsquashfs -no-progress -d legacy legacy.sq etc/be7000-release etc/apk/world lib/apk/db/installed
+        grep -Fxq VERSION=1.6.8 legacy/etc/be7000-release
+    fi
+fi
 for gen in old new;do
     mkdir "$gen"
     tar -xf "/input/$gen.bin" sysupgrade-xiaomi_be7000/root
@@ -27,11 +38,14 @@ for gen in old new;do
                 mkdir "$root/fixes"
                 cp /input/{store,dashboard}.apk "$root/fixes/"
                 cp /input/kmod-dummy-7.3.10-r3.apk "$root/pkgs/";;
+            1.6.11)
+                cp /feed/beam-1.6.0/aarch64_cortex-a73/base/luci-theme-vantage-1.3.7-r1.apk "$root/vantage.apk"
+                cp /feed/targets/*/*/d1612314de91e93cef8bb13dae47aa1b/packages/kmod-dummy-7.3.10-r4.apk "$root/pkgs/";;
             1.6.10) cp /input/{kmod-dummy-7.3.10-r3.apk,r7.apk} "$root/pkgs/";;
             *) exit 2;;
         esac
     else
-        grep -Fxq VERSION=1.6.11 "$root/etc/be7000-release"
+        grep -Fxq VERSION=1.6.12 "$root/etc/be7000-release"
         mkdir "$root"/pkgs/{mods,packages,base}
         cp /feed/targets/*/*/d1612314de91e93cef8bb13dae47aa1b/packages/{packages.adb,kmod-dummy-7.3.10-r4.apk} "$root/pkgs/mods/"
         cp /feed/main-d958caf/aarch64_cortex-a73/packages/{packages.adb,htop-3.5.1-r1.apk,tree-2.3.1-r1.apk,wget-ssl-1.25.0-r5.apk} "$root/pkgs/packages/"
@@ -57,21 +71,39 @@ for gen in old new;do
               tar cf - -T -
             ) | tar xf - -C "$root/pkgs/be7000-openwrt/feed"
         fi
-        python3 "$here/cuts.py" "$root"
-        # This fixture exercises the original single-slot migration.
-        sed -i 's/case "$(be7000_layout)" in/case single in/' "$root/lib/functions/beam-guard-slot.sh"
-        cat "$here/../fake" >>"$root/lib/functions/beam-guard.sh"
+        if [ -x "$root/usr/libexec/beam-storage" ];then
+            touch /lab/direct
+            python3 "$here/cuts.py" "$root"
+            sed -i 's/case "$(be7000_layout)" in/case single in/' "$root/lib/functions/beam-storage-slot.sh"
+            sed 's/bg_/bs_/g' "$here/../fake" >>"$root/lib/functions/beam-storage.sh"
+            if [ -f "$root/dns-test" ];then sed -i 's/beam-guard-feed/beam-storage-feed/g' "$root/dns-test";fi
+        else
+            python3 "$here/cuts.py" "$root"
+            # This fixture exercises the original single-slot migration.
+            sed -i 's/case "$(be7000_layout)" in/case single in/' "$root/lib/functions/beam-guard-slot.sh"
+            cat "$here/../fake" >>"$root/lib/functions/beam-guard.sh"
+        fi
+    fi
+    if [[ -n ${BEAM_TEST_APK:-} ]];then
+        install -m755 "$here/apk-abi" "$root/apk-abi"
+        echo "$BEAM_TEST_APK" >"$root/apk-case"
+        if [[ $gen == new ]];then
+            cp -a /feed "$root/mirror"
+        elif [[ $BEAM_TEST_APK != clean ]];then
+            cp legacy/etc/apk/world "$root/old.world"
+            if [[ $BEAM_TEST_APK != world ]];then cp legacy/lib/apk/db/installed "$root/old.db";fi
+        fi
     fi
     install -m755 "$here/check" "$root/check"
     install -m755 "$here/guest" "$root/guest"
     hash=$(openssl passwd -6 test-only-not-real)
     sed -i "s|PLACEHOLDER|$hash|" "$root/guest"
-    truncate -s 230M "$gen.fs"
+    truncate -s "$root_size" "$gen.fs"
     mkfs.ext4 -q -F -d "$root" "$gen.fs"
     cp "$gen.fs" "/lab/$gen.img"
 done
 for device in usb nand;do
-    truncate -s 96M "$device.fs"
+    truncate -s "$disk" "$device.fs"
     mkfs.ext4 -q -F "$device.fs"
     cp "$device.fs" "/lab/$device.base"
 done

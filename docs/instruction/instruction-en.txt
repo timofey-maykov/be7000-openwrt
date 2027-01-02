@@ -1,4 +1,4 @@
-Beam WRT 1.6.11 Slim for the Xiaomi BE7000
+Beam WRT 1.6.12 Slim for the Xiaomi BE7000
 https://beamwrt.cc/
 https://github.com/timofey-maykov/be7000-openwrt/releases
 

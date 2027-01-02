@@ -13,9 +13,9 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center">
   <a href="https://beamwrt.cc/"><strong>Beam WRT website</strong></a> ·
-  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases"><strong>Download firmware</strong></a> ·
+  <a href="https://github.com/timofey-maykov/be7000-openwrt/releases/tag/v1.6.12"><strong>Download firmware</strong></a> ·
   <a href="#beam-installer">Beam&nbsp;Installer</a> ·
-  <a href="docs/release-notes/v1.6.11.md#english">Release notes</a> ·
+  <a href="docs/release-notes/v1.6.12.md#english">Release notes</a> ·
   <a href="docs/themes.en.md">LuCI themes</a> ·
   <a href="#choose-the-right-file">Install</a> ·
   <a href="#documentation">Documentation</a>
@@ -23,15 +23,23 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 <p align="center"><a href="README.md">Русский</a> · <strong>English</strong> · <a href="README.zh.md">中文</a></p>
 
-## 1.6.11 Slim
+## 1.6.12 Slim
 
-We updated 1.6.11 Slim to restore packages when DNS depends on NetShift and to migrate data when Beam WRT slot storage is nearly full.
+On first setup the router selects 160 MHz for 5 GHz when the radio and available channels support it. Upgrading keeps your existing width, including 80 MHz.
 
-Linux 7.3.10, Wi-Fi backports 7.2, ath12k r12 and PPE r6. The kernel includes XFRM. IPsec modules are available separately for the new ABI.
+If a USB drive still holds an old system script, such as the one for 5 GHz Wi-Fi, the router checks it against known versions. On a match it runs the copy in the new firmware. Locally edited scripts stay in place.
 
-**[Beam Guard](docs/beam-guard.en.md)** helps keep your router working when you install apps, drivers or fixes. If core functions fail their checks after a protected installation, the router tries to restore the previous software and settings automatically. Saving settings in LuCI does not create a restore point. Check the result under **System → Beam Guard**.
+We removed Beam Guard. The store now installs packages immediately. Back up your settings first because package installation no longer has automatic rollback.
 
-Arrakis wraps horizontal menus on desktop and offers a section list on phones. Beam Home shows Beam Guard status. Names assigned by MAC appear in LuCI, Beam Home and exclusion lists.
+Use the regular apk command. It looks for A73 packages first, then checks A53 and Generic if a package is missing. Kernel modules still require an exact ABI match.
+
+We fixed factory reset with USB extroot. A reset removes settings and installed packages. Files outside the system directories on the USB drive are preserved. Back up important data before resetting.
+
+The firmware reports OpenWrt 25.12.6 to applications. Check /etc/be7000-release for the Beam WRT version. The image includes Linux 7.3.10, ath12k r12 and PPE r7.
+
+On 1.6.11 without extroot, update Zapret Manager r11 to r14 before flashing. Otherwise the manager may be missing from the restore list. If you already upgraded and the manager is missing, reinstall zapret-manager-beam from the store.
+
+On 1.6.10 with a QWRT 80 + 28 MiB layout and a KF partition, open Fixes in LuCI and update beam-layout-guard to r2 first. Do not force the upgrade if validation fails.
 
 [Beam Home](docs/beam-home.en.md) · [Remote router management · SSH / LuCI](docs/remote-management.en.md)
 
@@ -43,15 +51,15 @@ Arrakis wraps horizontal menus on desktop and offers a section list on phones. B
 
 </details>
 
-> Upgrade from 1.6.2 or 1.6.3 to 1.6.11. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
+> Upgrade from 1.6.2 or 1.6.3 to 1.6.12. Both older releases were withdrawn because of a PPE memory leak that also occurs with BQL off.
 
 **Ethernet BQL is on by default.** It limits the bytes queued for transmission and can reduce latency under load. Open **Network → Hardware offload → Ethernet queue (BQL)** in LuCI to see the current state and change the setting for the next boot. You can undo a pending change before rebooting. Hardware NAT and LAN bridging have separate controls.
 
 ## LuCI themes
 
-Slim includes Arrakis. To add Nimbus, install `luci-theme-nimbus` from the package store and select it under **System → System → Language and Style**.
+Nimbus is the default LuCI theme in 1.6.12 Slim. To use Arrakis, install luci-theme-arrakis from the store and select it under System → System → Language and Style.
 
-| [Arrakis](docs/themes.en.md#arrakis) · Default | [Nimbus](docs/themes.en.md#nimbus) · From the store |
+| [Arrakis](docs/themes.en.md#arrakis) · From the store | [Nimbus](docs/themes.en.md#nimbus) · Default |
 | :---: | :---: |
 | [![Arrakis · Overview](docs/img/arrakis/overview.jpg)](docs/img/arrakis/overview.jpg) | [![Nimbus · Dark mode](docs/img/themes/nimbus-dark.webp)](docs/img/themes/nimbus-dark.webp) |
 
@@ -68,8 +76,9 @@ Captured in LuCI 1.6.11 Slim on a virtual BE7000 with sample network data. Selec
 
 <p align="center"><a href="docs/img/home/en-dashboard.png"><img src="docs/img/home/en-dashboard.png" width="240" alt="Beam Home · Overview"></a> <a href="docs/img/home/en-updates.png"><img src="docs/img/home/en-updates.png" width="240" alt="Beam Home · Fixes"></a></p>
 
-
 ## Beam Installer
+
+[Beam Installer guide in Russian](scripts/beam-install/README.md)
 
 I made Beam Installer for people switching from the original Xiaomi firmware to Beam WRT on a BE7000 (RC06). It runs on Windows, macOS and Linux.
 
@@ -94,7 +103,7 @@ If you changed the partition layout or use [QWRT](docs/qwrt-install.md), this in
 
 ## Choose the right file
 
-Select **1.6.11 Slim** in [Releases](https://github.com/timofey-maykov/be7000-openwrt/releases) and choose the file for your layout. Back up settings and USB data separately.
+Select **1.6.12 Slim** in [Releases](https://github.com/timofey-maykov/be7000-openwrt/releases) and choose the file for your layout. Back up settings and USB data separately.
 
 | Current firmware | What to use |
 | --- | --- |
@@ -107,7 +116,7 @@ One sysupgrade.bin updates stock dual-slot, QWRT 80 + 28 MiB and the 111 MiB Bea
 <details>
 <summary>How to verify the image</summary>
 
-For 1.6.8, 1.6.9 and 1.6.10 use the file below. Keep extroot attached. After boot check the backing device for `/overlay` and package restoration.
+For 1.6.8, 1.6.9, 1.6.10 and 1.6.11 use the file below. Keep extroot attached. After boot check the backing device for `/overlay` and package restoration.
 
 `openwrt-qualcommbe-ipq95xx-xiaomi_be7000-squashfs-sysupgrade.bin`
 
@@ -124,11 +133,11 @@ Check the SHA-256 against `sha256sums.txt`. Do not force a failed check with `-F
 | Storage | USB extroot for settings and packages, Docker installation on disk |
 | Diagnostics | Boot log and [crash reports](docs/crash-reports.md). Uploads are off by default. |
 
-The signed target feed for Linux 7.3.10 contains 192 packages. Check the full ABI before installing kernel modules. `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1` · [Package store](docs/store.en.md)
+The signed target feed for Linux 7.3.10 contains 196 APK files. Check the full ABI before installing kernel modules. `7.3.10~d1612314de91e93cef8bb13dae47aa1b-r1` · [Package store](docs/store.en.md)
 
 ## Documentation
 
-- **Setup** · [Features](docs/features.en.md) · [How-to guides](docs/cookbook.en.md) · [ZIP reference](docs/instruction/4-features-en.txt) · [LuCI themes](docs/themes.en.md) · [Beam Guard](docs/beam-guard.en.md)
+- **Setup** · [Features](docs/features.en.md) · [How-to guides](docs/cookbook.en.md) · [ZIP reference](docs/instruction/4-features-en.txt) · [LuCI themes](docs/themes.en.md)
 - **Install and recover** · [Beam Installer](#beam-installer) · [Rollback and issues](docs/instruction/3-rollback-and-problems-en.txt) · [QWRT](docs/qwrt-install.md) · [Bootloader](docs/bootloader.en.md) · [MTD backup](docs/mtd-backup.md) · [Slots and extroot](docs/storage.en.md)
 - **Testing** · [Benchmarks](docs/benchmarks.en.md) · [Boot logs](docs/debugging.en.md) · [Crash logs](docs/crash-reports.md) · [Report a problem](https://github.com/timofey-maykov/be7000-openwrt/issues)
 - **Development** · [Patches](docs/patches.en.md) · [Build guide](docs/building.en.md) · [Changelog](CHANGELOG.en.md) · [All releases](https://github.com/timofey-maykov/be7000-openwrt/releases)
@@ -136,11 +145,11 @@ The signed target feed for Linux 7.3.10 contains 192 packages. Check the full AB
 <details>
 <summary>What has been tested</summary>
 
-**On a physical Xiaomi BE7000** we installed 1.6.11 Slim in slot 0 with USB extroot. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 286 package versions and 33 configuration files were preserved. The router replayed the ext4 journal on the second boot. Beam Guard did not trigger a rollback.
+We used sysupgrade to update a physical Xiaomi BE7000 with USB extroot from an earlier 1.6.12 Slim build to the release image. Both Wi-Fi bands, internet access and Hybrid Failover worked on first boot and after a reboot. All 33 configuration files and the versions of all 286 installed packages were preserved.
 
-We then installed ath12k r12 separately on the same router and verified transitions between 5 and 2.4 GHz in both directions across two boots. Both driver modules matched the release image byte for byte. An earlier build with r12 built in passed `sysupgrade -T` on the BE7000. After the Beam Guard changes we tested the final image with the same kernel and driver on virtual routers. [Roaming measurements](docs/benchmarks.en.md#ath12k-r12)
+Virtual routers upgraded from 1.6.8, 1.6.9, 1.6.10 and 1.6.11 with and without USB extroot. All eight combinations passed the first boot and two more reboots.
 
-**On virtual routers** we verified direct upgrades from 1.6.8, 1.6.9 and 1.6.10 with and without extroot. All six cases passed first boot and reboot. The 135 stages included six interrupted USB migrations and a separate upgrade from 1.6.8 without fixes.
+We also tested upgrades from 1.6.10 with Beam WRT slot storage and on the QWRT 80 + 28 MiB layout with KF. On QWRT, LuCI accepted the image and the test rig simulated the flash write.
 
 **Earlier releases**
 

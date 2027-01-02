@@ -6,6 +6,14 @@ mount -t sysfs sys /sys
 mount -t devtmpfs dev /dev
 mount -t tmpfs tmpfs /tmp
 mkdir -p /tmp/run/ubus /tmp/lock /tmp/sysinfo /tmp/log /tmp/state
+# The real passwd wrapper checks the internal volume even with a RAM root.
+# Provide only the UBI name and mount record consumed by the reset guard.
+if [ -x /usr/libexec/beam-storage ];then
+    export BE7000_RESET_SYS_UBI=/tmp/ubi BE7000_RESET_PROC_MOUNTS=/tmp/mounts
+    mkdir -p /tmp/ubi/ubi0_1 /overlay
+    echo rootfs_data >/tmp/ubi/ubi0_1/name
+    echo '/dev/ubi0_1 /overlay ubifs rw 0 0' >/tmp/mounts
+fi
 ip link set lo up
 echo xiaomi,be7000 >/tmp/sysinfo/board_name
 ubusd &

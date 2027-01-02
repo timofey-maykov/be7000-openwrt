@@ -1,0 +1,56 @@
+# Source from test-flowseal2 --wan inside the disposable, offline QEMU guest.
+# Use the same /send helper as --udp. The peer has no route to any network.
+[ "$(cat /beam-home-ram-test)" = beam-home-disposable-v1 ]
+[ -x /send ]
+apk add ip-full >/tmp/iplog 2>&1 || { tail -8 /tmp/iplog; exit 1; }
+ip link add qa-wan type veth peer name qa-end
+ip link set qa-end address 02:11:22:33:44:55
+ip link set qa-end up
+ip link set qa-wan up
+ip addr add 198.51.100.1/24 dev qa-wan
+ip -6 addr add 2001:db8:42::1/64 dev qa-wan nodad
+for x in 8 9 10 20; do
+    ip neigh replace 198.51.100.$x lladdr 02:11:22:33:44:55 nud permanent dev qa-wan
+    ip -6 neigh replace 2001:db8:42::$x lladdr 02:11:22:33:44:55 nud permanent dev qa-wan
+done
+echo 1 >/proc/sys/net/netfilter/nf_conntrack_acct
+files=/opt/zapret2/files/fake
+wan_check(){
+    nft 'add element inet zapret2 wanif { "qa-wan" }'
+    nft 'add element inet zapret2 wanif6 { "qa-wan" }'
+    /send 8 23456 -
+    /send 9 23456 -
+    /send 10 23456 -
+    /send 20 23456 -
+    /send 8 50007 "$files/stun.bin"
+    /send 20 50007 "$files/stun.bin"
+    /send 20 443 "$files/quic_initial_www_google_com.bin"
+    /send 8 443 "$files/quic_initial_vk_com.bin"
+    /send 9 443 "$files/quic_initial_www_google_com.bin"
+    /send 8 443 -
+    /send 8 4500 -
+    /send 8 500 -
+    /send 20 443 "$files/quic_initial_vk_com.bin"
+    /send 8 23456 "$files/quic_initial_vk_com.bin"
+    /send v8 23456 -
+    /send v9 23456 -
+    /send v20 23456 -
+    /send wait
+    nft list table inet zapret2 >/tmp/rules
+    if [ "$1" = 1 ]; then grep -E 'udp [ds]port .*queue' /tmp/rules; fi
+    # Check every packet delivered to the running daemon, including "no action".
+    result=$(awk '
+        /profile search for udp ip=/{split($6,d,"=");split($7,p,"=");key=d[2] ":" p[2]}
+        /desync profile [0-9]+ .*matches/{sel=$(NF-2)}
+        /^packet: id=.*(pass|drop|modify)/{printf "%s=%s,",key,sel; sel="?";key=""}
+    ' /tmp/active.log)
+    echo "WAN-$1 $result"
+    [ "$result" = "198.51.100.8:23456=4,198.51.100.8:50007=3,198.51.100.20:443=2,198.51.100.8:443=0,198.51.100.8:443=0,198.51.100.20:443=0,198.51.100.8:23456=0,2001:db8:42::8:23456=4," ] ||
+        fail "unexpected NFQUEUE input on $1"
+    grep -Eq 'udp sport .*ip saddr @beam_udp4 .*queue' /tmp/rules
+    grep -Eq 'udp sport .*ip6 saddr @beam_udp6 .*queue' /tmp/rules
+    grep -Eq 'udp dport .*ip daddr @beam_udp4 .*counter packets 3 .*queue' /tmp/rules
+    grep -Eq 'udp dport .*ip6 daddr @beam_udp6 .*counter packets 1 .*queue' /tmp/rules
+    grep -Eq 'udp dport 443 .*ip daddr != @beam_skip4 counter packets 4 .*queue' /tmp/rules
+    echo "PASS-WAN-$1 17"
+}

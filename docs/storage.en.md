@@ -2,7 +2,11 @@
 
 [Русская версия](storage.md) · [中文](storage.zh.md)
 
-## USB extroot · 1.6.11 Slim
+## USB extroot · 1.6.12 Slim
+
+If LuCI shows only LAN after a reboot and both WAN and Wi-Fi are missing, the router may be in recovery mode. Your settings may still be on the drive. Connect by Ethernet to a LAN port. Avoid resetting the router or formatting the drive until you know what happened.
+
+If packages on USB are missing, open System → Storage. Check the previous drive’s label and UUID. If offered, select Reconnect without formatting. Reboot once the check succeeds. Your current administrator password stays in effect.
 
 At boot the system checks the USB drive and its slot association. After a power loss it can replay the ext4 journal on a verified drive and check it again. If the drive is unavailable, keep its contents and check Storage for the reason. Do not format it.
 
@@ -12,15 +16,17 @@ Open System → Storage to see the reason. Back up important data before confirm
 
 `/tmp/be7000-extroot-check.log` · `/tmp/be7000-journal.log` · `/tmp/be7000-counters.log` · `/tmp/be7000-extroot-repair.log`
 
+On a BE7000 with 1.6.12 Slim, USB extroot mounted read-write on first boot and after a reboot. The router used 11 system files from the firmware instead of known older copies on USB. The original copies remained on the drive.
+
 On a physical BE7000 running 1.6.11 Slim, USB extroot mounted on first boot and after reboot. On the second boot the router replayed the ext4 journal and completed the check without errors.
 
-**On virtual routers** we verified direct upgrades from 1.6.8, 1.6.9 and 1.6.10 with and without extroot. All six cases passed first boot and reboot. The 135 stages included six interrupted USB migrations and a separate upgrade from 1.6.8 without fixes.
+**1.6.12 Slim** · [Beam Home on your phone](beam-home.en.md)
 
-**1.6.11 Slim** · [Beam Home on your phone](beam-home.en.md)
+Upgrade directly from 1.6.8, 1.6.9, 1.6.10 or 1.6.11. Save settings and the package list to your computer. Back up important USB data separately and leave extroot connected. In LuCI open **System → Backup / Flash Firmware**, select the file ending in `-squashfs-sysupgrade.bin`, verify SHA-256 and keep settings enabled. Stop if verification fails.
 
-Upgrade directly from 1.6.8, 1.6.9 or 1.6.10. Save settings and the package list to your computer. Back up important USB data separately and leave extroot connected. In LuCI open **System → Backup / Flash Firmware**, select the file ending in `-squashfs-sysupgrade.bin`, verify SHA-256 and keep settings enabled. Stop if verification fails.
+After boot check the backing device for `/overlay`, both Wi-Fi bands, internet access and the package list. Restoring packages from the feed needs internet access. Versions 1.6.9 and 1.6.10 have the same Linux version but a different ABI. Do not copy their kernel modules manually.
 
-After boot check the backing device for `/overlay`, both Wi-Fi bands, internet access and the package list. Restoring packages from the feed needs internet access. Versions 1.6.9 and 1.6.10 have the same Linux version but a different ABI. Do not copy their kernel modules manually. Flashing firmware through LuCI does not create a Beam Guard restore point.
+We fixed factory reset with USB extroot. A reset removes settings and installed packages. Files outside the system directories on the USB drive are preserved. Back up important data before resetting.
 
 ## 1.6.8 · USB
 
@@ -58,15 +64,15 @@ Inside the slot about 8 MB is left for rootfs_data, and that is not much. Starti
 
 Since 1.2.6 the partition is not formatted. Stock keeps its settings in a UBI volume cfg that spans the whole partition, and OpenWrt keeps its upper and work directories inside that same volume, next to the stock directories. On boot stock deletes foreign volumes, but it does not touch foreign directories in its own volume, so after a rollback it comes up with its settings and with the same root over SSH, and after going back to OpenWrt its settings are in place as well. Only a stock factory reset wipes the whole partition. The idea came from FOV5.
 
-In versions 1.2 through 1.2.5 the partition was formatted, and after a rollback stock came up in factory state. When updating from those versions, the volume is renamed to cfg on first boot, there are no stock settings in it, and in that case rollback-to-stock.sh asks stock to repopulate /data/etc from its ROM. If you do not want the move to the shared partition at all, set the value in /etc/config/bigoverlay to 0 before the first boot.
+In versions 1.2 through 1.2.5 the partition was formatted, and after a rollback stock came up in factory state. When updating from those versions, the volume is renamed to cfg on first boot, there are no stock settings in it, and in that case rollback-to-stock.sh asks stock to repopulate /data/etc from its ROM.
 
-If you need more space, the be7000-extroot command moves /overlay entirely to an external disk. In LuCI the same thing is on the page System, "Накопитель" (Storage).
+In LuCI, open System → Storage. If the USB drive already contains your settings, choose the option to attach it without formatting. Preparing a new partition erases the data on it.
+
+These commands only list available disks and show the extroot status.
 
 ```
 be7000-extroot list
-be7000-extroot use /dev/sda1 --yes
 be7000-extroot status
-be7000-extroot revert --yes
 ```
 
 It refuses to work with a mounted disk or with the internal flash, only formats after --yes, carries over the current overlay and writes fstab by UUID. Separately, it filters out partitions whose whole disk is mounted. After the partition table changes, the kernel keeps showing old nodes like /dev/sda1 even though the filesystem occupies the whole disk, and formatting such a node would wipe live data.

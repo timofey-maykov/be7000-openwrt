@@ -1,5 +1,7 @@
 [Beam WRT](../README.en.md) · [Русский](beam-guard.md) · **English** · [中文](beam-guard.zh.md)
 
+> Archived guide for 1.6.11. Beam Guard was removed in 1.6.12. [1.6.12](release-notes/v1.6.12.md#english)
+
 # How Beam Guard helps restore a working router
 
 **We built Beam Guard to help the router recover on its own if installing an app, driver or fix breaks a core function.** After a reboot, the home network or Wi-Fi might stop working, or the control panel might no longer open. That can make it hard to remove the problem software yourself.

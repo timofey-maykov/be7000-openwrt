@@ -1,0 +1,27 @@
+#!/bin/bash
+# Isolated container with pinned SDK at /work and the four GTK source inputs in /out.
+set -euo pipefail
+targets=(/work/owrt/staging_dir/target-*)
+toolchains=(/work/owrt/staging_dir/toolchain-*)
+if (( ${#targets[@]} != 1 || ${#toolchains[@]} != 1 )) || [[ ! -d ${targets[0]} || ! -d ${toolchains[0]}/bin ]]; then
+ echo "Expected exactly one SDK target and toolchain" >&2
+ exit 1
+fi
+export STAGING_DIR="${targets[0]}"
+export PATH="${toolchains[0]}/bin:/work/owrt/staging_dir/host/bin:$PATH"
+export CCACHE_DISABLE=1
+cd /work/owrt/build_dir/target-*/hostapd-wpad-full-mbedtls/hostapd-2*/hostapd
+cp hostapd_multi.a /tmp/hostapd_multi.a
+for n in ieee802_1x wpa_auth wpa_auth_glue; do
+ eval "aarch64-openwrt-linux-musl-gcc $(cat ../.cflags) -I../src -I../src/utils -I../src/ap -I. -c /out/$n.c -o /tmp/$n.o"
+ aarch64-openwrt-linux-musl-gcc-ar r /tmp/hostapd_multi.a /tmp/$n.o
+done
+aarch64-openwrt-linux-musl-gcc -Os -Wl,--gc-sections -o /tmp/wpad /work/owrt/package/network/services/hostapd/files/multicall.c /tmp/hostapd_multi.a ../wpa_supplicant/wpa_supplicant_multi.a -L"$STAGING_DIR/usr/lib" -L"$STAGING_DIR/lib" -lmbedcrypto -lmbedx509 -lmbedtls -lubox -lubus -lblobmsg_json -lucode -lm -lnl-tiny -ludebug
+aarch64-openwrt-linux-musl-strip /tmp/wpad -o /out/wpad
+echo '7500d5a381834f9f00db65f171819037139e2a60d6287758abe90318ee0e520f  /out/wpad' | sha256sum -c -
+patch --fuzz=0 -o /out/ieee802_11.c ../src/ap/ieee802_11.c < /out/wpad-acl.patch
+n=ieee802_11
+ eval "aarch64-openwrt-linux-musl-gcc $(cat ../.cflags) -I../src -I../src/utils -I../src/ap -I. -c /out/$n.c -o /tmp/$n.o"
+ aarch64-openwrt-linux-musl-gcc-ar r /tmp/hostapd_multi.a /tmp/$n.o
+aarch64-openwrt-linux-musl-gcc -Os -Wl,--gc-sections -o /tmp/wpad /work/owrt/package/network/services/hostapd/files/multicall.c /tmp/hostapd_multi.a ../wpa_supplicant/wpa_supplicant_multi.a -L"$STAGING_DIR/usr/lib" -L"$STAGING_DIR/lib" -lmbedcrypto -lmbedx509 -lmbedtls -lubox -lubus -lblobmsg_json -lucode -lm -lnl-tiny -ludebug
+aarch64-openwrt-linux-musl-strip /tmp/wpad -o /out/wpad.acl

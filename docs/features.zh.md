@@ -2,11 +2,27 @@
 
 [Русский](features.md) · [English](features.en.md)
 
-**1.6.11 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
+**1.6.12 Slim** · [在手机上使用 Beam Home](beam-home.zh.md)
 
-内核为 Linux 7.3.10，无线驱动基于 backports 7.2，使用 ath12k r12 和 PPE r6。内核已启用 XFRM，IPsec 模块通过匹配新 ABI 的软件源单独安装。 Arrakis 的横向菜单在桌面端自动换行，在手机上可展开分区列表。可在 Beam Home 中查看 Beam Guard 状态。
+应用程序识别到的系统为 OpenWrt 25.12.6。Beam WRT 版本见 /etc/be7000-release。镜像包含 Linux 7.3.10、ath12k r12 和 PPE r7。
 
-Beam Guard 会在安装前检查受支持的软件包和修复包。操作进入队列后，请重启路由器，在**系统 → Beam Guard**中查看结果。可以恢复到上一次快照，包括当时的设置，当前管理员密码会保留。 [Beam Guard](beam-guard.zh.md)
+如果 USB 存储设备中还留有旧版系统脚本（例如 5 GHz Wi-Fi 配置脚本），路由器会核对其内容。确认与已知旧版本一致后，路由器会运行新固件中的脚本。用户自行修改的脚本会保留。
+
+路由器启动时会检查当前主题。如果升级后 Maofan 或其他主题缺少必要文件，或模板无法编译，LuCI 会自动切换到 Nimbus。
+
+如果启动后看不到 USB 设备上的软件包，请打开“系统 → 存储”，核对原设备的卷标和 UUID。如果有“重新连接，不格式化”按钮，点击后等待检查完成。检查通过后再重启，当前管理员密码会保留。
+
+将 Zapret Manager 升级到 r14，同时将 zapret2 和 luci-app-zapret2 升级到 1.0.5.2-r3。服务与界面版本不一致时，LuCI 会显示警告。
+
+全部 21 个 Flowseal 配置都按域名处理 QUIC（UDP 443），游戏和语音流量则按 IP 地址或网段处理。排除列表优先。从 r13 升级或修改列表后，请重新选择配置并点击“导入并应用”。
+
+1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
+
+已移除 Beam Guard。商店会立即安装软件包，安装后不再自动回滚，请提前备份设置。
+
+直接使用 apk 即可。优先查找 A73 软件包，未找到时依次查找 A53 和 Generic。内核模块仍须与内核 ABI 完全匹配。
+
+修复了使用 USB extroot 时恢复出厂设置的问题。重置会清除设置和安装的软件包，保留 USB 存储设备系统目录以外的文件。重置前请备份重要数据。
 
 Beam WRT 在两个频段均使用小米板级数据，保留每台设备的校准值。可以按频段试用旧版 Beam WRT 数据，2.4 GHz 需要重启。未在限时内确认时会恢复试用前的设置。
 
@@ -16,7 +32,7 @@ Beam WRT 是适用于小米 BE7000 RC06 的 OpenWrt 固件。
 
 ## Beam WRT 和其他固件的区别
 
-**内核与无线驱动。** Beam WRT 1.6.11 使用 Linux 7.3.10 和 Wi-Fi backports 7.2。原厂固件使用 Linux 5.4.164。
+**内核与无线驱动。** Beam WRT 1.6.12 使用 Linux 7.3.10 和 Wi-Fi backports 7.2。原厂固件使用 Linux 5.4.164。
 
 [构建与验证](../scripts/rc5/README.md)
 
@@ -130,18 +146,18 @@ IPQ9554 有一个单独的网络模块，叫 PPE。它自己就能做路由和 N
 - 在 "系统, 存储" 里一键把设置和软件包移到 USB 硬盘。
 - Docker 和现成的容器组合（AdGuard Home、Home Assistant、Portainer 等），在 "服务, Docker 堆栈" 里。容器的防火墙会自动设置，包括 compose 堆栈使用的网络，并且可以和 Hybrid Failover 一起使用。
 - 指示灯：LED 配置页面新增触发器 状态（Beam WRT），任何指示灯都可以显示进程、地址或命令的结果。琥珀色网络灯显示 2.4 GHz Wi-Fi 流量。
-- Slim 内置 Arrakis。要使用 Nimbus，请在软件包商店安装 `luci-theme-nimbus`，然后在**系统 → 系统 → 语言和界面**中选择 Nimbus。
+- 1.6.12 Slim 默认使用 Nimbus。如需 Arrakis，请在商店安装 luci-theme-arrakis，然后在“系统 → 系统 → 语言和界面”中选择该主题。
 - 俄文、英文和中文界面。
 - UPnP，默认关闭。
 - 用于透明代理的内核模块。
 
 ## 真机与实验室验证
 
-**小米 BE7000 实机验证**。我们在启用 USB extroot 的设备上将 1.6.11 Slim 写入槽位 0。首次启动和重启后，双频 Wi-Fi、互联网和 Hybrid Failover 均正常工作。全部 286 个软件包的版本及 33 个配置文件均保持不变。第二次启动时系统自动回放了 ext4 日志，Beam Guard 未触发回滚。
+在启用了 USB extroot 的小米 BE7000 实机上，我们通过 sysupgrade 从 1.6.12 Slim 的早期构建升级至正式版。首次启动及再次重启后，双频 Wi-Fi、互联网和 Hybrid Failover 均正常工作。33 个配置文件和全部 286 个已安装软件包的版本保持不变。
 
-随后在同一台路由器上单独安装 ath12k r12，经两次启动验证了 5 GHz 和 2.4 GHz 之间的双向切换。两个驱动模块与发布镜像中的文件逐字节一致。较早的内置 r12 镜像已在 BE7000 实机上通过 `sysupgrade -T` 校验。调整 Beam Guard 后，我们使用相同的内核和驱动重新构建了发布镜像，并在虚拟路由器上完成了验证。
+虚拟路由器分别从 1.6.8、1.6.9、1.6.10 和 1.6.11 升级，启用和未启用 USB extroot 的八种组合均通过首次启动和两次重启测试。
 
-**虚拟路由器验证**。分别从 1.6.8、1.6.9 和 1.6.10 直接升级，启用和未启用 extroot 的六种组合均通过首次启动和重启检查。共 135 个阶段，包含六次中断 USB 迁移后的恢复，以及未安装修复包的 1.6.8 升级。
+还验证了从 1.6.10 升级的两种布局，包括 Beam WRT 合并槽位及带 KF 分区的 QWRT 80 + 28 MiB。QWRT 通过 LuCI 上传并校验镜像，测试环境模拟了写入闪存的过程。
 
 已用示例配置验证小米设置导入。执行 `be7000-stock-import preview` 可查看识别结果，不写入配置。
 
