@@ -8,7 +8,7 @@ To move settings and packages to a new USB drive, open System → Storage in LuC
 
 If the USB drive already holds settings you need, do not start a new migration. Back up your configuration and check which device currently provides /overlay. Updating does not merge settings from USB and internal storage.
 
-Fixed USB migration for settings and packages. Beam WRT now recognizes two names for the same partition. If two different partitions share a UUID, migration stops before formatting.
+Fixed USB migration for settings and packages. Beam WRT now recognizes two names for the same partition. If the selected ext4 partition shares its UUID with another partition, migration stops before formatting.
 
 If the new UUID is slow to appear, the router retries the read without formatting again. It checks the UUID once more before switching. If the check fails, the internal boot configuration stays unchanged.
 

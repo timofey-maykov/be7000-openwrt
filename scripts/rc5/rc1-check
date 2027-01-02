@@ -9,10 +9,10 @@ out=$(cd "${1:?output directory}" && pwd -P)
 fixtures=$(cd "${BEAM_RC_FIXTURES:?immutable test fixtures}" && pwd -P)
 (cd "$fixtures";shasum -a 256 -c "$here/rc1-inputs.sha256")
 (cd "$out";shasum -a 256 -c sha256sums.txt)
-set -- "$out"/beam-1.6.12-slim-*.bin
+set -- "$out"/beam-1.6.13-slim-*.bin
 [[ $# == 1 && -s "$1" && ! -L "$1" ]]
 grep -Fxq "$(shasum -a 256 "$1" | cut -d' ' -f1)  ${1##*/}" "$out/sha256sums.txt"
-if [[ "${1##*/}" == beam-1.6.12-slim-rc2.bin ]];then
+if [[ "${1##*/}" == beam-1.6.13-slim-rc2.bin ]];then
  # Never approve a partial kernel fixture as a full release.
  (cd "$out";shasum -a 256 -c feed.sha256 >/dev/null)
  (cd "$out";shasum -a 256 -c support-feed.sha256) || {

@@ -161,6 +161,24 @@ ln -s /disk/saved "$private"
 reject "$tool" use /dev/sda --yes
 rm "$private"
 mv /disk/saved "$private"
+# A failed final scan must preserve an existing disabled identity.
+cat >>/lib/functions/be7000-extroot-check.sh <<'LAB'
+er_find(){
+ if [ -e /tmp/drop-last ] && [ -f /tmp/probed ];then return 2;fi
+ touch /tmp/probed
+ echo /dev/sda
+}
+LAB
+rm -f /tmp/probed
+touch /tmp/drop-last
+cp "$off" /tmp/old-off
+cp /etc/config/fstab /tmp/before-resume
+reject "$tool" use /dev/sda --yes
+test ! -e "$id"
+cmp /tmp/old-off "$off"
+cmp /etc/config/fstab /tmp/before-resume
+rm /tmp/drop-last
+echo PASS-preserve-disabled
 "$tool" use /dev/sda --yes
 test ! -e "$off"
 cmp "$id" "$private/.identity"
@@ -173,7 +191,6 @@ test ! -e /tmp/format-error
 echo PASS-resume
 # The disk/idle probes need a real kernel. Only these are modeled here.
 cat >>/lib/functions/be7000-extroot-check.sh <<'LAB'
-er_find(){ echo /dev/sda; }
 er_same_idle(){ [ "$1" = "$(cat /tmp/uuid)" ]; }
 er_check(){ [ ! -e /tmp/fs-error ]; }
 LAB
@@ -216,7 +233,21 @@ mv /disk /old-legacy
 mkdir /disk
 touch /tmp/no-info
 echo 0000 >/tmp/magic
-touch /tmp/expected-format
+# The last whole-device scan can fail after the copy has finished.
+printf '\nconfig mount manual\n option target /overlay\n option enabled 1\n' >>/etc/config/fstab
+cp /etc/config/fstab /tmp/before-copy
+touch /tmp/expected-format /tmp/drop-last /tmp/probed
+reject "$tool" use /dev/sda --yes
+test ! -e /tmp/expected-format
+test -s "$private/.identity"
+cmp /etc/config/fstab /tmp/before-copy
+test ! -e "$id" && test ! -e "$off" || { echo "Unexpected slot mapping after failed UUID check" >&2; exit 1; }
+test -z "$(find /overlay -name '.new-slot.*')"
+echo PASS-rejected-copy
+mv /disk /rejected
+mkdir /disk
+rm /tmp/drop-last
+touch /tmp/no-info /tmp/expected-format
 "$tool" use /dev/sda --yes
 test ! -e /tmp/expected-format
 cmp "$private/.identity" "$id"

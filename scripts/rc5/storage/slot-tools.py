@@ -135,6 +135,13 @@ slot_enable(){
 '''
 
 USE = r'''
+# Only a newly staged identity may be discarded. SLOT_OFF can already
+# contain a user's previous, deliberately disabled mapping.
+slot_use_close(){
+    if [ -n "$SLOT_STAGE" ];then rm -f "$SLOT_STAGE";fi
+    be7000_reset_close
+}
+
 slot_prepare(){
     local src=$1 m=$2 uuid=$3 id
     if [ -z "$SLOT_NUM" ];then
@@ -142,15 +149,13 @@ slot_prepare(){
         return
     fi
     id=$(mktemp "$BR_DIR/.new-slot.XXXXXX")
+    SLOT_STAGE=$id
     printf '%s %s %s\n' "$SLOT_NUM" "$uuid" "$(cat /proc/sys/kernel/random/uuid)" >"$id"
     SLOT_TARGET=$(bs_slot_dir "$m" "$id" "$SLOT_NUM") || slot_fail identity
     mkdir "$SLOT_TARGET"
     cp "$id" "$SLOT_TARGET/.identity"
     prepare_usb_overlay "$src" "$SLOT_TARGET" "$uuid" || slot_fail preparation
     slot_account "$SLOT_TARGET"
-    sync
-    mv "$id" "$SLOT_OFF"
-    SLOT_MAP=$SLOT_OFF
     sync
 }
 
@@ -333,13 +338,14 @@ def main(root):
     repair_step = 'er_repair "$DEV" || die "Extroot check failed"'
     s = replace(s, repair_step, repair_step + '\n\tslot_after_repair "$DEV"')
     s = replace(s, '\tcommand -v mkfs.ext4', '''\tslot_open rw
+\tSLOT_STAGE=
 \tslot_preflight "$dev"
 \tcommand -v mkfs.ext4''')
     s = replace(s, '\techo "Formatting $dev"\n\tmkfs.ext4 -q -F -L "$LABEL" "$dev"', '''\tif [ -z "$SLOT_MAP" ];then
 \t\techo "Formatting $dev"
 \t\tmkfs.ext4 -q -F -L "$LABEL" "$dev"
 \tfi''')
-    s = replace(s, '''trap 'umount "$MNT" && rmdir "$MNT"' EXIT''', '''trap 'umount "$MNT" && rmdir "$MNT"; be7000_reset_close' EXIT''')
+    s = replace(s, '''trap 'umount "$MNT" && rmdir "$MNT"' EXIT''', '''trap 'umount "$MNT" && rmdir "$MNT"; slot_use_close' EXIT''')
     s = replace(s, '''\techo "Copying the current overlay from $src"
 \tprepare_usb_overlay "$src" "$MNT" "$uuid" || die "USB overlay preparation failed, internal settings unchanged"''', '''\tif [ -n "$SLOT_MAP" ];then
 \t\tslot_target "$MNT" "$uuid"
@@ -348,8 +354,17 @@ def main(root):
 \telse
 \t\tslot_prepare "$src" "$MNT" "$uuid"
 \tfi''')
-    s = replace(s, '\ttrap - EXIT\n\trmdir "$MNT"', '''\ttrap 'be7000_reset_close' EXIT
+    s = replace(s, '\ttrap - EXIT\n\trmdir "$MNT"', '''\ttrap 'slot_use_close' EXIT
 \trmdir "$MNT"''')
+    # Do not expose even a disabled mapping to preinit until the final
+    # device and UUID scan has succeeded.
+    s = replace(s, '\tactivate_extroot "$cfg"', '''\tif [ -n "$SLOT_STAGE" ];then
+\t\tmv "$SLOT_STAGE" "$SLOT_OFF"
+\t\tSLOT_STAGE=
+\t\tSLOT_MAP=$SLOT_OFF
+\t\tsync
+\tfi
+\tactivate_extroot "$cfg"''')
     s = replace(s, '\techo "Done. The change', '\tslot_enable\n\techo "Done. The change')
     s = replace(s, '\tuci -q delete fstab.extroot\n\tuci -q commit fstab\n\tprintf', '''\tslot_open rw
 \tif [ -n "$SLOT_MAP" ];then

@@ -4,7 +4,7 @@
 
 **[1.6.13 Slim](docs/release-notes/v1.6.13.md#english)** · 2 January 2027
 
-Fixed USB migration for settings and packages. Beam WRT now recognizes two names for the same partition. If two different partitions share a UUID, migration stops before formatting.
+Fixed USB migration for settings and packages. Beam WRT now recognizes two names for the same partition. If the selected ext4 partition shares its UUID with another partition, migration stops before formatting.
 
 If the new UUID is slow to appear, the router retries the read without formatting again. It checks the UUID once more before switching. If the check fails, the internal boot configuration stays unchanged.
 
