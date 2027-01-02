@@ -118,8 +118,8 @@ msgstr "New stack"
 msgid "Стек %s"
 msgstr "Stack %s"
 
-msgid "Имя (латиница, цифры, дефис): "
-msgstr "Name (Latin letters, digits, hyphen): "
+msgid "Имя (латиница, цифры, дефис):"
+msgstr "Name (Latin letters, digits, hyphen):"
 
 msgid "Файл docker-compose.yml"
 msgstr "docker-compose.yml file"
@@ -1802,3 +1802,207 @@ msgstr "Could not verify extroot. Check the disk and the system log."
 
 msgid "Проверить и восстановить"
 msgstr "Check and repair"
+
+msgid "Попробовать прежний профиль"
+msgstr "Try the previous profile"
+
+msgid "Сохранить прежний профиль"
+msgstr "Keep the previous profile"
+
+msgid "Вернуть профиль Beam WRT"
+msgstr "Restore the Beam WRT profile"
+
+msgid "Активен прежний профиль Beam WRT, выбор сохранён"
+msgstr "The previous Beam WRT profile is active and saved"
+
+msgid "Активен Beam WRT с данными Xiaomi"
+msgstr "Beam WRT is using Xiaomi board data"
+
+msgid "Сработал автооткат, восстановлен профиль Beam WRT"
+msgstr "Automatic rollback restored the Beam WRT profile"
+
+msgid "Проверяю запуск сети после загрузки…"
+msgstr "Checking the network after startup…"
+
+msgid "с перезагрузкой роутера"
+msgstr "router restart required"
+
+msgid "без перезагрузки роутера"
+msgstr "no router restart required"
+
+msgid "При смене профиля роутер перезагрузится. Интернет, Wi-Fi и Hybrid Failover временно отключатся. Настройки сети сохранятся."
+msgstr "Switching profiles restarts the router. Internet, Wi-Fi and Hybrid Failover will be briefly unavailable. Network settings are preserved."
+
+msgid "При смене профиля перезапустится только радио 5 ГГц. Драйвер, страна и настройки сети останутся прежними."
+msgstr "Only the 5 GHz radio will restart. The driver, country and network settings will stay the same."
+
+msgid "Проверяю профиль…"
+msgstr "Checking the profile…"
+
+msgid "Жду восстановления связи с роутером, затем проверю активный профиль…"
+msgstr "Waiting for the router to reconnect before checking the active profile…"
+
+msgid "Не удалось проверить профиль."
+msgstr "Could not check the profile."
+
+msgid "Проверьте доступ к LuCI."
+msgstr "Check access to LuCI."
+
+msgid "Не удалось переключить профиль"
+msgstr "Could not switch profiles"
+
+msgid "Операция недоступна, проверьте состояние Wi-Fi"
+msgstr "Operation unavailable. Check Wi-Fi status."
+
+msgid "Устройства на 5 ГГц временно отключатся."
+msgstr "Devices on 5 GHz will briefly disconnect."
+
+msgid "Переключить"
+msgstr "Switch"
+
+msgid "Проверяю результат операции…"
+msgstr "Checking the result…"
+
+msgid "Уже используется заводской BDF Xiaomi 0x1008."
+msgstr "The original Xiaomi BDF 0x1008 is already in use."
+
+msgid "Меняется режим 5 ГГц. Дождитесь завершения переключения."
+msgstr "The 5 GHz mode is changing. Wait for the switch to finish."
+
+msgid "Два радио."
+msgstr "Dual radio."
+
+msgid "Для одного радио выбран Beam WRT."
+msgstr "Beam WRT is selected for single-radio mode."
+
+msgid "Для одного радио сохранён прежний профиль Beam WRT."
+msgstr "The previous Beam WRT profile is saved for single-radio mode."
+
+msgid "Переключение недоступно. Нужна Beam WRT 1.6.12 на BE7000 с одним активным интерфейсом 5 ГГц, фиксированным каналом и штатными файлами радио. Проверьте, что изменения Wi-Fi применены."
+msgstr "Switching is unavailable. Use Beam WRT 1.6.12 on a BE7000 with one active 5 GHz interface, a fixed channel and the original radio files. Apply any pending Wi-Fi changes."
+
+msgid "Включаю прежний профиль, дождитесь восстановления сети"
+msgstr "Activating the previous profile. Wait for the network to reconnect."
+
+msgid "Возвращаю профиль Beam WRT…"
+msgstr "Restoring the Beam WRT profile…"
+
+msgid "Идёт автоматический возврат на Beam WRT…"
+msgstr "Automatically rolling back to Beam WRT…"
+
+msgid "Не удалось восстановить радио, повторите возврат или перезагрузите роутер"
+msgstr "Could not restore the radio. Try restoring again or restart the router."
+
+msgid "Состояние неизвестно"
+msgstr "Unknown status"
+
+msgid "Сбросить выбор для одного радио"
+msgstr "Reset the single-radio selection"
+
+msgid "Роутер перезагружается"
+msgstr "Router restarting"
+
+msgid "Жду восстановления связи…"
+msgstr "Waiting for reconnection…"
+
+msgid "Подключитесь к сети роутера. Если потребуется, снова войдите в LuCI и откройте Сеть → Профили Wi-Fi."
+msgstr "Reconnect to the router. If needed, sign in to LuCI again and open Network → Wi-Fi profiles."
+
+msgid "Операция недоступна. Проверьте Wi-Fi и примените ожидающие изменения."
+msgstr "Operation unavailable. Check Wi-Fi and apply pending changes."
+
+msgid "Дождитесь окончания переключения другого радио"
+msgstr "Wait for the other radio to finish switching"
+
+msgid "Не удалось перезагрузить роутер. Верните профиль Beam WRT."
+msgstr "Could not restart the router. Restore the Beam WRT profile."
+
+msgid "Нужна Beam WRT 1.6.12 с одной активной точкой 2,4 ГГц и без несохранённых изменений"
+msgstr "Requires Beam WRT 1.6.12, one active 2.4 GHz access point and no unsaved changes."
+
+msgid "Роутер перезагрузится. Интернет, оба диапазона Wi-Fi и Hybrid Failover временно отключатся."
+msgstr "The router will restart. Internet, both Wi-Fi bands and Hybrid Failover will be briefly unavailable."
+
+msgid "После запуска точки войдите в LuCI и сохраните прежний профиль в течение 5 минут. Иначе роутер перезагрузится снова и вернёт Beam WRT."
+msgstr "Once the access point starts, sign in to LuCI and save the previous profile within 5 minutes. Otherwise the router will restart again and restore Beam WRT."
+
+msgid "После загрузки будет активен профиль Beam WRT для 2,4 ГГц."
+msgstr "After startup the 2.4 GHz radio will use the Beam WRT profile."
+
+msgid "Профили Wi-Fi"
+msgstr "Wi-Fi profiles"
+
+msgid "С версии 1.6.11 Beam WRT использует данные платы Xiaomi на обоих диапазонах. Драйверы не меняются. Если связь ухудшилась, можно попробовать прежний профиль отдельно для каждого диапазона."
+msgstr "Since version 1.6.11, Beam WRT uses Xiaomi board data on both bands. The drivers stay the same. If the connection has got worse, try the previous profile on each band separately."
+
+msgid "5 ГГц"
+msgstr "5 GHz"
+
+msgid "Профиль меняет данные платы (BDF) только в режиме одного радио. В режиме двух радио и MLO автоматически используются данные Xiaomi."
+msgstr "The profile changes board data (BDF) only in single-radio mode. Dual-radio mode and MLO use Xiaomi data automatically."
+
+msgid "2,4 ГГц"
+msgstr "2.4 GHz"
+
+msgid "Для переключения нужна одна активная точка доступа 2,4 ГГц. Перед переключением примените или отмените изменения Wi-Fi."
+msgstr "One active 2.4 GHz access point is required. Apply or discard pending Wi-Fi changes before switching."
+
+msgid "Перед обновлением или удалением пакета и перед обновлением прошивки верните профиль Beam WRT на обоих диапазонах."
+msgstr "Restore the Beam WRT profile on both bands before updating or removing the package or upgrading the firmware."
+
+msgid "Пробный режим. До возврата на Beam WRT осталось %s с."
+msgstr "Trial mode. Restoring Beam WRT in %s seconds."
+
+msgid "Пробный режим. До перезагрузки и возврата на Beam WRT осталось %s с."
+msgstr "Trial mode. Restarting and restoring Beam WRT in %s seconds."
+
+msgid "Когда сеть заработает, проверьте подключение устройств и нажмите «%s» в течение 5 минут."
+msgstr "When the network is up, check that your devices connect and select “%s” within 5 minutes."
+
+msgid "Если сеть не запустится за 200 секунд или вы не подтвердите выбор, роутер вернёт профиль Beam WRT."
+msgstr "If the network does not start within 200 seconds or you do not confirm the selection, the router will restore the Beam WRT profile."
+
+msgid "Если сеть не запустится за 200 секунд или вы не подтвердите выбор, роутер вернёт профиль Beam WRT и снова перезагрузится."
+msgstr "If the network does not start within 200 seconds or you do not confirm the selection, the router will restore the Beam WRT profile and restart again."
+
+msgid "В этой разметке один слот прошивки."
+msgstr "This partition layout has one firmware slot."
+
+msgid "Быстрые настройки"
+msgstr "Quick settings"
+
+msgid "Отчёты о падениях"
+msgstr "Crash reports"
+
+msgid "(%s МБ)"
+msgstr "(%s MB)"
+
+msgid "Устройство не найдено или UUID повторяется"
+msgstr "Device not found or more than one partition has the same UUID."
+
+msgid "Не удалось определить UUID накопителя"
+msgstr "Could not read the drive UUID."
+
+msgid "UUID изменился"
+msgstr "The drive UUID changed."
+
+msgid "Неверный UUID раздела"
+msgstr "Invalid partition UUID"
+
+msgid "Накопитель уже используется"
+msgstr "The drive is already in use."
+
+msgid "На накопителе нет подготовленного overlay, ничего не изменено"
+msgstr "No prepared overlay found on this drive. Nothing was changed."
+
+msgid "Операция с накопителем уже выполняется"
+msgstr "Another storage operation is in progress."
+
+msgid "Не удалось подключить накопитель"
+msgstr "Could not mount the drive."
+
+msgid "Не удалось включить extroot"
+msgstr "Could not enable extroot."
+
+msgid "Подробности операции"
+msgstr "Operation details"

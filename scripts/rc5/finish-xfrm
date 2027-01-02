@@ -77,6 +77,7 @@ if [[ -d /previous/support/feed ]];then
  bash /repo/scripts/rc5/import-support-feed root /previous/support /result
 fi
 install -m644 /repo/scripts/rc5/storage/81_beam_scripts root/lib/preinit/
+python3 /repo/scripts/rc5/luci/install.py root
 python3 /repo/scripts/rc5/storage/rom-scripts.py root
 # Reject a stale driver even if its kernel ABI and signature are valid.
 chroot root /usr/bin/apk list -I kmod-qcom-ppe | grep -F 'kmod-qcom-ppe-7.3.10-r7 '

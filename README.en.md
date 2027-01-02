@@ -25,6 +25,8 @@ Linux 7.3.10 &nbsp; · &nbsp; Wi-Fi 7 &nbsp; · &nbsp; IPQ9554</p>
 
 ## 1.6.12 Slim
 
+This 1.6.12 rebuild updates the Chinese and English LuCI translations for Wi-Fi profiles on both bands, the single-slot notice, menu entries and the Docker name field. Storage errors now show a short explanation with expandable diagnostic details.
+
 On first setup the router selects 160 MHz for 5 GHz when the radio and available channels support it. Upgrading keeps your existing width, including 80 MHz.
 
 If a USB drive still holds an old system script, such as the one for 5 GHz Wi-Fi, the router checks it against known versions. On a match it runs the copy in the new firmware. Locally edited scripts stay in place.

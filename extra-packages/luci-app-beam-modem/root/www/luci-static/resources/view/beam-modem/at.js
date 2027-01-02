@@ -156,7 +156,7 @@ return view.extend({
 		if (this.port.dataset.list != ports.join(',')) {
 			this.port.dataset.list = ports.join(',');
 			dom.content(this.port, ports.length ? ports.map(function(p) {
-				return E('option', { value: p, selected: p == cur ? '' : null }, p + (p == st.at ? _(' (AT)') : ''));
+				return E('option', { value: p, selected: p == cur ? '' : null }, p + (p == st.at ? ' ' + _('(AT)') : ''));
 			}) : [ E('option', { value: '' }, _('нет портов')) ]);
 		}
 

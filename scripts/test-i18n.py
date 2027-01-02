@@ -41,6 +41,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check()
     check('po2lmo', root / 'missing')
     for path, value, error in [
+        (po, 'msgid "Проверка %s "\nmsgstr "检查 %s"', 'normalizes whitespace'),
         (js, '_( "Новая строка" )', 'Новая строка'),
         (menu, '{"home":{"title":"Новое меню"}}', 'Новое меню'),
         (po, 'msgid "Другой ключ"\nmsgstr "其他"', 'missing in zh-cn'),

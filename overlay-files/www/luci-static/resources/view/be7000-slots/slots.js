@@ -149,7 +149,10 @@ return view.extend({
 		if (st.error || st.current == null || st.current < 0)
 			return E('div', { 'class': 'cbi-map' }, [
 				E('h2', {}, _('Слоты')),
-				E('p', { 'class': 'alert-message warning' }, st.error || _('Не удалось определить текущий слот.'))
+				E('p', { 'class': 'alert-message warning' }, st.error ||
+					(st.layout == 'single' || st.layout == 'single-overlay'
+						? _('В этой разметке один слот прошивки.')
+						: _('Не удалось определить текущий слот.')))
 			]);
 
 		var flags = [
@@ -237,7 +240,7 @@ return view.extend({
 					return;
 				var name = b.file.replace(/^.*\//, '');
 				body.appendChild(E('div', { 'class': 'bs-bk' }, [
-					E('div', {}, [ E('strong', {}, name), ' ', '(%s МБ)'.format(this.mb(b.size / 1024)) ]),
+					E('div', {}, [ E('strong', {}, name), ' ', _('(%s МБ)').format(this.mb(b.size / 1024)) ]),
 					E('div', { 'class': 'bs-mtd' }, '%s %s %s'.format((KIND[b.kind] || KIND.unknown)(), b.version || '', b.date || '')),
 					E('div', { 'class': 'bs-row' }, [
 						E('button', { 'class': 'cbi-button', 'click': ui.createHandlerFn(this, 'download', b.file) }, _('Скачать копию')),

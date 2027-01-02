@@ -24,14 +24,14 @@ msgstr "GB"
 msgid "ТБ"
 msgstr "TB"
 
-msgid " д "
-msgstr " d "
+msgid "д"
+msgstr "d"
 
-msgid " ч "
-msgstr " h "
+msgid "ч"
+msgstr "h"
 
-msgid " мин"
-msgstr " min"
+msgid "мин"
+msgstr "min"
 
 msgid "плохо"
 msgstr "poor"
@@ -174,8 +174,8 @@ msgstr "Enable the modem"
 msgid "Диапазон"
 msgstr "Band"
 
-msgid " МГц"
-msgstr " MHz"
+msgid "МГц"
+msgstr "MHz"
 
 msgid "Частота приёма"
 msgstr "Downlink frequency"
@@ -186,8 +186,8 @@ msgstr "Bandwidth"
 msgid "ID соты"
 msgstr "Cell ID"
 
-msgid " (eNB %d, сектор %d)"
-msgstr " (eNB %d, sector %d)"
+msgid "(eNB %d, сектор %d)"
+msgstr "(eNB %d, sector %d)"
 
 msgid "Оператор соты"
 msgstr "Cell operator"
@@ -435,8 +435,8 @@ msgstr "A session stops ModemManager. The modem connection is down during the se
 msgid "Начать сеанс"
 msgstr "Start session"
 
-msgid " (AT)"
-msgstr " (AT)"
+msgid "(AT)"
+msgstr "(AT)"
 
 msgid "нет портов"
 msgstr "no ports"
