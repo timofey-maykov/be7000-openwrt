@@ -72,14 +72,14 @@ be7000-5g-split mode single
 
 USB 存储
 
-be7000-extroot 命令可以把设置和软件包整体搬到 USB 硬盘上，所有检查都会自动完成。在网页界面里对应的是 系统, 存储 页面。
+打开 LuCI 的“系统 → 存储”。如果 USB 设备上已有你的设置，请选择不格式化直接挂载。初始化新分区会清除该分区中的数据。
+
+以下命令仅列出可用磁盘并显示 extroot 的状态。
 
 be7000-extroot list
-be7000-extroot use /dev/sda1 --yes
 be7000-extroot status
-be7000-extroot revert --yes
 
-设置存储空间的工作原理写在代码仓库的 docs/storage.en.md 里。
+设置存储空间的工作原理写在代码仓库的 docs/storage.zh.md 里。
 
 Docker
 

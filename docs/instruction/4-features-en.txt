@@ -72,12 +72,12 @@ Routing and NAT can be done by a separate network engine, the PPE, instead of th
 
 USB storage
 
-The be7000-extroot command moves settings and packages to a USB disk as a whole and checks everything by itself. In the web interface it is the System, Storage page.
+In LuCI, open System → Storage. If the USB drive already contains your settings, choose the option to attach it without formatting. Preparing a new partition erases the data on it.
+
+These commands only list available disks and show the extroot status.
 
 be7000-extroot list
-be7000-extroot use /dev/sda1 --yes
 be7000-extroot status
-be7000-extroot revert --yes
 
 How the space for settings works is described in docs/storage.en.md in the repository.
 

@@ -23,11 +23,7 @@ https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
 
 Про место под настройки
 
-Внутри слота места мало. Поэтому при первой загрузке Beam WRT хранит свои настройки и пакеты в том же разделе, где заводская прошивка хранит свои, но в отдельном каталоге.
-
-Так получается 19,4 МБ вместо 7,4. Настройки заводской прошивки при этом не трогаются, после возврата она загрузится со своими.
-
-Если хотите остаться на 7,4 МБ, до первой загрузки поставьте 0 в /etc/config/bigoverlay.
+При первой загрузке Beam WRT создаёт отдельный каталог для настроек и пакетов в разделе, где хранятся настройки заводской прошивки. Сколько места останется, зависит от того, что уже есть в разделе.
 
 
 Шаг 1. Резервная копия, без неё не начинайте
@@ -36,13 +32,15 @@ https://github.com/timofey-maykov/be7000-openwrt/blob/main/docs/qwrt-install.md
 
 Заодно сохраните загрузчик и оба слота. Сначала всё складывается в /tmp на роутере.
 
-ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@192.168.31.1 "for n in 17 18 19 20 25; do cat /dev/mtd$n > /tmp/mtd$n.bin; done"
+ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@192.168.31.1 "cat /dev/mtd17 > /tmp/mtd17.bin && cat /dev/mtd18 > /tmp/mtd18.bin && cat /dev/mtd19 > /tmp/mtd19.bin && cat /dev/mtd20 > /tmp/mtd20.bin && cat /dev/mtd25 > /tmp/mtd25.bin"
 
 Потом файлы забираются на компьютер по одному.
 
 scp -O -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@192.168.31.1:/tmp/mtd20.bin .
 
 Так же заберите mtd17, mtd18, mtd19 и mtd25. Слоты mtd23 и mtd24 весят по 40 МБ. Их тоже можно снять так, но по одному, иначе не хватит памяти в /tmp.
+
+Перед установкой убедитесь, что все пять файлов скопировались на компьютер и ни один из них не пустой. Если при копировании возникла ошибка, остановитесь.
 
 В PowerShell нельзя перенаправлять вывод ssh прямо в файл знаком "больше", он испортит двоичные данные. Поэтому только так, через /tmp и scp.
 

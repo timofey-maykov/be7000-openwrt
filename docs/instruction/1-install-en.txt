@@ -17,20 +17,22 @@ The factory firmware address is 192.168.31.1. Connect the computer by cable to a
 
 About space for settings
 
-There is little room inside the slot. So on the first boot Beam WRT keeps its settings and packages in the partition where the factory firmware keeps its own, in a separate directory. That gives 19.4 MB instead of 7.4. The factory settings are not touched, after going back the factory firmware boots with its own. If you want to stay at 7.4 MB, set 0 in /etc/config/bigoverlay before the first boot.
+On first boot, Beam WRT creates a separate directory for settings and packages on the partition that stores the stock settings. Free space depends on what is already on that partition.
 
 
 Step 1. Backup, do not start without it
 
 The most valuable partitions are ART and bdata. ART holds the Wi-Fi calibration, the radios do not work without it. bdata holds the MAC addresses and the serial number. Save the bootloader and both slots too. First everything goes to /tmp on the router.
 
-ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@192.168.31.1 "for n in 17 18 19 20 25; do cat /dev/mtd$n > /tmp/mtd$n.bin; done"
+ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@192.168.31.1 "cat /dev/mtd17 > /tmp/mtd17.bin && cat /dev/mtd18 > /tmp/mtd18.bin && cat /dev/mtd19 > /tmp/mtd19.bin && cat /dev/mtd20 > /tmp/mtd20.bin && cat /dev/mtd25 > /tmp/mtd25.bin"
 
 Then copy the files to the computer one by one.
 
 scp -O -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@192.168.31.1:/tmp/mtd20.bin .
 
 Do the same for mtd17, mtd18, mtd19 and mtd25. The slots mtd23 and mtd24 are 40 MB each. You can save them the same way, but one at a time, or /tmp runs out of memory.
+
+Before installing, check that all five files are on your computer and none is empty. Stop if any copy fails.
 
 In PowerShell do not redirect ssh output straight into a file with the greater-than sign, it corrupts binary data. That is why it goes through /tmp and scp.
 

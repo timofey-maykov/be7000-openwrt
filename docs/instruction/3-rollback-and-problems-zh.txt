@@ -31,7 +31,7 @@ ssh root@192.168.1.1 "sh /tmp/rollback-to-stock.sh && reboot"
 
 nvram set restore_defaults=1 && nvram commit && reboot -f
 
-用 MIWIFIRepairTool 也能把原厂固件恢复过来，同样不会丢失任何东西。
+用 MIWIFIRepairTool 恢复原厂固件可能会清除设置和数据。如果还能访问路由器，请先将设置和数据备份到电脑上。
 
 从原厂固件回到 Beam WRT
 
@@ -45,7 +45,7 @@ reboot
 
 这些命令在原厂固件里执行，原厂固件有 nvram。Beam WRT 本身没有 nvram，在 Beam WRT 里请在 系统 → 槽位 页面切换槽位。
 
-如果没有 SSH，就按照 1-install-zh.txt 重新安装 Beam WRT。你的 Beam WRT 设置会保留。
+如果无法使用 SSH，请先查看 1-install-zh.txt 中的安装条件。重新安装 Beam WRT 会格式化目标槽位，并清除保存在该槽位内的设置。
 
 如果固件启动不了
 

@@ -64,15 +64,15 @@ Inside the slot about 8 MB is left for rootfs_data, and that is not much. Starti
 
 Since 1.2.6 the partition is not formatted. Stock keeps its settings in a UBI volume cfg that spans the whole partition, and OpenWrt keeps its upper and work directories inside that same volume, next to the stock directories. On boot stock deletes foreign volumes, but it does not touch foreign directories in its own volume, so after a rollback it comes up with its settings and with the same root over SSH, and after going back to OpenWrt its settings are in place as well. Only a stock factory reset wipes the whole partition. The idea came from FOV5.
 
-In versions 1.2 through 1.2.5 the partition was formatted, and after a rollback stock came up in factory state. When updating from those versions, the volume is renamed to cfg on first boot, there are no stock settings in it, and in that case rollback-to-stock.sh asks stock to repopulate /data/etc from its ROM. If you do not want the move to the shared partition at all, set the value in /etc/config/bigoverlay to 0 before the first boot.
+In versions 1.2 through 1.2.5 the partition was formatted, and after a rollback stock came up in factory state. When updating from those versions, the volume is renamed to cfg on first boot, there are no stock settings in it, and in that case rollback-to-stock.sh asks stock to repopulate /data/etc from its ROM.
 
-If you need more space, the be7000-extroot command moves /overlay entirely to an external disk. In LuCI the same thing is on the page System, "Накопитель" (Storage).
+In LuCI, open System → Storage. If the USB drive already contains your settings, choose the option to attach it without formatting. Preparing a new partition erases the data on it.
+
+These commands only list available disks and show the extroot status.
 
 ```
 be7000-extroot list
-be7000-extroot use /dev/sda1 --yes
 be7000-extroot status
-be7000-extroot revert --yes
 ```
 
 It refuses to work with a mounted disk or with the internal flash, only formats after --yes, carries over the current overlay and writes fstab by UUID. Separately, it filters out partitions whose whole disk is mounted. After the partition table changes, the kernel keeps showing old nodes like /dev/sda1 even though the filesystem occupies the whole disk, and formatting such a node would wipe live data.

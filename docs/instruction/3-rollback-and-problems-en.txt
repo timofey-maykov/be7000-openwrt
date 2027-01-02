@@ -31,7 +31,7 @@ Sometimes the factory firmware comes back with empty settings after the switch. 
 
 nvram set restore_defaults=1 && nvram commit && reboot -f
 
-MIWIFIRepairTool also brings the factory firmware back, nothing is lost with it either.
+Restoring the stock firmware with MIWIFIRepairTool can erase settings and data. If you can still access the router, back them up to your computer first.
 
 Coming back from the factory firmware to Beam WRT
 
@@ -45,7 +45,7 @@ reboot
 
 These commands run in the factory firmware, which has nvram. Beam WRT itself has no nvram, there the slot is switched on the System, Slots page.
 
-Without SSH, install Beam WRT again as in 1-install-en.txt. Your Beam WRT settings are kept.
+If SSH is unavailable, check the prerequisites in 1-install-en.txt. Reinstalling Beam WRT formats the target slot and erases settings stored there.
 
 If the firmware does not boot
 
