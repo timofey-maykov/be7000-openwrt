@@ -89,7 +89,10 @@ FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
 DOCKER
         )
-        "${sandbox[@]}" -v "$tmp/input:$mount:ro" "$image" bash "/checks/${1,,}.sh"
+        # A local run may be bash 3.2, which has no case conversion in an
+        # expansion. The check file is named after the lowercase check.
+        script=$(printf %s "$1" | tr '[:upper:]' '[:lower:]')
+        "${sandbox[@]}" -v "$tmp/input:$mount:ro" "$image" bash "/checks/$script.sh"
         ;;
     *) exit 2 ;;
 esac
