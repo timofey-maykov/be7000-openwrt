@@ -149,7 +149,7 @@
     "wifi-scripts": "1.0-r2",
     "wireguard-tools": "1.0.20260223-r2",
     "wireless-regdb": "2026.05.30-r1",
-    "wpad-mbedtls": "2026.08.07~831364bf-r3",
+    "wpad-mbedtls": "2026.08.07~831364bf-r4",
     "wwan": "2019.04.29-r7",
     "zlib": "1.3.2-r1"
   }

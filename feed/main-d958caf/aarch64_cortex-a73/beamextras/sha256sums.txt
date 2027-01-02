@@ -1,0 +1,9 @@
+a5c40ac3a4d55754a808b610fb6451f5776bcd17e400dc6c4a56254bc37e5454  ./zapret-manager-beam-9.90.3.97-r11.apk
+8b44364395afbde3fc4bb704c08062ee00824fa32c5e19c4cb0f9ea072f5d603  ./zapret-manager-beam-9.90.3.97-r14.apk
+369f6a1c4c4f1ec03afc827122a59598919a1e4df755d175aefb61c84b5b576e  ./zapret-manager-beam-9.90.3.97-r3.apk
+4fd28dd87b150dfa4c290e4628582a2ccd6e706cf88c78d6b07eb08f899a45a0  ./zapret-manager-beam-9.90.3.97-r4.apk
+3d5bb47c72b9e9a8d9c2bd5815b7b55e8880c8fb039f4e6fb12c05a6418c9cbb  ./zapret-manager-beam-9.90.3.97-r5.apk
+f46b8e7c5c6410afe30b2f28a1f32122db50f175c3ed05f5e5d7ca4300f77edf  ./zapret-manager-beam-9.90.3.97-r6.apk
+333a3a39c8e6380b000bc3a1c1855f6a104f5e70a78b60e07e1ac957c7bf39ea  ./zapret-manager-beam-9.90.3.97-r7.apk
+ece49862dd2a300c9bf4cc4501719609ca6dd38d960172636fbdb84b8314e9db  ./zapret-manager-beam-9.90.3.97-r9.apk
+2e9ddd376e9fb96b395d19d149773d504e9c06d4672fcb334b142a1cded07d4e  ./packages.adb
